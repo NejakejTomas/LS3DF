@@ -13,6 +13,19 @@ LS3D_RESULT ISND_3Dlistener::SetPos(const S_vector &pos){
 
 //----------------------------
 
+// LS3DF 0x1007b120
+LS3D_RESULT ISND_3Dlistener::SetDir(const S_vector &dir, const S_vector &up){
+   ds_data.vOrientFront.x = dir.x;
+   ds_data.vOrientFront.y = dir.y;
+   ds_data.vOrientFront.z = dir.z;
+   ds_data.vOrientTop.x = up.x;
+   ds_data.vOrientTop.y = up.y;
+   ds_data.vOrientTop.z = up.z;
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x1007b160
 LS3D_RESULT ISND_3Dlistener::SetVelocity(const S_vector &velocity){
    ds_data.vVelocity.x = velocity.x;

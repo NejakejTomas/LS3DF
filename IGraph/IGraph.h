@@ -12,9 +12,27 @@
 
 class IShow;
 class ITexture;
-struct IGRAPH_INIT_DESC;
-struct LS3D_VIEWPORT;
-struct LS3DGAMMARAMP;
+
+                              //size 0x38 (Init copies it into m_InitDesc); member names not known
+struct IGRAPH_INIT_DESC{
+   char unknown_00[0x28];
+   unsigned char bpp;         //+0x28, returned by BPP
+   char unknown_29[0x0f];
+};
+
+                              //copied into a D3DVIEWPORT8 by SetViewPort; member names are guesses
+struct LS3D_VIEWPORT{
+   unsigned int x, y;
+   unsigned int size_x, size_y;
+   float min_z, max_z;
+};
+
+                              //same layout as D3DGAMMARAMP
+struct LS3DGAMMARAMP{
+   unsigned short red[256];
+   unsigned short green[256];
+   unsigned short blue[256];
+};
 
 enum DX_STATE{
 };

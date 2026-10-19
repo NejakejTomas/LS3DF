@@ -9,8 +9,36 @@ bool ISND_source::IsOpen() const{
 
 //----------------------------
 
+// LS3DF 0x1007d8d0
+unsigned int ISND_source::GetPlayTime() const{
+   if(!wf.size)
+      return 0;
+   return (unsigned int)(wf.size / bytes_per_msec);
+}
+
+//----------------------------
+
 // LS3DF 0x1007d910
 LS3D_RESULT ISND_source::GetFormat(S_wave_format *format){
    *format = wf;
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007d940
+LS3D_RESULT ISND_source::Lock(void **area){
+   HRESULT hr = lpDSB8->Lock(0, 0, &save_lock_ptr1, &save_lock_size1, NULL, NULL, DSBLOCK_ENTIREBUFFER);
+   if(FAILED(hr))
+      return I3DERR_UNKNOWN_80000005;
+   *area = save_lock_ptr1;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007d980
+LS3D_RESULT ISND_source::Unlock(){
+   HRESULT hr = lpDSB8->Unlock(save_lock_ptr1, save_lock_size1, NULL, 0);
+   return SUCCEEDED(hr) ? I3D_OK : I3DERR_UNKNOWN_80000005;
 }

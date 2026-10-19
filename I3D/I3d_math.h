@@ -27,6 +27,21 @@ inline bool IsMrgZeroLess(float f){
       setl al
    }
 }
+                              //true if |f| < MRG_ZERO, compared as integer bits (LS3DF: ISND_sound::SetPanning)
+                              //__asm: LS3D/LS3DF have this hand-written code (push/pop temp, xor before cmp);
+                              //C++ versions don't produce it (Insanity3D has it as inline asm too)
+inline bool IsAbsMrgZero(float f){
+   __asm{
+      fld f
+      push eax
+      fabs
+      fstp dword ptr [esp]
+      pop edx
+      xor eax, eax
+      cmp edx, MRG_ZERO_BITMASK
+      setl al
+   }
+}
 #pragma warning(default:4035)
 
 #endif   //!GHIDRA_TYPES
@@ -55,6 +70,7 @@ struct S_vector{
 // LS3DF 0x1000dd60
    S_vector(float x1, float y1, float z1): x(x1), y(y1), z(z1){}
 
+// LS3DF 0x1000ddb0
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
    inline float Square() const{ return x*x + y*y + z*z; }
    float Magnitude() const;
@@ -66,7 +82,7 @@ struct S_vector{
    S_vector operator +(const S_vector&) const;
    S_vector operator -(const S_vector&) const;
    S_vector operator *(const S_vector&) const;
-   S_vector operator *(const float&) const;
+   S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
    S_vector &operator +=(const S_vector&);
    S_vector &operator *=(const float&);
    S_vector &operator /=(float);
@@ -144,6 +160,9 @@ I3D_EXPORT S_matrix I3DAPI RotateZMatrix(float angle);
 I3D_EXPORT bool I3DAPI LineLineIntersect(const S_vector&, const S_vector&, const S_vector&, const S_vector&,
    float&, float&);
 extern "C" I3D_EXPORT float __cdecl RandFloat();
+                              //LS3D publics (not defined yet; LS3D has them in .data before pGlobalIGraph)
+extern S_vector UnitVector;
+extern S_vector ZeroVector;
 #endif
 
 #endif

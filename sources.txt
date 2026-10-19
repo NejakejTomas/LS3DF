@@ -4,12 +4,19 @@
 # Every decompiled function has a marker line "// LS3DF 0x<address>" directly above its definition.
 I3D\I3d_animation.cpp
 I3D\I3d_driver.cpp
+I3D\I3d_frame.cpp
+I3D\I3d_light.cpp
 I3D\I3d_material.cpp
 I3D\I3d_math.cpp
+I3D\I3d_morph.cpp
+I3D\I3d_pose.cpp
+I3D\I3d_sound.cpp
+I3D\I3d_visual.cpp
 Globals.cpp
 IGraph\IGraph.cpp
 IGraph\IShow.cpp
 IGraph\ITexture.cpp
 ISnd\IS_3Dlistener.cpp
+ISnd\IS_3Dsound.cpp
 ISnd\IS_sound.cpp
 ISnd\IS_source.cpp

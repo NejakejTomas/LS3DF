@@ -13,8 +13,11 @@
 class ISND_driver{
    char unknown_04[0x28];
    IDirectSound3DListener8 *ds_listener8;  //+0x2c, used by ISND_3Dlistener::Update
+   int unknown_30;
+   float volume;              //+0x34, global volume (name from Insanity3D)
 
    friend class ISND_3Dlistener;
+   friend class ISND_sound;
 public:
    virtual bool I3DAPI IsInit() const;   //not decompiled; declared so that the class has its vtable
 };

@@ -42,6 +42,8 @@ extern "C" I3D_EXPORT IGraph *__cdecl GetIGraph();
 extern "C" I3D_EXPORT ISND_driver *__cdecl ISndGetDriver();
 extern "C" I3D_EXPORT I3D_driver *__cdecl I3DGetDriver();
 extern "C" I3D_EXPORT int __cdecl dbgPrintf(const char *fmt, ...);
+extern "C" I3D_EXPORT bool __cdecl TEV(const char *title, int version);
+extern bool dbg_log_disabled;    //Globals.cpp; true = dbgPrintf writes nothing (name is a guess)
 
 #endif   //!GHIDRA_TYPES
 

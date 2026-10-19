@@ -1,0 +1,66 @@
+#include "I3d_pose.h"
+#include <stddef.h>
+
+//----------------------------
+
+                              //not 100%: LS3DF clears ecx after the ref store, we do it before the vtable store
+// LS3DF 0x10045930
+I3D_pose::I3D_pose(){
+   ref = 1;
+   flags = 0;
+   pos.x = 0.0f;
+   pos.y = 0.0f;
+   pos.z = 0.0f;
+                              //copy through a reference: a plain "scale = UnitVector" moves "push esi" up
+   S_vector &s = scale;
+   s = UnitVector;
+   rot.s = 1.0f;
+   rot.v.x = rot.v.y = rot.v.z = 0.0f;
+   name = NULL;
+}
+
+//----------------------------
+
+// LS3DF 0x100459e0
+void I3D_pose::SetRot(const S_quat *q){
+   if(q){
+      rot = *q;
+      flags &= ~POSEF_ABS_ROT;
+      flags |= POSEF_ROT;
+   }else
+      flags &= ~POSEF_ROT;
+}
+
+//----------------------------
+
+// LS3DF 0x10045b10
+void I3D_pose::SetPos(const S_vector *p){
+   if(p){
+      pos = *p;
+      flags |= POSEF_POS;
+   }else
+      flags &= ~POSEF_POS;
+}
+
+//----------------------------
+
+// LS3DF 0x10045b50
+void I3D_pose::SetScale(const S_vector *s){
+   if(s){
+      scale = *s;
+      flags |= POSEF_SCALE;
+   }else
+      flags &= ~POSEF_SCALE;
+}
+
+//----------------------------
+
+// LS3DF 0x10045c80
+const char *I3D_pose_set::GetPoseLink(int index) const{
+   if(index < poses.size()){
+      const char *link = poses[index]->name;
+      if(link)
+         return link;
+   }
+   return "";
+}

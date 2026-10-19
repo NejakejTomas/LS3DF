@@ -71,6 +71,8 @@ public:
       base = s.base;
       return *this;
    }
+                              //empty string: the address of the NULL base pointer (a zero dword)
+   operator const char*() const{ return base ? base->str : (const char*)&base; }
                               //not inline: LS3DF's ITexture::Close calls it; defined in IGraph.cpp
    C_string &operator =(const char *s);
    C_string operator +(const char *s) const;

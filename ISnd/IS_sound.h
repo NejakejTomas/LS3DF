@@ -10,10 +10,21 @@
 
 #ifndef GHIDRA_TYPES
 
+                              //snd_flags (meaning guessed from the code)
+#define SNDF_NO_VOLUME     2  //SetVolumeLOG fails
+#define SNDF_NO_PANNING    4  //SetPanning fails
+
 class ISND_sound{
    int unknown_04;
+protected:
    IDirectSoundBuffer8 *lpDSB8;  //+0x08 (name from Insanity3D)
+   class ISND_source *source; //+0x0c
+   unsigned int snd_flags;    //+0x10 (name from Insanity3D)
+   char unknown_14[0xc];
 public:
+   virtual unsigned int I3DAPI GetCurrTime() const;
+   virtual LS3D_RESULT I3DAPI SetVolumeLOG(int volume);
+   virtual LS3D_RESULT I3DAPI SetPanning(float panning);
    virtual bool I3DAPI IsPlaying() const;
 };
 

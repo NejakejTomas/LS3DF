@@ -16,6 +16,7 @@ class ISND_3Dlistener{
    DS3DLISTENER ds_data;      //+0x08 (name from Insanity3D)
 public:
    virtual LS3D_RESULT I3DAPI SetPos(const S_vector &pos);
+   virtual LS3D_RESULT I3DAPI SetDir(const S_vector &dir, const S_vector &up);
    virtual LS3D_RESULT I3DAPI SetVelocity(const S_vector &velocity);
    virtual LS3D_RESULT I3DAPI SetDopplerFactor(float factor);
    virtual LS3D_RESULT I3DAPI SetRolloffFactor(float factor);
