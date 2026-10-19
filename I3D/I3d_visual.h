@@ -41,8 +41,16 @@ public:
 class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_frame;    //UpdateChildren
 protected:
-   unsigned char unknown_144[0x1d8 - 0x144];
+   unsigned char unknown_144[0x1ac - 0x144];
+   I3D_bvolume bound_volume;  //+0x1ac, SetBoundVolume (name is a guess)
+   int unknown_1d4;
    unsigned int vis_flags;    //+0x1d8
+
+protected:
+public:
+//----------------------------
+// Set the bounding volume; also clears VISF_40000 unless VISF_0040 is set.
+   void SetBoundVolume(const I3D_bvolume &bvol);
 
 protected:
    virtual ~I3D_visual();     //LS3D: ??_GI3D_visual@@MAEPAXI@Z

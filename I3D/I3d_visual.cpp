@@ -9,3 +9,12 @@ void I3D_visual::UpdateV(){
 }
 
 //----------------------------
+
+// LS3DF 0x1005a730
+void I3D_visual::SetBoundVolume(const I3D_bvolume &bvol){
+   bound_volume = bvol;
+   if(!(vis_flags & VISF_0040))
+      vis_flags &= ~VISF_40000;
+}
+
+//----------------------------

@@ -1,0 +1,23 @@
+#include "I3D\I3d_dummy.h"
+
+//----------------------------
+
+// LS3DF 0x1001a2e0
+LS3D_RESULT I3D_dummy::Duplicate(I3D_frame *const src){
+   if(!src)
+      return I3DERR_INVALIDPARAMS;
+   const I3D_dummy *dum = (const I3D_dummy*)src;
+   if(dum->type == FRAME_DUMMY)
+      bbox = dum->bbox;
+   return I3D_frame::Duplicate(src);
+}
+
+//----------------------------
+
+// LS3DF 0x1001a330
+void I3D_dummy::UpdateV(){
+   if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
+      dmy_flags &= ~DMYF_0010;
+}
+
+//----------------------------

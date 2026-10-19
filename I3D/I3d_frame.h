@@ -92,7 +92,7 @@ struct I3D_bsphere{
 };
 
                               //bounding volume: box and sphere (from Insanity3D)
-struct I3D_bound_volume{
+struct I3D_bvolume{
    I3D_bbox bbox;
    I3D_bsphere bsphere;
 };
@@ -127,7 +127,7 @@ protected:
    unsigned char unknown_8c[0x90 - 0x8c];
    unsigned char unknown_90[0xac - 0x90];  //0x1d bytes of it saved by SaveImage
    unsigned int frm_flags;    //+0xac
-   I3D_bound_volume hr_bound; //+0xb0, bounding volume of the hierarchy (SetHRBBox)
+   I3D_bvolume hr_bound;      //+0xb0, bounding volume of the hierarchy (SetHRBBox)
    unsigned char unknown_d8[0x100 - 0xd8];
    char *name;                //+0x100, NULL = no name
    const char *orig_name;     //+0x104, points into name: name without the model prefix (LS3D SetModelName)

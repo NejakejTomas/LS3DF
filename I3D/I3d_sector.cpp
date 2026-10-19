@@ -38,6 +38,18 @@ void S_sector_sound_properties::SetupDefaults(){
 
 //----------------------------
 
+// LS3DF 0x1004f230
+LS3D_RESULT I3D_sector::SetName(const char *name){
+   if(!name)
+      return I3D_frame::SetName(name);
+                              //sector names get the prefix "sector "
+   static char sector_name[64] = "sector ";
+   strncpy(sector_name + 7, name, 54);
+   return I3D_frame::SetName(sector_name);
+}
+
+//----------------------------
+
 // LS3DF 0x10050140
 unsigned int I3D_sector::GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const{
    switch(index){

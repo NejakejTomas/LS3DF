@@ -52,6 +52,35 @@ void I3D_pose::SetAbsRot(const S_quat *q){
 
 //----------------------------
 
+// LS3DF 0x10045a80
+void I3D_pose::SetDir(const S_vector *dir, float roll){
+   if(dir){
+      rot.SetDir(*dir, roll);
+      flags &= ~POSEF_ABS_ROT;
+      flags |= POSEF_ROT;
+   }else
+      flags &= ~(POSEF_ROT | POSEF_ABS_ROT);
+}
+
+//----------------------------
+
+// LS3DF 0x10045ac0
+void I3D_pose::SetDir(const S_vector &dir, float roll){
+   rot.SetDir(dir, roll);
+   flags |= POSEF_ROT;
+}
+
+//----------------------------
+
+// LS3DF 0x10045ae0
+void I3D_pose::SetAbsDir(const S_vector &dir, float roll){
+   rot.SetDir(dir, roll);
+   flags &= ~POSEF_ROT;
+   flags |= POSEF_ABS_ROT;
+}
+
+//----------------------------
+
 // LS3DF 0x10045b10
 void I3D_pose::SetPos(const S_vector *p){
    if(p){

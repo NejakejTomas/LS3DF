@@ -1,0 +1,67 @@
+// Lightmapped objects (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_lit_object.obj.
+// Virtual methods in LS3DF vtable order (frame part 0x1009bd70) up to GetTotalLMMemory. Member names are guesses.
+
+#ifndef __I3D_LIT_OBJECT_H
+#define __I3D_LIT_OBJECT_H
+
+#include "I3D\I3d_object.h"
+#include "I3D\I3d_mesh.h"
+
+#define LIT_NUM_LEVELS        6     //lightmap levels (SetActiveLevel)
+
+                              //lightmap of one mesh LOD (name is a guess; LS3D message: "litLod")
+struct S_lit_lod{
+   int unknown_00;
+   int unknown_04;
+   int unknown_08;
+   int unknown_0c;
+   unsigned char unknown_10[0x2c - 0x10];
+   bool need_update;          //+0x2c
+   unsigned char unknown_2d[0x70 - 0x2d];
+   unsigned int lm_memory;    //+0x70, size of the lightmap data
+};
+
+                              //one lightmap level
+struct S_lit_level{
+   int unknown_00;
+   unsigned int mode;         //+0x04, set by SetMode
+   int unknown_08;
+   int unknown_0c;
+   S_lit_lod *lods[MESH_MAX_LODS];  //+0x10, per mesh LOD
+};
+
+#ifndef GHIDRA_TYPES
+
+class I3D_scene;
+struct S_vector;
+typedef void I3DAPI I3D_LIT_CALLBACK(LS3D_CALLBACK_MESSAGE, unsigned int, unsigned int, void*);
+
+class I3D_lit_object: public I3D_object{
+protected:
+   int active_level;          //+0x21c, index into levels
+   S_lit_level levels[LIT_NUM_LEVELS]; //+0x220
+
+public:
+                              //I3D_object overrides
+   virtual void I3DAPI SetMesh(I3D_mesh_object *const mesh, bool);
+                              //mark the lightmaps of all LODs for update
+   virtual void I3DAPI UpdateVertices();
+                              //mark the lightmaps of one LOD for update
+   virtual void I3DAPI UpdateVertices(int lod);
+
+                              //I3D_lit_object part
+   virtual LS3D_RESULT I3DAPI Construct(I3D_scene*, S_vector&, float, unsigned int, I3D_LIT_CALLBACK*,
+      void*);
+   virtual LS3D_RESULT I3DAPI Destruct(unsigned int);
+   virtual LS3D_RESULT I3DAPI Load(int);
+   virtual LS3D_RESULT I3DAPI Save(int);
+                              //destruct the lightmaps and set the mode of the active level
+   virtual LS3D_RESULT I3DAPI SetMode(unsigned int mode);
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const);
+                              //memory used by the lightmaps of all levels and LODs
+   virtual unsigned int I3DAPI GetTotalLMMemory();
+};
+
+#endif   //!GHIDRA_TYPES
+
+#endif
