@@ -8,6 +8,12 @@
 #include "I3D\I3d_frame.h"
 #include "C_list.h"
 
+                              //target_flags (names are guesses)
+#define TGTF_LOOK_AT          0x00000001  //turn the frames toward the target
+#define TGTF_COPY_DIR         0x00000002  //copy the target's direction to the frames
+#define TGTF_COPY_POS         0x00000004  //copy the target's position
+#define TGTF_COPY_SCALE       0x00000008  //copy the target's scale
+
 #ifndef GHIDRA_TYPES
 
 class I3D_target: public I3D_frame{
@@ -22,6 +28,10 @@ public:
 //----------------------------
 // Remove frm from the first target that contains it.
    static void __fastcall DeleteFromAnyTarget(I3D_frame *frm);
+
+//----------------------------
+// Update the frames of the target by target_flags.
+   void UpdateFrames();
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:

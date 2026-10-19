@@ -61,8 +61,17 @@ enum WS_PARAM{
                               // WeatherSystemDelDummy)
 struct DUMMY_STRUCT{
    I3D_dummy *dummy;
-   unsigned char unknown_04[0x54 - 0x04];
+   int change_count;          //+0x04, change_count of the dummy when the struct was made (names are guesses)
+   S_plane planes[3];         //+0x08, three side planes of the dummy's box, world space
+   S_vector center;           //+0x38, center of the box
+   float radius_2;            //+0x44, half the box diagonal, squared
+   float size[3];             //+0x48, edge lengths of the box
 };
+
+#ifndef GHIDRA_TYPES
+                              //fill ds from the dummy's box and world matrix
+void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy);
+#endif
 
 enum SCN_CALLBACK_MESSAGE{
 };
@@ -78,6 +87,7 @@ class I3D_scene: public I3D_frame{
    friend class I3D_sector;
    friend class I3D_portal;
    friend class I3D_occluder;
+   friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
@@ -127,6 +137,10 @@ class I3D_scene: public I3D_frame{
 
 public:
    void SetViewProjMatrix(const S_matrix &m);
+
+//----------------------------
+// Make all sectors ready and update all portals.
+   void MakeReadySectors();
 
    virtual I3D_SCENE_CALLBACK_PROC *I3DAPI SetCallback(I3D_SCENE_CALLBACK_PROC *const cb, unsigned int user);
    virtual LS3D_RESULT I3DAPI Render();

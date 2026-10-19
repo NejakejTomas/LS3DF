@@ -201,6 +201,17 @@ struct S_matrix{
 #endif
 };
 
+#ifndef GHIDRA_TYPES
+                              //no public name in LS3D: a static in the header, so every object that uses it
+                              // has its own copy (LS3DF: 0x1009bf48 in I3d_math.obj, 0x1009bcf8, ...)
+static const S_matrix identity_matrix = {
+   1.0f, 0.0f, 0.0f, 0.0f,
+   0.0f, 1.0f, 0.0f, 0.0f,
+   0.0f, 0.0f, 1.0f, 0.0f,
+   0.0f, 0.0f, 0.0f, 1.0f,
+};
+#endif
+
 //----------------------------
                               //quaternion, scalar part first
 struct S_quat{
@@ -234,7 +245,7 @@ struct S_plane{
    S_vector normal;
    float d;
 #ifndef GHIDRA_TYPES
-   S_plane();
+   S_plane(){}
    I3D_EXPORT bool I3DAPI IntersectionLine(const S_plane&, S_vector &xpt, S_vector &xdir) const;
 #endif
 };

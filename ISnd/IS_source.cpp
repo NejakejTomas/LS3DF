@@ -2,6 +2,18 @@
 
 //----------------------------
 
+                              //not 100%: LS3DF sets up an exception frame here (no state changes); we don't
+// LS3DF 0x1007d430
+ISND_source::ISND_source():
+   lpDSB8(NULL)
+{
+   ref = 1;
+   wf.Clear();
+   bytes_per_msec = 0;
+}
+
+//----------------------------
+
 // LS3DF 0x1007d8c0
 bool ISND_source::IsOpen() const{
    return (wf.size > 0) ? true : false;

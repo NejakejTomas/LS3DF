@@ -1,4 +1,5 @@
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_scene.h"
 
 //----------------------------
 
@@ -16,7 +17,7 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
       unknown_150 = cam->unknown_150;
       unknown_154 = cam->unknown_154;
       unknown_158 = cam->unknown_158;
-      unknown_3f4 = 0;
+      scene = NULL;
       curr_sector = NULL;
       unknown_15c = cam->unknown_15c;
       unknown_160 = cam->unknown_160;
@@ -36,4 +37,17 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
       unknown_364 = cam->unknown_364;
    }
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1000b9d0
+void I3D_camera::UpdateSector(){
+   if(scene)
+      curr_sector = scene->GetSector((const S_vector&)GetMatrix().m[3], curr_sector);
+   else{
+      curr_sector = NULL;
+                              //LS3DF updates the world matrix here too
+      GetMatrix();
+   }
 }

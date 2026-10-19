@@ -1,16 +1,6 @@
 #include "I3d_math.h"
 #include <stdlib.h>
 
-                              //no public name in LS3D: file-local
-static const S_matrix identity_matrix = {
-   1.0f, 0.0f, 0.0f, 0.0f,
-   0.0f, 1.0f, 0.0f, 0.0f,
-   0.0f, 0.0f, 1.0f, 0.0f,
-   0.0f, 0.0f, 0.0f, 1.0f,
-};
-
-//----------------------------
-
 // LS3DF 0x1002cda0
 float __cdecl RandFloat(){
    return (float)rand() * (1.0f / RAND_MAX);
@@ -1826,5 +1816,22 @@ bool I3DAPI S_plane::IntersectionLine(const S_plane &pl, S_vector &xpt, S_vector
    xdir.x *= inv_mag;
    xdir.y *= inv_mag;
    xdir.z *= inv_mag;
+   return true;
+}
+//----------------------------
+
+// LS3DF 0x10030440
+bool I3DAPI LineLineIntersect(const S_vector &pos1, const S_vector &dir1, const S_vector &pos2, const S_vector &dir2,
+   float &t1, float &t2){
+                              //closest points of two lines: pos1 + dir1 * t1 and pos2 + dir2 * t2
+   S_vector diff = pos1 - pos2;
+   float dir2_sq = dir2.Square();
+   float dir12 = dir1.Dot(dir2);
+   float det = dir1.Square() * dir2_sq - dir12 * dir12;
+   if(IsAbsMrgZero(det))
+      return false;           //parallel lines
+   float diff_dir2 = diff.Dot(dir2);
+   t1 = (dir12 * diff_dir2 - diff.Dot(dir1) * dir2_sq) / det;
+   t2 = (t1 * dir12 + diff_dir2) / dir2_sq;
    return true;
 }

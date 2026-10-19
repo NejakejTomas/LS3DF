@@ -1,6 +1,7 @@
 #include "I3D\I3d_landscape.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
+#include "I3D\I3d_camera.h"
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaClose@4)
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
@@ -26,6 +27,9 @@ static ITexture *land_tex[4], *land_detail_tex;
 static IDirect3DVertexBuffer8 *land_vb;
 static S_land_vertex *land_verts;   //locked vertex buffer
 static int num_land_verts;
+static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
+                              //render frame counter (render code; LS3DF 0x100afc24; name is a guess)
+extern int render_frame_count;
 
 //----------------------------
 
@@ -285,6 +289,40 @@ void I3D_landscape::Open(const char *name, unsigned int flags){
       dbgPrintf("nepodaril se vyrobit VB !");
 }
 
+//----------------------------
+
+// LS3DF 0x1001ff30
+void I3D_landscape::m_Reset(){
+   m_NextTriNode = 0;
+   land_eye_pos = (const S_vector&)pCurrentCamera->GetMatrix().m[3];
+   for(int y = 0; y < LAND_NUM_PATCHES_PER_SIDE; y++){
+      for(int x = 0; x < LAND_NUM_PATCHES_PER_SIDE; x++){
+         I3D_land_patch *patch = &patches[y][x];
+         patch->m_Reset();
+         if(patch->variance_dirty)
+            patch->m_ComputeVariance();
+                              //visible in the last rendered frame: link it to its neighbors
+         if(render_frame_count == patch->unknown_13c){
+            if(x > 0)
+               patch->base_left.left_neighbor = &patches[y][x - 1].base_right;
+            else
+               patch->base_left.left_neighbor = NULL;
+            if(x < LAND_NUM_PATCHES_PER_SIDE - 1)
+               patch->base_right.left_neighbor = &patches[y][x + 1].base_left;
+            else
+               patch->base_right.left_neighbor = NULL;
+            if(y > 0)
+               patch->base_left.right_neighbor = &patches[y - 1][x].base_right;
+            else
+               patch->base_left.right_neighbor = NULL;
+            if(y < LAND_NUM_PATCHES_PER_SIDE - 1)
+               patch->base_right.right_neighbor = &patches[y + 1][x].base_left;
+            else
+               patch->base_right.right_neighbor = NULL;
+         }
+      }
+   }
+}
 //----------------------------
 
 // LS3DF 0x100201d0

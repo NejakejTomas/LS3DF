@@ -1,5 +1,6 @@
 #include "I3D\I3d_portal.h"
 #include "I3D\I3d_scene.h"
+#include "I3D\I3d_sector.h"
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -61,6 +62,53 @@ void I3D_portal::SetOn(bool on){
 // LS3DF 0x100419d0
 bool I3D_portal::IsOn() const{
    return (prt_flags & PRTF_ON) ? true : false;
+}
+
+//----------------------------
+
+                              //not 100%: 'this' and the destination pointer are in swapped registers
+                              // (esi/edi) and the operand order of center differs (266 bytes). The
+                              // out-of-line S_vector constructor and operator- calls come from VC6's inline
+                              // budget: they match only with bb_min set by the constructor and bb_max by
+                              // assignments, and GetNormal
+// LS3DF 0x100419e0
+void I3D_portal::UpdatePortal(){
+   S_vector bb_min(1e6f, 1e6f, 1e6f);
+   S_vector bb_max;
+   bb_max.x = bb_max.y = bb_max.z = -1e6f;
+   I3D_sector *sct = sector;
+   int i = num_vertices;
+   const S_vector *src = vertices;
+   S_vector *dst = world_vertices;
+   if(!(sct->frm_flags & FRMF_WMAT_VALID))
+      sct->UpdateWMatrixProc();
+   const S_matrix &m = sct->matrix;
+   for(; i; i--, dst++){
+      S_vector &v = *dst;
+      v = *src++ * m;
+      if(bb_min.x > v.x)
+         bb_min.x = v.x;
+      if(bb_min.y > v.y)
+         bb_min.y = v.y;
+      if(bb_min.z > v.z)
+         bb_min.z = v.z;
+      if(bb_max.x < v.x)
+         bb_max.x = v.x;
+      if(bb_max.y < v.y)
+         bb_max.y = v.y;
+      if(bb_max.z < v.z)
+         bb_max.z = v.z;
+   }
+   center = (bb_max + bb_min) * .5f;
+   radius = (bb_max - bb_min).Magnitude() * .5f;
+                              //plane from the first, second and last vertex
+   S_vector n;
+   n.GetNormal(world_vertices[num_vertices - 1], world_vertices[0], world_vertices[1]);
+   n.Normalize();
+   plane.normal = n;
+   plane.d = -n.Dot(world_vertices[num_vertices - 1]);
+   if(sector)
+      AddToSceneRing(sector->scene);
 }
 
 //----------------------------

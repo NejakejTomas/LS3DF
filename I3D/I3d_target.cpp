@@ -46,3 +46,74 @@ void I3D_target::DeleteFromAnyTarget(I3D_frame *frm){
 }
 
 //----------------------------
+
+                              //not 100%: register roles differ (LS3DF keeps the frame pointer list in ebx and
+                              // 'this' on the stack) and LS3DF has 12 bytes more locals; the code order matches
+// LS3DF 0x100599b0
+void I3D_target::UpdateFrames(){
+   if(!frames.size())
+      return;
+   if(!(frm_flags & FRMF_WMAT_VALID))
+      UpdateWMatrixProc();
+   S_vector pos = (const S_vector&)matrix.m[3];
+   I3D_frame **frms = frames.begin();
+   for(int i = frames.size(); i; i--, frms++){
+      I3D_frame *frm = *frms;
+      if(target_flags & TGTF_LOOK_AT){
+         if(!(frm->frm_flags & FRMF_WMAT_VALID))
+            frm->UpdateWMatrixProc();
+         S_vector dir;
+         dir = pos - (const S_vector&)frm->matrix.m[3];
+         dir.Normalize();
+         if(!(frm->frm_flags & FRMF_WMAT_VALID))
+            frm->UpdateWMatrixProc();
+         S_vector curr_dir = (const S_vector&)frm->matrix.m[2];
+         curr_dir.Normalize();
+         if(fabs(curr_dir.x - dir.x) > MRG_ZERO || fabs(curr_dir.y - dir.y) > MRG_ZERO ||
+            fabs(curr_dir.z - dir.z) > MRG_ZERO){
+            frm->SetWorldDir(dir, 0.0f);
+            frm->Update();
+         }
+      }else
+      if(target_flags & (TGTF_COPY_DIR | TGTF_COPY_POS | TGTF_COPY_SCALE)){
+         I3D_frame *prnt = frm->parent;
+         if(prnt){
+                              //the target's matrix in the space of the frame's parent
+            if(!(prnt->frm_flags & FRMF_WMAT_VALID))
+               prnt->UpdateWMatrixProc();
+            S_matrix m = prnt->matrix;
+            S_matrix prnt_matrix = prnt->matrix;
+            m.Inverse(prnt_matrix);
+            if(!(frm_flags & FRMF_WMAT_VALID))
+               UpdateWMatrixProc();
+            m = matrix * m;
+            if(target_flags & TGTF_COPY_POS){
+               if(!(frm->frm_flags & FRMF_POS_LOCKED)){
+                  (S_vector&)frm->f_matrix.m[3] = (const S_vector&)m.m[3];
+                  frm->frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+                  frm->frm_flags |= FRMF_CHANGED_2;
+               }
+            }
+            if(target_flags & TGTF_COPY_SCALE){
+               frm->scale = m.GetScale();
+               if(!(frm->frm_flags & FRMF_0008))
+                  frm->rot.Make(frm->f_matrix);
+               frm->frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+               frm->frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
+            }
+            if(target_flags & TGTF_COPY_DIR){
+               frm->f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
+               frm->frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+               frm->frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
+            }
+         }else{
+            if(!(frm_flags & FRMF_WMAT_VALID))
+               UpdateWMatrixProc();
+            frm->f_matrix = matrix;
+            frm->scale = frm->f_matrix.GetScale();
+            frm->frm_flags &= ~(FRMF_0008 | FRMF_WMAT_VALID);
+            frm->frm_flags |= FRMF_0004 | FRMF_0010 | FRMF_CHANGED_2;
+         }
+      }
+   }
+}

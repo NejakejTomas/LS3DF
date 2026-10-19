@@ -42,6 +42,20 @@ struct I3D_vertex_mesh{
 };
 
 //----------------------------
+                              //vertex as the transform code reads it (LS3D name; 32 bytes); members are guesses
+struct LS3DVERTEX{
+   S_vector pos;
+   S_vector normal;
+   float u, v;
+};
+
+                              //transformed position and normal (LS3D name)
+struct POS_NORM{
+   S_vector pos;
+   S_vector normal;
+};
+
+//----------------------------
                               //statistics; only the members written in I3d_mesh are known
 struct I3D_stats_mesh{
    unsigned int size;         //+0x00

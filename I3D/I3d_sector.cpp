@@ -3,11 +3,14 @@
 #include "I3D\I3d_sound.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_portal.h"
 #include <string.h>
 
                               //from Insanity3D's Rules.h (no shared header yet)
 template<class T> const T &Max(const T &t1, const T &t2){ return t1>t2 ? t1 : t2; }
 template<class T> const T &Min(const T &t1, const T &t2){ return t1<t2 ? t1 : t2; }
+
+int sectorVersion;            //LS3DF 0x101b4f2c (the file it belongs to is not checked)
 
 //----------------------------
 
@@ -93,6 +96,48 @@ LS3D_RESULT I3D_sector::SetName(const char *name){
    static char sector_name[64] = "sector ";
    strncpy(sector_name + 7, name, 54);
    return I3D_frame::SetName(sector_name);
+}
+
+//----------------------------
+
+// LS3DF 0x1004f260
+void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *scn){
+   if(scene == scn)
+      return;
+   if(scene && prev_sector){
+      --scene->num_sectors;
+      if(scene->first_sector == this)
+         scene->first_sector = next_sector;
+      if(prev_sector == this)
+         scene->first_sector = NULL;
+      else{
+         prev_sector->next_sector = next_sector;
+         next_sector->prev_sector = prev_sector;
+      }
+      scene->unknown_25c = 0;
+      scene = NULL;
+   }
+   scene = scn;
+   if(scn){
+      if(!scn->first_sector){
+         prev_sector = this;
+         next_sector = this;
+         scn->first_sector = this;
+      }else{
+                              //insert before the scene's first sector
+         scn->first_sector->prev_sector->next_sector = this;
+         prev_sector = scn->first_sector->prev_sector;
+         next_sector = scn->first_sector;
+         scn->first_sector->prev_sector = this;
+      }
+      ++scn->num_sectors;
+      scene->unknown_25c = 0;
+      if(unknown_22c && unknown_22c->GetParent() == this)
+         unknown_22c->LinkTo(scene->primary_sector, 1);
+   }
+   ++sectorVersion;
+   for(I3D_portal **pp = portals.begin(); pp != portals.end(); pp++)
+      (*pp)->AddToSceneRing(scene);
 }
 
 //----------------------------

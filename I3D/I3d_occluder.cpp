@@ -64,3 +64,46 @@ void __fastcall UOL_EnumProc(I3D_frame *frm){
       UOL_EnumProc(child);
    }
 }
+
+//----------------------------
+
+                              //add the occluders under the children of sct to the occluder list of sct (the
+                              // same as UOL_EnumProc(sct), written out: LS3DF has this code twice in
+                              // OCCL_UpdateOcclLists)
+#define UPDATE_SECTOR_OCCLUDERS(sct) \
+   uol_sector = sct; \
+   (sct)->first_occluder = NULL; \
+   for(I3D_frame *child = (sct)->first_child; child; child = child->next_sibling){ \
+      I3D_FRAME_TYPE type = child->type; \
+      if(type == FRAME_CAMERA || type == FRAME_SECTOR) \
+         continue; \
+      if(type == FRAME_OCCLUDER){ \
+         I3D_occluder *occ = (I3D_occluder*)child; \
+         if(!uol_sector->first_occluder) \
+            uol_sector->first_occluder = occ; \
+         else \
+            uol_last->next_in_sector = occ; \
+         uol_last = occ; \
+         occ->next_in_sector = NULL; \
+      } \
+      UOL_EnumProc(child); \
+   }
+
+// LS3DF 0x1003bf30
+void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
+   if(!scn->occl_lists_dirty)
+      return;
+   int i = scn->num_sectors;
+   I3D_sector *sct = scn->first_sector;
+   while(i--){
+      UPDATE_SECTOR_OCCLUDERS(sct);
+      sct = sct->next_sector;
+   }
+   sct = scn->primary_sector;
+   {
+      UPDATE_SECTOR_OCCLUDERS(sct);
+   }
+   scn->occl_lists_dirty = false;
+}
+
+#undef UPDATE_SECTOR_OCCLUDERS

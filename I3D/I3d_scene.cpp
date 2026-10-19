@@ -3,6 +3,7 @@
 #include "I3D\I3d_light.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_dummy.h"
+#include "I3D\I3d_portal.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
 
@@ -240,6 +241,26 @@ void I3D_scene::SetBackdropRange(float range_n, float range_f){
 
 //----------------------------
 
+// LS3DF 0x1004a880
+void I3D_scene::MakeReadySectors(){
+   struct EnumHelp{
+// LS3DF 0x1004a8c0
+      static I3DENUMRET I3DAPI I3D_EnumProc(I3D_frame *frm, unsigned int){
+         ((I3D_sector*)frm)->MakeReady();
+         return I3DENUMRET_OK;
+      }
+   };
+   EnumFrames(EnumHelp::I3D_EnumProc, 0, ENUMF_SECTOR, NULL);
+   int i = num_portals;
+   I3D_portal *prt = portal_ring;
+   while(i--){
+      prt->UpdatePortal();
+      prt = prt->ring_prev;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1004a9c0
 LS3D_RESULT I3D_scene::SetViewport(unsigned int l, unsigned int t, unsigned int r, unsigned int b){
    viewport_l = l;
@@ -297,6 +318,45 @@ void I3D_scene::WeatherSystemReset(){
    ws_length = (float)sqrt(ws_param_9 * ws_param_9 + ws_param_8 * ws_param_8);
 }
 
+//----------------------------
+
+                              //not 100%: the code order matches, but VC6's inline budget comes out differently:
+                              // LS3DF calls GetNormal, Dot, operator-, Magnitude and the S_vector constructor
+                              // out of line and inlines Normalize and Square; our build does other ones (1078
+                              // bytes)
+// LS3DF 0x1004b510
+void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
+   S_matrix m = dmy->GetMatrix();
+   ds->dummy = dmy;
+   ds->change_count = dmy->change_count;
+   const I3D_bbox &bb = dmy->bbox;
+                              //corners of the box in world space
+   S_vector p_max = bb.max * m;
+   S_vector p_min = bb.min * m;
+   S_vector p2 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
+   S_vector p3 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
+   S_vector p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
+   S_vector half = (p_max - p_min) * .5f;
+   ds->center = half + p_min;
+   ds->radius_2 = half.Square();
+                              //side planes
+   S_plane pl;
+   pl.normal.GetNormal(p4, p3, p2);
+   pl.normal.Normalize();
+   pl.d = -pl.normal.Dot(p4);
+   ds->planes[0] = pl;
+   pl.normal.GetNormal(p4, p_max, p3);
+   pl.normal.Normalize();
+   pl.d = -pl.normal.Dot(p4);
+   ds->planes[1] = pl;
+   pl.normal.GetNormal(p3, p_max, p2);
+   pl.normal.Normalize();
+   pl.d = -pl.normal.Dot(p3);
+   ds->planes[2] = pl;
+   ds->size[0] = (p3 - p_max).Magnitude();
+   ds->size[1] = (p2 - p3).Magnitude();
+   ds->size[2] = (p3 - p4).Magnitude();
+}
 //----------------------------
 
 // LS3DF 0x1004bc30

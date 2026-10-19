@@ -13,26 +13,6 @@
 
 #ifndef GHIDRA_TYPES
 
-class morphBase{
-protected:
-   unsigned int flags;        //0x00: set to 5 by the constructor; bit 1 = weights changed
-   int m_numLevels;           //0x04: weights per region (row size of weights)
-   int m_numRegions;          //0x08
-   float *weights;            //0x0c, [m_numRegions][m_numLevels]
-   float *norm_weights;       //0x10: written by NormalizeWeights
-   int unknown_14;
-   void *unknown_18;          //allocated by AddRegion (LS3D)
-
-   morphBase();
-   LS3D_RESULT SetWeightB(int region, int level, float weight);
-   float GetWeightB(int region, int level) const;
-public:
-   void NormalizeWeights();
-};
-
-//----------------------------
-
-//----------------------------
                               //one morphed region of one level (LS3D name); member names are not known
 struct morph_region{
    int unknown_00;
@@ -51,6 +31,7 @@ struct morph_region{
 //----------------------------
                               //morph data shared by morph objects (LS3D name); ref-counted
 class MorphDef{
+   friend class morphBase;    //LoadImageB
    int num_regions;           //+0x00 (names of the counts are guesses)
    int num_levels;            //+0x04
    morph_region *regions;     //+0x08, [num_regions * num_levels]
@@ -60,6 +41,27 @@ class MorphDef{
    int unknown_34;
 public:
    MorphDef(int num_regions, int num_levels);
+};
+
+//----------------------------
+
+class morphBase{
+protected:
+   unsigned int flags;        //0x00: set to 5 by the constructor; bit 1 = weights changed
+   int m_numLevels;           //0x04: weights per region (row size of weights)
+   int m_numRegions;          //0x08
+   float *weights;            //0x0c, [m_numRegions][m_numLevels]
+   float *norm_weights;       //0x10: written by NormalizeWeights
+   MorphDef *m_pMorphDef;     //0x14 (LS3D message: "No m_pMorphDef")
+   void *unknown_18;          //allocated by AddRegion (LS3D)
+
+   morphBase();
+   LS3D_RESULT SetWeightB(int region, int level, float weight);
+   float GetWeightB(int region, int level) const;
+public:
+   void NormalizeWeights();
+                              //read the morph data from LoadImageHandle
+   void LoadImageB();
 };
 
 //----------------------------

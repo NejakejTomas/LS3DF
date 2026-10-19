@@ -40,6 +40,7 @@ I3D\I3d_visual.cpp
 I3D\lightmap.cpp
 I3D\Load.cpp
 I3D\render.cpp
+I3D\T&l.cpp
 Globals.cpp
 IGraph\IGraph.cpp
 IGraph\IShow.cpp

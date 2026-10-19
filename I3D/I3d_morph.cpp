@@ -1,6 +1,11 @@
 #include "I3d_morph.h"
 #include <stddef.h>
 
+                              //rw_data.dll (LS3D: _dtaRead@12)
+extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
+extern int LoadImageHandle;    //LS3D names; file being read by the LoadImage methods
+extern LS3D_RESULT ImageErrFlg; //error of the last LoadImage
+
 //----------------------------
 
 // LS3DF 0x10034370
@@ -10,7 +15,7 @@ morphBase::morphBase():
    m_numRegions(0),
    weights(NULL),
    norm_weights(NULL),
-   unknown_14(0),
+   m_pMorphDef(NULL),
    unknown_18(NULL)
 {}
 
@@ -59,6 +64,67 @@ void morphBase::NormalizeWeights(){
       base += m_numLevels;
    }
 }
+
+//----------------------------
+                              //out of memory: no morphing, set the image error and return
+#define LOAD_IMAGE_OUT_OF_MEMORY \
+   dbgPrintf("!! Out of memory  morphBase::LoadImageB()"); \
+   m_numLevels = 0; \
+   m_numRegions = 0; \
+   ImageErrFlg = I3DERR_OUTOFMEM; \
+   return
+
+// LS3DF 0x10034bd0
+void morphBase::LoadImageB(){
+   dtaRead(LoadImageHandle, &m_numLevels, 1);
+   if(!m_numLevels)
+      return;
+   dtaRead(LoadImageHandle, &m_numRegions, 1);
+   int num_def_regions = 0;
+   dtaRead(LoadImageHandle, &num_def_regions, 1);
+   m_pMorphDef = new MorphDef(num_def_regions, m_numRegions);
+   if(!m_pMorphDef){
+      LOAD_IMAGE_OUT_OF_MEMORY;
+   }
+   morph_region *rg = (m_pMorphDef->num_regions > 0) ? m_pMorphDef->regions : NULL;
+   for(int i = m_numRegions * num_def_regions; i--; rg++){
+      rg->unknown_00 = 0;
+      dtaRead(LoadImageHandle, &rg->unknown_00, 2);
+      if(!rg->unknown_00)
+         continue;
+      rg->unknown_08 = _aligned_malloc(rg->unknown_00 * m_numLevels * 24, 16);
+      if(!rg->unknown_08){
+         LOAD_IMAGE_OUT_OF_MEMORY;
+      }
+      dtaRead(LoadImageHandle, rg->unknown_08, rg->unknown_00 * m_numLevels * 24);
+      bool has_indices;
+      dtaRead(LoadImageHandle, &has_indices, 1);
+      if(has_indices){
+         rg->unknown_04 = new short[rg->unknown_00];
+         if(!rg->unknown_04){
+            LOAD_IMAGE_OUT_OF_MEMORY;
+         }
+         dtaRead(LoadImageHandle, rg->unknown_04, rg->unknown_00 * 2);
+      }else
+         rg->unknown_04 = NULL;
+   }
+                              //weights and norm_weights in one block; weight 1 for level 0
+   weights = new float[m_numRegions * m_numLevels * 2];
+   if(!weights){
+      LOAD_IMAGE_OUT_OF_MEMORY;
+   }
+   norm_weights = weights + m_numLevels * m_numRegions;
+   float *w = weights;
+   for(int r = m_numRegions; r > 0; r--){
+      *w++ = 1.0f;
+      for(int j = m_numLevels - 1; j > 0; j--)
+         *w++ = 0.0f;
+   }
+   flags |= 2;
+   dtaRead(LoadImageHandle, &m_pMorphDef->bbox, 0x28);
+}
+
+#undef LOAD_IMAGE_OUT_OF_MEMORY
 
 //----------------------------
 

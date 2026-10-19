@@ -27,6 +27,7 @@ struct TRI_TREE_NODE{
 #ifndef GHIDRA_TYPES
 
 class I3D_land_patch: public I3D_visual{
+   friend class I3D_landscape;   //m_Reset links the patches
    int unknown_1dc;
    unsigned char *height_map; //+0x1e0, first height of this patch in the landscape's height map
    int world_x, world_y;      //+0x1e4
@@ -106,6 +107,10 @@ public:
 // Load the height map from file 'name'; if flags is 0, 'name' is the height map itself. Then set up the
 // patches and create the vertex buffer.
    virtual void I3DAPI Open(const char *name, unsigned int flags);
+
+//----------------------------
+// Reset the patches before tessellation: recompute changed variances and link the visible patches.
+   void m_Reset();
 
 //----------------------------
    virtual unsigned char I3DAPI GetHeight(int x, int y);

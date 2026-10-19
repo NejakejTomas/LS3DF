@@ -16,6 +16,7 @@
 #define FRMF_0010             0x00000010  //guess: f_matrix rotation valid (else made from rot)
 #define FRMF_WMAT_VALID       0x00000020  //world matrix valid (UpdateWMatrixProc)
 #define FRMF_HR_BOUND_VALID   0x00000040  //guess (DiscardHRBoundVol)
+#define FRMF_POS_LOCKED       0x00000080  //guess: setting the position does nothing (LS3D SetPos)
 #define FRMF_HR_BOUND_VALID_W 0x00000100  //guess
 #define FRMF_CALLBACK_MASK    0x00001e00  //callback messages enabled by SetCallback
 #define FRMF_CHANGED          0x00002000  //guess
@@ -121,6 +122,11 @@ class I3D_frame{
    friend class I3D_scene;    //uses other frames' parent, type and flags
    friend class I3D_driver;   //fast-find tree (FindFrameFast, OFFD_RebuildBranchOfFFTree_)
    friend void __fastcall UOL_EnumProc(I3D_frame*);
+   friend void __fastcall OCCL_UpdateOcclLists(class I3D_scene*);
+   friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, class I3D_dummy*);
+   friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
+   friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
+   friend class I3D_target;   //UpdateFrames changes the frames in the target
 protected:
    int ref;                   //+0x04
    int unknown_08;
@@ -211,6 +217,13 @@ public:
    const char *GetName() const{ return name ? name : ""; }
                               //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
    I3D_frame *GetFFLeft() const{ return ff_left; }
+   I3D_frame *GetParent() const{ return parent; }
+                              //world matrix, updated first if needed (name from Insanity3D)
+   const S_matrix &GetMatrix(){
+      if(!(frm_flags & FRMF_WMAT_VALID))
+         UpdateWMatrixProc();
+      return matrix;
+   }
    I3D_frame *GetFFRight() const{ return ff_right; }
 
    virtual int I3DAPI Release();

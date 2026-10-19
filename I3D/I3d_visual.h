@@ -47,8 +47,18 @@ protected:
    int unknown_1d4;
    unsigned int vis_flags;    //+0x1d8
 
-protected:
 public:
+//----------------------------
+// World matrix of the geometry (identity for VISF_0040).
+// LS3DF 0x1002ad00
+   const S_matrix &GetGeoMatrix(){
+      if(vis_flags & VISF_0040)
+         return identity_matrix;
+      if(!(frm_flags & FRMF_WMAT_VALID))
+         UpdateWMatrixProc();
+      return matrix;
+   }
+
 //----------------------------
 // Set the bounding volume; also clears VISF_40000 unless VISF_0040 is set.
    void SetBoundVolume(const I3D_bvolume &bvol);

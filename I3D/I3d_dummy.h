@@ -8,17 +8,29 @@
 #include "I3D\I3d_frame.h"
 
                               //dmy_flags; names not known
-#define DMYF_0010             0x00000010  //cleared when the frame changed (UpdateV)
+#define DMYF_INV_MATRIX_VALID 0x00000010  //inv_matrix valid (GetWorldMatrixInv); cleared by UpdateV
 
 #ifndef GHIDRA_TYPES
 
 class I3D_dummy: public I3D_frame{
+   friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, I3D_dummy*);
 protected:
    I3D_bbox bbox;             //+0x140 (name from Insanity3D)
-   unsigned char unknown_158[0x198 - 0x158];
+   S_matrix inv_matrix;       //+0x158, inverse of the world matrix (GetWorldMatrixInv)
    unsigned int dmy_flags;    //+0x198
 
 public:
+//----------------------------
+// Inverse of the world matrix, made when needed.
+// LS3DF 0x10068840
+   const S_matrix &GetWorldMatrixInv(){
+      if(!(dmy_flags & DMYF_INV_MATRIX_VALID)){
+         dmy_flags |= DMYF_INV_MATRIX_VALID;
+         inv_matrix.Inverse(GetMatrix());
+      }
+      return inv_matrix;
+   }
+
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
    virtual ~I3D_dummy();      //LS3D: ??_GI3D_dummy@@EAEPAXI@Z

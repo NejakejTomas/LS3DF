@@ -15,6 +15,7 @@
 class I3D_light;
 class I3D_sound;
 class I3D_occluder;
+class I3D_portal;
 
                               //empty enums are not valid C (Ghidra parser)
 enum I3D_SECTOR_SOUND_DATA_INDEX{
@@ -61,6 +62,8 @@ class I3D_sector: public I3D_frame{
    friend class I3D_scene;
    friend class I3D_driver;
    friend void __fastcall UOL_EnumProc(I3D_frame*);
+   friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
+   friend class I3D_portal;   //UpdatePortal reads scene
 protected:
    int sct_change_count;      //+0x140, incremented when a light in the sector or the group bits change
                               // (name is a guess)
@@ -72,15 +75,22 @@ protected:
    unsigned int group_bits;   //+0x1d4
    unsigned char unknown_1d8[0x1f0 - 0x1d8];
    I3D_light *fog_light;      //+0x1f0, current fog light, NULL = none
-   unsigned char unknown_1f4[0x214 - 0x1f4];
+   C_list<I3D_portal*> portals;  //+0x1f4, portals of the sector (name is a guess)
+   unsigned char unknown_204[0x214 - 0x204];
    class I3D_scene *scene;    //+0x214, scene of a primary sector (I3D_driver::FindFrameFast)
    int unknown_218;
    int unknown_21c;
    I3D_sector *next_sector;   //+0x220, list of the scene's sectors (I3D_scene::GetSector)
-   int unknown_224;
+   I3D_sector *prev_sector;   //+0x224, ring of the scene's sectors with next_sector
    I3D_occluder *first_occluder; //+0x228
+   I3D_frame *unknown_22c;    //linked to the scene's primary sector by AddToRemoveFromSceneRing
 
 public:
+//----------------------------
+// Move the sector from its scene's ring to the ring of scn (NULL = only remove it).
+   void AddToRemoveFromSceneRing(I3D_scene *scn);
+   void MakeReady();
+
    virtual LS3D_RESULT I3DAPI SetName(const char *name);
 private:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
@@ -98,6 +108,9 @@ public:
    virtual bool I3DAPI CheckPoint(const S_vector &pos);
    virtual void I3DAPI SetGroupBits(unsigned int bits);
 };
+
+                              //incremented when a sector changes its scene (LS3D name)
+extern int sectorVersion;
 
 #endif   //!GHIDRA_TYPES
 

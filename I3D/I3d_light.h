@@ -21,6 +21,7 @@ class I3D_sector;
 class I3D_light: public I3D_frame{
    friend class I3D_sector;   //DeleteLight reads ltype and light_sectors
    friend class I3D_scene;    //GetLightness
+   friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
 protected:
    C_list<I3D_sector*> light_sectors;  //+0x140, sectors the light is in (member names from Insanity3D)
    unsigned int mode;         //+0x150

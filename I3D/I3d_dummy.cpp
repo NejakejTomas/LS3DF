@@ -17,7 +17,7 @@ LS3D_RESULT I3D_dummy::Duplicate(I3D_frame *const src){
 // LS3DF 0x1001a330
 void I3D_dummy::UpdateV(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
-      dmy_flags &= ~DMYF_0010;
+      dmy_flags &= ~DMYF_INV_MATRIX_VALID;
 }
 
 //----------------------------

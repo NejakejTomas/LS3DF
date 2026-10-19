@@ -90,6 +90,9 @@ public:
    }
    const int &size() const{ return count; }
    T &operator [](int i) const{ return data[i]; }
+                              //first element and one behind the last (names are guesses)
+   T *begin() const{ return data; }
+   T *end() const{ return data + count; }
    C_list &operator =(const C_list &l){
       clear();
       reserve(l.count);

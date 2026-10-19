@@ -3,6 +3,10 @@
 
 #include "IGraph\IGraph_i.h"
 
+                              //render frame counter (written by the render code at LS3DF 0x10062030; name is a
+                              // guess; place in the data section not checked)
+int render_frame_count;       //LS3DF 0x100afc24
+
 struct ADD_FG_HELP_STRUCT{
    int unknown_00[3];
    int unknown_0c;
