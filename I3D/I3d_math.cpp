@@ -12,7 +12,7 @@ static const S_matrix identity_matrix = {
 //----------------------------
 
 // LS3DF 0x1002cda0
-float RandFloat(){
+float __cdecl RandFloat(){
    return (float)rand() * (1.0f / RAND_MAX);
 }
 

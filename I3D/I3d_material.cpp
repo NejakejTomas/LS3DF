@@ -1,0 +1,309 @@
+#include <stdlib.h>
+#include "I3d_material.h"
+#include "IGraph\ITexture.h"
+
+//----------------------------
+
+// LS3DF 0x1002aef0
+int I3D_material::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount<0  this:0x%x  (I3D_material)", this);
+      return 0;
+   }
+   if(!ref){
+      delete this;
+      return 0;
+   }
+   return ref;
+}
+
+//----------------------------
+
+// LS3DF 0x1002af20
+LS3D_RESULT I3D_material::SetAmbient(const S_vector &color){
+   ambient = color;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002af40
+LS3D_RESULT I3D_material::SetDiffuse(const S_vector &color){
+   diffuse = color;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002af60
+LS3D_RESULT I3D_material::SetEmissive(const S_vector &color){
+   emissive = color;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002af80
+LS3D_RESULT I3D_material::SetAlpha(float a){
+   alpha = a;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002af90
+LS3D_RESULT I3D_material::SetTexture(ITexture *tex){
+   if(tex != texture){
+      if(texture)
+         texture->Release();
+      mat_flags &= ~(0x80000000 | MATF_TXT_ALPHA | MATF_CKEY | MATF_ANIM | MATF_TEXTURE);
+      texture = tex;
+      if(tex){
+         tex->AddRef();
+         if(texture->flags&6)
+            mat_flags |= MATF_TXT_ALPHA;
+         if(texture->flags&8){
+            if(texture->flags&0x100)
+               mat_flags |= MATF_TXT_ALPHA | MATF_CKEY;
+            else
+               mat_flags |= MATF_CKEY;
+         }
+         mat_flags |= MATF_TEXTURE;
+      }
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b000
+LS3D_RESULT I3D_material::SetEnvTexture(ITexture *tex){
+   if(tex != env_texture){
+      if(env_texture)
+         env_texture->Release();
+      env_texture = tex;
+      if(tex){
+         tex->AddRef();
+         mat_flags |= MATF_ENV_TEXTURE;
+         return I3D_OK;
+      }
+      mat_flags &= ~MATF_ENV_TEXTURE;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b040
+LS3D_RESULT I3D_material::SetEnvTexture(ITexture *tex, unsigned int type, unsigned int mode, float a){
+   if(tex != env_texture){
+      if(env_texture)
+         env_texture->Release();
+      env_texture = tex;
+      if(tex)
+         tex->AddRef();
+   }
+   env_alpha = a;
+   if(tex)
+      mat_flags = (mat_flags & ~(MATF_ENV_TYPE_MASK | MATF_ENV_MODE_MASK)) | (type << 8) | (mode << 12) | MATF_ENV_TEXTURE;
+   else
+      mat_flags &= ~MATF_ENV_TEXTURE;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b0b0
+LS3D_RESULT I3D_material::Duplicate(I3D_material *const src){
+   if(!src)
+      return I3DERR_UNKNOWN_80000007;
+   mat_flags = src->mat_flags & ~MATF_ANIM;
+   SetAlpha(src->alpha);
+   SetAmbient(src->ambient);
+   SetDiffuse(src->diffuse);
+   SetEmissive(src->emissive);
+   env_alpha = src->env_alpha;
+   SetTexture(src->texture);
+   SetEnvTexture(src->env_texture);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b120
+LS3D_RESULT I3D_material::Set2Sided(){
+   mat_flags |= MATF_2SIDED;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b130
+LS3D_RESULT I3D_material::SetEnvType(unsigned int type){
+   mat_flags = (mat_flags & ~MATF_ENV_TYPE_MASK) | (type << 8);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b150
+LS3D_RESULT I3D_material::SetEnvMode(unsigned int mode){
+   mat_flags = (mat_flags & ~MATF_ENV_MODE_MASK) | (mode << 12);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b170
+LS3D_RESULT I3D_material::SetEnvTile(unsigned int tile){
+   mat_flags = (mat_flags & ~MATF_ENV_TILE_MASK) | tile;
+   return I3D_OK;
+}
+
+//----------------------------
+                              //folded in LS3DF with ISND_3Dlistener::SetDistanceFactor (same code)
+// LS3DF 0x1007b180
+LS3D_RESULT I3D_material::SetEnvAlpha(float a){
+   env_alpha = a;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b190
+I3D_anim_material::I3D_anim_material(){
+   textures.push_back(NULL);
+   time_accum = 0;
+   last_time = driverTickTime;
+   curr_frame = 0;
+   loop_start = 0;
+   frame_time = 0;
+   env_textures.push_back(NULL);
+   env_time_accum = 0;
+   mat_flags |= MATF_ANIM;
+   env_curr_frame = 0;
+   env_loop_start = 0;
+   env_frame_time = 0;
+   env_last_time = driverTickTime;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b450
+I3D_anim_material::~I3D_anim_material(){
+   int i;
+   for(i = textures.size(); i--; ){
+      if(textures[i])
+         textures[i]->Release();
+   }
+   textures.clear();
+   texture = NULL;
+   for(i = env_textures.size(); i--; ){
+      if(env_textures[i])
+         env_textures[i]->Release();
+   }
+   env_textures.clear();
+   env_texture = NULL;
+}
+
+//----------------------------
+
+// LS3DF 0x1002b580
+void I3D_anim_material::UpdateTexture(){
+   if(textures.size() < 2 || !frame_time){
+      texture = textures[0];
+      return;
+   }
+   if(!last_time){
+      texture = textures[curr_frame];
+      last_time = driverTickTime;
+      time_accum = 0;
+      return;
+   }
+   int time = driverTickTime;
+   if(last_time != time){
+      int delta = time - last_time;
+      if(loop_start == -1){
+         if(delta < frame_time)
+            return;
+         curr_frame = rand() % textures.size();
+      }else{
+         time_accum += delta;
+         while(time_accum >= frame_time){
+            time_accum -= frame_time;
+            if(++curr_frame >= textures.size())
+               curr_frame = curr_frame % (textures.size() - loop_start) + loop_start;
+         }
+      }
+      last_time = time;
+   }
+   texture = textures[curr_frame];
+}
+
+//----------------------------
+
+// LS3DF 0x1002b6d0
+void I3D_anim_material::UpdateEnvTexture(){
+   if(env_textures.size() < 2 || !env_frame_time){
+      env_texture = env_textures[0];
+      return;
+   }
+   if(!env_last_time){
+      env_texture = env_textures[env_curr_frame];
+      env_last_time = driverTickTime;
+      env_time_accum = 0;
+      return;
+   }
+   int time = driverTickTime;
+   if(env_last_time != time){
+      int delta = time - env_last_time;
+      if(env_loop_start == -1){
+         if(delta < env_frame_time)
+            return;
+         env_curr_frame = rand() % env_textures.size();
+      }else{
+         env_time_accum += delta;
+         while(env_time_accum >= env_frame_time){
+            env_time_accum -= env_frame_time;
+            if(++env_curr_frame >= env_textures.size())
+               env_curr_frame = env_curr_frame % (env_textures.size() - env_loop_start) + env_loop_start;
+         }
+      }
+      env_last_time = time;
+   }
+   env_texture = env_textures[env_curr_frame];
+}
+
+//----------------------------
+
+// LS3DF 0x1002bc50
+bool I3D_anim_material::SetCurrentFrame(int frame){
+   if(frame >= (int)textures.size())
+      frame %= textures.size();
+   if(frame >= 0){
+      curr_frame = frame;
+      last_time = 0;
+   }else{
+      last_time = driverTickTime;
+      curr_frame = 0;
+   }
+   texture = textures[curr_frame];
+   return true;
+}
+
+//----------------------------
+
+// LS3DF 0x1002bcd0
+bool I3D_anim_material::SetEnvCurrentFrame(int frame){
+   if(frame > (int)env_textures.size() || env_textures.empty())
+      return false;
+   if(frame >= 0){
+      env_curr_frame = frame;
+      env_last_time = 0;
+   }else{
+      env_last_time = driverTickTime;
+      env_curr_frame = 0;
+   }
+   env_texture = env_textures[env_curr_frame];
+   return true;
+}

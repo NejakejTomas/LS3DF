@@ -1,0 +1,65 @@
+// IGraph internals shared by the graphics and 3D code (LS3DF.dll, game 1.2). The file name is a guess (Insanity3D
+// has IGraph2\Igraph_i.h). Global and function names from LS3D publics; enum value names are not known.
+
+#ifndef __IGRAPH_I_H
+#define __IGRAPH_I_H
+
+#include <windows.h>
+#include <d3d8.h>
+#include "LS3D.h"
+#include "C_list.h"
+
+class ITexture;
+
+enum VERTEX_FORMAT{
+   VF_LVERTEX,                //vertex shader m_LVertexVS
+   VF_LVERTEX2,               //vertex shader m_LVertex2VS
+   VF_UNKNOWN_2,              //FVF D3DFVF_DIFFUSE
+   VF_UNKNOWN_3,              //FVF D3DFVF_DIFFUSE | D3DFVF_TEX1
+   VF_TLVERTEX,               //FVF D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1
+   VF_TLVERTEX2,              //FVF D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX2
+   VF_TRANS,                  //vertex shader m_TransVS
+};
+
+                              //transformed vertex for VF_TLVERTEX; field names are guesses
+struct TLVERTEX{
+   float x, y, z, rhw;
+   unsigned int diffuse, specular;
+   float u, v;
+};
+
+#ifndef GHIDRA_TYPES
+
+                              //IGraph.cpp
+extern IDirect3DDevice8 *m_pD3DDevice8;
+extern bool m_SceneBegun;
+extern VERTEX_FORMAT m_CurrVertexFormat;
+extern unsigned long m_TransVS, m_LVertexVS, m_LVertex2VS;
+extern unsigned int m_TotalFrameCounter;
+extern CRITICAL_SECTION m_TextureManagerCriticalSection;
+extern C_list<ITexture*> m_UncachedTextureList, m_CachedTextureList;
+
+//----------------------------
+// LS3DF 0x1000ae50
+inline void SetVertexFormat(VERTEX_FORMAT vf){
+   if(m_CurrVertexFormat != vf){
+      m_CurrVertexFormat = vf;
+      switch(vf){
+      case VF_LVERTEX: m_pD3DDevice8->SetVertexShader(m_LVertexVS); break;
+      case VF_LVERTEX2: m_pD3DDevice8->SetVertexShader(m_LVertex2VS); break;
+      case VF_UNKNOWN_2: m_pD3DDevice8->SetVertexShader(D3DFVF_DIFFUSE); break;
+      case VF_UNKNOWN_3: m_pD3DDevice8->SetVertexShader(D3DFVF_DIFFUSE | D3DFVF_TEX1); break;
+      case VF_TLVERTEX:
+         m_pD3DDevice8->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
+         break;
+      case VF_TLVERTEX2:
+         m_pD3DDevice8->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX2);
+         break;
+      case VF_TRANS: m_pD3DDevice8->SetVertexShader(m_TransVS); break;
+      }
+   }
+}
+
+#endif   //!GHIDRA_TYPES
+
+#endif

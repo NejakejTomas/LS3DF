@@ -1,0 +1,116 @@
+// Materials (LS3DF.dll, game 1.2). The file name is a guess.
+// Virtual methods in LS3DF vtable order (I3D_material 0x1009bea0, 19 entries; LS3D's AddRef is gone). VC6 puts
+// overloaded virtual functions into the vtable in reverse declaration order (SetEnvTexture).
+// Member names from Insanity3D (Material.h) where it has them; flag names are not known.
+// Inline methods: their code is at the end of I3d_material's code, in vtable order (IsCkey, IsAnim; the empty
+// UpdateTexture/UpdateEnvTexture are folded with other empty functions in LS3DF).
+
+#ifndef __I3D_MATERIAL_H
+#define __I3D_MATERIAL_H
+
+#include <windows.h>
+#include <vector>
+#include "LS3D.h"
+#include "IGraph\ITexture.h"
+
+                              //mat_flags; bits 0-7 env tile, 8-10 env type, 12-14 env mode
+#define MATF_ENV_TILE_MASK 0x000000ff
+#define MATF_ENV_TYPE_MASK 0x00000700
+#define MATF_ENV_MODE_MASK 0x00007000
+#define MATF_TEXTURE       0x00040000
+#define MATF_ENV_TEXTURE   0x00080000
+#define MATF_ANIM          0x04000000
+#define MATF_2SIDED        0x10000000
+#define MATF_CKEY          0x20000000
+#define MATF_TXT_ALPHA     0x40000000
+
+                              //driver time in ms (LS3D name; defined in I3d_driver.cpp)
+extern int driverTickTime;
+
+#ifndef GHIDRA_TYPES
+
+class I3D_material{
+protected:
+   int ref;                   //+0x04
+   unsigned int mat_flags;    //+0x08
+   ITexture *texture;         //+0x0c
+   ITexture *env_texture;     //+0x10
+   S_vector ambient;          //+0x14
+   S_vector diffuse;          //+0x20
+   S_vector emissive;         //+0x2c
+   float alpha;               //+0x38
+   float env_alpha;           //+0x3c
+
+   I3D_material(){            //inline: only inlined copies exist in LS3DF (e.g. in I3D_anim_material())
+      ambient = diffuse = S_vector(1.0f, 1.0f, 1.0f);
+      ref = 1;
+      mat_flags = 1;
+      texture = NULL;
+      env_texture = NULL;
+      emissive = S_vector(0.0f, 0.0f, 0.0f);
+      alpha = 1.0f;
+      env_alpha = 1.0f;
+   }
+public:
+   virtual int I3DAPI Release();
+   virtual LS3D_RESULT I3DAPI SetAmbient(const S_vector &color);
+   virtual LS3D_RESULT I3DAPI SetDiffuse(const S_vector &color);
+   virtual LS3D_RESULT I3DAPI SetEmissive(const S_vector &color);
+   virtual LS3D_RESULT I3DAPI SetAlpha(float alpha);
+   virtual LS3D_RESULT I3DAPI SetTexture(ITexture *tex);
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_material *const src);
+   virtual LS3D_RESULT I3DAPI Set2Sided();
+   virtual void I3DAPI UpdateTexture(){}
+   virtual void I3DAPI UpdateEnvTexture(){}
+   virtual LS3D_RESULT I3DAPI SetEnvTexture(ITexture *tex);
+   virtual LS3D_RESULT I3DAPI SetEnvTexture(ITexture *tex, unsigned int type, unsigned int mode, float alpha);
+// LS3DF 0x1002cd80
+   virtual unsigned int I3DAPI IsCkey() const{ return (mat_flags&MATF_CKEY); }
+// LS3DF 0x1002cd90
+   virtual unsigned int I3DAPI IsAnim() const{ return (mat_flags&MATF_ANIM); }
+   virtual LS3D_RESULT I3DAPI SetEnvType(unsigned int type);
+   virtual LS3D_RESULT I3DAPI SetEnvMode(unsigned int mode);
+   virtual LS3D_RESULT I3DAPI SetEnvTile(unsigned int tile);
+   virtual LS3D_RESULT I3DAPI SetEnvAlpha(float alpha);
+protected:
+                              //last vtable entry (LS3D: ??_GI3D_material@@MAEPAXI@Z, protected); inline:
+                              //~I3D_anim_material inlines it
+// LS3DF 0x1002aec0
+   virtual ~I3D_material(){
+      if(texture)
+         texture->Release();
+      if(env_texture)
+         env_texture->Release();
+   }
+};
+
+//----------------------------
+                              //animated texture: one ITexture per frame
+class I3D_anim_material: public I3D_material{
+   std::vector<ITexture*> textures;  //+0x40
+   int last_time;             //+0x50, driverTickTime of the last update; 0 = not started
+   int time_accum;            //+0x54
+   unsigned int curr_frame;   //+0x58
+   std::vector<ITexture*> env_textures;  //+0x5c
+   int env_last_time;         //+0x6c
+   int env_time_accum;        //+0x70
+   unsigned int env_curr_frame;  //+0x74
+   int loop_start;            //+0x78, -1 = random frame
+   int frame_time;            //+0x7c, ms per frame
+   int env_loop_start;        //+0x80
+   int env_frame_time;        //+0x84
+
+   I3D_anim_material();
+public:
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_material *const src);
+   virtual void I3DAPI UpdateTexture();
+   virtual void I3DAPI UpdateEnvTexture();
+   virtual bool I3DAPI SetCurrentFrame(int frame);
+   virtual bool I3DAPI SetEnvCurrentFrame(int frame);
+private:
+   virtual ~I3D_anim_material();   //LS3D: ??_GI3D_anim_material@@EAEPAXI@Z (private)
+};
+
+#endif   //!GHIDRA_TYPES
+
+#endif

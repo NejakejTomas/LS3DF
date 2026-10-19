@@ -51,8 +51,9 @@ struct S_vector2{
 struct S_vector{
    float x, y, z;
 #ifndef GHIDRA_TYPES
-   S_vector();
-   S_vector(float x, float y, float z);
+   S_vector(){}
+// LS3DF 0x1000dd60
+   S_vector(float x1, float y1, float z1): x(x1), y(y1), z(z1){}
 
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
    inline float Square() const{ return x*x + y*y + z*z; }
@@ -142,7 +143,7 @@ I3D_EXPORT S_matrix I3DAPI RotateYMatrix(float angle);
 I3D_EXPORT S_matrix I3DAPI RotateZMatrix(float angle);
 I3D_EXPORT bool I3DAPI LineLineIntersect(const S_vector&, const S_vector&, const S_vector&, const S_vector&,
    float&, float&);
-extern "C" I3D_EXPORT float RandFloat();
+extern "C" I3D_EXPORT float __cdecl RandFloat();
 #endif
 
 #endif

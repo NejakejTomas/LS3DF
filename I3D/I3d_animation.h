@@ -17,7 +17,7 @@ struct ANIMSET_TAB{
                               //loaded animation-set data; the struct name is not known
 struct S_animset_header{
    unsigned short num_anims;
-   unsigned short unknown_02;
+   unsigned short end_frame;  //GetEndTime() returns end_frame * 40 (ms, 25 fps)
    ANIMSET_TAB tab[1];
 };
 

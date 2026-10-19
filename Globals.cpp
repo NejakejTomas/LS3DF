@@ -8,27 +8,27 @@ ISND_driver *pISndDriver;
 //----------------------------
 
 // LS3DF 0x1006b6d0
-int GetEngineVersion(){
+int __cdecl GetEngineVersion(){
    return 395;
 }
 
 //----------------------------
 
 // LS3DF 0x1006b740
-IGraph *GetIGraph(){
+IGraph *__cdecl GetIGraph(){
    return pGlobalIGraph;
 }
 
 //----------------------------
 
 // LS3DF 0x1006b750
-ISND_driver *ISndGetDriver(){
+ISND_driver *__cdecl ISndGetDriver(){
    return pISndDriver;
 }
 
 //----------------------------
 
 // LS3DF 0x1006b760
-I3D_driver *I3DGetDriver(){
+I3D_driver *__cdecl I3DGetDriver(){
    return pI3DDriver;
 }

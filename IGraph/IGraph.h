@@ -1,17 +1,124 @@
 // Graphics interface (LS3DF.dll, game 1.2). The file name is a guess.
-// Only the decompiled methods are declared; the vtable order is not done yet.
+// Virtual methods in LS3DF vtable order (75 entries); signatures from LS3D's mangled names. LS3DF has 5 methods that
+// LS3D doesn't have (Unknown25, Unknown40-42, Unknown51); their names are not known. VC6 puts overloaded virtual
+// functions into the vtable in reverse declaration order (CreateITexture).
 
 #ifndef __IGRAPH_H
 #define __IGRAPH_H
 
+#include <windows.h>
+#include <d3d8.h>
 #include "LS3D.h"
+
+class IShow;
+class ITexture;
+struct IGRAPH_INIT_DESC;
+struct LS3D_VIEWPORT;
+struct LS3DGAMMARAMP;
+
+enum DX_STATE{
+};
+
+                              //value names not known; DrawPrimitiveList maps them to D3DPRIMITIVETYPE
+enum PRIMITIVE_TYPE{
+   PT_POINTLIST,
+   PT_LINELIST,
+   PT_LINESTRIP,
+   PT_TRIANGLELIST,
+   PT_TRIANGLEFAN,
+   PT_TRIANGLESTRIP,
+   PT_UNKNOWN_6,              //drawn as D3DPT_POINTLIST
+};
+
+                              //value names not known
+enum LS3D_STREAM_TYPE{
+   ST_LVERTEX,                //vertex shader m_LVertexVS, stride 24
+   ST_TLVERTEX,               //TLVERTEX, stride 32
+};
 
 #ifndef GHIDRA_TYPES
 
 class IGraph{
 public:
+   virtual IShow *I3DAPI CreateIShow();
+   virtual ITexture *I3DAPI CreateITexture();
+   virtual LS3D_RESULT I3DAPI CreateITexture(char *name, char *alpha_name, unsigned int flags, ITexture **tex);
+   virtual bool I3DAPI SetTexture(ITexture *tex);
+   virtual void *I3DAPI GetMainHWND();
+   virtual void *I3DAPI GetChildHWND();
+   virtual void I3DAPI SetAppName(const char *name);
+   virtual void __cdecl SetAppNameDebug(const char *format, ...);
+   virtual const char *I3DAPI GetAppName();
+   virtual bool I3DAPI AddDlgHWND(void *hwnd);
+   virtual bool I3DAPI DeleteDlgHWND(void *hwnd);
+   virtual void I3DAPI ProcessWinMessages();
+   virtual void I3DAPI Clear(unsigned int, float, unsigned int);
+   virtual void I3DAPI BeginScene();
+   virtual void I3DAPI EndScene();
+   virtual void I3DAPI Present();
+   virtual void I3DAPI ResetRenderProps();
+   virtual void I3DAPI SetState(DX_STATE state, unsigned int value);
+   virtual unsigned int I3DAPI GetState(DX_STATE state);
+   virtual LS3D_RESULT I3DAPI SetViewPort(LS3D_VIEWPORT *vp);
+   virtual LS3D_VIEWPORT *I3DAPI GetViewPort();
+   virtual void I3DAPI SetWorldMatrix(const S_matrix &m);
+   virtual LS3D_RESULT I3DAPI DrawPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_primitives, void *verts,
+      LS3D_STREAM_TYPE stream_type);
+   virtual LS3D_RESULT I3DAPI DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int, void *verts,
+      unsigned int, void *indices, LS3D_STREAM_TYPE stream_type);
+   virtual LS3D_RESULT I3DAPI Init(IGRAPH_INIT_DESC *desc);
+   virtual IGRAPH_INIT_DESC *I3DAPI Unknown25();   //returns &m_InitDesc
+   virtual bool I3DAPI IsInit();
+   virtual void I3DAPI Close();
+   virtual int I3DAPI Scrn_sx();
+   virtual int I3DAPI Scrn_sy();
+   virtual int I3DAPI BPP();
+   virtual D3DFORMAT I3DAPI GetD3DFormat();
+   virtual const char *I3DAPI GetFormatName(D3DFORMAT format) const;
+   virtual LS3D_RESULT I3DAPI GetImageInfo(const char *name, unsigned short &sx, unsigned short &sy,
+      unsigned char &bpp, unsigned int, int *);
+   virtual bool I3DAPI SaveShot(const char *name, RECT *rc, unsigned int);
+   virtual LS3D_RESULT I3DAPI KeyboardInit(unsigned int flags);
+   virtual bool I3DAPI IsKeyboardInit();
+   virtual void I3DAPI KeyboardClose();
+   virtual LS3D_RESULT I3DAPI UpdateKeyboardData();
+   virtual unsigned char I3DAPI ReadKey();
+   virtual void I3DAPI Unknown40();
+   virtual void I3DAPI Unknown41();
+   virtual void I3DAPI Unknown42();
    virtual bool I3DAPI TestKey(unsigned char key);
+   virtual LS3D_RESULT I3DAPI DefineKeys(const char *, unsigned int);
+   virtual __int64 I3DAPI ReadKeys();
+   virtual bool I3DAPI KeyShift();
+   virtual bool I3DAPI KeyCtrl();
+   virtual bool I3DAPI KeyAlt();
+   virtual unsigned int I3DAPI GetShiftKeys(bool);
+   virtual unsigned char I3DAPI TranslateKey(unsigned char key, unsigned int);
+   virtual void I3DAPI Unknown51();
+   virtual LS3D_RESULT I3DAPI MouseInit(unsigned int flags);
+   virtual bool I3DAPI IsMouseInit();
+   virtual void I3DAPI MouseClose();
+   virtual LS3D_RESULT I3DAPI UpdateMouseData();
+   virtual int I3DAPI Mouse_rx();
+   virtual int I3DAPI Mouse_ry();
+   virtual int I3DAPI Mouse_rz();
+   virtual void I3DAPI SetMousePos(int x, int y);
+   virtual int I3DAPI Mouse_x();
+   virtual int I3DAPI Mouse_y();
+   virtual unsigned int I3DAPI GetMouseButtons();
    virtual void I3DAPI NullTimer();
+   virtual unsigned int I3DAPI GetTimer(unsigned int, unsigned int);
+   virtual LS3D_RESULT I3DAPI AddMapsDir(const char *dir, bool);
+   virtual LS3D_RESULT I3DAPI DeleteMapsDir(const char *dir);
+   virtual void I3DAPI ClearMapDirs();
+   virtual ITexture **I3DAPI GetCachedTextures();
+   virtual unsigned int I3DAPI GetCachedTextureCnt();
+   virtual ITexture **I3DAPI GetUncachedTextures();
+   virtual unsigned int I3DAPI GetUncachedTextureCnt();
+   virtual bool I3DAPI SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int);
+   virtual bool I3DAPI GetGammaRamp(LS3DGAMMARAMP *ramp);
+   virtual bool I3DAPI ResizeImage(int, int, unsigned int, unsigned char *, int, int, unsigned int,
+      unsigned char **, unsigned int, int);
 };
 
 #endif   //!GHIDRA_TYPES

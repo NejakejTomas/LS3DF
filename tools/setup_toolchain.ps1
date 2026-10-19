@@ -49,6 +49,12 @@ try {
 } finally {
     powershell.exe -NoProfile -Command "Dismount-DiskImage -ImagePath '$iso'" | Out-Null
 }
+# The CD stores some C++ library headers under 8.3 names; the VC6 installer renames them.
+$longNames = @{ 'ALGRITHM' = 'algorithm'; 'FCTIONAL' = 'functional'; 'STDXCEPT' = 'stdexcept';
+    'STREAMBF' = 'streambuf'; 'STRSTREM' = 'strstream'; 'XCEPTION' = 'exception' }
+foreach ($short in $longNames.Keys) {
+    Rename-Item "$vc6\VC98\Include\$short" $longNames[$short]
+}
 
 # 3. SP5 and Processor Pack: cut the CAB out of the IExpress installers and unpack it.
 $carve = @"
