@@ -1,0 +1,7 @@
+# Source files of LS3DF.dll in link order, relative to this folder (original root: C:\MyProjects\engine8).
+# The original order (from LS3D.dll debug info) is in docs/data/ls3d_modules.tsv.
+# Known folders from __FILE__ strings: I3D\ (IBManager.cpp, VBManager.cpp), IGraph\ (IGraph.cpp, ITexture.cpp).
+# Every decompiled function has a marker line "// LS3DF 0x<address>" directly above its definition.
+I3D\I3d_animation.cpp
+I3D\I3d_math.cpp
+Globals.cpp

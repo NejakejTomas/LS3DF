@@ -1,0 +1,99 @@
+# Builds Release\LS3DF.dll with Visual C++ 6.0 SP5 + Processor Pack (toolchain: tools\setup_toolchain.ps1).
+#
+# The original binary contains __FILE__ strings like "C:\MyProjects\engine8\IGraph\IGraph.cpp".
+# Files that use __FILE__ start with: #line 2 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
+# __DATE__ ("Jun 24 2003") is written as a literal in the source; the PE timestamp is patched after linking.
+#
+#   .\build.ps1                  compile + link everything listed in sources.txt
+#   .\build.ps1 -CompileOnly     compile only (no link)
+param(
+    [string]$VisualStudio = (Join-Path $PSScriptRoot 'Toolchain\VC6'),     # VC6 root (contains VC98 and Common)
+    [string]$VisualStudioSp5 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP5'), # VC6 SP5 without Processor Pack
+    [string]$DxSdk = (Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
+    [switch]$CompileOnly
+)
+$ErrorActionPreference = 'Stop'
+
+$output = Join-Path $PSScriptRoot 'Release'
+
+# VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6. Only /G6 (and no /Z7, /Zi) is confirmed
+# (S_COMPILE2 record in LS3D: cpu=6, flags=0x201); the rest is a guess.
+$compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/I', $PSScriptRoot,
+    '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
+$linkFlags = @('/nologo', '/dll', '/machine:I386')
+# Same order as the original link line, minus the libraries LS3DF does not use.
+$libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
+    'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
+    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', 'lib\s3tc.lib', 'dsound.lib',
+    'lib\vorbisfile.lib', 'lib\eax.lib', 'lib\eaxguid.lib', 'lib\eaxac3.lib', "$output\strmbase.lib",
+    'lib\binkw32.lib', 'winmm.lib', 'lib\rw_data.lib')
+
+$env:PATH = "$VisualStudio\VC98\Bin;$VisualStudio\Common\MSDev98\Bin;$env:PATH"
+$env:INCLUDE = "$DxSdk\Include;$VisualStudio\VC98\Include"
+$env:LIB = "$DxSdk\Lib;$VisualStudio\VC98\Lib"
+
+if (-not (Test-Path "$VisualStudio\VC98\Bin\cl.exe")) {
+    throw "VC6 not found in '$VisualStudio'. Run tools\setup_toolchain.ps1 or pass -VisualStudio <path>."
+}
+New-Item -ItemType Directory -Force $output | Out-Null
+
+# strmbase.lib = DirectX 8.1 SDK DirectShow BaseClasses, built like the SDK's baseclasses.dsp (Release), but with
+# VC6 SP5 without Processor Pack (c2 8966), as in LS3DF's Rich header.
+# /Gi, /Yu"streams.h" and /FD from the .dsp are left out: they don't change the generated code.
+$strmbase = "$output\strmbase.lib"
+if (-not (Test-Path $strmbase)) {
+    $baseClasses = "$DxSdk\Samples\BaseClasses"
+    $strmbaseObjects = Join-Path $output 'strmbase'
+    New-Item -ItemType Directory -Force $strmbaseObjects | Out-Null
+    $savedPath = $env:PATH
+    $env:PATH = "$VisualStudioSp5\VC98\Bin;$env:PATH"
+    try {
+        $files = Select-String "$baseClasses\baseclasses.dsp" -Pattern '^SOURCE=\.\\(\w+\.cpp)$' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }
+        $strmbaseObjectList = @()
+        foreach ($file in $files) {
+            $object = "$strmbaseObjects\" + [IO.Path]::ChangeExtension($file, '.obj')
+            & cl.exe /nologo /MT /W3 /GX /O2 /I $baseClasses /D NDEBUG /D WIN32 /D _MBCS /D _LIB /D _WIN32_DCOM `
+                /D WINVER=0x400 /c "/Fo$object" "$baseClasses\$file" | Out-Null
+            if ($LASTEXITCODE) { throw "strmbase compile failed: $file" }
+            $strmbaseObjectList += $object
+        }
+        & link.exe /lib /nologo /nodefaultlib "/out:$strmbase" @strmbaseObjectList "$DxSdk\Lib\strmiids.lib"
+        if ($LASTEXITCODE) { throw 'strmbase lib failed' }
+    } finally {
+        $env:PATH = $savedPath
+    }
+}
+
+$sources = Get-Content (Join-Path $PSScriptRoot 'sources.txt') | Where-Object { $_.Trim() -and -not $_.StartsWith('#') }
+$objects = @()
+foreach ($source in $sources) {
+    $object = Join-Path $output ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj')
+    & cl.exe @compileFlags "/Fo$object" (Join-Path $PSScriptRoot $source)
+    if ($LASTEXITCODE) { throw "compile failed: $source" }
+    $objects += $object
+}
+if ($CompileOnly) {
+    return
+}
+
+# Third-party libraries in lib\ that are not available yet are left out.
+Push-Location $PSScriptRoot
+try {
+    $existing = @()
+    foreach ($library in $libraries) {
+        if ($library.Contains('\') -and -not (Test-Path $library)) {
+            Write-Warning "missing $library - not linked"
+        } else {
+            $existing += $library
+        }
+    }
+    & link.exe @linkFlags "/out:$output\LS3DF.dll" @objects @existing
+    if ($LASTEXITCODE) { throw 'link failed' }
+} finally {
+    Pop-Location
+}
+
+# VC6 link.exe always writes the current time; set the original one (2003-06-24 13:27:14 UTC).
+python -I (Join-Path $PSScriptRoot 'tools\set_timestamp.py') "$output\LS3DF.dll" 3ef851b2
+if ($LASTEXITCODE) { throw 'set_timestamp failed' }

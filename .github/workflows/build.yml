@@ -1,0 +1,32 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: toolchain
+        uses: actions/cache@v6
+        with:
+          path: Toolchain
+          key: toolchain-${{ hashFiles('tools/setup_toolchain.ps1') }}
+
+      - if: steps.toolchain.outputs.cache-hit != 'true'
+        run: ./tools/setup_toolchain.ps1 -Downloads "$env:RUNNER_TEMP\downloads"
+
+      - run: ./build.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LS3DF
+          path: Release/LS3DF.dll
+          if-no-files-found: error

@@ -1,0 +1,62 @@
+// Animation sets (LS3DF.dll, game 1.2). The file name is a guess.
+// Layout verified in LS3DF: constructor 0x10004890, Release 0x100048b0, GetAnims 0x10004a70.
+// Virtual methods: LS3D vtable order without AddRef and MemoryUsed (LS3DF vtable 0x1009b3e0 has 15 entries);
+// signatures from the LS3D mangled names.
+
+#ifndef __I3D_ANIMATION_H
+#define __I3D_ANIMATION_H
+
+#include "LS3D.h"
+
+                              //one animation of a set (relocated from file offsets in Open)
+struct ANIMSET_TAB{
+   const char *link;
+   void *data;
+};
+
+                              //loaded animation-set data; the struct name is not known
+struct S_animset_header{
+   unsigned short num_anims;
+   unsigned short unknown_02;
+   ANIMSET_TAB tab[1];
+};
+
+#ifndef GHIDRA_TYPES
+
+class I3D_animation_set{
+   int ref;
+   int unknown_08;            //set to 1 by the constructor
+   char *name;                //not initialized by the constructor
+   S_animset_header *header;
+
+   I3D_animation_set();       //private in LS3D (??0I3D_animation_set@@AAE@XZ)
+   friend class I3D_driver;
+public:
+   virtual int I3DAPI Release();
+   virtual LS3D_RESULT I3DAPI Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb_proc,
+      void *cb_context);
+   virtual int I3DAPI GetEndTime() const;
+   virtual int I3DAPI NumAnimations() const;
+   virtual const char *I3DAPI GetAnimLink(int index) const;
+   virtual int I3DAPI GetAnimIndex(const char *link) const;
+   virtual int I3DAPI NumPosKeys(unsigned int anim_index) const;
+   virtual LS3D_RESULT I3DAPI GetPosKey(unsigned int anim_index, unsigned int key_index, int &time,
+      S_vector &pos) const;
+   virtual int I3DAPI NumRotKeys(unsigned int anim_index) const;
+   virtual LS3D_RESULT I3DAPI GetRotKey(unsigned int anim_index, unsigned int key_index, int &time,
+      S_quat &rot) const;
+   virtual int I3DAPI NumSclKeys(unsigned int anim_index) const;
+   virtual LS3D_RESULT I3DAPI GetSclKey(unsigned int anim_index, unsigned int key_index, int &time,
+      S_vector &scale) const;
+   virtual int I3DAPI NumNoteKeys(unsigned int anim_index, int *num_strings) const;
+   virtual LS3D_RESULT I3DAPI GetNoteKey(unsigned int anim_index, unsigned int key_index, int &time,
+      short &note) const;
+   virtual LS3D_RESULT I3DAPI GetNoteKeyStr(unsigned int anim_index, unsigned int key_index, int &time,
+      const char *&note) const;
+
+   const ANIMSET_TAB *GetAnims() const;
+};
+
+#endif   //!GHIDRA_TYPES
+
+#endif

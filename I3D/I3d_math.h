@@ -1,0 +1,148 @@
+// Engine math types (LS3DF.dll, game 1.2).
+// Layouts are verified in LS3DF (byte-identical functions, constructor/field accesses).
+// Method signatures and calling conventions come from the LS3D mangled names.
+// Names follow Insanity3D's I3d_math.h (same engine family) where LS3D gives no names; macro names are guesses.
+// GHIDRA_TYPES: defined when Ghidra parses this file (tools/ghidra/SyncHeaderTypes.java); hides everything
+// except the data layout.
+
+#ifndef __I3D_MATH_H
+#define __I3D_MATH_H
+
+#ifndef GHIDRA_TYPES
+
+#include <math.h>
+
+#define I3DAPI __stdcall
+#define I3D_EXPORT __declspec(dllexport)
+
+#define MRG_ZERO 1e-8f
+#define MRG_ZERO_BITMASK 0x322bcc77
+
+#pragma warning(disable:4035)
+                              //true if f < MRG_ZERO, compared as integer bits (LS3DF: S_vector::AngleTo)
+inline bool IsMrgZeroLess(float f){
+   __asm{
+      xor eax, eax
+      cmp f, MRG_ZERO_BITMASK
+      setl al
+   }
+}
+#pragma warning(default:4035)
+
+#endif   //!GHIDRA_TYPES
+
+struct S_matrix;
+struct S_quat;
+struct S_plane;
+
+//----------------------------
+                              //2D vector
+struct S_vector2{
+   float x, y;
+#ifndef GHIDRA_TYPES
+   float Dot(const S_vector2&) const;
+   float Magnitude() const;
+   I3D_EXPORT float I3DAPI AngleTo(const S_vector2&) const;
+#endif
+};
+
+//----------------------------
+                              //3D vector
+struct S_vector{
+   float x, y, z;
+#ifndef GHIDRA_TYPES
+   S_vector();
+   S_vector(float x, float y, float z);
+
+   inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
+   inline float Square() const{ return x*x + y*y + z*z; }
+   float Magnitude() const;
+   float Magnitude2() const;
+   S_vector Cross(const S_vector&) const;
+   void GetNormal(const S_vector&, const S_vector&, const S_vector&);
+   void SetNormalized(const S_vector&);
+
+   S_vector operator +(const S_vector&) const;
+   S_vector operator -(const S_vector&) const;
+   S_vector operator *(const S_vector&) const;
+   S_vector operator *(const float&) const;
+   S_vector &operator +=(const S_vector&);
+   S_vector &operator *=(const float&);
+   S_vector &operator /=(float);
+
+   I3D_EXPORT S_vector I3DAPI operator *(const S_matrix&) const;
+   I3D_EXPORT S_vector &I3DAPI operator *=(const S_matrix&);
+   I3D_EXPORT S_vector I3DAPI RotateByMatrix(const S_matrix&) const;
+   I3D_EXPORT S_vector I3DAPI RotateByNormMatrix(const S_matrix&) const;
+   I3D_EXPORT float I3DAPI AngleTo(const S_vector&) const;
+   I3D_EXPORT float I3DAPI CosAngleTo(const S_vector&) const;
+#endif
+};
+
+//----------------------------
+                              //4x4 matrix, rows: 0 = right, 1 = up, 2 = direction, 3 = position
+struct S_matrix{
+   float m[4][4];
+#ifndef GHIDRA_TYPES
+   S_matrix &Make(const S_matrix&, const S_matrix&);
+   S_matrix &Make4X4(const S_matrix&, const S_matrix&);
+
+   I3D_EXPORT void I3DAPI Identity();
+   I3D_EXPORT bool I3DAPI Inverse(const S_matrix&);
+   I3D_EXPORT S_matrix I3DAPI operator *(const S_matrix&) const;
+   I3D_EXPORT S_matrix &I3DAPI operator *=(const S_matrix&);
+   I3D_EXPORT S_matrix I3DAPI Mult4X4(const S_matrix&) const;
+   I3D_EXPORT S_matrix I3DAPI RotateByMatrix(const S_matrix&) const;
+   I3D_EXPORT void I3DAPI SetDir(const S_vector &dir);
+   I3D_EXPORT void I3DAPI SetDir(const S_vector &dir, const S_vector &up);
+   I3D_EXPORT void I3DAPI SetDir3(const S_vector &dir, const S_vector &up);
+   I3D_EXPORT void I3DAPI SetRot(const S_quat&);
+   I3D_EXPORT void I3DAPI SetRot(const S_matrix&);
+   I3D_EXPORT void I3DAPI SetRot3(const S_quat&);
+   I3D_EXPORT S_vector I3DAPI GetScale() const;
+   I3D_EXPORT S_vector I3DAPI GetScale2() const;
+   I3D_EXPORT float I3DAPI GetUScale() const;
+#endif
+};
+
+//----------------------------
+                              //quaternion, scalar part first
+struct S_quat{
+   float s;
+   S_vector v;
+#ifndef GHIDRA_TYPES
+   S_quat operator *(const S_quat&) const;
+
+   I3D_EXPORT void I3DAPI Make(const S_vector &axis, float angle);
+   I3D_EXPORT void I3DAPI Make(const S_matrix&);
+   I3D_EXPORT S_matrix I3DAPI RotationMatrix() const;
+   I3D_EXPORT S_vector I3DAPI GetDir() const;
+   I3D_EXPORT void I3DAPI SetDir(const S_vector &dir, float roll);
+   I3D_EXPORT void I3DAPI Inverse(S_vector &axis, float &angle) const;
+   I3D_EXPORT S_quat I3DAPI Slerp(const S_quat&, float, bool) const;
+   I3D_EXPORT S_quat I3DAPI RotateByMatrix(const S_matrix&) const;
+   I3D_EXPORT void I3DAPI Normalize();
+#endif
+};
+
+//----------------------------
+                              //plane: normal.Dot(p) + d = 0
+struct S_plane{
+   S_vector normal;
+   float d;
+#ifndef GHIDRA_TYPES
+   S_plane();
+   I3D_EXPORT bool I3DAPI IntersectionLine(const S_plane&, S_vector &xpt, S_vector &xdir) const;
+#endif
+};
+
+#ifndef GHIDRA_TYPES
+I3D_EXPORT S_matrix I3DAPI RotateXMatrix(float angle);
+I3D_EXPORT S_matrix I3DAPI RotateYMatrix(float angle);
+I3D_EXPORT S_matrix I3DAPI RotateZMatrix(float angle);
+I3D_EXPORT bool I3DAPI LineLineIntersect(const S_vector&, const S_vector&, const S_vector&, const S_vector&,
+   float&, float&);
+extern "C" I3D_EXPORT float RandFloat();
+#endif
+
+#endif

@@ -1,0 +1,112 @@
+# Creates the build toolchain in Toolchain\:
+#   VC6      Visual C++ 6.0 Enterprise (CD1) + SP5 + Processor Pack (the engine)
+#   VC6-SP5  the same without the Processor Pack (strmbase.lib)
+#   DXSDK    DirectX 8.1 SDK: Include, Lib, DirectShow BaseClasses source
+# Downloads the original files from the Internet Archive (if missing) and checks their MD5. Nothing is installed
+# into Windows and no installer is run: files are copied from the ISO and unpacked from the CAB/ZIP archives.
+param(
+    [string]$Downloads = (Join-Path $PSScriptRoot '..\Toolchain\downloads')   # <item>\<file>, as on archive.org
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$root = Split-Path $PSScriptRoot -Parent
+$toolchain = Join-Path $root 'Toolchain'
+$extracted = Join-Path $toolchain 'extracted'
+$vc6 = Join-Path $toolchain 'VC6'
+$vc6sp5 = Join-Path $toolchain 'VC6-SP5\VC98\Bin'
+$dxsdk = Join-Path $toolchain 'DXSDK'
+
+# 1. Downloads.
+$files = @(
+    @{ Item = 'en_vs6_ent'; Name = 'en_vs6_ent_cd1.iso'; Md5 = 'fe437c83c55cc98a58a87c04f8b1a82d' },
+    @{ Item = 'vs6sp5'; Name = 'vs6sp5.exe'; Md5 = '971e5b1791ee90e6f397ec7fae520ba9' },
+    @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Md5 = '574e04a0bc863e8e1e8e28606da9d12f' },
+    @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' }
+)
+foreach ($file in $files) {
+    $path = Join-Path $Downloads "$($file.Item)\$($file.Name)"
+    if (-not (Test-Path $path)) {
+        New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+        Write-Host "Downloading $($file.Name)"
+        Invoke-WebRequest "https://archive.org/download/$($file.Item)/$($file.Name)" -OutFile $path
+    }
+    if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.Md5) {
+        throw "MD5 of $path is wrong"
+    }
+}
+$iso = Join-Path $Downloads 'en_vs6_ent\en_vs6_ent_cd1.iso'
+
+# 2. VS6 Enterprise CD1: VC98\Bin, Include, Lib + Common\MSDev98\Bin (mspdb60.dll, rc.exe).
+#    pwsh 7 can fail to mount ISOs, so Windows PowerShell 5.1 does it.
+$drive = powershell.exe -NoProfile -Command "(Mount-DiskImage -ImagePath '$iso' -PassThru | Get-Volume).DriveLetter"
+try {
+    New-Item -ItemType Directory -Force "$vc6\VC98", "$vc6\Common\MSDev98\Bin" | Out-Null
+    foreach ($folder in 'Bin', 'Include', 'Lib') {
+        Copy-Item -Recurse -Force "${drive}:\VC98\$folder" "$vc6\VC98\$folder"
+    }
+    Get-ChildItem "${drive}:\COMMON\MSDEV98\BIN" -File | Copy-Item -Destination "$vc6\Common\MSDev98\Bin" -Force
+} finally {
+    powershell.exe -NoProfile -Command "Dismount-DiskImage -ImagePath '$iso'" | Out-Null
+}
+
+# 3. SP5 and Processor Pack: cut the CAB out of the IExpress installers and unpack it.
+$carve = @"
+import struct, sys
+data = open(sys.argv[1], 'rb').read()
+start = data.find(b'MSCF\0\0\0\0')
+open(sys.argv[2], 'wb').write(data[start:start + struct.unpack_from('<I', data, start + 8)[0]])
+"@
+New-Item -ItemType Directory -Force "$extracted\sp5", "$extracted\sp5files", "$extracted\pp" | Out-Null
+python -I -c $carve (Join-Path $Downloads 'vs6sp5\vs6sp5.exe') "$extracted\sp5.cab"
+python -I -c $carve (Join-Path $Downloads 'vcpp5\vcpp5.exe') "$extracted\pp.cab"
+expand.exe -F:* "$extracted\sp5.cab" "$extracted\sp5" | Out-Null
+expand.exe -F:* "$extracted\pp.cab" "$extracted\pp" | Out-Null
+# VS6sp51..10.cab is one spanned set; only extrac32 /A follows the chain.
+Start-Process extrac32.exe -ArgumentList '/Y', '/E', '/A', '/L', "`"$extracted\sp5files`"", "`"$extracted\sp5\VS6sp51.cab`"" `
+    -Wait -NoNewWindow -RedirectStandardOutput "$extracted\extrac32.log"
+
+# 4. SP5 over the CD files.
+foreach ($folder in 'bin', 'include', 'lib') {
+    Copy-Item -Force -Recurse "$extracted\sp5files\vc98\$folder\*" "$vc6\VC98\$folder\"
+}
+Get-ChildItem "$extracted\sp5files\common\msdev98\bin" -File | Copy-Item -Destination "$vc6\Common\MSDev98\Bin" -Force
+
+# 5. VC6 SP5 without Processor Pack: same tools, SP5's own back-end c2.dll 12.00.8966 (in SP5 as msvcep.dll).
+New-Item -ItemType Directory -Force $vc6sp5 | Out-Null
+Copy-Item "$vc6\VC98\Bin\*" $vc6sp5 -Force
+Copy-Item "$extracted\sp5files\os\system\msvcep.dll" "$vc6sp5\c2.dll" -Force
+
+# 6. Processor Pack over SP5 (same as its vcpp.inf).
+foreach ($file in 'c2.dll', 'ml.exe', 'ml.err', 'h2inc.exe', 'h2inc.err') {
+    Copy-Item -Force "$extracted\pp\$file" "$vc6\VC98\Bin\$file"
+}
+foreach ($file in 'dvec.h', 'fpieee.h', 'fvec.h', 'ivec.h', 'malloc.h', 'mm3dnow.h', 'mmintrin.h') {
+    Copy-Item -Force "$extracted\pp\$file" "$vc6\VC98\Include\$file"
+}
+Copy-Item -Force "$extracted\pp\emmint_1.h" "$vc6\VC98\Include\emmintrin.h"
+Copy-Item -Force "$extracted\pp\xmmint_1.h" "$vc6\VC98\Include\xmmintrin.h"
+New-Item -ItemType Directory -Force "$vc6\VC98\Samples\CPUID" | Out-Null
+foreach ($file in 'main.c', 'cpuid.c', 'cpuid.h') {
+    Copy-Item -Force "$extracted\pp\$file" "$vc6\VC98\Samples\CPUID\$file"
+}
+Get-ChildItem -Recurse $vc6, (Split-Path (Split-Path $vc6sp5)) -File | ForEach-Object { $_.IsReadOnly = $false }
+
+# 7. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
+python -I -c @"
+import os, sys, zipfile
+archive = zipfile.ZipFile(sys.argv[1])
+for info in archive.infolist():
+    name = info.filename.replace('\\', '/')
+    for prefix, folder in (('DXF/DXSDK/include/', 'Include'), ('DXF/DXSDK/lib/', 'Lib'),
+                           ('DXF/DXSDK/samples/Multimedia/DirectShow/BaseClasses/', 'Samples/BaseClasses')):
+        if name.startswith(prefix) and not name.endswith('/'):
+            parts = name[len(prefix):].split('/')
+            assert '..' not in parts
+            target = os.path.join(sys.argv[2], folder, *parts)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            open(target, 'wb').write(archive.read(info))
+"@ (Join-Path $Downloads 'dx81sdk_full\dx81sdk_full.exe') $dxsdk
+
+Remove-Item -Recurse -Force $extracted
+Write-Host "Toolchain ready in $toolchain"
