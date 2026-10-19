@@ -5,3 +5,7 @@
 I3D\I3d_animation.cpp
 I3D\I3d_math.cpp
 Globals.cpp
+IGraph\IGraph.cpp
+IGraph\IShow.cpp
+IGraph\ITexture.cpp
+ISnd\IS_3Dlistener.cpp

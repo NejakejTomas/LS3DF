@@ -1,0 +1,24 @@
+// 3D sound listener (LS3DF.dll, game 1.2). The file and folder names are guesses (folder by analogy with
+// Insanity3D's ISnd2\).
+// Only the decompiled methods are declared; the vtable order is not done yet.
+
+#ifndef __IS_3DLISTENER_H
+#define __IS_3DLISTENER_H
+
+#include <windows.h>
+#include <dsound.h>
+#include "LS3D.h"
+
+#ifndef GHIDRA_TYPES
+
+class ISND_3Dlistener{
+   int unknown_04;
+   DS3DLISTENER ds_data;      //+0x08 (name from Insanity3D)
+public:
+   virtual LS3D_RESULT I3DAPI SetDopplerFactor(float factor);
+   virtual LS3D_RESULT I3DAPI SetRolloffFactor(float factor);
+};
+
+#endif   //!GHIDRA_TYPES
+
+#endif
