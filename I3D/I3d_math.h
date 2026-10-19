@@ -78,10 +78,39 @@ struct S_vector{
    float Magnitude2() const;
    S_vector Cross(const S_vector&) const;
    void GetNormal(const S_vector&, const S_vector&, const S_vector&);
-   void SetNormalized(const S_vector&);
+                              //set to normalized v; a too short v gives an axis by the sign of its first
+                              // non-zero component (x, z, y)
+// LS3DF 0x10014970
+   inline void SetNormalized(const S_vector &v){
+      x = v.x;
+      y = v.y;
+      z = v.z;
+      float sq = v.z * v.z + v.y * v.y + v.x * v.x;
+      if(fabs(sq - 1.0f) < MRG_ZERO){
+         x = v.x;
+         y = v.y;
+         z = v.z;
+         return;
+      }
+      if(sq < MRG_ZERO){
+         if(v.x != 0.0f)
+            x = (v.x < 0.0f) ? -1.0f : 1.0f;
+         else if(v.z != 0.0f)
+            z = (v.z < 0.0f) ? -1.0f : 1.0f;
+         else
+            y = (v.y < 0.0f) ? -1.0f : 1.0f;
+         return;
+      }
+      float inv_mag = 1.0f / (float)sqrt(sq);
+      x = inv_mag * v.x;
+      y = inv_mag * v.y;
+      z = inv_mag * v.z;
+   }
 
-   S_vector operator +(const S_vector&) const;
-   S_vector operator -(const S_vector&) const;
+// LS3DF 0x100112d0
+   S_vector operator +(const S_vector &v) const{ return S_vector(x + v.x, y + v.y, z + v.z); }
+// LS3DF 0x1000dd80
+   S_vector operator -(const S_vector &v) const{ return S_vector(x - v.x, y - v.y, z - v.z); }
    S_vector operator *(const S_vector&) const;
    S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
    S_vector &operator +=(const S_vector&);
@@ -129,6 +158,10 @@ struct S_quat{
    float s;
    S_vector v;
 #ifndef GHIDRA_TYPES
+   S_quat(){}
+   S_quat(float s1, const S_vector &v1): s(s1), v(v1){}
+
+   inline float Dot(const S_quat &q) const{ return s*q.s + v.x*q.v.x + v.y*q.v.y + v.z*q.v.z; }
    S_quat operator *(const S_quat&) const;
 
    I3D_EXPORT void I3DAPI Make(const S_vector &axis, float angle);

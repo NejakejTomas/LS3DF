@@ -8,9 +8,11 @@ I3D\I3d_frame.cpp
 I3D\I3d_light.cpp
 I3D\I3d_material.cpp
 I3D\I3d_math.cpp
+I3D\I3d_mesh.cpp
 I3D\I3d_morph.cpp
 I3D\I3d_pose.cpp
 I3D\I3d_projector.cpp
+I3D\I3d_scene.cpp
 I3D\I3d_sector.cpp
 I3D\I3d_shadow.cpp
 I3D\I3d_singlemorph.cpp

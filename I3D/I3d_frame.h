@@ -11,12 +11,18 @@
 
                               //frm_flags
 #define FRMF_ON               0x00000001
+#define FRMF_0004             0x00000004  //meaning not known
+#define FRMF_0008             0x00000008  //meaning not known
+#define FRMF_0010             0x00000010  //meaning not known
 #define FRMF_WMAT_VALID       0x00000020  //guess
 #define FRMF_HR_BOUND_VALID   0x00000040  //guess (DiscardHRBoundVol)
 #define FRMF_HR_BOUND_VALID_W 0x00000100  //guess
 #define FRMF_CALLBACK_MASK    0x00001e00  //callback messages enabled by SetCallback
 #define FRMF_CHANGED          0x00002000  //guess
+#define FRMF_TARGET           0x00004000  //guess; in a target's list (LS3D: I3D_target::DeleteFromAnyTarget)
 #define FRMF_SHADOW_FOLLOW    0x00008000  //guess; in a shadow's follow list (I3D_shadow::DeleteFromAnyShadow)
+#define FRMF_TICK_LIST        0x00400000  //guess; in the driver's scene tick list
+#define FRMF_IN_FF_TREE       0x20000000  //in the fast-find tree (AddToFFTree, RemoveFromFFTree)
 #define FRMF_CHANGED_2        0x40000000  //guess
 
                               //values from LS3D's FrameType2StringFunc; FRAME_NULL from Insanity3D
@@ -48,24 +54,85 @@ enum I3DENUMRET{
    I3DENUMRET_CANCEL,
 };
 
+                              //EnumFrames flags (names from Insanity3D; values from LS3DF's EnumSubtree)
+#define ENUMF_VISUAL          0x0001
+#define ENUMF_LIGHT           0x0002
+#define ENUMF_CAMERA          0x0004
+#define ENUMF_SOUND           0x0008
+#define ENUMF_SECTOR          0x0010
+#define ENUMF_DUMMY           0x0020
+#define ENUMF_TARGET          0x0040
+#define ENUMF_MODEL           0x0080
+#define ENUMF_USER            0x0100
+#define ENUMF_VOLUME          0x0200
+#define ENUMF_JOINT           0x0400
+#define ENUMF_AREA            0x1000
+#define ENUMF_SHADOW          0x2000
+#define ENUMF_ALL             0xffff
+#define ENUMF_WILDMASK        0x10000     //mask has wildcards '*' and '?'
+#define ENUMF_CASESENS        0x20000     //case-sensitive mask
+
+                              //bounding box (from Insanity3D; the file is a guess)
+struct I3D_bbox{
+   S_vector min, max;
+#ifndef GHIDRA_TYPES
+                              //expand min to positive infinity and max to negative infinity
+   inline void Invalidate(){
+      min.x = min.y = min.z = 1e+16f;
+      max.x = max.y = max.z = -1e+16f;
+   }
+   inline bool IsValid() const{ return (min.x <= max.x); }
+#endif
+};
+
+                              //bounding sphere (from Insanity3D)
+struct I3D_bsphere{
+   S_vector pos;
+   float radius;
+};
+
+                              //bounding volume: box and sphere (from Insanity3D)
+struct I3D_bound_volume{
+   I3D_bbox bbox;
+   I3D_bsphere bsphere;
+};
+
 #ifndef GHIDRA_TYPES
 
 class I3D_frame;
+
+                              //frame where the enumeration doesn't go into the children (set by
+                              // ~I3D_frame, cleared by EnumFrames; name is a guess)
+extern I3D_frame *enum_deleted_frame;
+                              //fast-find tree of all named frames, sorted by name (LS3D names)
+extern I3D_frame *pFFRoot;
+extern I3D_frame *pFFLastUp_; //parent of the last frame found by I3D_driver::FindFrameFast_
+extern int ff_tree_changes;   //incremented by AddToFFTree (name is a guess)
+extern int ff_tree_enabled;   //true = named frames are put into the fast-find tree (name is a guess)
 
 typedef I3DENUMRET I3DAPI I3D_ENUMPROC(I3D_frame*, unsigned int user);
 typedef unsigned int I3DAPI I3D_FRAME_CALLBACK_PROC(I3D_frame*, LS3D_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
 class I3D_frame{
    friend class I3D_shadow;   //DeleteFromAnyShadow changes other frames' flags
+   friend class I3D_scene;    //uses other frames' parent, type and flags
+   friend class I3D_driver;   //fast-find tree (FindFrameFast, OFFD_RebuildBranchOfFFTree_)
 protected:
    int ref;                   //+0x04
-   unsigned char unknown_08[0xac - 0x08];
+   int unknown_08;
+   char *property;            //+0x0c, SetProperty text, NULL = none
+   unsigned char unknown_10[0x50 - 0x10];
+   unsigned char unknown_50[0x80 - 0x50];  //0x50 - 0xac is copied by Duplicate
+   unsigned char unknown_80[0x0c];         //saved by SaveImage
+   unsigned char unknown_8c[0x90 - 0x8c];
+   unsigned char unknown_90[0xac - 0x90];  //0x1d bytes of it saved by SaveImage
    unsigned int frm_flags;    //+0xac
-   unsigned char unknown_b0[0x100 - 0xb0];
+   I3D_bound_volume hr_bound; //+0xb0, bounding volume of the hierarchy (SetHRBBox)
+   unsigned char unknown_d8[0x100 - 0xd8];
    char *name;                //+0x100, NULL = no name
-   int unknown_104;
+   const char *orig_name;     //+0x104, points into name: name without the model prefix (LS3D SetModelName)
    I3D_FRAME_CALLBACK_PROC *callback;  //+0x108
-   int unknown_10c;
+   I3D_frame *owner;          //+0x10c, model or scene owning the frame (name is a guess)
    I3D_FRAME_TYPE type;       //+0x110
    float unknown_114;         //multiplies the light ranges (I3D_light::SetRange); meaning not known
    int change_count;          //+0x118, incremented when the frame changes (name not known)
@@ -80,13 +147,34 @@ protected:
    int unknown_13c;
 
 private:
+   void RemoveFromFFTree();
+
+//----------------------------
+   void AddToFFTree();
+
+//----------------------------
+// Count the frames of the fast-find subtree (this one included); result also in OFFD_NumFrames.
+   int OFFD_CountFrames();
+
+//----------------------------
    void UpdateChildren();
-   void OFFD_CountFrames_();
+
+//----------------------------
+// Enumerate this frame and its subtree; flags and mask as in EnumFrames.
+   LS3D_RESULT EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsigned int flags, const char *mask) const;
+
+//----------------------------
+   inline void OFFD_CountFrames_();
    void AlphabeticalListOfFrames_();
+protected:
+   void SetHRBBox(const I3D_bbox &bbox);
 public:
    void DiscardHRBoundVol();
 // LS3DF 0x10027570
    const char *GetName() const{ return name ? name : ""; }
+                              //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
+   I3D_frame *GetFFLeft() const{ return ff_left; }
+   I3D_frame *GetFFRight() const{ return ff_right; }
 
    virtual int I3DAPI Release();
    virtual void I3DAPI SetWorldPos(const S_vector &pos);

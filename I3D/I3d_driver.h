@@ -1,0 +1,139 @@
+// I3D driver (LS3DF.dll, game 1.2). The file name is a guess.
+// Virtual methods in LS3DF vtable order (I3D_driver 0x1009b830, 41 entries). Signatures from the LS3D mangled
+// names. LS3DF has one new method at slot 16 and two at slots 39, 40 (not known yet); LS3D's EnumScenes,
+// EnumAnimations, SmoothVisuals, SaveHierarchy and m_RecomputeUsedVRAM are not checked.
+
+#ifndef __I3D_DRIVER_H
+#define __I3D_DRIVER_H
+
+#include <windows.h>          //DrawText -> DrawTextA, as in LS3D's mangled name
+#include "LS3D.h"
+#include "C_list.h"
+#include "I3D\I3d_frame.h"
+
+                              //visual types (four-character codes); names from VisualType2String
+enum I3D_VISUAL_TYPE{
+   I3D_VISUAL_SHADOW = 0x00444853,        //"SHD"
+   I3D_VISUAL_PART_BASE = 0x42545250,     //"PRTB"
+   I3D_VISUAL_BILLBOARD = 0x44524242,     //"BBRD"
+   I3D_VISUAL_PART_ELEMENT = 0x45545250,  //"PRTE"
+   I3D_VISUAL_MORPH = 0x4850524d,         //"MRPH"
+   I3D_VISUAL_PROJECTOR = 0x4a4f5250,     //"PROJ"
+   I3D_VISUAL_SINGLEMESH = 0x4d474e53,    //"SNGM"
+   I3D_VISUAL_LIT_OBJECT = 0x50414d4c,    //"LMAP"
+   I3D_VISUAL_SINGLEMORPH = 0x524d4d53,   //"SMMR"
+   I3D_VISUAL_MIRROR = 0x5252494d,        //"MIRR"
+   I3D_VISUAL_LENSF = 0x534e454c,         //"LENS"
+   I3D_VISUAL_OBJECT = 0x5f4a424f,        //"OBJ_"
+};
+
+#ifndef GHIDRA_TYPES
+
+                              //empty enums are not valid C (Ghidra parser)
+enum I3D_RENDERSTATE{
+};
+enum I3DSTATSINDEX{
+};
+
+#define NUM_RENDERSTATES      0x3f  //number of I3D_RENDERSTATE values (name is a guess)
+
+class I3D_scene;
+class I3D_visual;
+class I3D_material;
+class I3D_anim_material;
+class I3D_face_group;
+class I3D_mesh_level;
+class I3D_mesh_object;
+class I3D_animation_set;
+class I3D_pose;
+class I3D_pose_set;
+struct I3D_triface;
+struct I3D_text_coor;
+struct I3D_bbox;
+struct I3D_bsphere;
+
+typedef void I3DAPI I3D_ENUMVISUALPROC(unsigned int visual_type, const char *friendly_name);
+
+                              //returns the name of a frame type ("FRAME_VISUAL", ...)
+const char *FrameType2StringFunc(I3D_FRAME_TYPE type);
+
+//----------------------------
+
+class I3D_driver{
+   int unknown_04;
+   C_list<void*> unknown_list_08;
+   C_list<void*> unknown_list_18;
+   C_list<void*> unknown_list_28;
+   C_list<void*> unknown_list_38;
+   C_list<I3D_scene*> scenes; //+0x48
+   short unknown_58;
+
+   I3D_driver();
+
+                              //build a balanced fast-find tree of OFFD_pFrameList[first .. first+count) into
+                              // *branch; frames with the same name are chained by ff_right
+   void OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int count);
+public:
+                              //find a frame by name in the fast-find tree, starting at the first frame
+                              // with the name and following the chain of the same names up to 'frm';
+                              // pFFLastUp_ is set to the parent of the result in the tree
+   I3D_frame *FindFrameFast_(const char *name, I3D_frame *frm);
+
+   virtual LS3D_RESULT I3DAPI Init(unsigned int);
+   virtual LS3D_RESULT I3DAPI Close();
+   virtual void I3DAPI Tick(int time);
+   virtual int I3DAPI GetTickTime() const;
+   virtual LS3D_RESULT I3DAPI GetStats(I3DSTATSINDEX index, void *data);
+   virtual LS3D_RESULT I3DAPI SetState(I3D_RENDERSTATE state, int value);
+   virtual int I3DAPI GetState(I3D_RENDERSTATE state) const;
+   virtual LS3D_RESULT I3DAPI Render(I3D_scene *const scene);
+   virtual void I3DAPI DrawPoint(const S_vector &pos, const S_vector &color, unsigned int);
+   virtual void I3DAPI DrawPoint2D(int x, int y, const S_vector &color, unsigned int);
+   virtual void I3DAPI DrawLine(const S_vector &from, const S_vector &to, const S_vector &color, unsigned int);
+   virtual void I3DAPI DrawLines(const S_vector *verts, unsigned int num_verts, const unsigned short *indices,
+      unsigned int num_indices, const S_vector &color, unsigned int, unsigned int);
+   virtual LS3D_RESULT I3DAPI DrawTriangles(const void *verts, unsigned int num_verts,
+      const unsigned short *indices, unsigned int num_indices, const S_vector &color, unsigned int,
+      unsigned int, I3D_text_coor *);
+   virtual void I3DAPI DrawText(const S_vector &pos, const char *text, unsigned char, float);
+   virtual void I3DAPI DrawText2D(int x, int y, const char *text, unsigned char, float);
+   virtual void I3DAPI DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char, float);
+   virtual void I3DAPI Unknown16();
+   virtual void I3DAPI DrawBox(const I3D_bbox &bbox, const S_vector *, const S_vector *, unsigned short);
+   virtual void I3DAPI DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, const S_vector &color,
+      unsigned short);
+   virtual I3D_visual *I3DAPI CreateVisual(I3D_VISUAL_TYPE type);
+   virtual I3D_frame *I3DAPI CreateFrame(I3D_FRAME_TYPE type);
+   virtual I3D_material *I3DAPI CreateMaterial();
+   virtual I3D_anim_material *I3DAPI CreateAnimMaterial();
+   virtual I3D_triface *I3DAPI CreateTrifaceArray(int num_faces);
+   virtual I3D_face_group *I3DAPI CreateFaceGroup();
+   virtual I3D_mesh_level *I3DAPI CreateMeshLevel();
+   virtual I3D_mesh_object *I3DAPI CreateMesh();
+   virtual I3D_animation_set *I3DAPI CreateAnimationSet();
+   virtual I3D_pose *I3DAPI CreatePose();
+   virtual I3D_pose_set *I3DAPI CreatePoseSet();
+   virtual const char *I3DAPI FrameType2String(I3D_FRAME_TYPE type) const;
+   virtual const char *I3DAPI VisualType2String(I3D_VISUAL_TYPE type) const;
+                              //'all' also lists the particle and shadow visuals
+   virtual LS3D_RESULT I3DAPI EnumVisualTypes(I3D_ENUMVISUALPROC *const proc, bool all) const;
+                              //find the frame with the name that is in the scene
+   virtual I3D_frame *I3DAPI FindFrameFast(I3D_scene *const scene, const char *name) const;
+   virtual void I3DAPI OptimalizeFastFindData();
+   virtual LS3D_RESULT I3DAPI EnumFFTree(I3D_ENUMPROC *proc, unsigned int user) const;
+   virtual void I3DAPI DeleteFromSceneTickList(I3D_frame *frm);
+   virtual void I3DAPI DeleteFromAllShadows(I3D_frame *frm);
+   virtual void I3DAPI DeleteFromAllTargets(I3D_frame *frm);
+   virtual void I3DAPI Unknown39();
+   virtual void I3DAPI Unknown40(int);
+};
+
+                              //fast-find tree of all frames, sorted by name (names from LS3D publics)
+extern I3D_frame *pFFRoot;
+extern I3D_frame *pFFLastUp_; //parent of FindFrameFast_'s result in the tree
+extern I3D_frame **OFFD_pFrameList;
+extern int OFFD_ListUsed;
+
+#endif   //!GHIDRA_TYPES
+
+#endif

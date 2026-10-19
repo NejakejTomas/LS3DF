@@ -30,6 +30,7 @@ extern int driverTickTime;
 #ifndef GHIDRA_TYPES
 
 class I3D_material{
+   friend class I3D_mesh_level;  //reads mat_flags, alpha (AddFGroup)
 protected:
    int ref;                   //+0x04
    unsigned int mat_flags;    //+0x08
