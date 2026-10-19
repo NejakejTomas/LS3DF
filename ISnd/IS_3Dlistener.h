@@ -12,8 +12,11 @@
 #ifndef GHIDRA_TYPES
 
 class ISND_3Dlistener{
-   int unknown_04;
+   int ref;                   //+0x04
    DS3DLISTENER ds_data;      //+0x08 (name from Insanity3D)
+
+   ISND_3Dlistener();         //private in LS3D (??0ISND_3Dlistener@@AAE@XZ)
+   friend class ISND_driver;
 public:
    virtual LS3D_RESULT I3DAPI SetPos(const S_vector &pos);
    virtual LS3D_RESULT I3DAPI SetDir(const S_vector &dir, const S_vector &up);

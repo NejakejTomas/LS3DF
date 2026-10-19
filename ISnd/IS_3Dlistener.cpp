@@ -1,5 +1,18 @@
 #include "ISnd\IS_3Dlistener.h"
 #include "ISnd\IS_driver.h"
+#include <string.h>
+
+//----------------------------
+
+// LS3DF 0x1007b060
+ISND_3Dlistener::ISND_3Dlistener(){
+   ref = 1;
+   memset(&ds_data, 0, sizeof(ds_data));
+   ds_data.flDistanceFactor = DS3D_DEFAULTDISTANCEFACTOR;
+   ds_data.flDopplerFactor = DS3D_DEFAULTDOPPLERFACTOR;
+   ds_data.flRolloffFactor = DS3D_DEFAULTROLLOFFFACTOR;
+   ds_data.dwSize = sizeof(ds_data);
+}
 
 //----------------------------
 
