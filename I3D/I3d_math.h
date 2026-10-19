@@ -56,8 +56,10 @@ struct S_plane;
 struct S_vector2{
    float x, y;
 #ifndef GHIDRA_TYPES
-   float Dot(const S_vector2&) const;
-   float Magnitude() const;
+// LS3DF 0x100268e0
+   inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
+// LS3DF 0x100268c0
+   inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
    I3D_EXPORT float I3DAPI AngleTo(const S_vector2&) const;
 #endif
 };
@@ -74,10 +76,30 @@ struct S_vector{
 // LS3DF 0x1000ddb0
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
    inline float Square() const{ return x*x + y*y + z*z; }
-   float Magnitude() const;
-   float Magnitude2() const;
-   S_vector Cross(const S_vector&) const;
-   void GetNormal(const S_vector&, const S_vector&, const S_vector&);
+// LS3DF 0x1002f9f0
+   inline float Magnitude() const{
+      float sq = Square();
+      if(IsMrgZeroLess(sq))
+         return 0.0f;
+      if(fabs(sq - 1.0f) < MRG_ZERO)
+         return 1.0f;
+      return (float)sqrt(sq);
+   }
+// LS3DF 0x10012500
+   inline float Magnitude2() const{ return x*x + y*y + z*z; }
+// LS3DF 0x1002e360
+   inline S_vector Cross(const S_vector &v) const{
+      return S_vector(y*v.z - z*v.y, z*v.x - x*v.z, x*v.y - y*v.x);
+   }
+                              //set to the normal of triangle a, b, c (not normalized)
+// LS3DF 0x1000ddd0
+   inline void GetNormal(const S_vector &a, const S_vector &b, const S_vector &c){
+      S_vector v = c - b;
+      S_vector u = a - b;
+      x = v.y * u.z - v.z * u.y;
+      y = v.z * u.x - v.x * u.z;
+      z = v.x * u.y - v.y * u.x;
+   }
                               //set to normalized v; a too short v gives an axis by the sign of its first
                               // non-zero component (x, z, y)
 // LS3DF 0x10014970
@@ -112,9 +134,16 @@ struct S_vector{
 // LS3DF 0x1000dd80
    S_vector operator -(const S_vector &v) const{ return S_vector(x - v.x, y - v.y, z - v.z); }
    S_vector operator *(const S_vector&) const;
+// LS3DF 0x100112a0
    S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
    S_vector &operator +=(const S_vector&);
-   S_vector &operator *=(const float&);
+// LS3DF 0x10056e60
+   inline S_vector &operator *=(const float &f){
+      x *= f;
+      y *= f;
+      z *= f;
+      return *this;
+   }
    S_vector &operator /=(float);
 
    I3D_EXPORT S_vector I3DAPI operator *(const S_matrix&) const;
@@ -162,7 +191,10 @@ struct S_quat{
    S_quat(float s1, const S_vector &v1): s(s1), v(v1){}
 
    inline float Dot(const S_quat &q) const{ return s*q.s + v.x*q.v.x + v.y*q.v.y + v.z*q.v.z; }
-   S_quat operator *(const S_quat&) const;
+// LS3DF 0x1002fa70
+   inline S_quat operator *(const S_quat &q) const{
+      return S_quat(s * q.s - v.Dot(q.v), q.v * s + v * q.s + v.Cross(q.v));
+   }
 
    I3D_EXPORT void I3DAPI Make(const S_vector &axis, float angle);
    I3D_EXPORT void I3DAPI Make(const S_matrix&);

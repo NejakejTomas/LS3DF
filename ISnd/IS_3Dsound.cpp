@@ -35,7 +35,8 @@ LS3D_RESULT ISND_3Dsound::SetDistances(float min, float max){
 // LS3DF 0x1007b540
 LS3D_RESULT ISND_3Dsound::SetCone(float in_angle, float out_angle){
    if(lpDSB3D8){
-      HRESULT hr = lpDSB3D8->SetConeAngles(DWORD(in_angle * (180.0f / PI)), DWORD(out_angle * (180.0f / PI)), DS3D_IMMEDIATE);
+                              //57.295784f, not 180.0f / PI (one bit more; same in LS3D)
+      HRESULT hr = lpDSB3D8->SetConeAngles(DWORD(in_angle * 57.295784f), DWORD(out_angle * 57.295784f), DS3D_IMMEDIATE);
       if(FAILED(hr))
          return I3DERR_GENERIC;
    }
