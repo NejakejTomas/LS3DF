@@ -127,6 +127,8 @@ public:
 
 class I3D_mesh_object{
    friend class I3D_lit_object;
+   friend class I3D_object;
+   friend class I3D_billboard;
 protected:
    int ref;                   //+0x04
    unsigned int num_lods;     //+0x08

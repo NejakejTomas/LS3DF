@@ -10,6 +10,7 @@
 
                               //vis_flags; names not known
 #define VISF_0040             0x00000040
+#define VISF_20000            0x00020000  //meaning not known (I3D_singlemesh::SetJointsChanged clears it)
 #define VISF_40000            0x00040000
 #define VISF_1C0000           0x001c0000
 

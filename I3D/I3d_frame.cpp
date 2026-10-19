@@ -339,7 +339,7 @@ LS3D_RESULT I3D_frame::Duplicate(I3D_frame *const src){
    if(frm_flags & FRMF_IN_FF_TREE)
       RemoveFromFFTree();
    delete[] name;
-   memcpy(unknown_50, src->unknown_50, 0xac - 0x50);
+   memcpy(&f_matrix, &src->f_matrix, sizeof(f_matrix) + sizeof(scale) + sizeof(rot));
                               //keep own list memberships, take the rest from src
    frm_flags = (src->frm_flags & 0x0fa73e9f) |
       (frm_flags & (FRMF_TICK_LIST | FRMF_SHADOW_FOLLOW | FRMF_TARGET)) | FRMF_CHANGED_2;
@@ -384,6 +384,25 @@ LS3D_RESULT I3D_frame::SetProperty(const char *prop){
       return I3DERR_OUTOFMEM;
    strcpy(property, prop);
    return I3D_OK;
+}
+
+//----------------------------
+
+                              //not 100%: in the inlined UpdateMatrix some fmul operands are loaded in
+                              // the other order (94 bytes)
+// LS3DF 0x1001c7d0
+void I3D_frame::UpdateWMatrixProc(){
+   UpdateMatrix();
+   if(parent){
+      if(!(parent->frm_flags & FRMF_WMAT_VALID))
+         parent->UpdateWMatrixProc();
+      matrix = f_matrix * parent->matrix;
+      unknown_114 = (scale.x + scale.y + scale.z) * parent->unknown_114 * (1.0f / 3.0f);
+   }else{
+      matrix = f_matrix;
+      unknown_114 = (scale.x + scale.y + scale.z) * (1.0f / 3.0f);
+   }
+   frm_flags |= FRMF_WMAT_VALID;
 }
 
 //----------------------------
@@ -447,8 +466,9 @@ void I3D_frame::SetHRBBox(const I3D_bbox &bbox){
 
 // LS3DF 0x1001d1c0
 void I3D_frame::LoadImage(){
-   dtaRead(LoadImageHandle, unknown_80, sizeof(unknown_80));
-   dtaRead(LoadImageHandle, unknown_90, 0x1d);
+                              //position, scale, rotation and one byte of frm_flags
+   dtaRead(LoadImageHandle, f_matrix.m[3], sizeof(S_vector));
+   dtaRead(LoadImageHandle, &scale, 0x1d);
    int len = 0;
    dtaRead(LoadImageHandle, &len, 1);
    if(len){

@@ -33,6 +33,20 @@ void I3D_lit_object::UpdateVertices(int lod){
 
 //----------------------------
 
+// LS3DF 0x10026930
+LS3D_RESULT I3D_lit_object::Destruct(unsigned int){
+
+   levels[active_level].constructed = false;
+   S_lit_level &level = levels[active_level];
+   for(int i = 0; i < MESH_MAX_LODS; i++){
+      delete level.lods[i];
+      level.lods[i] = NULL;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x100275a0
 LS3D_RESULT I3D_lit_object::SetMode(unsigned int mode){
 

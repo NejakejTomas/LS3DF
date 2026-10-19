@@ -5,6 +5,9 @@
 I3D\clipping.cpp
 I3D\I3d_animation.cpp
 I3D\I3d_area.cpp
+I3D\I3d_billboard.cpp
+I3D\I3d_camera.cpp
+I3D\i3d_collision.cpp
 I3D\I3d_driver.cpp
 I3D\I3d_dummy.cpp
 I3D\I3d_frame.cpp
@@ -20,6 +23,7 @@ I3D\I3d_mirror.cpp
 I3D\I3d_model.cpp
 I3D\I3d_morph.cpp
 I3D\I3d_object.cpp
+I3D\I3d_occluder.cpp
 I3D\I3d_particle.cpp
 I3D\I3d_portal.cpp
 I3D\I3d_pose.cpp

@@ -1,4 +1,5 @@
 #include "I3d_joint.h"
+#include "I3d_singlemesh.h"
 
                               //from rw_data.dll and the loader (not decompiled yet)
 extern "C" int __stdcall dtaRead(int handle, void *buf, int len);
@@ -6,9 +7,40 @@ extern int LoadImageHandle;
 
 //----------------------------
 
+// LS3DF 0x1001ee30
+void I3D_joint::UpdateV(){
+   if(!(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)))
+      return;
+   jnt_flags &= ~JNTF_001C;
+   if((frm_flags & FRMF_CHANGED_2) && smesh){
+                              //the single mesh must update its vertices and bounds
+      smesh->SetJointsChanged();
+      smesh->DiscardHRBoundVol();
+      smesh->frm_flags = (smesh->frm_flags & ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID)) |
+         FRMF_CHANGED_2;
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1001eeb0
+LS3D_RESULT I3D_joint::Duplicate(I3D_frame *const src){
+   if(!src)
+      return I3DERR_INVALIDPARAMS;
+   const I3D_joint *jnt = (const I3D_joint*)src;
+   if(jnt->type == FRAME_JOINT){
+      box_matrix = jnt->box_matrix;
+      jnt_flags = jnt->jnt_flags & JNTF_0001;
+      unknown_180 = jnt->unknown_180;
+   }
+   return I3D_frame::Duplicate(src);
+}
+
+//----------------------------
+
 // LS3DF 0x1001ef10
 void I3D_joint::LoadImage(){
    I3D_frame::LoadImage();
-   dtaRead(LoadImageHandle, image_data, sizeof(image_data));
-   image_loaded = 1;
+   dtaRead(LoadImageHandle, &box_matrix, sizeof(box_matrix) + sizeof(unknown_180));
+   jnt_flags = JNTF_0001;
 }

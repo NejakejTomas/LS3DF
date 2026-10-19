@@ -13,6 +13,7 @@
 //----------------------------
                               //one level of detail of an object; member names are not known
 class lod{
+   friend class I3D_object;   //SetLightness resets unknown_04, unknown_0c
    int unknown_04;            //set to -1 by the constructor
    int unknown_08;            //set to -1 by the constructor
    int unknown_0c;            //set to -1 by the constructor
@@ -43,7 +44,9 @@ protected:
    int unknown_1dc;
    I3D_mesh_object *mesh;     //+0x1e0
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4
-   unsigned char unknown_20c[0x21c - 0x20c];
+   int unknown_20c;
+   float lightness;           //+0x210, SetLightness (name is a guess)
+   unsigned char unknown_214[0x21c - 0x214];
 public:
                               //vtable slots 0x70..0x8c (LS3DF 0x1009bd70, I3D_lit_object's vtable)
    virtual void I3DAPI SetMesh(I3D_mesh_object *const mesh, bool);

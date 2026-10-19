@@ -1,5 +1,6 @@
 #include <memory.h>
 #include "I3D\I3d_object.h"
+#include "I3D\I3d_mesh.h"
 
 //----------------------------
 
@@ -35,4 +36,22 @@ lod::lod():
    unknown_20 = 0;
    unknown_24 = 0;
    unknown_28 = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10037d50
+void I3D_object::SetLightness(float new_lightness){
+   if(!mesh)
+      return;
+   if(IsAbsMrgZero(lightness - new_lightness))
+      return;
+   lightness = new_lightness;
+                              //the levels of detail must be lit again
+   for(int i = mesh->num_lods; i--; ){
+      if(lods[i]){
+         lods[i]->unknown_04 = -1;
+         lods[i]->unknown_0c = -1;
+      }
+   }
 }

@@ -73,6 +73,14 @@ class I3D_driver{
                               //build a balanced fast-find tree of OFFD_pFrameList[first .. first+count) into
                               // *branch; frames with the same name are chained by ff_right
    void OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int count);
+
+                              //software rasterizer: fill the faces (vertices are x, y pairs; y < 256,
+                              // x < 256) with 0xf000 into a 16-bit buffer
+   void m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, unsigned int num_faces, unsigned short *dest,
+      unsigned int pitch);
+
+                              //the same with 0xff into pABuffer (256 x 256 bytes)
+   void m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, unsigned int num_faces);
 public:
                               //find a frame by name in the fast-find tree, starting at the first frame
                               // with the name and following the chain of the same names up to 'frm';

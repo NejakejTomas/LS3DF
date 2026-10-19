@@ -6,12 +6,23 @@
 
 #include "I3d_frame.h"
 
+                              //jnt_flags; names not known
+#define JNTF_0001             0x00000001  //set by LoadImage, kept by Duplicate
+#define JNTF_001C             0x0000001c  //cleared when the frame changed (UpdateV)
+
 #ifndef GHIDRA_TYPES
 
+class I3D_singlemesh;
+
 class I3D_joint: public I3D_frame{
-   unsigned char image_data[0x44];  //+0x140; read by LoadImage (meaning not known)
+   S_matrix box_matrix;       //+0x140, saved by SaveImage (name is a guess, LS3D SetJointBox)
+   float unknown_180;         //saved by SaveImage
    unsigned char unknown_184[0x204 - 0x184];
-   int image_loaded;          //+0x204; set to 1 by LoadImage (name is a guess)
+   unsigned int jnt_flags;    //+0x204
+   I3D_singlemesh *smesh;     //+0x208, single mesh using this joint (name is a guess)
+public:
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+   virtual void UpdateV();
 private:
    virtual void LoadImage();
 };

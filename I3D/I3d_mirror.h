@@ -1,0 +1,33 @@
+// Mirrors (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_mirror.obj.
+// Only partly known: the base class and the layout before +0x288 are not checked (I3D_visual is a stand-in).
+// Only the decompiled methods are declared; the vtable order is not done yet.
+
+#ifndef __I3D_MIRROR_H
+#define __I3D_MIRROR_H
+
+#include "I3D\I3d_visual.h"
+
+                              //mirror_flags; names not known
+#define MIRF_0001             0x00000001
+#define MIRF_0004             0x00000004
+
+#ifndef GHIDRA_TYPES
+
+class I3D_mirror: public I3D_visual{
+   unsigned char unknown_1dc[0x288 - 0x1dc];
+   unsigned int mirror_flags; //+0x288
+   S_matrix view_matrix;      //+0x28c, set by SetViewBox
+   S_vector color;            //+0x2cc
+public:
+//----------------------------
+// Set the mirror's color; each component is clamped to 0 .. 1.
+   virtual void I3DAPI SetColor(const S_vector &color);
+
+//----------------------------
+// Set the view box: 'matrix' scaled by half the size of 'bbox'; its center is transformed by 'matrix'.
+   virtual void I3DAPI SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix);
+};
+
+#endif   //!GHIDRA_TYPES
+
+#endif

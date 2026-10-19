@@ -30,3 +30,19 @@ I3D_target *I3D_target::GetTarget(I3D_frame *frm){
 }
 
 //----------------------------
+
+// LS3DF 0x100598d0
+void I3D_target::DeleteFromAnyTarget(I3D_frame *frm){
+   I3D_target **targets = &globalTargetList[0];
+   for(int i = globalTargetList.size(); i--; targets++){
+      I3D_frame **frames = &(*targets)->frames[0];
+      for(int j = (*targets)->frames.size(); j--; frames++){
+         if(*frames == frm){
+            (*targets)->DeleteFromTarget(*frames);
+            return;
+         }
+      }
+   }
+}
+
+//----------------------------

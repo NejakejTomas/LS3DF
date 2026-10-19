@@ -129,6 +129,26 @@ struct S_vector{
       z = inv_mag * v.z;
    }
 
+                              //normalize; a too short vector becomes an axis by the sign of its first
+                              // non-zero component (x, z, y)
+   inline void Normalize(){
+      float sq = Square();
+      if(fabs(sq - 1.0f) < MRG_ZERO)
+         return;
+      if(sq < MRG_ZERO){
+         if(x != 0.0f)
+            x = (x < 0.0f) ? -1.0f : 1.0f;
+         else if(z != 0.0f)
+            z = (z < 0.0f) ? -1.0f : 1.0f;
+         else
+            y = (y < 0.0f) ? -1.0f : 1.0f;
+         return;
+      }
+      float inv_mag = 1.0f / (float)sqrt(sq);
+      x = inv_mag * x;
+      y = inv_mag * y;
+      z = inv_mag * z;
+   }
 // LS3DF 0x100112d0
    S_vector operator +(const S_vector &v) const{ return S_vector(x + v.x, y + v.y, z + v.z); }
 // LS3DF 0x1000dd80

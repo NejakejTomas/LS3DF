@@ -5,6 +5,7 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_scene.h"
+#include "IGraph\IGraph.h"
 
                               //names from LS3D publics
 int driverTickTime;           //LS3DF 0x100bffc4
@@ -35,6 +36,226 @@ int I3D_driver::GetState(I3D_RENDERSTATE state) const{
       return 0;
    }
    return renderState[state];
+}
+
+//----------------------------
+
+                              //span (min x, max x) of each line of the rasterized face (LS3D names)
+unsigned char poly[256][2];   //LS3DF 0x100bfda8
+
+                              //add the edge (xa, ya) - (xb, yb) to the spans in poly; x in 25.7 fixed point
+static inline void ScanEdge(int xa, int ya, int xb, int yb){
+   if(ya == yb)
+      return;
+   if(yb < ya){
+      int t = xa; xa = xb; xb = t;
+      t = ya; ya = yb; yb = t;
+   }
+   int x_step = ((xb - xa) << 7) / (yb - ya);
+   int x_fixed = xa << 7;
+   for(; ya <= yb; ya++){
+      int x = x_fixed >> 7;
+      if(x < poly[ya][0])
+         poly[ya][0] = x;
+      if(x > poly[ya][1])
+         poly[ya][1] = x;
+      x_fixed += x_step;
+   }
+}
+
+static unsigned char a_buffer[256 * 256];  //LS3DF 0x100afc68 (name not known)
+unsigned char *pABuffer = a_buffer;  //LS3DF 0x100a69dc, 256 x 256 bytes (I3D_driver::m_CreateShadowTexture)
+
+//----------------------------
+
+//not 100%: other stack slots for the locals (LS3DF keeps y2 in the num_faces slot) and other registers in
+// the edge loops; the assembly parts match
+// LS3DF 0x10015e80
+void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, unsigned int num_faces,
+   unsigned short *dest, unsigned int pitch){
+
+   for(unsigned int i = num_faces; i; i--, faces++){
+      int x0 = verts[faces->vertex[0] * 2], y0 = verts[faces->vertex[0] * 2 + 1];
+      int x1 = verts[faces->vertex[1] * 2], y1 = verts[faces->vertex[1] * 2 + 1];
+      int x2 = verts[faces->vertex[2] * 2], y2 = verts[faces->vertex[2] * 2 + 1];
+                              //inline assembly (all spans empty: min 0xff, max 0): LS3DF has 'lea edi, poly',
+                              // which VC6 doesn't generate from C++
+      __asm{
+         lea edi, poly
+         mov ecx, 128
+         mov eax, 0x00ff00ff
+         rep stosd
+      }
+      int min_y = y0, max_y = y0;
+      if(y1 < min_y)
+         min_y = y1;
+      if(y2 < min_y)
+         min_y = y2;
+      if(y1 > max_y)
+         max_y = y1;
+      if(y2 > max_y)
+         max_y = y2;
+
+      ScanEdge(x0, y0, x1, y1);
+      ScanEdge(x1, y1, x2, y2);
+      ScanEdge(x2, y2, x0, y0);
+                              //inline assembly (fill the spans of lines min_y .. max_y - 1): aligned loop,
+                              // 'rep stosd' with an odd-word check
+      __asm{
+         lea esi, poly
+         mov eax, min_y
+         mov ebx, max_y
+         sub ebx, eax
+         je end_fill
+         mov edi, eax
+         imul edi, pitch
+         add edi, dest
+         shl eax, 1
+         add esi, eax
+         ALIGN 16
+      line_loop:
+         push edi
+         xor ecx, ecx
+         xor edx, edx
+         mov dl, [esi]
+         mov cl, [esi+1]
+         sub cl, dl
+         je next_line
+         shl edx, 1
+         add edi, edx
+         mov eax, 0xf000f000
+         shr ecx, 1
+         jc odd_count
+         rep stosd
+         jmp next_line
+      odd_count:
+         stosw
+         je next_line
+         rep stosd
+      next_line:
+         pop edi
+         add edi, pitch
+         add esi, 2
+         dec ebx
+         jne line_loop
+      end_fill:
+      }
+   }
+}
+
+//----------------------------
+
+//not 100%: other stack slots for the locals (LS3DF keeps y2 in the num_faces slot) and other registers in
+// the edge loops; the assembly parts match
+// LS3DF 0x100160d0
+void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, unsigned int num_faces){
+
+   for(unsigned int i = num_faces; i; i--, faces++){
+      int x0 = verts[faces->vertex[0] * 2], y0 = verts[faces->vertex[0] * 2 + 1];
+      int x1 = verts[faces->vertex[1] * 2], y1 = verts[faces->vertex[1] * 2 + 1];
+      int x2 = verts[faces->vertex[2] * 2], y2 = verts[faces->vertex[2] * 2 + 1];
+                              //inline assembly: see m_DrawFilledTrianglesSW
+      __asm{
+         lea edi, poly
+         mov ecx, 128
+         mov eax, 0x00ff00ff
+         rep stosd
+      }
+      int min_y = y0, max_y = y0;
+      if(y1 < min_y)
+         min_y = y1;
+      if(y2 < min_y)
+         min_y = y2;
+      if(y1 > max_y)
+         max_y = y1;
+      if(y2 > max_y)
+         max_y = y2;
+
+      ScanEdge(x0, y0, x1, y1);
+      ScanEdge(x1, y1, x2, y2);
+      ScanEdge(x2, y2, x0, y0);
+                              //inline assembly (fill the spans of lines min_y .. max_y - 1 with 0xff)
+      __asm{
+         lea esi, poly
+         mov eax, min_y
+         mov ebx, max_y
+         sub ebx, eax
+         je end_fill
+         mov edi, eax
+         imul edi, edi, 256
+         add edi, pABuffer
+         shl eax, 1
+         add esi, eax
+         xor ecx, ecx
+         xor edx, edx
+         mov al, 0xff
+         ALIGN 16
+      line_loop:
+         push edi
+         mov dl, [esi]
+         mov cl, [esi+1]
+         sub cl, dl
+         je next_line
+         add edi, edx
+         rep stosb
+         ALIGN 4
+      next_line:
+         pop edi
+         add edi, 256
+         add esi, 2
+         dec ebx
+         jne line_loop
+      end_fill:
+      }
+   }
+}
+
+//----------------------------
+                              //circles in the planes xy, xz and yz (16 points each), for DrawSphere
+static const S_vector sphere_verts[] = {
+   S_vector(1.0f, 0.0f, 0.0f), S_vector(.92f, .39f, 0.0f), S_vector(.71f, .71f, 0.0f), S_vector(.39f, .92f, 0.0f),
+   S_vector(0.0f, 1.0f, 0.0f), S_vector(-.39f, .92f, 0.0f), S_vector(-.71f, .71f, 0.0f), S_vector(-.92f, .39f, 0.0f),
+   S_vector(-1.0f, 0.0f, 0.0f), S_vector(-.92f, -.39f, 0.0f), S_vector(-.71f, -.71f, 0.0f), S_vector(-.39f, -.92f, 0.0f),
+   S_vector(0.0f, -1.0f, 0.0f), S_vector(.39f, -.92f, 0.0f), S_vector(.71f, -.71f, 0.0f), S_vector(.92f, -.39f, 0.0f),
+
+   S_vector(1.0f, 0.0f, 0.0f), S_vector(.92f, 0.0f, .39f), S_vector(.71f, 0.0f, .71f), S_vector(.39f, 0.0f, .92f),
+   S_vector(0.0f, 0.0f, 1.0f), S_vector(-.39f, 0.0f, .92f), S_vector(-.71f, 0.0f, .71f), S_vector(-.92f, 0.0f, .39f),
+   S_vector(-1.0f, 0.0f, 0.0f), S_vector(-.92f, 0.0f, -.39f), S_vector(-.71f, 0.0f, -.71f), S_vector(-.39f, 0.0f, -.92f),
+   S_vector(0.0f, 0.0f, -1.0f), S_vector(.39f, 0.0f, -.92f), S_vector(.71f, 0.0f, -.71f), S_vector(.92f, 0.0f, -.39f),
+
+   S_vector(0.0f, 0.0f, 1.0f), S_vector(0.0f, .39f, .92f), S_vector(0.0f, .71f, .71f), S_vector(0.0f, .92f, .39f),
+   S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, .92f, -.39f), S_vector(0.0f, .71f, -.71f), S_vector(0.0f, .39f, -.92f),
+   S_vector(0.0f, 0.0f, -1.0f), S_vector(0.0f, -.39f, -.92f), S_vector(0.0f, -.71f, -.71f), S_vector(0.0f, -.92f, -.39f),
+   S_vector(0.0f, -1.0f, 0.0f), S_vector(0.0f, -.92f, .39f), S_vector(0.0f, -.71f, .71f), S_vector(0.0f, -.39f, .92f),
+};
+#define NUM_SPHERE_VERTS      (sizeof(sphere_verts) / sizeof(S_vector))
+
+                              //line list of the three circles
+static const unsigned short sphere_indices[] = {
+   0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 0,
+   16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25, 26, 26, 27, 27, 28, 28, 29, 29, 30,
+   30, 31, 31, 16,
+   32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 39, 39, 40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46,
+   46, 47, 47, 32,
+};
+#define NUM_SPHERE_INDICES    (sizeof(sphere_indices) / sizeof(unsigned short))
+
+static S_matrix sphere_matrix;   //LS3DF 0x100afc28
+
+//----------------------------
+
+// LS3DF 0x10018cc0
+void I3D_driver::DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, const S_vector &color,
+   unsigned short flags){
+
+   if(bsphere.radius <= 0.0f)
+      return;
+   sphere_matrix.Identity();
+   *(S_vector*)sphere_matrix.m[3] = bsphere.pos;
+   sphere_matrix.m[0][0] = sphere_matrix.m[1][1] = sphere_matrix.m[2][2] = bsphere.radius;
+   sphere_matrix = sphere_matrix * matrix;
+   pGlobalIGraph->SetWorldMatrix(sphere_matrix);
+   DrawLines(sphere_verts, NUM_SPHERE_VERTS, sphere_indices, NUM_SPHERE_INDICES, color, 0x0c, flags >> 8);
 }
 
 //----------------------------

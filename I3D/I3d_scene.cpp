@@ -2,6 +2,43 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_light.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_dummy.h"
+#include "IGraph\IGraph.h"
+#include "IGraph\IGraph_i.h"
+
+                              //stand-in until I3d_camera.h exists: only the view matrix is known
+class I3D_camera: public I3D_frame{
+   unsigned char unknown_140[0x1e4 - 0x140];
+public:
+   S_matrix view_matrix;      //+0x1e4 (name is a guess)
+};
+
+                              //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
+struct S_vector4: public S_vector{
+   float w;
+};
+
+                              //LS3D publics (defined elsewhere)
+extern const S_matrix *const pViewProjMatrix;
+extern unsigned int m_HardwareCaps;  //IGraph.cpp
+
+                              //I3D_light::mode flag: the light lights the GetLightness points (name not known)
+#define LIGHT_MODE_0040       0x40
+                              //I3D_light::ltype values used by GetLightness (Insanity3D names, LS3DF values)
+#define LIGHT_POINT           1
+#define LIGHT_DIRECTIONAL     3
+#define LIGHT_AMBIENT         4
+                              //TestColGeo flags used by GetLightness (names not known)
+#define COLF_LIGHT_TEST       0x21000000
+#define COLF_DIRECTIONAL      0x00040000
+
+                              //fog mode render state: table fog if the hardware has it (m_HardwareCaps bit 4)
+#define FOG_MODE_STATE ((m_HardwareCaps&4) ? D3DRS_FOGTABLEMODE : D3DRS_FOGVERTEXMODE)
+
+                              //bits of a float (Insanity3D: IGraph2\Igraph_i.h)
+inline int FloatAsInt(float f){
+   return *(DWORD*)&f;
+}
 
 //----------------------------
 
@@ -32,6 +69,105 @@ void I3D_scene::SetGlobalColor(const S_vector &color){
    I3D_light **lights = &sct->lights[0];
    while(i--)
       lights[i]->SetColor(color);
+}
+
+//----------------------------
+
+// LS3DF 0x10049560
+float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sct, unsigned int flags, I3D_frame *const frm){
+   if(!sct){
+      sct = GetSector(pos, NULL);
+      if(!sct)
+         return 0.0f;
+   }
+   float ambient = 0.0f;
+   float light = 0.0f;
+   I3D_light *const *lights = &sct->lights[0];
+   for(int i = sct->lights.size(); i--; ){
+      I3D_light *lp = lights[i];
+      if(!(lp->frm_flags&FRMF_ON))
+         continue;
+      if(!(lp->mode&LIGHT_MODE_0040))
+         continue;
+                              //brightness of the light color
+      float l = lp->scaled_color.x * .3f + lp->scaled_color.y * .6f + lp->scaled_color.z * .1f;
+      switch(lp->ltype){
+      case LIGHT_AMBIENT:
+         ambient += l;
+         break;
+
+      case I3DLIGHT_SPOT:
+         {
+                              //cone
+            S_vector dir = pos - lp->world_pos;
+            dir.Normalize();
+            float cos_angle = dir.Dot(lp->world_dir);
+            if(cos_angle <= lp->cos_cone_out)
+               break;
+            if(cos_angle <= lp->cos_cone_in)
+               l *= (cos_angle - lp->cos_cone_out) * lp->cone_k;
+         }
+                              //flow...
+      case LIGHT_POINT:
+         {
+                              //range
+            float dist = (pos - lp->world_pos).Magnitude();
+            if(dist >= lp->range_f)
+               break;
+            if(dist > lp->range_n)
+               l *= (lp->range_f - dist) / (lp->range_f - lp->range_n);
+         }
+                              //flow...
+      default:
+         if(flags&1){
+                              //shadow: is anything between the point and the light?
+            S_vector dir;
+            unsigned int col_flags = COLF_LIGHT_TEST;
+            if(lp->ltype == LIGHT_DIRECTIONAL){
+               dir = S_vector(-lp->world_dir.x, -lp->world_dir.y, -lp->world_dir.z);
+               col_flags = COLF_LIGHT_TEST | COLF_DIRECTIONAL;
+            }else
+               dir = lp->world_pos - pos;
+            if(TestColGeo(pos, dir, col_flags, NULL, NULL, NULL, NULL, NULL, frm, 0))
+               break;
+         }
+         light += l;
+         break;
+
+      case 0: case 5: case 6: case 7:
+         break;
+      }
+   }
+   float ret = light + ambient;
+   if(ret < 0.0f)
+      return 0.0f;
+   return (ret < 1.0) ? ret : 1.0;
+}
+
+//----------------------------
+
+                              //not 100%: in out->x * rhw LS3DF loads out->x first, we load rhw first
+                              // (4 bytes; operand order of the products did not change it)
+// LS3DF 0x10049e60
+LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsigned int num) const{
+   if(!current_camera)
+      return I3DERR_NOTINITIALIZED;
+   const S_matrix &m_view = current_camera->view_matrix;
+   float size_half_x = pGlobalIGraph->Scrn_sx() * .5;
+   float size_half_y = pGlobalIGraph->Scrn_sy() * .5;
+   for(; num; num--, in++, out++){
+      float w = pViewProjMatrix->m[0][3] * in->x + pViewProjMatrix->m[1][3] * in->y +
+         pViewProjMatrix->m[2][3] * in->z + pViewProjMatrix->m[3][3];
+      if(IsAbsMrgZero(w))
+         out->w = 1e+16f;
+      else
+         out->w = 1.0 / w;
+      (S_vector&)*out = *in * m_view;
+      const float &rhw = out->w;
+      out->x = (out->x * rhw + 1.0f) * size_half_x;
+      out->y = (1.0f - out->y * rhw) * size_half_y;
+   }
+   return I3D_OK;
 }
 
 //----------------------------
@@ -128,4 +264,139 @@ void I3D_scene::SetViewProjMatrix(const S_matrix &m){
    }
 }
 
+//----------------------------
+
+                              //not 100%: we copy the matrix returned by RotateZMatrix into another temporary
+                              // (rep movs, 0x40 bytes more stack), LS3DF passes it on directly; the rest
+                              // differs by register use only
+// LS3DF 0x1004b3b0
+void I3D_scene::WeatherSystemReset(){
+   unsigned int keep_flags = ws_flags & WSF_0001;
+   if(ws_flags & WSF_0040){
+      ws_flags = WSF_0040;
+      ws_param_5 = .002f;
+      ws_param_6 = .3f;
+      ws_param_7 = .15f;
+   }else{
+      ws_flags = 0;
+      ws_param_5 = .025f;
+      ws_param_6 = 1.5f;
+      ws_param_7 = .03f;
+   }
+   ws_flags |= keep_flags | WSF_0002 | WSF_0004;
+   ws_param_8 = 25.0f;
+   ws_param_9 = 12.0f;
+   ws_param_10 = 1000;
+   ws_unknown_2c4 = 3000;
+   ws_dir = S_vector(0.0f, -1.0f, 0.0f) * RotateZMatrix(.2f);
+   ws_color_1 = 0x80606060;
+   ws_color_2 = 0x606060;
+   ws_dir_2 = ws_dir;
+   ws_matrix.SetDir(ws_dir_2);
+   ws_unknown_2a4 = 0;
+   ws_length = (float)sqrt(ws_param_9 * ws_param_9 + ws_param_8 * ws_param_8);
+}
+
+//----------------------------
+
+// LS3DF 0x1004bc30
+void I3D_scene::WeatherSystemDelDummy(I3D_dummy *dummy){
+   for(int i = ws_dummies.size(); i--; ){
+      if(ws_dummies[i].dummy == dummy){
+         ws_dummies.fast_remove(i);
+         break;
+      }
+   }
+   dummy->frm_flags &= ~FRMF_WEATHER_DUMMY;
+}
+
+//----------------------------
+
+                              //not 100%: for WS_PARAM_FLAG_0040 LS3DF reads the flags as a byte (movzx), we
+                              // read a dword; all code after it is shifted by one byte
+// LS3DF 0x1004c4d0
+unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
+   float f;
+   switch(param){
+   case WS_PARAM_FLAG_0001: return ws_flags & WSF_0001;
+   case WS_PARAM_FLAG_0002: return ws_flags & WSF_0002;
+   case WS_PARAM_FLAG_0004: return ws_flags & WSF_0004;
+   case WS_PARAM_COLOR_1: return ws_color_1;
+   case WS_PARAM_COLOR_2: return ws_color_2;
+                              //float values are returned as their bits
+   case WS_PARAM_5: f = ws_param_5 * 1000.0f; return *(unsigned int*)&f;
+   case WS_PARAM_6: f = ws_param_6; return *(unsigned int*)&f;
+   case WS_PARAM_8: f = ws_param_8; return *(unsigned int*)&f;
+   case WS_PARAM_9: f = ws_param_9; return *(unsigned int*)&f;
+   case WS_PARAM_7: f = ws_param_7 * 2.0f; return *(unsigned int*)&f;
+   case WS_PARAM_10: return ws_param_10;
+   case WS_PARAM_DIR_X: f = ws_dir.x; return *(unsigned int*)&f;
+   case WS_PARAM_DIR_Y: f = ws_dir.y; return *(unsigned int*)&f;
+   case WS_PARAM_DIR_Z: f = ws_dir.z; return *(unsigned int*)&f;
+   case WS_PARAM_FLAG_0040: return (ws_flags & WSF_0040) >> 6;
+   case WS_PARAM_15:
+      if(ws_flags & WSF_0200)
+         return 1;
+      return (ws_flags & WSF_0400) >> 9;
+   }
+   return (unsigned int)-1;
+}
+
+//----------------------------
+
+                              //FOG_STATE: 0 = off, 1 = on; FOG_TYPE: 0 = linear, 1 = exp, 2 = exp2 (D3D values
+                              // 3, 1, 2; enum value names not known)
+// LS3DF 0x1004e390
+void setNewFogState(FOG_STATE state, FOG_TYPE type, float start, float end, unsigned int color){
+   if(m_CurrFogState != state){
+      m_CurrFogState = state;
+      if(state == 1)
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
+      else{
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
+         return;
+      }
+   }else
+   if(!state)
+      return;
+
+   if(m_CurrFogType != type){
+      m_CurrFogType = type;
+      switch(type){
+      case 0:
+         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_LINEAR);
+         break;
+      case 1:
+         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP);
+         break;
+      case 2:
+         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP2);
+         break;
+      }
+   }
+   switch(m_CurrFogType){
+   case 0:
+      if(!IsAbsMrgZero(m_CurrFogEnd - end)){
+         m_CurrFogEnd = end;
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGEND, FloatAsInt(end));
+      }
+      if(!IsAbsMrgZero(m_CurrFogStart - start)){
+         m_CurrFogStart = start;
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGSTART, FloatAsInt(start));
+      }
+      break;
+   case 1:
+   case 2:
+                              //exp fog: start is the density
+      if(!IsAbsMrgZero(m_CurrFogStart - start)){
+         m_CurrFogStart = start;
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGDENSITY, FloatAsInt(start));
+      }
+      break;
+   }
+   if(m_CurrFogColor != color){
+      m_CurrFogColor = color;
+      m_pD3DDevice8->SetRenderState(D3DRS_FOGCOLOR, color);
+   }
+}
 //----------------------------

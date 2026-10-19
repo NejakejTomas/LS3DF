@@ -6,6 +6,7 @@
 #define __I3D_SOUND_H
 
 #include "I3D\I3d_frame.h"
+#include "C_list.h"
 
 #ifndef GHIDRA_TYPES
 
@@ -15,12 +16,16 @@ enum I3D_SOUNDTYPE{
 
 class ISND_3Dsound;
 class ISND_source;
+class I3D_sector;
+class I3D_area;
 
                               //snd_flags; names from Insanity3D (other values there), meaning from the code
 #define SNDF_UPDATERANGE   4  //name is a guess; set by SetRange
 #define SNDF_UPDATECONE    0x40
 
 class I3D_sound: public I3D_frame{
+   friend class I3D_sector;   //DeleteSound changes sound_sectors
+   friend class I3D_area;     //DeleteSound changes sound_areas
 protected:
    unsigned int snd_flags;    //+0x140, SNDF_* (member names from Insanity3D)
    unsigned char unknown_144[0x15c - 0x144];
@@ -39,6 +44,9 @@ protected:
    float cos_cone_in;         //+0x1a4, cos(cone_in / 2)
    float cone_out;            //+0x1a8
    float cos_cone_out;        //+0x1ac, cos(cone_out / 2)
+   unsigned char unknown_1b0[0x1cc - 0x1b0];
+   C_list<I3D_sector*> sound_sectors;  //+0x1cc, sectors the sound is in (name from Insanity3D)
+   C_list<I3D_area*> sound_areas;      //+0x1dc, areas the sound is in (name is a guess)
 
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

@@ -19,6 +19,10 @@ public:
 // Find the target whose list contains frm; NULL = none.
    static I3D_target *__fastcall GetTarget(I3D_frame *frm);
 
+//----------------------------
+// Remove frm from the first target that contains it.
+   static void __fastcall DeleteFromAnyTarget(I3D_frame *frm);
+
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
    virtual ~I3D_target();     //LS3D: ??_EI3D_target@@EAEPAXI@Z

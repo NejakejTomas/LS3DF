@@ -4,6 +4,32 @@ C_list<I3D_shadow*> globalShadowList;  //LS3DF 0x101b4f4c
 
 //----------------------------
 
+// LS3DF 0x10050c60
+LS3D_RESULT I3D_shadow::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+   Close();
+   const I3D_shadow *shd = (const I3D_shadow*)src;
+   if(shd->type != FRAME_SHADOW)
+      return I3D_OK;
+   if(shd->shadow_def){
+      shadow_def = shd->shadow_def;
+      ++shadow_def->ref;
+   }
+   max_texture_distance = shd->max_texture_distance;
+   range = shd->range;
+   texture_size_x = shd->texture_size_x;
+   texture_size_y = shd->texture_size_y;
+   unknown_200 = shd->GetUnknown200();
+   SetReverseFactor(shd->reverse_factor);
+   SetColor(shd->color);
+   SetShadowLock(shd->shadow_lock);
+   SetOrthogonal(shd->orthogonal);
+   return I3D_OK;
+}
+
+//----------------------------
 // LS3DF 0x10051400
 void I3D_shadow::SetShadowLock(I3D_LOCK lock){
    shadow_lock = lock;

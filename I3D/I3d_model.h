@@ -8,6 +8,7 @@
 
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_scene.h"    //I3D_ANIMOPTIONS
+#include "I3D\I3d_interpolator.h"
 
 #define MAX_ANIM_STAGES       8  //SetAnimOptions (name is a guess)
 
@@ -26,7 +27,12 @@ struct S_anim_stage{
 class I3D_model: public I3D_frame{
 protected:
    unsigned char unknown_140[0x150 - 0x140];
-   S_anim_stage *anim_stages; //+0x150, MAX_ANIM_STAGES entries, NULL = none
+                              //+0x150: the same pointer is used as animation stages and as the interpolator set
+                              // (real type not known yet); NULL = none
+   union{
+      S_anim_stage *anim_stages; //MAX_ANIM_STAGES entries
+      I3D_IPolSet *ipol_set;
+   };
 
    LS3D_RESULT SetName();     //LS3D: ?SetName@I3D_model@@AAE?AW4LS3D_RESULT@@XZ
 public:

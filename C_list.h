@@ -82,7 +82,7 @@ public:
    }
    bool exist(const T &t) const{
       T *p = data;
-      for(int i = count; i; i--, p++){
+      for(int i = count; i--; p++){
          if(*p == t)
             return true;
       }

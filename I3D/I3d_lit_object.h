@@ -11,7 +11,11 @@
 
                               //lightmap of one mesh LOD (name is a guess; LS3D message: "litLod")
 struct S_lit_lod{
-   int unknown_00;
+#ifdef GHIDRA_TYPES
+   void *vtbl;
+#else
+   virtual ~S_lit_lod();
+#endif
    int unknown_04;
    int unknown_08;
    int unknown_0c;
@@ -23,7 +27,8 @@ struct S_lit_lod{
 
                               //one lightmap level
 struct S_lit_level{
-   int unknown_00;
+   bool constructed;          //+0x00, cleared by Destruct (name is a guess)
+   unsigned char unknown_01[3];
    unsigned int mode;         //+0x04, set by SetMode
    int unknown_08;
    int unknown_0c;

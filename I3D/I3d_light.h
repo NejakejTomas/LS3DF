@@ -19,6 +19,8 @@ enum I3D_LIGHTTYPE{
 class I3D_sector;
 
 class I3D_light: public I3D_frame{
+   friend class I3D_sector;   //DeleteLight reads ltype and light_sectors
+   friend class I3D_scene;    //GetLightness
 protected:
    C_list<I3D_sector*> light_sectors;  //+0x140, sectors the light is in (member names from Insanity3D)
    unsigned int mode;         //+0x150
@@ -27,7 +29,8 @@ protected:
    S_vector color;            //+0x15c
    float range_n, range_f;    //+0x168
    float cone_in, cone_out;   //+0x170
-   unsigned char unknown_178[0x190 - 0x178];
+   S_vector world_pos;        //+0x178 (names are guesses; I3D_scene::GetLightness)
+   S_vector world_dir;        //+0x184
    S_vector scaled_color;     //+0x190, color * power
    float range_n_scaled;      //+0x19c, range_n * unknown_114 (names of the scaled values are guesses)
    float cos_cone_out;        //+0x1a0, cos(cone_out / 2)

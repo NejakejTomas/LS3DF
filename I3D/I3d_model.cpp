@@ -27,3 +27,30 @@ LS3D_RESULT I3D_model::Duplicate(I3D_frame *const src){
 }
 
 //----------------------------
+
+// LS3DF 0x10034070
+void I3D_model::ResetAllPoses(){
+   if(ipol_set)
+      ipol_set->ResetAllPoses();
+}
+
+//----------------------------
+
+// LS3DF 0x100342b0
+LS3D_RESULT I3D_model::SetPoseBlend(float blend){
+   if(!ipol_set)
+      return I3DERR_OBJECTNOTFOUND;
+   ipol_set->SetPoseBlend(blend);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10034310
+float I3D_model::GetPoseBlend() const{
+   if(!ipol_set)
+      return 0.0f;
+   return ipol_set->GetPoseBlend();
+}
+
+//----------------------------

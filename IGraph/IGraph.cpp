@@ -12,6 +12,7 @@
 #include "IGraph\ITexture.h"
 
                               //names from LS3D publics
+unsigned int m_AlphaRefValue = 32;     //LS3DF 0x100a9948 (0x100a994c: not known yet)
 unsigned int m_CurrZCompare = 1;       //LS3DF 0x100a9950
 unsigned int m_TotalFrameCounter = 1;  //LS3DF 0x100a9954
 

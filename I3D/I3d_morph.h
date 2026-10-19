@@ -8,6 +8,7 @@
 #ifndef __I3D_MORPH_H
 #define __I3D_MORPH_H
 
+#include <malloc.h>
 #include "I3D\I3d_object.h"
 
 #ifndef GHIDRA_TYPES
@@ -27,6 +28,38 @@ protected:
    float GetWeightB(int region, int level) const;
 public:
    void NormalizeWeights();
+};
+
+//----------------------------
+
+//----------------------------
+                              //one morphed region of one level (LS3D name); member names are not known
+struct morph_region{
+   int unknown_00;
+   void *unknown_04;          //freed with delete
+   void *unknown_08;          //freed with _aligned_free
+// LS3DF 0x10036710
+   morph_region(): unknown_00(0), unknown_04(NULL), unknown_08(NULL){}
+// LS3DF 0x10036720
+   ~morph_region(){
+      delete[] (char*)unknown_04;
+      if(unknown_08)
+         _aligned_free(unknown_08);
+   }
+};
+
+//----------------------------
+                              //morph data shared by morph objects (LS3D name); ref-counted
+class MorphDef{
+   int num_regions;           //+0x00 (names of the counts are guesses)
+   int num_levels;            //+0x04
+   morph_region *regions;     //+0x08, [num_regions * num_levels]
+   int ref;                   //+0x0c
+   I3D_bbox bbox;             //+0x10 (LS3D SetBBox)
+   S_vector unknown_28;
+   int unknown_34;
+public:
+   MorphDef(int num_regions, int num_levels);
 };
 
 //----------------------------

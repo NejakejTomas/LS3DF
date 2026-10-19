@@ -11,10 +11,10 @@
 
                               //frm_flags
 #define FRMF_ON               0x00000001
-#define FRMF_0004             0x00000004  //meaning not known
-#define FRMF_0008             0x00000008  //meaning not known
-#define FRMF_0010             0x00000010  //meaning not known
-#define FRMF_WMAT_VALID       0x00000020  //guess
+#define FRMF_0004             0x00000004  //guess: f_matrix valid (UpdateMatrix)
+#define FRMF_0008             0x00000008  //guess: rot valid (else UpdateMatrix makes it from f_matrix)
+#define FRMF_0010             0x00000010  //guess: f_matrix rotation valid (else made from rot)
+#define FRMF_WMAT_VALID       0x00000020  //world matrix valid (UpdateWMatrixProc)
 #define FRMF_HR_BOUND_VALID   0x00000040  //guess (DiscardHRBoundVol)
 #define FRMF_HR_BOUND_VALID_W 0x00000100  //guess
 #define FRMF_CALLBACK_MASK    0x00001e00  //callback messages enabled by SetCallback
@@ -22,6 +22,7 @@
 #define FRMF_TARGET           0x00004000  //guess; in a target's list (LS3D: I3D_target::DeleteFromAnyTarget)
 #define FRMF_SHADOW_FOLLOW    0x00008000  //guess; in a shadow's follow list (I3D_shadow::DeleteFromAnyShadow)
 #define FRMF_TICK_LIST        0x00400000  //guess; in the driver's scene tick list
+#define FRMF_08000000         0x08000000  //meaning not known; set by I3D_camera::Duplicate
 #define FRMF_IN_FF_TREE       0x20000000  //in the fast-find tree (AddToFFTree, RemoveFromFFTree)
 #define FRMF_CHANGED_2        0x40000000  //guess
 
@@ -82,6 +83,8 @@ struct I3D_bbox{
       max.x = max.y = max.z = -1e+16f;
    }
    inline bool IsValid() const{ return (min.x <= max.x); }
+                              //expand the box to contain v
+   void Absorb(const S_vector &v);
 #endif
 };
 
@@ -117,15 +120,17 @@ class I3D_frame{
    friend class I3D_shadow;   //DeleteFromAnyShadow changes other frames' flags
    friend class I3D_scene;    //uses other frames' parent, type and flags
    friend class I3D_driver;   //fast-find tree (FindFrameFast, OFFD_RebuildBranchOfFFTree_)
+   friend void __fastcall UOL_EnumProc(I3D_frame*);
 protected:
    int ref;                   //+0x04
    int unknown_08;
    char *property;            //+0x0c, SetProperty text, NULL = none
-   unsigned char unknown_10[0x50 - 0x10];
-   unsigned char unknown_50[0x80 - 0x50];  //0x50 - 0xac is copied by Duplicate
-   unsigned char unknown_80[0x0c];         //saved by SaveImage
-   unsigned char unknown_8c[0x90 - 0x8c];
-   unsigned char unknown_90[0xac - 0x90];  //0x1d bytes of it saved by SaveImage
+   S_matrix matrix;           //+0x10, world matrix = f_matrix * parent's matrix (names from Insanity3D)
+                              //+0x50, local matrix = scale * rot, row 3 = position; f_matrix, scale
+                              // and rot are copied by Duplicate
+   S_matrix f_matrix;
+   S_vector scale;            //+0x90, scale per axis
+   S_quat rot;                //+0x9c, rotation
    unsigned int frm_flags;    //+0xac
    I3D_bvolume hr_bound;      //+0xb0, bounding volume of the hierarchy (SetHRBBox)
    unsigned char unknown_d8[0x100 - 0xd8];
@@ -134,7 +139,8 @@ protected:
    I3D_FRAME_CALLBACK_PROC *callback;  //+0x108
    I3D_frame *owner;          //+0x10c, model or scene owning the frame (name is a guess)
    I3D_FRAME_TYPE type;       //+0x110
-   float unknown_114;         //multiplies the light ranges (I3D_light::SetRange); meaning not known
+   float unknown_114;         //world scale: average of scale times the parent's (UpdateWMatrixProc);
+                              // multiplies the light ranges (I3D_light::SetRange)
    int change_count;          //+0x118, incremented when the frame changes (name not known)
    int num_children;          //+0x11c
    I3D_frame *parent;         //+0x120
@@ -166,7 +172,38 @@ private:
 //----------------------------
    inline void OFFD_CountFrames_();
    void AlphabeticalListOfFrames_();
+
+//----------------------------
+// Update the world matrix (parents first) and the world scale.
+   void UpdateWMatrixProc();
 protected:
+//----------------------------
+// Multiply the rotation rows of f_matrix by scale.
+   inline void ScaleMatrix(){
+      (*(S_vector*)f_matrix.m[0]) *= scale.x;
+      (*(S_vector*)f_matrix.m[1]) *= scale.y;
+      (*(S_vector*)f_matrix.m[2]) *= scale.z;
+   }
+
+//----------------------------
+// Update f_matrix from rot and scale, or rot from f_matrix (not FRMF_0008).
+                              //not 100%: fmul operand order differs (same as in UpdateWMatrixProc), so
+                              // LS3DF merges the two branch tails and we don't
+// LS3DF 0x1001a6e0
+   inline void UpdateMatrix(){
+      if(!(frm_flags & FRMF_0010)){
+         frm_flags |= FRMF_0010 | FRMF_0004;
+         f_matrix.SetRot3(rot);
+         ScaleMatrix();
+      }else
+      if(!(frm_flags & FRMF_0004)){
+         if(!(frm_flags & FRMF_0008))
+            rot.Make(f_matrix);
+         frm_flags |= FRMF_0008 | FRMF_0004;
+         ScaleMatrix();
+      }
+   }
+
    void SetHRBBox(const I3D_bbox &bbox);
 public:
    void DiscardHRBoundVol();

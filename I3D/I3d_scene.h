@@ -15,6 +15,15 @@
 #define SCTF_NO_SUGGEST       0x00000200  //GetSector does not try a suggested sector with this flag
 #define SCTF_KEEP_FRAMES      0x00001000  //SetFrameSectorPos does not move frames out of the sector
 #define SCTF_KEEP_FRAMES_2    0x00002000
+                              //frm_flags of a dummy in the weather system list (name is a guess)
+#define FRMF_WEATHER_DUMMY    0x80000000
+                              //I3D_scene::ws_flags (names not known; GetWeatherSystemParam returns them)
+#define WSF_0001              0x00000001
+#define WSF_0002              0x00000002
+#define WSF_0004              0x00000004
+#define WSF_0040              0x00000040
+#define WSF_0200              0x00000200
+#define WSF_0400              0x00000400
 
 #ifndef GHIDRA_TYPES
 
@@ -22,20 +31,58 @@ class I3D_sector;
 class I3D_camera;
 class I3D_animation_set;
 class I3D_interpolator;
+class I3D_dummy;
+class I3D_area;
+class I3D_portal;
+class I3D_occluder;
 struct S_vector4;
+
+                              //GetWeatherSystemParam index (LS3D type name; value names not known)
+enum WS_PARAM{
+   WS_PARAM_FLAG_0001,
+   WS_PARAM_FLAG_0002,
+   WS_PARAM_FLAG_0004,
+   WS_PARAM_COLOR_1,
+   WS_PARAM_COLOR_2,
+   WS_PARAM_5,
+   WS_PARAM_6,
+   WS_PARAM_7,
+   WS_PARAM_8,
+   WS_PARAM_9,
+   WS_PARAM_10,
+   WS_PARAM_DIR_X,
+   WS_PARAM_DIR_Y,
+   WS_PARAM_DIR_Z,
+   WS_PARAM_FLAG_0040,
+   WS_PARAM_15,
+};
+
+                              //dummy in the weather system list (LS3D type name; size 0x54 from
+                              // WeatherSystemDelDummy)
+struct DUMMY_STRUCT{
+   I3D_dummy *dummy;
+   unsigned char unknown_04[0x54 - 0x04];
+};
 
 enum SCN_CALLBACK_MESSAGE{
 };
 enum I3D_ANIMOPTIONS{
 };
+enum COLL_ENUMRET{
+};
 
 typedef unsigned int I3DAPI I3D_SCENE_CALLBACK_PROC(SCN_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
 class I3D_scene: public I3D_frame{
+   friend class I3D_area;
+   friend class I3D_sector;
+   friend class I3D_portal;
+   friend class I3D_occluder;
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
-   unsigned char unknown_158[0x180 - 0x158];
+   unsigned char unknown_158[0x17c - 0x158];
+   I3D_camera *current_camera;             //+0x17c, name from Insanity3D
    float viewport_center[2];               //+0x180, names from Insanity3D
    S_matrix m_view_proj;                   //+0x188, view-projection matrix, x and y scaled to the viewport
    unsigned char unknown_1c8[0x208 - 0x1c8];
@@ -44,9 +91,39 @@ class I3D_scene: public I3D_frame{
    unsigned char unknown_214[0x23c - 0x214];
    unsigned int viewport_l, viewport_t, viewport_r, viewport_b;   //+0x23c
    float backdrop_range_n, backdrop_range_f;                     //+0x24c
-   unsigned char unknown_254[0x260 - 0x254];
+   int num_portals;                        //+0x254
+   I3D_portal *portal_ring;                //+0x258
+   int unknown_25c;
    int num_sectors;                        //+0x260
    I3D_sector *first_sector;               //+0x264, linked by I3D_sector::next_sector
+   int unknown_268;
+   int num_occluders;                      //+0x26c
+   I3D_occluder *occluder_ring;            //+0x270
+   bool unknown_274;
+   bool occl_lists_dirty;                  //+0x275
+   int num_areas;                          //+0x278 (names are guesses)
+   I3D_area *area_ring;                    //+0x27c
+   bool areas_changed;                     //+0x280
+   unsigned char unknown_281[0x298 - 0x281];
+                              //weather system (member names are guesses; set by WeatherSystemReset)
+   unsigned int ws_flags;                  //+0x298, WSF_...
+   unsigned char unknown_29c[0x2a4 - 0x29c];
+   int ws_unknown_2a4;                     //+0x2a4
+   int unknown_2a8;
+   float ws_param_5;                       //+0x2ac, WS_PARAM_5 / 1000
+   float ws_param_6;                       //+0x2b0
+   float ws_param_7;                       //+0x2b4, WS_PARAM_7 / 2
+   float ws_param_8;                       //+0x2b8
+   float ws_param_9;                       //+0x2bc
+   int ws_param_10;                        //+0x2c0
+   int ws_unknown_2c4;                     //+0x2c4
+   S_vector ws_dir;                        //+0x2c8, WS_PARAM_DIR_X .. Z
+   S_vector ws_dir_2;                      //+0x2d4
+   S_matrix ws_matrix;                     //+0x2e0, direction matrix of ws_dir_2
+   unsigned int ws_color_1;                //+0x320
+   unsigned int ws_color_2;                //+0x324
+   float ws_length;                        //+0x328, length of (ws_param_8, ws_param_9)
+   C_list<DUMMY_STRUCT> ws_dummies;        //+0x32c
 
 public:
    void SetViewProjMatrix(const S_matrix &m);
@@ -81,7 +158,33 @@ public:
    virtual I3D_sector *I3DAPI GetSector(const S_vector &pos, I3D_sector **sectors, int num_sectors) const;
    virtual void I3DAPI SetBackdropRange(float range_n, float range_f);
    virtual LS3D_RESULT I3DAPI SetFrameSectorPos(I3D_frame *frm, const S_vector &pos);
-                              //not in vtable order yet (slot 65 in LS3DF)
+                              //slots 48..50 (LS3D: Open, Close, TestColGeo1): not declared yet
+   virtual void Unknown48();
+   virtual void Unknown49();
+   virtual void Unknown50();
+   virtual I3D_frame *I3DAPI TestColGeo(const S_vector &from, const S_vector &dir, unsigned int flags,
+      float *dist, S_vector *normal, COLL_ENUMRET (I3DAPI *cb)(const S_vector&, float, I3D_frame*, void*),
+      void *user, int (I3DAPI *cb_2)(const S_vector&, float, I3D_frame*, void*, void*), I3D_frame *frm, int)
+      const;
+                              //slots 52..55 (LS3D: TestColHierarchy, TestColSphere, TestColSphereHierarchy,
+                              // TestColSphereVisual): not declared yet
+   virtual void Unknown52();
+   virtual void Unknown53();
+   virtual void Unknown54();
+   virtual void Unknown55();
+//----------------------------
+// Time (0..1) when two moving spheres touch: radius1 moves from from1 to to1, radius2 from from2 to to2.
+// 0 = the relative movement is shorter than the radius sum, -1 = no touch.
+   virtual float I3DAPI SphereToSphereD(float radius1, const S_vector &from1, const S_vector &to1, float radius2,
+      const S_vector &from2, const S_vector &to2) const;
+   virtual void I3DAPI SetSpace(bool);
+   virtual void I3DAPI SetWeatherSystemParam(WS_PARAM param, unsigned int value);
+   virtual unsigned int I3DAPI GetWeatherSystemParam(WS_PARAM param);
+   virtual void I3DAPI WeatherSystemReset();
+   virtual void I3DAPI WeatherSystemAddDummy(I3D_dummy *dummy);
+   virtual void I3DAPI WeatherSystemDelDummy(I3D_dummy *dummy);
+   virtual unsigned int I3DAPI WeatherSystemGetDummyCnt();
+   virtual DUMMY_STRUCT *I3DAPI WeatherSystemGetDumies();
    virtual LS3D_RESULT I3DAPI SetViewport(unsigned int l, unsigned int t, unsigned int r, unsigned int b);
 };
 

@@ -104,3 +104,30 @@ float I3D_morph::GetWeight(int region, int level) const{
 }
 
 //----------------------------
+
+// LS3DF 0x10036580
+MorphDef::MorphDef(int num_regions, int num_levels):
+   ref(1)
+{
+   if(num_regions <= 0 || num_levels <= 0){
+      dbgPrintf("!! Invalid parameter  MorphDef constructor");
+      this->num_regions = 0;
+      this->num_levels = 0;
+      regions = NULL;
+      return;
+   }
+   regions = new morph_region[num_regions * num_levels];
+   if(!regions){
+      dbgPrintf("!! Out of memory  MorphDef constructor");
+      this->num_regions = 0;
+      this->num_levels = 0;
+      return;
+   }
+   this->num_regions = num_regions;
+   this->num_levels = num_levels;
+   bbox.Invalidate();
+   unknown_28 = S_vector(0, 0, 0);
+   unknown_34 = 0;
+}
+
+//----------------------------

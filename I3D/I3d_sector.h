@@ -8,9 +8,13 @@
 #include "I3D\I3d_frame.h"
 #include "C_list.h"
 
+                              //sct_flags (name is a guess)
+#define SCTF_SOUND_CHANGED    0x00000800  //set by SetSoundData
+
 #ifndef GHIDRA_TYPES
 class I3D_light;
 class I3D_sound;
+class I3D_occluder;
 
                               //empty enums are not valid C (Ghidra parser)
 enum I3D_SECTOR_SOUND_DATA_INDEX{
@@ -30,12 +34,12 @@ struct S_sector_sound_properties{
    float unknown_20;
    int unknown_24;
    float unknown_28;
-   int unknown_2c;
+   float unknown_2c;
    int unknown_30;
-   int unknown_34;
+   float unknown_34;
    int unknown_38;
-   int unknown_3c;
-   int unknown_40;
+   float unknown_3c;
+   float unknown_40;
    float unknown_44;
    float unknown_48;
    float unknown_4c;
@@ -43,6 +47,10 @@ struct S_sector_sound_properties{
    S_vector unknown_5c;       //GetSoundData index 21 returns its address
 #ifndef GHIDRA_TYPES
    void SetupDefaults();
+
+//----------------------------
+// Set to the blend of p0 and p1 (blend 0 = p0, 1 = p1). If all is false, only unknown_24 is blended.
+   void MakeBlend(const S_sector_sound_properties &p0, const S_sector_sound_properties &p1, float blend, bool all);
 #endif
 };
 
@@ -52,19 +60,25 @@ class I3D_sector: public I3D_frame{
    friend class I3D_light;
    friend class I3D_scene;
    friend class I3D_driver;
+   friend void __fastcall UOL_EnumProc(I3D_frame*);
 protected:
    int sct_change_count;      //+0x140, incremented when a light in the sector or the group bits change
                               // (name is a guess)
    C_list<I3D_light*> lights; //+0x144, I3D_scene::SetGlobalColor sets their color
-   unsigned char unknown_154[0x168 - 0x154];
+   int num_fog_lights;        //+0x154, lights of types 5 - 7 in lights (names from Insanity3D)
+   C_list<I3D_sound*> sound_list;   //+0x158
    S_sector_sound_properties sound_props; //+0x168
    unsigned int sct_flags;    //+0x1d0 (name is a guess; I3D_scene tests 0x200, 0x1000, 0x2000)
    unsigned int group_bits;   //+0x1d4
-   unsigned char unknown_1d8[0x214 - 0x1d8];
+   unsigned char unknown_1d8[0x1f0 - 0x1d8];
+   I3D_light *fog_light;      //+0x1f0, current fog light, NULL = none
+   unsigned char unknown_1f4[0x214 - 0x1f4];
    class I3D_scene *scene;    //+0x214, scene of a primary sector (I3D_driver::FindFrameFast)
    int unknown_218;
    int unknown_21c;
    I3D_sector *next_sector;   //+0x220, list of the scene's sectors (I3D_scene::GetSector)
+   int unknown_224;
+   I3D_occluder *first_occluder; //+0x228
 
 public:
    virtual LS3D_RESULT I3DAPI SetName(const char *name);

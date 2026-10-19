@@ -1694,31 +1694,10 @@ void I3DAPI S_quat::SetDir(const S_vector &dir, float roll){
 
 //----------------------------
 
-                              //normalize v in place; a too short v gives an axis by the sign of its first
-                              // non-zero component (x, z, y)
-static inline void NormalizeVector(S_vector &v){
-   float sq = v.Square();
-   if(fabs(sq - 1.0f) < MRG_ZERO)
-      return;
-   if(sq < MRG_ZERO){
-      if(v.x != 0.0f)
-         v.x = (v.x < 0.0f) ? -1.0f : 1.0f;
-      else if(v.z != 0.0f)
-         v.z = (v.z < 0.0f) ? -1.0f : 1.0f;
-      else
-         v.y = (v.y < 0.0f) ? -1.0f : 1.0f;
-      return;
-   }
-   float inv_mag = 1.0f / (float)sqrt(sq);
-   v.x = inv_mag * v.x;
-   v.y = inv_mag * v.y;
-   v.z = inv_mag * v.z;
-}
-
 // LS3DF 0x1002fd70
 void I3DAPI S_quat::Inverse(S_vector &axis, float &angle) const{
    axis = v;
-   NormalizeVector(axis);
+   axis.Normalize();
    if(s >= 1.0f)
       angle = 0.0f;
    else if(s <= -1.0f)
