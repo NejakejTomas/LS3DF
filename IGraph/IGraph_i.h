@@ -9,7 +9,9 @@
 #include "LS3D.h"
 #include "C_list.h"
 
+#ifndef GHIDRA_TYPES
 class ITexture;
+#endif
 
 enum VERTEX_FORMAT{
    VF_LVERTEX,                //vertex shader m_LVertexVS
@@ -29,6 +31,32 @@ struct TLVERTEX{
 };
 
 #ifndef GHIDRA_TYPES
+                              //render state caches; type names from LS3D publics, values not known
+                              //empty enums are not valid C (Ghidra parser)
+enum FOG_STATE{
+};
+enum FOG_TYPE{
+};
+enum CLIP_STATE{
+};
+enum ALPHA_STATE{
+};
+enum BLEND_STATE{
+};
+
+                              //IGraph.cpp; current render states, reset by IGraph::ResetRenderProps
+extern D3DCULL m_CurrCullState, m_CullMode;
+extern FOG_STATE m_CurrFogState;
+extern FOG_TYPE m_CurrFogType;
+extern float m_CurrFogStart, m_CurrFogEnd;
+extern unsigned int m_CurrFogColor;
+extern CLIP_STATE m_CurrClipState;
+extern ALPHA_STATE m_CurrAlphaState;
+extern BLEND_STATE m_CurrBlendState;
+extern D3DTEXTUREOP m_CurrColorOp, m_CurrAlphaOp, m_CurrColorOp1, m_CurrColorOp2;
+extern int m_CurrZBias;
+extern unsigned int m_CurrZCompare;
+extern D3DTEXTUREADDRESS m_CurrAddressU, m_CurrAddressV;
 
                               //IGraph.cpp
 extern IDirect3DDevice8 *m_pD3DDevice8;

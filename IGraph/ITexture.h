@@ -16,7 +16,11 @@
 #define TEXTF_REQUESTED       0x40000000  //waiting in m_RequestRingArray
 #define TEXTF_CREATED         0x80000000  //in m_CreatedTextureList
 
+#ifdef GHIDRA_TYPES
+struct ITexture;              //the C parser knows no class (only a pointer is needed here)
+#else
 class ITexture;
+#endif
                               //texture manager entry; size not known
 struct MANAGED_TEXTURE{
    ITexture *texture;
@@ -34,7 +38,7 @@ struct CREATED_TEXTURE{
 #ifndef GHIDRA_TYPES
 
 class ITexture{
-   unsigned short unknown_04;
+   unsigned short uid;        //+0x04, from m_TextureUID (IGraph::CreateITexture; name is a guess)
    IDirect3DTexture8 *d3d_texture;  //+0x08
    IDirect3DSurface8 *locked_surface;  //+0x0c, between Lock and Unlock
    bool init;                 //+0x10

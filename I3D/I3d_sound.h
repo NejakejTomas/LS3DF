@@ -7,14 +7,26 @@
 
 #include "I3D\I3d_frame.h"
 
+#ifndef GHIDRA_TYPES
+
+                              //empty enums are not valid C (Ghidra parser)
 enum I3D_SOUNDTYPE{
 };
 
-#ifndef GHIDRA_TYPES
+class ISND_3Dsound;
+class ISND_source;
+
+                              //snd_flags; names from Insanity3D (other values there), meaning from the code
+#define SNDF_UPDATERANGE   4  //name is a guess; set by SetRange
+#define SNDF_UPDATECONE    0x40
 
 class I3D_sound: public I3D_frame{
 protected:
-   unsigned char unknown_140[0x168 - 0x140];
+   unsigned int snd_flags;    //+0x140, SNDF_* (member names from Insanity3D)
+   unsigned char unknown_144[0x15c - 0x144];
+   ISND_3Dsound *voice;       //+0x15c, NULL if no voice
+   ISND_source *snd_src;      //+0x160
+   int unknown_164;
    float range_1;             //+0x168, SetRange/GetRange values; meaning not known
    int unknown_16c;
    float range_2;             //+0x170
@@ -22,6 +34,11 @@ protected:
    float range_3;             //+0x17c
    int unknown_180;
    float range_4;             //+0x184
+   unsigned char unknown_188[0x1a0 - 0x188];
+   float cone_in;             //+0x1a0
+   float cos_cone_in;         //+0x1a4, cos(cone_in / 2)
+   float cone_out;            //+0x1a8
+   float cos_cone_out;        //+0x1ac, cos(cone_out / 2)
 
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

@@ -8,6 +8,19 @@
 
 #include "LS3D.h"
 
+                              //flags at the start of one animation's data (names are guesses); the key
+                              // tables follow in this order: rot, pos, scl, notes. Each table: word count,
+                              // word times[count] (in frames), padding to 4 bytes (not for short notes), keys
+#ifndef GHIDRA_TYPES
+enum{
+   ANIMF_POS = 2,             //S_vector keys
+   ANIMF_ROT = 4,             //S_quat keys
+   ANIMF_SCL = 8,             //S_vector keys
+   ANIMF_NOTE = 0x10,         //short keys
+   ANIMF_NOTE_STR = 0x20,     //const char* keys
+};
+#endif
+
                               //one animation of a set (relocated from file offsets in Open)
 struct ANIMSET_TAB{
    const char *link;
@@ -48,7 +61,7 @@ public:
    virtual int I3DAPI NumSclKeys(unsigned int anim_index) const;
    virtual LS3D_RESULT I3DAPI GetSclKey(unsigned int anim_index, unsigned int key_index, int &time,
       S_vector &scale) const;
-   virtual int I3DAPI NumNoteKeys(unsigned int anim_index, int *num_strings) const;
+   virtual int I3DAPI NumNoteKeys(unsigned int anim_index, int *is_short) const;
    virtual LS3D_RESULT I3DAPI GetNoteKey(unsigned int anim_index, unsigned int key_index, int &time,
       short &note) const;
    virtual LS3D_RESULT I3DAPI GetNoteKeyStr(unsigned int anim_index, unsigned int key_index, int &time,

@@ -30,7 +30,7 @@ static TLVERTEX draw_rect_verts[4] = {
 
 // LS3DF 0x10075c10
 ITexture::ITexture(){
-   unknown_04 = 0;
+   uid = 0;
    init = false;
    d3d_texture = NULL;
    locked_surface = NULL;
@@ -111,7 +111,7 @@ LS3D_RESULT ITexture::Duplicate(ITexture *src){
 // LS3DF 0x10075f30
 LS3D_RESULT ITexture::Reload(){
    dbgPrintf("ITexture::Reload() - WAS NOT IMPLEMENTED !");
-   return I3DERR_UNKNOWN_8000000E;
+   return I3DERR_UNSUPPORTED;
 }
 
 //----------------------------

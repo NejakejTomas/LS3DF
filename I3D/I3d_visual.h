@@ -13,8 +13,11 @@
 #define VISF_40000            0x00040000
 #define VISF_1C0000           0x001c0000
 
+#ifndef GHIDRA_TYPES
+                              //empty enums are not valid C (Ghidra parser)
 enum SHADOW_MODE{
 };
+#endif
 
 struct RENDER_FG_HELP_STRUCT;
 
@@ -28,7 +31,7 @@ public:
 // LS3DF 0x10087520
    virtual int I3DAPI NumRegions() const{ return 0; }
 // LS3DF 0x1005a760
-   virtual LS3D_RESULT I3DAPI SetWeight(int, int, float){ return I3DERR_UNKNOWN_80000005; }
+   virtual LS3D_RESULT I3DAPI SetWeight(int, int, float){ return I3DERR_GENERIC; }
 // LS3DF 0x1005a770
    virtual float I3DAPI GetWeight(int, int) const{ return 0.0f; }
 };

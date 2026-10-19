@@ -9,12 +9,31 @@
 
 #ifndef GHIDRA_TYPES
 
+                              //values and meaning from I3DGetResultMessage; names from Insanity3D where the
+                              // meaning is the same, the others are guesses (marked *)
 enum LS3D_RESULT{
    I3D_OK = 0,
-   I3DERR_OUTOFMEM = 0x80000002,    //I3D_animation_set::Open after "Out of memory"
-   I3DERR_UNKNOWN_80000005 = 0x80000005,  //name not known; returned when a DirectSound call fails
-   I3DERR_UNKNOWN_80000007 = 0x80000007,  //name not known; I3D_material::Duplicate(NULL), invalid PRIMITIVE_TYPE
-   I3DERR_UNKNOWN_8000000E = 0x8000000e,  //name not known; ITexture::Reload ("not implemented")
+   I3DERR_NOFILE = 0x80000001,      //"File not found"
+   I3DERR_OUTOFMEM,                 //"Out of memory"
+   I3DERR_BADTEXTUREFORMAT,         //* "Bad texture format"
+   I3DERR_BADTEXTURE,               //* "Bad texture"
+   I3DERR_GENERIC,                  //"Generic error"
+   I3DERR_OBJECTNOTFOUND,           //"Object not found"
+   I3DERR_INVALIDPARAMS,            //"Invalid parameter"
+   I3DERR_NOTLOADED,                //* "Not loaded"
+   I3DERR_NOTINITIALIZED,           //"Not initialized"
+   I3DERR_FILECORRUPTED,            //"File corrupted"
+   I3DERR_NOFILE1,                  //"No additional file (opacity map)"
+   I3DERR_CYCLICLINK,               //"Cyclic link of hierarchy"
+   I3DERR_CANCELED,                 //"Enumeration canceled"
+   I3DERR_UNSUPPORTED,              //"Unsupported"
+   I3DERR_NO3DHARDWARE,             //* "No 3D hardware"
+   I3DERR_BUFFERLOST,               //* "Sound buffer lost"
+   I3DERR_USERBREAK,                //* "User break"
+   I3DERR_FILESYSTEM,               //* "File system error"
+   I3DERR_BADVERSION,               //* "Bad version of file"
+   I3DERR_BADTIMESTAMP,             //* "Bad timestamp of file"
+   I3DERR_LIMITEXCEEDED,            //* "Some limit of engine is exceeded"
 };
 
 enum LS3D_CALLBACK_MESSAGE{
@@ -41,7 +60,9 @@ extern "C" I3D_EXPORT int __cdecl GetEngineVersion();
 extern "C" I3D_EXPORT IGraph *__cdecl GetIGraph();
 extern "C" I3D_EXPORT ISND_driver *__cdecl ISndGetDriver();
 extern "C" I3D_EXPORT I3D_driver *__cdecl I3DGetDriver();
+extern "C" I3D_EXPORT const char *__cdecl I3DGetResultMessage(LS3D_RESULT r);
 extern "C" I3D_EXPORT int __cdecl dbgPrintf(const char *fmt, ...);
+extern "C" I3D_EXPORT int __cdecl dbgPrintf1(const char *fmt, ...);   //dbgPrintf without the new line
 extern "C" I3D_EXPORT bool __cdecl TEV(const char *title, int version);
 extern bool dbg_log_disabled;    //Globals.cpp; true = dbgPrintf writes nothing (name is a guess)
 

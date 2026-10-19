@@ -18,7 +18,7 @@ unsigned int ISND_sound::GetCurrTime() const{
 // LS3DF 0x1007d240
 LS3D_RESULT ISND_sound::SetVolumeLOG(int volume){
    if((snd_flags&SNDF_NO_VOLUME) || !lpDSB8)
-      return I3DERR_UNKNOWN_80000005;
+      return I3DERR_GENERIC;
    int v = volume - (int)(log(pISndDriver->volume) * -866.0);
    if(v < DSBVOLUME_MIN)
       v = DSBVOLUME_MIN;
@@ -34,7 +34,7 @@ LS3D_RESULT ISND_sound::SetVolumeLOG(int volume){
 // LS3DF 0x1007d340
 LS3D_RESULT ISND_sound::SetPanning(float panning){
    if((snd_flags&SNDF_NO_PANNING) || !lpDSB8)
-      return I3DERR_UNKNOWN_80000005;
+      return I3DERR_GENERIC;
    int pan;
    if(IsAbsMrgZero(panning))
       pan = 0;

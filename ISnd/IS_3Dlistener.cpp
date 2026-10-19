@@ -55,5 +55,5 @@ LS3D_RESULT ISND_3Dlistener::SetRolloffFactor(float factor){
 // LS3DF 0x1007b1b0
 LS3D_RESULT ISND_3Dlistener::Update(){
    HRESULT hr = pISndDriver->ds_listener8->SetAllParameters(&ds_data, DS3D_IMMEDIATE);
-   return SUCCEEDED(hr) ? I3D_OK : I3DERR_UNKNOWN_80000005;
+   return SUCCEEDED(hr) ? I3D_OK : I3DERR_GENERIC;
 }

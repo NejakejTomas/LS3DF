@@ -59,11 +59,13 @@ protected:
    int ref;                   //+0x04
    unsigned char unknown_08[0xac - 0x08];
    unsigned int frm_flags;    //+0xac
-   unsigned char unknown_b0[0x108 - 0xb0];
+   unsigned char unknown_b0[0x100 - 0xb0];
+   char *name;                //+0x100, NULL = no name
+   int unknown_104;
    I3D_FRAME_CALLBACK_PROC *callback;  //+0x108
    int unknown_10c;
    I3D_FRAME_TYPE type;       //+0x110
-   int unknown_114;
+   float unknown_114;         //multiplies the light ranges (I3D_light::SetRange); meaning not known
    int change_count;          //+0x118, incremented when the frame changes (name not known)
    int unknown_11c;
    I3D_frame *parent;         //+0x120
@@ -76,6 +78,8 @@ private:
    void UpdateChildren();
 public:
    void DiscardHRBoundVol();
+// LS3DF 0x10027570
+   const char *GetName() const{ return name ? name : ""; }
 
    virtual int I3DAPI Release();
    virtual void I3DAPI SetWorldPos(const S_vector &pos);

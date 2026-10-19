@@ -21,6 +21,13 @@ I3D_pose::I3D_pose(){
 
 //----------------------------
 
+// LS3DF 0x100459d0
+void I3D_pose::Clear(){
+   flags = 0;
+}
+
+//----------------------------
+
 // LS3DF 0x100459e0
 void I3D_pose::SetRot(const S_quat *q){
    if(q){
@@ -29,6 +36,18 @@ void I3D_pose::SetRot(const S_quat *q){
       flags |= POSEF_ROT;
    }else
       flags &= ~POSEF_ROT;
+}
+
+//----------------------------
+
+// LS3DF 0x10045a30
+void I3D_pose::SetAbsRot(const S_quat *q){
+   if(q){
+      rot = *q;
+      flags &= ~POSEF_ROT;
+      flags |= POSEF_ABS_ROT;
+   }else
+      flags &= ~(POSEF_ROT | POSEF_ABS_ROT);
 }
 
 //----------------------------
@@ -51,6 +70,15 @@ void I3D_pose::SetScale(const S_vector *s){
       flags |= POSEF_SCALE;
    }else
       flags &= ~POSEF_SCALE;
+}
+
+//----------------------------
+
+// LS3DF 0x10045b90
+I3D_pose_set::I3D_pose_set():
+   poses(32)
+{
+   ref = 1;
 }
 
 //----------------------------

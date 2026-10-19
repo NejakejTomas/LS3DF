@@ -116,7 +116,7 @@ LS3D_RESULT I3D_material::SetEnvTexture(ITexture *tex, unsigned int type, unsign
 // LS3DF 0x1002b0b0
 LS3D_RESULT I3D_material::Duplicate(I3D_material *const src){
    if(!src)
-      return I3DERR_UNKNOWN_80000007;
+      return I3DERR_INVALIDPARAMS;
    mat_flags = src->mat_flags & ~MATF_ANIM;
    SetAlpha(src->alpha);
    SetAmbient(src->ambient);

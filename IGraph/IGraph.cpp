@@ -1,6 +1,8 @@
 #line 2 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
 #include <windows.h>
 #include <mmsystem.h>
+#include <stdio.h>
+#include <stdarg.h>
 #include <d3d8.h>
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
@@ -10,6 +12,7 @@
 #include "IGraph\ITexture.h"
 
                               //names from LS3D publics
+unsigned int m_CurrZCompare = 1;       //LS3DF 0x100a9950
 unsigned int m_TotalFrameCounter = 1;  //LS3DF 0x100a9954
 
                               //DirectInput key -> character, used by TranslateKey; no name in LS3D publics
@@ -56,7 +59,51 @@ DIMOUSESTATE m_MouseData;          //LS3DF 0x101c56f0
 IDirect3DDevice8 *m_pD3DDevice8;   //LS3DF 0x101c597c
 bool m_KeyboardInitIsOK;           //LS3DF 0x101c59b1
 bool m_SceneBegun;                 //LS3DF 0x101c59b3
+bool m_InitIsOK;                   //LS3DF 0x101c59b0
+C_list<void*> m_DlgHWndList;       //LS3DF 0x101c5424
+unsigned short m_TextureUID;       //LS3DF 0x101c59ae
+unsigned long m_RenderPropsStateBlock;   //LS3DF 0x101c59c0
+D3DCULL m_CurrCullState;           //LS3DF 0x101c558c
+D3DCULL m_CullMode;                //LS3DF 0x101c5944
+FOG_STATE m_CurrFogState;          //LS3DF 0x101c5930
+FOG_TYPE m_CurrFogType;            //LS3DF 0x101c55f4
+float m_CurrFogEnd;                //LS3DF 0x101c55a8
+float m_CurrFogStart;              //LS3DF 0x101c5968
+unsigned int m_CurrFogColor;       //LS3DF 0x101c52f8
+CLIP_STATE m_CurrClipState;        //LS3DF 0x101c5934
+ALPHA_STATE m_CurrAlphaState;      //LS3DF 0x101c5704
+BLEND_STATE m_CurrBlendState;      //LS3DF 0x101c5474
+D3DTEXTUREOP m_CurrColorOp;        //LS3DF 0x101c545c
+D3DTEXTUREOP m_CurrAlphaOp;        //LS3DF 0x101c5974
+D3DTEXTUREOP m_CurrColorOp1;       //LS3DF 0x101c5960
+D3DTEXTUREOP m_CurrColorOp2;       //LS3DF 0x101c5964
+int m_CurrZBias;                   //LS3DF 0x101c52fc
+D3DTEXTUREADDRESS m_CurrAddressU;  //LS3DF 0x101c5980
+D3DTEXTUREADDRESS m_CurrAddressV;  //LS3DF 0x101c5984
 
+
+//----------------------------
+
+// LS3DF 0x1006c1a0
+IGraph::~IGraph(){
+   if(m_InitIsOK)
+      dbgPrintf("!! WARNING  IGraph was initialised, but not closed");
+   ClipCursor(NULL);
+   DeleteCriticalSection(&m_TextureManagerCriticalSection);
+}
+
+//----------------------------
+
+// LS3DF 0x1006c230
+ITexture *IGraph::CreateITexture(){
+   ITexture *tex = new ITexture;
+   if(!tex)
+      return NULL;
+   tex->uid = ++m_TextureUID;
+   if(m_TextureUID >= 0x7fff)
+      m_TextureUID = 0;
+   return tex;
+}
 
 //----------------------------
 
@@ -80,6 +127,31 @@ void IGraph::SetAppName(const char *name){
 
 //----------------------------
 
+// LS3DF 0x1006c8b0
+void __cdecl IGraph::SetAppNameDebug(const char *format, ...){
+   char buf[252];
+   va_list va;
+   va_start(va, format);
+   vsprintf(buf, format, va);
+   SetAppName(buf);
+}
+
+//----------------------------
+
+// LS3DF 0x1006c8f0
+const char *IGraph::GetAppName(){
+   return m_AppName;
+}
+
+//----------------------------
+
+// LS3DF 0x1006c9a0
+bool IGraph::DeleteDlgHWND(void *hwnd){
+   return m_DlgHWndList.fast_pop(hwnd);
+}
+
+//----------------------------
+
 // LS3DF 0x1006cc50
 void IGraph::Clear(unsigned int color, float z, unsigned int flags){
    unsigned int d3d_flags = 0;
@@ -90,6 +162,33 @@ void IGraph::Clear(unsigned int color, float z, unsigned int flags){
    if(m_HardwareCaps&0x10)
       d3d_flags |= D3DCLEAR_STENCIL;
    m_pD3DDevice8->Clear(0, NULL, d3d_flags, color, z, 0);
+}
+
+//----------------------------
+
+                              //the values of the engine's own state enums are not known (casts)
+// LS3DF 0x1006cca0
+void IGraph::ResetRenderProps(){
+   m_pD3DDevice8->ApplyStateBlock(m_RenderPropsStateBlock);
+   m_CurrCullState = D3DCULL_CCW;
+   m_CullMode = D3DCULL_CCW;
+   m_CurrFogState = (FOG_STATE)0;
+   m_CurrFogType = (FOG_TYPE)0;
+   m_CurrFogEnd = 300.0f;
+   m_CurrFogStart = 0.0f;
+   m_CurrFogColor = 0xffffffff;
+   m_CurrClipState = (CLIP_STATE)1;
+   m_CurrAlphaState = (ALPHA_STATE)0;
+   m_CurrBlendState = (BLEND_STATE)0;
+   m_CurrColorOp = D3DTOP_MODULATE;
+   m_CurrAlphaOp = D3DTOP_MODULATE;
+   m_CurrColorOp1 = D3DTOP_DISABLE;
+   m_CurrColorOp2 = D3DTOP_DISABLE;
+   m_CurrZBias = 0;
+   m_CurrZCompare = 1;
+   m_CurrAddressU = D3DTADDRESS_WRAP;
+   m_CurrAddressV = D3DTADDRESS_WRAP;
+   m_CurrVertexFormat = VF_LVERTEX;
 }
 
 //----------------------------
@@ -122,7 +221,7 @@ void IGraph::EndScene(){
 // LS3DF 0x1006e740
 LS3D_RESULT IGraph::SetViewPort(LS3D_VIEWPORT *vp){
    m_D3DViewPort8 = *(D3DVIEWPORT8*)vp;
-   return SUCCEEDED(m_pD3DDevice8->SetViewport(&m_D3DViewPort8)) ? I3D_OK : I3DERR_UNKNOWN_80000005;
+   return SUCCEEDED(m_pD3DDevice8->SetViewport(&m_D3DViewPort8)) ? I3D_OK : I3DERR_GENERIC;
 }
 
 //----------------------------
@@ -192,6 +291,17 @@ bool IGraph::TestKey(unsigned char key){
 
 //----------------------------
 
+// LS3DF 0x10071a50
+LS3D_RESULT IGraph::DefineKeys(const char *keys, unsigned int num){
+   if(!keys || num > sizeof(m_ReadKeysBuffer))
+      return I3DERR_INVALIDPARAMS;
+   memset(m_ReadKeysBuffer, 0, sizeof(m_ReadKeysBuffer));
+   memcpy(m_ReadKeysBuffer, keys, num);
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x10071aa0
 __int64 IGraph::ReadKeys(){
    __int64 keys = 0;
@@ -199,6 +309,39 @@ __int64 IGraph::ReadKeys(){
       unsigned char key = m_ReadKeysBuffer[i];
       if(key > 0 && (m_KeyboardData[key]&0x80))
          keys |= (__int64)1 << i;
+   }
+   return keys;
+}
+
+//----------------------------
+
+                              //bits: 1 = shift, 4 = ctrl, 8 = alt; left/right: 0x20/0x40 shift, 0x80/0x100 ctrl,
+                              // 0x200/0x400 alt
+// LS3DF 0x10071b50
+unsigned int IGraph::GetShiftKeys(bool update){
+   if(update)
+      UpdateKeyboardData();
+   unsigned int keys = 0;
+   if(KeyShift()){
+      keys |= 1;
+      if(m_KeyboardData[DIK_LSHIFT]&0x80)
+         keys |= 0x20;
+      if(m_KeyboardData[DIK_RSHIFT]&0x80)
+         keys |= 0x40;
+   }
+   if(KeyCtrl()){
+      keys |= 4;
+      if(m_KeyboardData[DIK_LCONTROL]&0x80)
+         keys |= 0x80;
+      if(m_KeyboardData[DIK_RCONTROL]&0x80)
+         keys |= 0x100;
+   }
+   if(KeyAlt()){
+      keys |= 8;
+      if(m_KeyboardData[DIK_LMENU]&0x80)
+         keys |= 0x200;
+      if(m_KeyboardData[DIK_RMENU]&0x80)
+         keys |= 0x400;
    }
    return keys;
 }
@@ -268,6 +411,16 @@ unsigned int IGraph::GetTimer(unsigned int min, unsigned int max){
    if(max > 0 && time > max)
       time = max;
    return time;
+}
+
+//----------------------------
+
+// LS3DF 0x10072710
+bool IGraph::SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int flags){
+   if(!(m_HardwareCaps&0x20))
+      return false;
+   m_pD3DDevice8->SetGammaRamp(flags ? D3DSGR_CALIBRATE : D3DSGR_NO_CALIBRATION, (D3DGAMMARAMP*)ramp);
+   return true;
 }
 
 //----------------------------

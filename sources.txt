@@ -10,6 +10,8 @@ I3D\I3d_material.cpp
 I3D\I3d_math.cpp
 I3D\I3d_morph.cpp
 I3D\I3d_pose.cpp
+I3D\I3d_sector.cpp
+I3D\I3d_singlemorph.cpp
 I3D\I3d_sound.cpp
 I3D\I3d_visual.cpp
 Globals.cpp

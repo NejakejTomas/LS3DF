@@ -15,6 +15,7 @@
 #define I3DAPI __stdcall
 #define I3D_EXPORT __declspec(dllexport)
 
+#define PI 3.14159265358979323846f
 #define MRG_ZERO 1e-8f
 #define MRG_ZERO_BITMASK 0x322bcc77
 

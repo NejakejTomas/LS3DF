@@ -8,22 +8,47 @@
 #include "I3D\I3d_frame.h"
 #include "C_list.h"
 
+                              //only verified values; I3DLIGHT_SPOT: name and value as in Insanity3D, the
+                              // cone values are computed for it
 enum I3D_LIGHTTYPE{
+   I3DLIGHT_SPOT = 2,
 };
-
-class I3D_sector;
 
 #ifndef GHIDRA_TYPES
 
+class I3D_sector;
+
 class I3D_light: public I3D_frame{
 protected:
-   C_list<I3D_sector*> light_sectors;  //+0x140, sectors the light is in (name from Insanity3D)
+   C_list<I3D_sector*> light_sectors;  //+0x140, sectors the light is in (member names from Insanity3D)
    unsigned int mode;         //+0x150
-   int unknown_154;
+   I3D_LIGHTTYPE ltype;       //+0x154
    float power;               //+0x158
    S_vector color;            //+0x15c
-   unsigned char unknown_168[0x190 - 0x168];
+   float range_n, range_f;    //+0x168
+   float cone_in, cone_out;   //+0x170
+   unsigned char unknown_178[0x190 - 0x178];
    S_vector scaled_color;     //+0x190, color * power
+   float range_n_scaled;      //+0x19c, range_n * unknown_114 (names of the scaled values are guesses)
+   float cos_cone_out;        //+0x1a0, cos(cone_out / 2)
+   unsigned char unknown_1a4[0x1b0 - 0x1a4];
+   float cos_cone_in;         //+0x1b0, cos(cone_in / 2)
+   unsigned char unknown_1b4[0x1c0 - 0x1b4];
+   float cone_k;              //+0x1c0, 1 / (cos_cone_in - cos_cone_out), or 0
+   unsigned char unknown_1c4[0x1d0 - 0x1c4];
+   float range_f_scaled;      //+0x1d0, range_f * unknown_114
+   float range_delta;         //+0x1d4, range_f_scaled - range_n_scaled
+   float range_f_scaled_2;    //+0x1d8, range_f_scaled squared
+   float spot_radius;         //+0x1dc, spot lights only (name is a guess)
+
+                              //types 5, 6, 7 are kept in other sector lists (SetLightType) and use ranges in
+                              // percent (SetRange); Insanity3D calls this IsFogType (there with other values)
+   static bool IsFogType(I3D_LIGHTTYPE t){ return (t == 5 || t == 6 || t == 7); }
+                              //radius of the spot light cone at range_f
+   void UpdateSpotRadius(){
+      if(ltype == I3DLIGHT_SPOT)
+         spot_radius = range_f / (2.0f * sin((PI - cone_out * .5f) * .5f));
+   }
 
 public:
    virtual void I3DAPI SetOn(bool on);

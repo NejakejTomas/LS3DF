@@ -1,5 +1,5 @@
 // Sound source (LS3DF.dll, game 1.2). The file and folder names are guesses.
-// Only the decompiled methods are declared; the vtable order is not done yet.
+// Virtual methods in LS3DF vtable order (ISND_source 0x1009db90, 8 entries): LS3D's order without AddRef.
 
 #ifndef __IS_SOURCE_H
 #define __IS_SOURCE_H
@@ -29,6 +29,9 @@ class ISND_source{
 
    friend class ISND_sound;
 public:
+   virtual int I3DAPI Release();
+   virtual LS3D_RESULT I3DAPI Open(const char *fname, unsigned int flags);
+   virtual void I3DAPI Close();
    virtual bool I3DAPI IsOpen() const;
    virtual unsigned int I3DAPI GetPlayTime() const;
    virtual LS3D_RESULT I3DAPI GetFormat(S_wave_format *format);

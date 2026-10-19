@@ -2,6 +2,26 @@
 #include <stddef.h>
 #include <string.h>
 
+                              //key tables of animation data (see ANIMF_*); key_size in bytes
+                              //macros, not inline functions: inline functions give other address
+                              // arithmetic (operand order, folded offsets)
+                              //skip the key table at p
+#define SKIP_KEYS(p, key_size){\
+   unsigned short num = *(const unsigned short*)p;\
+   p += 2 + num * (2 + key_size);\
+   if(!(num&1))\
+      p += 2;\
+}
+                              //move p to key i of the key table at p; time in ms
+#define GET_KEY(p, i, key_size, time){\
+   unsigned int num = *(const unsigned short*)p;\
+   p += 2;\
+   time = ((const unsigned short*)p)[i] * 40;\
+   p += num * 2 + i * key_size;\
+   if(!(num&1))\
+      p += 2;\
+}
+
 //----------------------------
 
 // LS3DF 0x10004a00
@@ -52,4 +72,232 @@ int I3D_animation_set::GetAnimIndex(const char *link) const{
          return i;
    }
    return -1;
+}
+
+//----------------------------
+
+// LS3DF 0x10004af0
+int I3D_animation_set::NumRotKeys(unsigned int anim_index) const{
+   if(!header)
+      return 0;
+   if(anim_index < header->num_anims){
+      const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+      if(*data & ANIMF_ROT)
+         return *(const unsigned short*)(data + 1);
+   }else
+      dbgPrintf("!! index out of range  I3D_animation_set::NumRotKeys()  this:0x%x  index:%d", this, anim_index);
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10004b30
+LS3D_RESULT I3D_animation_set::GetRotKey(unsigned int anim_index, unsigned int key_index, int &time,
+   S_quat &rot) const{
+   if(!header)
+      return I3DERR_NOTLOADED;
+   if(anim_index >= header->num_anims){
+      dbgPrintf("!! LinkIndex out of range  I3D_animation_set::GetRotKey()  this:0x%x  index:%d", this, anim_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+   if(!(*data & ANIMF_ROT))
+      return I3DERR_INVALIDPARAMS;
+   const unsigned char *p = (const unsigned char*)(data + 1);
+   if(key_index >= *(const unsigned short*)p){
+      dbgPrintf("!! KeyIndex out of range  I3D_animation_set::GetRotKey()  this:0x%x  index:%d", this, key_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   GET_KEY(p, key_index, sizeof(S_quat), time);
+   rot = *(const S_quat*)p;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10004bf0
+int I3D_animation_set::NumPosKeys(unsigned int anim_index) const{
+   if(!header)
+      return 0;
+   if(anim_index < header->num_anims){
+      const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+      unsigned int flags = *data;
+      if(flags & ANIMF_POS){
+         const unsigned char *p = (const unsigned char*)(data + 1);
+         if(flags & ANIMF_ROT)
+            SKIP_KEYS(p, sizeof(S_quat));
+         return *(const unsigned short*)p;
+      }
+   }else
+      dbgPrintf("!! index out of range  I3D_animation_set::NumPosKeys()  this:0x%x  index:%d", this, anim_index);
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10004c50
+LS3D_RESULT I3D_animation_set::GetPosKey(unsigned int anim_index, unsigned int key_index, int &time,
+   S_vector &pos) const{
+   if(!header)
+      return I3DERR_NOTLOADED;
+   if(anim_index >= header->num_anims){
+      dbgPrintf("!! LinkIndex out of range  I3D_animation_set::GetPosKey()  this:0x%x  index:%d", this, anim_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+   unsigned int flags = *data;
+   if(!(flags & ANIMF_POS))
+      return I3DERR_INVALIDPARAMS;
+   const unsigned char *p = (const unsigned char*)(data + 1);
+   if(flags & ANIMF_ROT)
+      SKIP_KEYS(p, sizeof(S_quat));
+   if(key_index >= *(const unsigned short*)p){
+      dbgPrintf("!! KeyIndex out of range  I3D_animation_set::GetPosKey()  this:0x%x  index:%d", this, key_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   GET_KEY(p, key_index, sizeof(S_vector), time);
+   pos = *(const S_vector*)p;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10004d30
+int I3D_animation_set::NumSclKeys(unsigned int anim_index) const{
+   if(!header)
+      return 0;
+   if(anim_index < header->num_anims){
+      const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+      unsigned int flags = *data;
+      if(flags & ANIMF_SCL){
+         const unsigned char *p = (const unsigned char*)(data + 1);
+         if(flags & ANIMF_ROT)
+            SKIP_KEYS(p, sizeof(S_quat));
+         if(flags & ANIMF_POS)
+            SKIP_KEYS(p, sizeof(S_vector));
+         return *(const unsigned short*)p;
+      }
+   }else
+      dbgPrintf("!! index out of range  I3D_animation_set::NumSclKeys()  this:0x%x  index:%d", this, anim_index);
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10004db0
+LS3D_RESULT I3D_animation_set::GetSclKey(unsigned int anim_index, unsigned int key_index, int &time,
+   S_vector &scale) const{
+   if(!header)
+      return I3DERR_NOTLOADED;
+   if(anim_index >= header->num_anims){
+      dbgPrintf("!! LinkIndex out of range  I3D_animation_set::GetSclKey()  this:0x%x  index:%d", this, anim_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+   unsigned int flags = *data;
+   if(!(flags & ANIMF_SCL))
+      return I3DERR_INVALIDPARAMS;
+   const unsigned char *p = (const unsigned char*)(data + 1);
+   if(flags & ANIMF_ROT)
+      SKIP_KEYS(p, sizeof(S_quat));
+   if(flags & ANIMF_POS)
+      SKIP_KEYS(p, sizeof(S_vector));
+   if(key_index >= *(const unsigned short*)p){
+      dbgPrintf("!! KeyIndex out of range  I3D_animation_set::GetSclKey()  this:0x%x  index:%d", this, key_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   GET_KEY(p, key_index, sizeof(S_vector), time);
+   scale = *(const S_vector*)p;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10004ea0
+int I3D_animation_set::NumNoteKeys(unsigned int anim_index, int *is_short) const{
+   if(!header)
+      return 0;
+   if(anim_index < header->num_anims){
+      const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+      unsigned int flags = *data;
+      if(flags & (ANIMF_NOTE | ANIMF_NOTE_STR)){
+         if(is_short)
+            *is_short = (flags >> 4) & 1;
+         const unsigned char *p = (const unsigned char*)(data + 1);
+         if(flags & ANIMF_ROT)
+            SKIP_KEYS(p, sizeof(S_quat));
+         if(flags & ANIMF_POS)
+            SKIP_KEYS(p, sizeof(S_vector));
+         if(flags & ANIMF_SCL)
+            SKIP_KEYS(p, sizeof(S_vector));
+         return *(const unsigned short*)p;
+      }
+   }else
+      dbgPrintf("!! index out of range  I3D_animation_set::NumNoteKeys()  this:0x%x  index:%d", this, anim_index);
+   return 0;
+}
+
+//----------------------------
+
+                              //the KeyIndex message names GetSclKey (copied in the original)
+// LS3DF 0x10004f50
+LS3D_RESULT I3D_animation_set::GetNoteKey(unsigned int anim_index, unsigned int key_index, int &time,
+   short &note) const{
+   if(!header)
+      return I3DERR_NOTLOADED;
+   if(anim_index >= header->num_anims){
+      dbgPrintf("!! LinkIndex out of range  I3D_animation_set::GetNoteKey()  this:0x%x  index:%d", this, anim_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+   unsigned int flags = *data;
+   if(!(flags & ANIMF_NOTE))
+      return I3DERR_INVALIDPARAMS;
+   const unsigned char *p = (const unsigned char*)(data + 1);
+   if(flags & ANIMF_ROT)
+      SKIP_KEYS(p, sizeof(S_quat));
+   if(flags & ANIMF_POS)
+      SKIP_KEYS(p, sizeof(S_vector));
+   if(flags & ANIMF_SCL)
+      SKIP_KEYS(p, sizeof(S_vector));
+   unsigned int num = *(const unsigned short*)p;
+   if(key_index >= num){
+      dbgPrintf("!! KeyIndex out of range  I3D_animation_set::GetSclKey()  this:0x%x  index:%d", this, key_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   p += 2;
+   time = ((const unsigned short*)p)[key_index] * 40;
+   note = ((const unsigned short*)p)[num + key_index];
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10005050
+LS3D_RESULT I3D_animation_set::GetNoteKeyStr(unsigned int anim_index, unsigned int key_index, int &time,
+   const char *&note) const{
+   if(!header)
+      return I3DERR_NOTLOADED;
+   if(anim_index >= header->num_anims){
+      dbgPrintf("!! LinkIndex out of range  I3D_animation_set::GetNoteKeyStr()  this:0x%x  index:%d", this, anim_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   const unsigned int *data = (const unsigned int*)header->tab[anim_index].data;
+   unsigned int flags = *data;
+   if(!(flags & ANIMF_NOTE_STR))
+      return I3DERR_INVALIDPARAMS;
+   const unsigned char *p = (const unsigned char*)(data + 1);
+   if(flags & ANIMF_ROT)
+      SKIP_KEYS(p, sizeof(S_quat));
+   if(flags & ANIMF_POS)
+      SKIP_KEYS(p, sizeof(S_vector));
+   if(flags & ANIMF_SCL)
+      SKIP_KEYS(p, sizeof(S_vector));
+   if(key_index >= *(const unsigned short*)p){
+      dbgPrintf("!! KeyIndex out of range  I3D_animation_set::GetSclKey()  this:0x%x  index:%d", this, key_index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   GET_KEY(p, key_index, sizeof(const char*), time);
+   note = *(const char**)p;
+   return I3D_OK;
 }

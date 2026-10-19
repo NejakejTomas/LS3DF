@@ -1,0 +1,25 @@
+// Morphing single meshes (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_singlemorph.obj.
+// Base I3D_singlemesh, then morphBase at +0x22c (constructor 0x10056e80). Only the decompiled methods are declared;
+// the vtable order is not done yet. Signatures from the LS3D mangled names.
+
+#ifndef __I3D_SINGLEMORPH_H
+#define __I3D_SINGLEMORPH_H
+
+#include "I3D\I3d_singlemesh.h"
+#include "I3D\I3d_morph.h"
+
+#ifndef GHIDRA_TYPES
+
+class I3D_singlemorph: public I3D_singlemesh, public morphBase{
+public:
+   virtual int I3DAPI NumLevels() const;
+   virtual int I3DAPI NumRegions() const;
+   virtual LS3D_RESULT I3DAPI SetWeight(int region, int level, float weight);
+   virtual float I3DAPI GetWeight(int region, int level) const;
+private:
+   virtual void I3DAPI UpdateBoundProc();
+};
+
+#endif   //!GHIDRA_TYPES
+
+#endif

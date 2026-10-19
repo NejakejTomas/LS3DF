@@ -10,8 +10,10 @@
 #include <d3d8.h>
 #include "LS3D.h"
 
+#ifndef GHIDRA_TYPES
 class IShow;
 class ITexture;
+#endif
 
                               //size 0x38 (Init copies it into m_InitDesc); member names not known
 struct IGRAPH_INIT_DESC{
@@ -34,8 +36,11 @@ struct LS3DGAMMARAMP{
    unsigned short blue[256];
 };
 
+#ifndef GHIDRA_TYPES
+                              //empty enums are not valid C (Ghidra parser)
 enum DX_STATE{
 };
+#endif
 
                               //value names not known; DrawPrimitiveList maps them to D3DPRIMITIVETYPE
 enum PRIMITIVE_TYPE{
@@ -137,6 +142,8 @@ public:
    virtual bool I3DAPI GetGammaRamp(LS3DGAMMARAMP *ramp);
    virtual bool I3DAPI ResizeImage(int, int, unsigned int, unsigned char *, int, int, unsigned int,
       unsigned char **, unsigned int, int);
+private:
+   ~IGraph();                 //not virtual, private in LS3D (??1IGraph@@AAE@XZ)
 };
 
 #endif   //!GHIDRA_TYPES

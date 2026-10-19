@@ -17,8 +17,8 @@ ISND_driver *pISndDriver;
 bool dbg_log_disabled;
 
                               //full name of the log file, made on the first dbgPrintf (LS3DF 0x101c5048;
-                              // size not known)
-static char log_name[260];
+                              // size: I3DGetResultMessage's buffer follows at 0x101c5148)
+static char log_name[256];
 
 //----------------------------
 
@@ -62,6 +62,39 @@ I3D_driver *__cdecl I3DGetDriver(){
 
 //----------------------------
 
+// LS3DF 0x1006b770
+const char *__cdecl I3DGetResultMessage(LS3D_RESULT r){
+   switch(r){
+   case I3D_OK: return "";
+   case I3DERR_NOFILE: return "File not found";
+   case I3DERR_OUTOFMEM: return "Out of memory";
+   case I3DERR_BADTEXTUREFORMAT: return "Bad texture format";
+   case I3DERR_BADTEXTURE: return "Bad texture";
+   case I3DERR_GENERIC: return "Generic error";
+   case I3DERR_OBJECTNOTFOUND: return "Object not found";
+   case I3DERR_INVALIDPARAMS: return "Invalid parameter";
+   case I3DERR_NOTLOADED: return "Not loaded";
+   case I3DERR_NOTINITIALIZED: return "Not initialized";
+   case I3DERR_FILECORRUPTED: return "File corrupted";
+   case I3DERR_NOFILE1: return "No additional file (opacity map)";
+   case I3DERR_CYCLICLINK: return "Cyclic link of hierarchy";
+   case I3DERR_CANCELED: return "Enumeration canceled";
+   case I3DERR_UNSUPPORTED: return "Unsupported";
+   case I3DERR_NO3DHARDWARE: return "No 3D hardware";
+   case I3DERR_BUFFERLOST: return "Sound buffer lost";
+   case I3DERR_USERBREAK: return "User break";
+   case I3DERR_FILESYSTEM: return "File system error";
+   case I3DERR_BADVERSION: return "Bad version of file";
+   case I3DERR_BADTIMESTAMP: return "Bad timestamp of file";
+   case I3DERR_LIMITEXCEEDED: return "Some limit of engine is exceeded";
+   }
+   static char buf[64];       //LS3DF 0x101c5148; size not known
+   sprintf(buf, "Unknown result 0x%x", r);
+   return buf;
+}
+
+//----------------------------
+
 // LS3DF 0x1006b890
 int __cdecl dbgPrintf(const char *fmt, ...){
    if(dbg_log_disabled)
@@ -83,6 +116,31 @@ int __cdecl dbgPrintf(const char *fmt, ...){
    va_start(va, fmt);
    int ret = vfprintf(f, fmt, va);
    fprintf(f, "\n");
+   fclose(f);
+   return ret;
+}
+
+//----------------------------
+
+// LS3DF 0x1006b980
+int __cdecl dbgPrintf1(const char *fmt, ...){
+   if(dbg_log_disabled)
+      return 0;
+   if(!log_name[0]){
+      char dir[248];
+      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      if(dir[0]=='"')
+         strcat(log_name, dir+1);
+      else
+         strcat(log_name, dir);
+      strcat(log_name, "log.txt");
+   }
+   FILE *f = fopen(log_name, "at");
+   if(!f)
+      return -1;
+   va_list va;
+   va_start(va, fmt);
+   int ret = vfprintf(f, fmt, va);
    fclose(f);
    return ret;
 }
