@@ -16,6 +16,7 @@ class I3D_scene;
 class I3D_camera: public I3D_frame{
    friend class I3D_sector;   //I3D_sector::DeleteSound reads curr_sector
    friend class I3D_mirror;   //TestVisibility reads the FOV and the view matrix
+   friend class I3D_scene;    //TransformPoints reads unknown_1e4
    friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
                               //+0x140, copied by Duplicate (probably FOV, ranges, ...)
    float unknown_140, unknown_144, unknown_148, unknown_14c, unknown_150, unknown_154, unknown_158;

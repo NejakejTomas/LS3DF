@@ -6,13 +6,7 @@
 #include "I3D\I3d_portal.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
-
-                              //stand-in until I3d_camera.h exists: only the view matrix is known
-class I3D_camera: public I3D_frame{
-   unsigned char unknown_140[0x1e4 - 0x140];
-public:
-   S_matrix view_matrix;      //+0x1e4 (name is a guess)
-};
+#include "I3D\I3d_camera.h"
 
                               //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
 struct S_vector4: public S_vector{
@@ -153,7 +147,7 @@ float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sct, unsigned int
 LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsigned int num) const{
    if(!current_camera)
       return I3DERR_NOTINITIALIZED;
-   const S_matrix &m_view = current_camera->view_matrix;
+   const S_matrix &m_view = current_camera->unknown_1e4;
    float size_half_x = pGlobalIGraph->Scrn_sx() * .5;
    float size_half_y = pGlobalIGraph->Scrn_sy() * .5;
    for(; num; num--, in++, out++){
