@@ -1,5 +1,7 @@
 #include "I3d_interpolator.h"
 #include <stddef.h>
+#include "I3D\I3d_frame.h"
+#include "I3D\I3d_pose.h"
 
 //----------------------------
 
@@ -8,6 +10,265 @@ void I3D_interpolator::SetPoseBlend(float blend){
    pose_blend = blend;
 }
 
+//----------------------------
+
+                              //not 100%: the structure and the calls match, but the inline decisions in the pose
+                              // part differ (LS3DF calls more S_vector operators out of line), and LS3DF has
+                              // 16 bytes less locals and other register roles (3685 bytes)
+// LS3DF 0x1001d320
+void I3D_interpolator::Update(){
+   if(!frame)
+      return;
+   int i;
+   unsigned short t, t0, t1;
+                              //positions of all stages
+   int num_pos = 0;
+   S_vector pos, key_val;
+   S_ipol_track *tr = tracks;
+   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
+      if((tr->flags & IPTF_POS) && !(ipol_set->stages[i].weight <= 0.0f) && ipol_set->stages[i].active){
+         const S_ipol_stage &st = ipol_set->stages[i];
+         int time = st.curr_time;
+         t = (unsigned short)(time / 40);
+         unsigned short *times = tr->pos_keys;
+         int num = tr->num_pos_keys;
+         S_vector *p0 = (num & 1) ? (S_vector*)(times + num) : (S_vector*)(times + num + 1);
+         const S_vector *val = p0;
+         t0 = times[0];
+         if(t0 <= t){
+            int last = num - 1;
+            if(times[last] <= t)
+               val = p0 + last;
+            else{
+               S_vector *p1;
+               if(last == 1){
+                  t1 = times[1];
+                  p1 = p0 + 1;
+               }else{
+                  int k = 1;
+                  unsigned short *tp = times + 1;
+                  for(; k < last; k++, tp++){
+                     if(t < *tp)
+                        break;
+                  }
+                  t0 = tp[-1];
+                  t1 = *tp;
+                  p1 = p0 + k;
+                  p0 = p1 - 1;
+               }
+               float f = ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0);
+               key_val = (*p1 - *p0) * f + *p0;
+               val = &key_val;
+            }
+         }
+         if(!num_pos || st.weight >= 1.0f)
+            pos = *val;
+         else
+            pos = *val * st.weight + pos * (1.0f - st.weight);
+         ++num_pos;
+      }
+   }
+                              //rotations
+   int num_rot = 0;
+   S_quat rot, rot_key;
+   tr = tracks;
+   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
+      if(ipol_set->stages[i].active && (tr->flags & IPTF_ROT) && !(ipol_set->stages[i].weight <= 0.0f)){
+         const S_ipol_stage &st = ipol_set->stages[i];
+         int time = st.curr_time;
+         t = (unsigned short)(time / 40);
+         unsigned short *times = tr->rot_keys;
+         int num = tr->num_rot_keys;
+         S_quat *q0 = (num & 1) ? (S_quat*)(times + num) : (S_quat*)(times + num + 1);
+         const S_quat *val = q0;
+         t0 = times[0];
+         if(t0 <= t){
+            int last = num - 1;
+            if(times[last] <= t)
+               val = q0 + last;
+            else{
+               S_quat *q1;
+               if(last == 1){
+                  t1 = times[1];
+                  q1 = q0 + 1;
+               }else{
+                  int k = 1;
+                  unsigned short *tp = times + 1;
+                  for(; k < last; k++, tp++){
+                     if(t < *tp)
+                        break;
+                  }
+                  t0 = tp[-1];
+                  t1 = *tp;
+                  q1 = q0 + k;
+                  q0 = q1 - 1;
+               }
+               rot_key = q0->Slerp(*q1, ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0), false);
+               val = &rot_key;
+            }
+         }
+         if(!num_rot || st.weight >= 1.0f){
+            rot = *val;
+            num_rot = 1;
+         }else{
+            rot = rot.Slerp(*val, st.weight, false);
+            ++num_rot;
+         }
+      }
+   }
+                              //scales
+   int num_scale = 0;
+   S_vector scale;
+   tr = tracks;
+   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
+      if((tr->flags & IPTF_SCALE) && !(ipol_set->stages[i].weight <= 0.0f) && ipol_set->stages[i].active){
+         const S_ipol_stage &st = ipol_set->stages[i];
+         int time = st.curr_time;
+         t = (unsigned short)(time / 40);
+         unsigned short *times = tr->scale_keys;
+         int num = tr->num_scale_keys;
+         S_vector *p0 = (num & 1) ? (S_vector*)(times + num) : (S_vector*)(times + num + 1);
+         const S_vector *val = p0;
+         t0 = times[0];
+         if(t0 <= t){
+            int last = num - 1;
+            if(times[last] <= t)
+               val = p0 + last;
+            else{
+               S_vector *p1;
+               if(last == 1){
+                  t1 = times[1];
+                  p1 = p0 + 1;
+               }else{
+                  int k = 1;
+                  unsigned short *tp = times + 1;
+                  for(; k < last; k++, tp++){
+                     if(t < *tp)
+                        break;
+                  }
+                  t0 = tp[-1];
+                  t1 = *tp;
+                  p1 = p0 + k;
+                  p0 = p1 - 1;
+               }
+               float f = ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0);
+               key_val = (*p1 - *p0) * f + *p0;
+               val = &key_val;
+            }
+         }
+         if(!num_scale || st.weight >= 1.0f)
+            scale = *val;
+         else
+            scale = *val * st.weight + scale * (1.0f - st.weight);
+         ++num_scale;
+      }
+   }
+                              //pose
+   if(pose && pose_blend > 0.0f){
+      unsigned int flags = pose->flags;
+      if(pose_blend >= 1.0f){
+         if(flags & POSEF_POS)
+            pos = pose->pos;
+         if(flags & POSEF_SCALE)
+            scale = pose->scale;
+         if(flags & POSEF_ROT){
+            if(!num_rot){
+               rot = pose->rot;
+               num_rot = 1;
+            }else{
+               ++num_rot;
+               rot = pose->rot * rot;
+            }
+         }else
+         if(flags & POSEF_ABS_ROT){
+            rot = pose->rot;
+            num_rot = 1;
+         }
+      }else{
+         if(flags & POSEF_POS){
+            if(!num_pos)
+               pos = pose->pos;
+            else
+               pos = pose->pos * pose_blend + pos * (1.0f - pose_blend);
+            ++num_pos;
+         }
+         if(flags & POSEF_SCALE){
+            if(!num_scale)
+               scale = pose->scale;
+            else
+               scale = pose->scale * pose_blend + scale * (1.0f - pose_blend);
+            ++num_scale;
+         }
+         if(flags & POSEF_ROT){
+            if(!num_rot){
+               rot = pose->rot;
+               num_rot = 1;
+            }else{
+               ++num_rot;
+               rot = S_quat(pose->rot.s * pose_blend, pose->rot.v) * rot;
+            }
+         }else
+         if(flags & POSEF_ABS_ROT){
+            if(!num_rot){
+               rot = pose->rot;
+               num_rot = 1;
+            }else{
+               rot = rot.Slerp(pose->rot, pose_blend, false);
+               ++num_rot;
+            }
+         }
+      }
+   }
+   if(num_pos)
+      frame->SetPos(pos);
+   if(num_rot){
+      if(num_rot > 1)
+         rot.Normalize();
+      frame->SetRot(rot);
+   }
+   if(num_scale)
+      frame->SetScale(scale);
+                              //notes and events passed since the last update
+   if((frame->frm_flags & (IPOL_CB_NOTE | IPOL_CB_EVENT)) && frame->callback){
+      for(i = 0; i < IPOL_NUM_STAGES; i++){
+         S_ipol_track &tr = tracks[i];
+         if(!(tr.flags & (IPTF_NOTES | IPTF_EVENTS)))
+            continue;
+         const S_ipol_stage &st = ipol_set->stages[i];
+         if(!st.active)
+            continue;
+         unsigned short t_new = (unsigned short)(st.new_time / 40);
+         unsigned short t_curr = (unsigned short)(st.curr_time / 40);
+         if(t_curr == t_new)
+            continue;
+         if(!(tr.flags & IPTF_EVENTS)){
+            if(!(frame->frm_flags & IPOL_CB_NOTE))
+               continue;
+            int num = tr.num_note_keys;
+            unsigned short *times = tr.note_keys;
+            unsigned short *notes = times + num;
+                              //wrapped: the time range goes over the end of the animation
+            bool wrap = (st.speed < 0) ? !(t_curr < t_new) : (t_curr < t_new);
+            for(int k = 0; k < num; k++, times++){
+               unsigned short key = *times;
+               if(!wrap ? (key > t_new && key <= t_curr) : (key > t_new || key <= t_curr))
+                  frame->callback(frame, (LS3D_CALLBACK_MESSAGE)IPOL_CB_NOTE, notes[k], key * 40);
+            }
+         }else
+         if(frame->frm_flags & IPOL_CB_EVENT){
+            int num = tr.num_note_keys;
+            unsigned short *times = tr.note_keys;
+            unsigned int *events = (unsigned int*)(times + ((num & 1) ? num : num + 1));
+            bool wrap = (st.speed < 0) ? !(t_curr < t_new) : (t_curr < t_new);
+            for(int k = 0; k < num; k++, times++){
+               unsigned short key = *times;
+               if(!wrap ? (key > t_new && key <= t_curr) : (key > t_new || key <= t_curr))
+                  frame->callback(frame, (LS3D_CALLBACK_MESSAGE)IPOL_CB_EVENT, events[k], key * 40);
+            }
+         }
+      }
+   }
+}
 //----------------------------
 
 // LS3DF 0x1001e8c0

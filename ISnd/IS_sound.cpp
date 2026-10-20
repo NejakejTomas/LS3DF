@@ -4,6 +4,31 @@
 
 //----------------------------
 
+// LS3DF 0x1007c6d0
+void TraceDSErrors(HRESULT hr){
+   switch(hr){
+   case DSERR_NOINTERFACE: dbgPrintf("TraceDSErrors() - DSERR_NOINTERFACE"); break;
+   case DSERR_UNSUPPORTED: dbgPrintf("TraceDSErrors() - DSERR_UNSUPPORTED"); break;
+   case DSERR_GENERIC: dbgPrintf("TraceDSErrors() - DSERR_GENERIC"); break;
+   case DSERR_NOAGGREGATION: dbgPrintf("TraceDSErrors() - DSERR_NOAGGREGATION"); break;
+   case DSERR_ACCESSDENIED: dbgPrintf("TraceDSErrors() - DSERR_ACCESSDENIED"); break;
+   case DSERR_ALLOCATED: dbgPrintf("TraceDSErrors() - DSERR_ALLOCATED"); break;
+   case DSERR_INVALIDPARAM: dbgPrintf("TraceDSErrors() - DSERR_INVALIDPARAM"); break;
+   case DSERR_OUTOFMEMORY: dbgPrintf("TraceDSErrors() - DSERR_OUTOFMEMORY"); break;
+   case DSERR_CONTROLUNAVAIL: dbgPrintf("TraceDSErrors() - DSERR_CONTROLUNAVAIL"); break;
+   case DSERR_ALREADYINITIALIZED: dbgPrintf("TraceDSErrors() - DSERR_ALREADYINITIALIZED"); break;
+   case DSERR_BADFORMAT: dbgPrintf("TraceDSErrors() - DSERR_BADFORMAT"); break;
+   case DSERR_BUFFERLOST: dbgPrintf("TraceDSErrors() - DSERR_BUFFERLOST"); break;
+   case DSERR_INVALIDCALL: dbgPrintf("TraceDSErrors() - DSERR_INVALIDCALL"); break;
+   case DSERR_NODRIVER: dbgPrintf("TraceDSErrors() - DSERR_NODRIVER"); break;
+   case DSERR_OTHERAPPHASPRIO: dbgPrintf("TraceDSErrors() - DSERR_OTHERAPPHASPRIO"); break;
+   case DSERR_PRIOLEVELNEEDED: dbgPrintf("TraceDSErrors() - DSERR_PRIORLEVELNEEDED"); break;
+   case DSERR_UNINITIALIZED: dbgPrintf("TraceDSErrors() - DSERR_UNINITIALIZED"); break;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1007d040
 unsigned int ISND_sound::GetCurrTime() const{
    if(!lpDSB8)

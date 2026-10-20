@@ -29,9 +29,13 @@ class I3D_pose{
    S_quat rot;
 
    I3D_pose();                //private in LS3D (??0I3D_pose@@AAE@XZ)
-   ~I3D_pose();               //private in LS3D (??1I3D_pose@@AAE@XZ)
+                              //private in LS3D (??1I3D_pose@@AAE@XZ); inline in LS3DF (Release)
+   ~I3D_pose(){
+      delete[] name;
+   }
    friend class I3D_driver;
    friend class I3D_pose_set;
+   friend class I3D_interpolator; //Update reads the pose
 public:
    virtual int I3DAPI Release();
    virtual void I3DAPI Clear();

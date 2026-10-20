@@ -48,6 +48,9 @@ public:
                               //all targets (LS3D name)
 extern C_list<I3D_target*> globalTargetList;
 
+                              //targets changed in this frame, updated later (LS3D name)
+extern C_list<I3D_target*> UpdateTargetList;
+
 #endif   //!GHIDRA_TYPES
 
 #endif

@@ -38,6 +38,10 @@ class ISND_source{
 
    friend class ISND_sound;
 public:
+//----------------------------
+// Name of the open file. Defined in I3d_sound.cpp (as in LS3D).
+   const char *GetFileName() const;
+
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI Open(const char *fname, unsigned int flags);
    virtual void I3DAPI Close();

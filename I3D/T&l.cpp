@@ -85,6 +85,174 @@ void TransformProcess(POS_NORM *dst, LS3DVERTEX *src, int num, const S_matrix &m
 }
 
 //----------------------------
+                              //1.0 for the __asm code of this file (in .data, not a compiler constant)
+static float tl_one = 1.0f;   //LS3DF 0x100a947c
+
+//----------------------------
+                              //like TransformProcess, but blends 2 transforms (skinning) by a weight per vertex:
+                              // dst = (m0 * weight + m1 * (1 - weight)) applied to src; normals by m0_rot, m1_rot
+                              //__asm: hand-written loop like TransformProcess
+// LS3DF 0x10068430
+void TransformProcessW(POS_NORM *dst, LS3DVERTEX *src, int num, const S_matrix &m0, const S_matrix &m0_rot,
+   float *weights, const S_matrix &m1, const S_matrix &m1_rot){
+   __asm{
+      mov ecx, num
+      mov esi, src
+      mov edi, dst
+      push ebx
+      mov ebx, m0
+      mov eax, weights
+      ALIGN 16
+   tpw_loop:
+                              //position
+      fld dword ptr [esi]
+      fmul dword ptr [ebx]
+      fadd dword ptr [ebx+30h]
+      fld dword ptr [esi+4]
+      fmul dword ptr [ebx+10h]
+      faddp st(1), st
+      fld dword ptr [esi+8]
+      fmul dword ptr [ebx+20h]
+      faddp st(1), st
+      fld dword ptr [esi]
+      fmul dword ptr [ebx+4]
+      fadd dword ptr [ebx+34h]
+      fld dword ptr [esi+4]
+      fmul dword ptr [ebx+14h]
+      faddp st(1), st
+      fld dword ptr [esi+8]
+      fmul dword ptr [ebx+24h]
+      faddp st(1), st
+      fld dword ptr [esi]
+      fmul dword ptr [ebx+8]
+      fadd dword ptr [ebx+38h]
+      fld dword ptr [esi+4]
+      fmul dword ptr [ebx+18h]
+      faddp st(1), st
+      fld dword ptr [esi+8]
+      fmul dword ptr [ebx+28h]
+      faddp st(1), st
+      mov edx, m1
+      fld dword ptr [esi]
+      fmul dword ptr [edx]
+      fadd dword ptr [edx+30h]
+      fld dword ptr [esi+4]
+      fmul dword ptr [edx+10h]
+      faddp st(1), st
+      fld dword ptr [esi+8]
+      fmul dword ptr [edx+20h]
+      faddp st(1), st
+      fld dword ptr [esi]
+      fmul dword ptr [edx+4]
+      fadd dword ptr [edx+34h]
+      fld dword ptr [esi+4]
+      fmul dword ptr [edx+14h]
+      faddp st(1), st
+      fld dword ptr [esi+8]
+      fmul dword ptr [edx+24h]
+      faddp st(1), st
+      fld dword ptr [esi]
+      fmul dword ptr [edx+8]
+      fadd dword ptr [edx+38h]
+      fld dword ptr [esi+4]
+      fmul dword ptr [edx+18h]
+      faddp st(1), st
+      fld dword ptr [esi+8]
+      fmul dword ptr [edx+28h]
+      faddp st(1), st
+                              //a * w + b * (1 - w)
+      fld dword ptr [eax]
+      fmul st(4), st
+      fmul st(5), st
+      fmul st(6), st
+      fld tl_one
+      fsubrp st(1), st
+      fmul st(3), st
+      fmul st(2), st
+      fmulp st(1), st
+      faddp st(3), st
+      faddp st(3), st
+      faddp st(3), st
+      fstp dword ptr [edi+8]
+      fstp dword ptr [edi+4]
+      fstp dword ptr [edi]
+                              //normal
+      mov edx, m0_rot
+      fld dword ptr [esi+0Ch]
+      fmul dword ptr [edx]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edx+10h]
+      faddp st(1), st
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edx+20h]
+      faddp st(1), st
+      fld dword ptr [esi+0Ch]
+      fmul dword ptr [edx+4]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edx+14h]
+      faddp st(1), st
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edx+24h]
+      faddp st(1), st
+      fld dword ptr [esi+0Ch]
+      fmul dword ptr [edx+8]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edx+18h]
+      faddp st(1), st
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edx+28h]
+      faddp st(1), st
+      mov edx, m1_rot
+      fld dword ptr [esi+0Ch]
+      fmul dword ptr [edx]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edx+10h]
+      faddp st(1), st
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edx+20h]
+      faddp st(1), st
+      fld dword ptr [esi+0Ch]
+      fmul dword ptr [edx+4]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edx+14h]
+      faddp st(1), st
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edx+24h]
+      faddp st(1), st
+      fld dword ptr [esi+0Ch]
+      fmul dword ptr [edx+8]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edx+18h]
+      faddp st(1), st
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edx+28h]
+      faddp st(1), st
+                              //a * w + b * (1 - w)
+      fld dword ptr [eax]
+      fmul st(4), st
+      fmul st(5), st
+      fmul st(6), st
+      fld tl_one
+      fsubrp st(1), st
+      fmul st(3), st
+      fmul st(2), st
+      fmulp st(1), st
+      faddp st(3), st
+      faddp st(3), st
+      faddp st(3), st
+      fstp dword ptr [edi+14h]
+      fstp dword ptr [edi+10h]
+      fstp dword ptr [edi+0Ch]
+      add eax, 4
+      add edi, 18h
+      add esi, 20h
+      dec ecx
+      jnz tpw_loop
+      pop ebx
+   }
+}
+
+//----------------------------
                               //fog byte of each vertex from its depth (z, or z / w for z in [0, 1)) and the
                               // light's range scaled by the camera: mode 1 = 255 far away, mode 0 = 255 near
                               //__asm: LS3DF's loops are hand-written (fld1 kept on the FPU stack, sign tests on

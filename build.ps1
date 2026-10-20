@@ -19,7 +19,8 @@ $output = Join-Path $PSScriptRoot 'Release'
 # VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6 + /Gr. /G6 (and no /Z7, /Zi) is confirmed by the
 # S_COMPILE2 record in LS3D (cpu=6, flags=0x201); /Gr (__fastcall by default) by LS3D's mangled names (free and
 # static functions are __fastcall, even std::copy). /W3 and the /D defines are a guess.
-$compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/Gr', '/I', $PSScriptRoot,
+# BaseClasses: IShow.cpp includes streams.h (DirectShow).
+$compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/Gr', '/I', $PSScriptRoot, '/I', "$DxSdk\Samples\BaseClasses",
     '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
 $linkFlags = @('/nologo', '/dll', '/machine:I386')
 # Until everything is decompiled: vtables reference methods that don't exist yet. Remove for the final build.

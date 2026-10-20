@@ -1,6 +1,7 @@
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_visual.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_target.h"
 #include <string.h>
 #include <math.h>
 
@@ -24,6 +25,8 @@ I3D_frame *pFFRoot;           //LS3DF 0x100bfc68
 int ff_tree_changes;          //LS3DF 0x100c0044
 int ff_tree_enabled;          //LS3DF 0x100bfd64
 I3D_frame *enum_deleted_frame;   //LS3DF 0x100c0028
+                              //true while Update runs the targets of UpdateTargetList (name is a guess)
+bool updating_targets;        //LS3DF 0x100c0048
 
 //----------------------------
 
@@ -427,6 +430,59 @@ void I3D_frame::UpdateChildren(){
          frm->frm_flags &= ~(FRMF_CHANGED | FRMF_CHANGED_2);
          frm_flags = (frm_flags & ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID)) | FRMF_CHANGED;
       }
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1001ca60
+void I3D_frame::Update(){
+   unsigned int changed = frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2);
+   if(changed){
+      ++change_count;
+      if(type == FRAME_VISUAL){
+         I3D_visual *vis = (I3D_visual*)this;
+         if(!(vis->vis_flags & VISF_0040))
+            vis->vis_flags &= ~VISF_40000;
+      }
+   }
+   for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
+      if(changed)
+         frm->frm_flags = (frm->frm_flags & ~(FRMF_HR_BOUND_VALID_W | FRMF_WMAT_VALID)) | FRMF_CHANGED;
+      frm->UpdateChildren();
+      frm->UpdateV();
+      if(frm->frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)){
+         frm->frm_flags &= ~(FRMF_CHANGED | FRMF_CHANGED_2);
+         frm_flags = (frm_flags & ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID)) | FRMF_CHANGED;
+      }
+   }
+   UpdateV();
+                              //same as DiscardHRBoundVol
+   if(type != FRAME_SECTOR){
+      frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+      for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
+         if(!(prnt->frm_flags & FRMF_HR_BOUND_VALID))
+            break;
+         if(prnt->type == FRAME_SECTOR)
+            break;
+         prnt->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+      }
+   }
+   if((frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)) && type == FRAME_VISUAL){
+      I3D_visual *vis = (I3D_visual*)this;
+      if(!(vis->vis_flags & VISF_0040))
+         vis->vis_flags &= ~VISF_40000;
+   }
+   frm_flags &= ~(FRMF_CHANGED | FRMF_CHANGED_2);
+                              //update the targets changed meanwhile (not when called from UpdateFrames)
+   if(UpdateTargetList.size() && !updating_targets){
+      updating_targets = true;
+      I3D_target **targets = UpdateTargetList.begin();
+      for(int i = UpdateTargetList.size(); i; i--, targets++)
+         (*targets)->UpdateFrames();
+                              //empty the list, keep the memory (C_list has no method for it)
+      UpdateTargetList.reset();
+      updating_targets = false;
    }
 }
 

@@ -44,6 +44,8 @@ D3DVIEWPORT8 m_D3DViewPort8;       //LS3DF 0x101c5590
 IGRAPH_INIT_DESC m_InitDesc;       //LS3DF 0x101c55bc
 unsigned char m_ReadKeysBuffer[64];   //LS3DF 0x101c55f8, keys set by DefineKeys
 unsigned int m_HardwareCaps;       //LS3DF 0x101c563c
+D3DFORMAT m_TexturePixelFormat;    //LS3DF 0x101c5638
+D3DFORMAT m_DXTTexturePixelFormat; //LS3DF 0x101c540c, 0 = no DXT format
 IDirectInputDevice8 *m_pDIMouse8;  //LS3DF 0x101c595c
 bool m_MouseInitIsOK;              //LS3DF 0x101c59b2
 unsigned int m_InternalTimer;      //LS3DF 0x101c52b8
@@ -73,6 +75,34 @@ float m_CurrFogStart;              //LS3DF 0x101c5968
 unsigned int m_CurrFogColor;       //LS3DF 0x101c52f8
 CLIP_STATE m_CurrClipState;        //LS3DF 0x101c5934
 ALPHA_STATE m_CurrAlphaState;      //LS3DF 0x101c5704
+                              //vertex and index buffers shared by DrawIndexedPrimitiveList (LS3D names;
+                              // member names are guesses)
+struct COMPLETE_VB_STRUCT{
+   unsigned int unknown_00;
+   IDirect3DVertexBuffer8 *vb;
+   unsigned int base_index;   //first vertex of the buffer
+};
+
+struct COMPLETE_IB_STRUCT{
+   unsigned int unknown_00;
+   IDirect3DIndexBuffer8 *ib;
+   unsigned int base_index;   //first index of the buffer
+};
+
+HWND m_ChildHWnd;                  //LS3DF 0x101c5408
+IDirect3D8 *m_pD3D8;               //LS3DF 0x101c547c
+unsigned int m_MaxTextureWidth;    //LS3DF 0x101c593c
+unsigned int m_MaxTextureHeight;   //LS3DF 0x101c5588
+D3DPRESENT_PARAMETERS m_D3DPresentParams;  //LS3DF 0x101c52c0
+unsigned char m_OldKeyboardData[256];  //LS3DF 0x101c5488
+COMPLETE_VB_STRUCT m_GlobalComplVBStr;  //LS3DF 0x101c55b0
+COMPLETE_IB_STRUCT m_GlobalComplIBStr;  //LS3DF 0x101c5990
+unsigned int m_GlobalVBPos;        //LS3DF 0x101c5978, vertices used in m_GlobalComplVBStr (name is a guess)
+unsigned int m_GlobalIBPos;        //LS3DF 0x101c5410, indices used in m_GlobalComplIBStr (name is a guess)
+IDirectInput8 *m_pDI8;             //LS3DF 0x101c55ac
+POINT m_MousePos;                  //LS3DF 0x101c5988
+bool m_LeftHandedMouse;            //LS3DF 0x101c5404
+C_list<char*> m_MapsList;          //LS3DF 0x101c5708, texture folders (each ends with a backslash)
 BLEND_STATE m_CurrBlendState;      //LS3DF 0x101c5474
 D3DTEXTUREOP m_CurrColorOp;        //LS3DF 0x101c545c
 D3DTEXTUREOP m_CurrAlphaOp;        //LS3DF 0x101c5974
@@ -82,6 +112,47 @@ int m_CurrZBias;                   //LS3DF 0x101c52fc
 D3DTEXTUREADDRESS m_CurrAddressU;  //LS3DF 0x101c5980
 D3DTEXTUREADDRESS m_CurrAddressV;  //LS3DF 0x101c5984
 
+
+//----------------------------
+
+// LS3DF 0x1006bf80
+IGraph::IGraph(){
+   m_InitIsOK = false;
+   memset(&m_InitDesc, 0, sizeof(m_InitDesc));
+   memset(&m_D3DViewPort8, 0, sizeof(m_D3DViewPort8));
+   m_MainHWnd = NULL;
+   m_ChildHWnd = NULL;
+   m_pD3D8 = NULL;
+   m_pD3DDevice8 = NULL;
+   m_MaxTextureWidth = 0;
+   m_MaxTextureHeight = 0;
+   m_TransVS = 0;
+   m_AppName = "LS3D";
+   memset(&m_D3DPresentParams, 0, sizeof(m_D3DPresentParams));
+   memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
+   memset(m_OldKeyboardData, 0, sizeof(m_OldKeyboardData));
+   memset(m_ReadKeysBuffer, 0, sizeof(m_ReadKeysBuffer));
+   memset(&m_MouseData, 0, sizeof(m_MouseData));
+   memset(&m_GlobalComplVBStr, 0, sizeof(m_GlobalComplVBStr));
+   m_RenderPropsStateBlock = 0;
+   m_pDI8 = NULL;
+   m_pDIKeyboard8 = NULL;
+   m_KeyboardInitIsOK = false;
+   m_pDIMouse8 = NULL;
+   m_MouseInitIsOK = false;
+   m_MousePos.y = 0;
+   m_MousePos.x = 0;
+   m_MouseMode = 0xffffffff;
+   m_LeftHandedMouse = false;
+   m_GlobalVBPos = 0;
+   m_GlobalIBPos = 0;
+   memset(&m_GlobalComplIBStr, 0, sizeof(m_GlobalComplIBStr));
+   m_AlphaRefValue = 32;
+   m_CachedTextureList.reserve(0x1000);
+   m_UncachedTextureList.reserve(0x1000);
+   CoInitialize(NULL);
+   InitializeCriticalSection(&m_TextureManagerCriticalSection);
+}
 
 //----------------------------
 
@@ -142,6 +213,16 @@ void __cdecl IGraph::SetAppNameDebug(const char *format, ...){
 // LS3DF 0x1006c8f0
 const char *IGraph::GetAppName(){
    return m_AppName;
+}
+
+//----------------------------
+
+// LS3DF 0x1006c910
+bool IGraph::AddDlgHWND(void *hwnd){
+   if(!hwnd)
+      return false;
+   m_DlgHWndList.push_back(hwnd);
+   return true;
 }
 
 //----------------------------
@@ -269,6 +350,55 @@ char &C_string::operator [](int i){
 // LS3DF 0x10070520
 int IGraph::BPP(){
    return m_InitDesc.bpp;
+}
+
+//----------------------------
+                              //one 8-bit channel of a 32-bit pixel
+#define RLE_PIXEL(p) ((*(p) & mask) >> shift)
+
+                              //RLE-compress one channel (mask, shift) of num_pixels pixels into dst; a block is
+                              // a count byte (n - 1: n equal pixels follow as one byte; -n: n different pixels
+                              // follow) and its data; return the size of the compressed data
+//not 100%: same code shape, but other register roles (LS3DF keeps num_pixels in ebx, mask in ebp, shift in
+// edi; we keep num_pixels in ecx, mask in edx, shift in ebp)
+// LS3DF 0x100706d0
+short RLE8Encode(unsigned int *src, unsigned char *dst, int num_pixels, unsigned int mask, unsigned int shift){
+   int size = 0;
+   while(num_pixels > 0){
+      if(num_pixels > 2 && RLE_PIXEL(src) == RLE_PIXEL(src + 1) && RLE_PIXEL(src + 1) == RLE_PIXEL(src + 2)){
+                              //repeated pixels
+         int run = 2;
+         while(run < num_pixels && RLE_PIXEL(src + run) == RLE_PIXEL(src + run - 1) && run < 127)
+            ++run;
+         dst[0] = (unsigned char)(run - 1);
+         dst[1] = (unsigned char)RLE_PIXEL(src);
+         dst += 2;
+         src += run;
+         size += 2;
+         num_pixels -= run;
+      }else{
+                              //different pixels, up to the next 3 equal ones
+         int run;
+         for(run = 1; run < num_pixels; run++){
+            if(num_pixels - run > 2 && RLE_PIXEL(src + run) == RLE_PIXEL(src + run + 1) &&
+               RLE_PIXEL(src + run + 1) == RLE_PIXEL(src + run + 2))
+               break;
+            if(run >= 127)
+               break;
+         }
+         *dst++ = (unsigned char)-run;
+         ++size;
+         if(run > 0){
+            size += run;
+            num_pixels -= run;
+            for(int i = run; i; i--){
+               *dst++ = (unsigned char)RLE_PIXEL(src);
+               ++src;
+            }
+         }
+      }
+   }
+   return (short)size;
 }
 
 //----------------------------
@@ -412,6 +542,70 @@ unsigned int IGraph::GetTimer(unsigned int min, unsigned int max){
    if(max > 0 && time > max)
       time = max;
    return time;
+}
+
+//----------------------------
+                              //add a copy of dir (with '\\' at the end) to list; with recursive also all its
+                              // subfolders
+//not 100%: the stores name[len] use [edi+esi] instead of LS3DF's [esi+edi] (2 bytes)
+// LS3DF 0x100723e0
+LS3D_RESULT m_AddNameToList(C_list<char*> *list, const char *dir, bool recursive){
+   int len = strlen(dir);
+   char *name = new char[len + 2];
+   if(!name){
+      dbgPrintf(" !! Out of memory !! \tI3D_driver::m_AddNameToList()");
+      return I3DERR_OUTOFMEM;
+   }
+   strcpy(name, dir);
+   if(dir[len - 1] != '\\'){
+      name[len] = '\\';
+      name[len + 1] = 0;
+   }
+   list->push_back(name);
+   if(recursive){
+      char path[256];
+      WIN32_FIND_DATA find_data;
+      strcpy(path, dir);
+      strcat(path, "\\*.*");
+      HANDLE find = FindFirstFile(path, &find_data);
+      if(find == INVALID_HANDLE_VALUE){
+         dbgPrintf("Could not open current directory %s  \tI3D_driver::m_AddNameToList()", dir);
+         return I3D_OK;
+      }
+      do{
+         if(find_data.cFileName[0] != '.' && (find_data.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)){
+            strcpy(path, dir);
+            strcat(path, "\\");
+            strcat(path, find_data.cFileName);
+            m_AddNameToList(list, path, true);
+         }
+      }while(FindNextFile(find, &find_data));
+      FindClose(find);
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10072610
+LS3D_RESULT IGraph::DeleteMapsDir(const char *dir){
+   for(int i = m_MapsList.size(); i; ){
+      char *name = m_MapsList[--i];
+      if(strstr(name, dir)){
+         delete[] name;
+         m_MapsList.fast_remove(i);
+      }
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10072670
+void IGraph::ClearMapDirs(){
+   for(int i = m_MapsList.size(); i; )
+      delete[] m_MapsList[--i];
+   m_MapsList.clear();
 }
 
 //----------------------------

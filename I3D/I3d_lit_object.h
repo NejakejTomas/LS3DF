@@ -35,6 +35,12 @@ struct S_lit_level{
    S_lit_lod *lods[MESH_MAX_LODS];  //+0x10, per mesh LOD
 };
 
+                              //vertex used by Construct (LS3D type name; size 0x2c from C_list<VERTEX_STRUCT>,
+                              // no constructor in LS3DF; members not known yet)
+struct VERTEX_STRUCT{
+   unsigned char unknown_00[0x2c];
+};
+
 #ifndef GHIDRA_TYPES
 
 class I3D_scene;

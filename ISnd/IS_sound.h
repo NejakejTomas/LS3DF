@@ -11,6 +11,10 @@
 
 #ifndef GHIDRA_TYPES
 
+//----------------------------
+                              //write the name of a DirectSound error to the log
+void TraceDSErrors(HRESULT hr);
+
 class ISND_source;
 
                               //snd_flags (meaning guessed from the code)

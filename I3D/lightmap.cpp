@@ -60,6 +60,54 @@ bool LightMap::m_AddRectToRectList(TEXBL_STRUCT *tb, RECT *rc){
 
 //----------------------------
 
+// LS3DF 0x1005dbb0
+bool LightMap::m_ReplaceRectFromRectList(TEXBL_STRUCT *tb, RECT_STRUCT *rs){
+                              //unlink rs
+   if(rs->prev)
+      rs->prev->next = rs->next;
+   else
+      tb->first_rect = rs->next;
+   if(rs->next)
+      rs->next->prev = rs->prev;
+   else
+      tb->last_rect = rs->prev;
+
+   if(rs->rc.right >= 3 && rs->rc.bottom >= 3){
+      int area = rs->area;
+      tb->rect_area += area;
+                              //insert before the first larger or equal rectangle
+      for(RECT_STRUCT *p = tb->first_rect; p; p = p->next){
+         if(p->area >= area){
+            rs->prev = p->prev;
+            rs->next = p;
+            if(!p->prev)
+               tb->first_rect = rs;
+            else
+               p->prev->next = rs;
+            p->prev = rs;
+            return true;
+         }
+      }
+      if(!tb->first_rect){
+         tb->first_rect = rs;
+         tb->last_rect = rs;
+         rs->prev = NULL;
+         tb->last_rect->next = NULL;
+         return true;
+      }
+      rs->prev = tb->last_rect;
+      rs->next = NULL;
+      tb->last_rect->next = rs;
+      tb->last_rect = rs;
+      return true;
+   }
+   tb->small_area += rs->area;
+   delete rs;
+   return true;
+}
+
+//----------------------------
+
 // LS3DF 0x1005dca0
 bool LightMap::m_DuplicateRectList(TEXBL_STRUCT *src, TEXBL_STRUCT *dst){
    for(RECT_STRUCT *rs = src->first_rect; rs; rs = rs->next){

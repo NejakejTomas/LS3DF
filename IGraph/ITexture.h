@@ -16,6 +16,9 @@
 #define TEXTF_REQUESTED       0x40000000  //waiting in m_RequestRingArray
 #define TEXTF_CREATED         0x80000000  //in m_CreatedTextureList
 
+                              //ITexture::Create flags; names not known
+#define TEXTCF_DXT            0x200       //use the DXT format (m_DXTTexturePixelFormat) if there is one
+
 #ifdef GHIDRA_TYPES
 struct ITexture;              //the C parser knows no class (only a pointer is needed here)
 #else
@@ -24,9 +27,9 @@ class ITexture;
                               //texture manager entry; size not known
 struct MANAGED_TEXTURE{
    ITexture *texture;
-   unsigned char *unknown_04; //freed by DeleteTextureFromTextureManager
-   int unknown_08;
-   int unknown_0c;
+   char *cache_name;          //texture name with "_1.565" or "_1.DX1" instead of the extension (guess)
+   D3DFORMAT format;          //format to create the texture in
+   int name_digit;            //value of the last digit of the name without extension
    unsigned int last_use;     //m_TotalFrameCounter when IsAvailable was called
 };
 
@@ -62,6 +65,8 @@ class ITexture{
    ~ITexture();
    friend class IGraph;
    friend class I3D_material;    //reads flags
+   friend class I3D_driver;      //reads size_x, size_y (m_CreateShadowTexture)
+   friend bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
    friend bool DeleteTextureFromTextureManager(ITexture *tex);
    friend void CloseTextureManager();
 public:
@@ -87,6 +92,7 @@ public:
 };
 
                               //texture manager (ITexture.cpp)
+bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
 bool DeleteTextureFromTextureManager(ITexture *tex);
 void CloseTextureManager();
 

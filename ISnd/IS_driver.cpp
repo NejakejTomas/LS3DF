@@ -1,5 +1,16 @@
 #include "ISnd\IS_driver.h"
+#include "ISnd\IS_3Dlistener.h"
 #include <string.h>
+
+bool ISndIsInit;
+
+//----------------------------
+
+// LS3DF 0x1007b6e0
+ISND_driver::~ISND_driver(){
+   if(ISndIsInit)
+      dbgPrintf("!! ISND was initialised, but not closed");
+}
 
 //----------------------------
 
@@ -46,6 +57,18 @@ LS3D_RESULT ISND_driver::Create3DSound(ISND_3Dsound **ret){
       return I3DERR_INVALIDPARAMS;
    *ret = Create3DSound();
    return *ret ? I3D_OK : I3DERR_OUTOFMEM;
+}
+
+//----------------------------
+
+// LS3DF 0x1007bb40
+ISND_3Dlistener *ISND_driver::CreateListener(){
+   ISND_3Dlistener *listener = new ISND_3Dlistener;
+   if(!listener)
+      return NULL;
+   if(ds_listener8)
+      ds_listener8->GetAllParameters(&listener->ds_data);
+   return listener;
 }
 
 //----------------------------

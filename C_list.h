@@ -18,6 +18,7 @@ class C_list{
 public:
    C_list(): data(NULL), reserved(0), count(0), grow(2){}
    C_list(int grow_size): data(NULL), reserved(0), count(0), grow(grow_size){}
+// LS3DF 0x1005fc90
    ~C_list(){
       delete[] data;
       data = NULL;
@@ -30,6 +31,7 @@ public:
       count = 0;
       reserved = 0;
    }
+// LS3DF 0x1004e6e0 0x1001a170
    void reserve(int n){
       if(n < count)
          n = count;
@@ -42,6 +44,7 @@ public:
          data = new_data;
       }
    }
+// LS3DF 0x1004e7a0 0x1004e880 0x1002ad50
    void push_back(const T &t){
       if(count >= reserved){
          reserved += grow;
@@ -52,6 +55,19 @@ public:
          data = new_data;
       }
       data[count++] = t;
+   }
+                              //add an element at the end and return it (it is not cleared)
+// LS3DF 0x10060190
+   T *push_back(){
+      if(count >= reserved){
+         reserved += grow;
+         T *new_data = new T[reserved];
+         for(int i = 0; i < count; i++)
+            new_data[i] = data[i];
+         delete[] data;
+         data = new_data;
+      }
+      return &data[count++];
    }
                               //remove t, the last element takes its place
    bool fast_pop(const T &t){
@@ -80,6 +96,8 @@ public:
       if(--count)
          data[i] = data[count];
    }
+                              //remove all elements, keep the memory (name not known)
+   void reset(){ count = 0; }
    bool exist(const T &t) const{
       T *p = data;
       for(int i = count; i--; p++){
@@ -89,15 +107,18 @@ public:
       return false;
    }
    const int &size() const{ return count; }
+// LS3DF 0x1002add0
    T &operator [](int i) const{ return data[i]; }
                               //first element and one behind the last (names are guesses)
    T *begin() const{ return data; }
    T *end() const{ return data + count; }
+// LS3DF 0x100600d0
    C_list &operator =(const C_list &l){
       clear();
-      reserve(l.count);
-      count = l.count;
-      for(int i = count; i--; )
+      int num = l.count;
+      reserve(num);
+      count = num;
+      for(int i = num; i--; )
          data[i] = l.data[i];
       return *this;
    }

@@ -1,5 +1,13 @@
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_mirror.h"
+#include "I3D\I3d_camera.h"
+
+extern unsigned int RenderNumber;   //render.cpp
+extern float FOVDistCorrection;  //LS3D name; set by the render code
+extern unsigned int m_HardwareCaps;  //IGraph.cpp
+extern int renderState[];        //I3d_driver.cpp (public in LS3D: ?renderState@@3PAHA)
+                              //render state index (name from Insanity3D, value from LS3DF)
+#define RS_DRAWMIRRORS        59
 
 //----------------------------
 
@@ -18,6 +26,37 @@ void I3D_mirror::SetColor(const S_vector &c){
       color.z = 0.0f;
    else if(color.z > 1.0f)
       color.z = 1.0f;
+}
+
+//----------------------------
+
+// LS3DF 0x100321b0
+void I3D_mirror::TestVisibility(){
+                              //unknown_13c: last frame in which the mirror was rendered (guess)
+   if(unknown_13c != RenderNumber){
+      mirror_flags &= ~MIRF_VISIBLE;
+      return;
+   }
+   S_vector dir = (const S_vector&)GetMatrix().m[2];
+   dir.Normalize();
+                              //a copy: LS3DF rotates a second temporary
+   S_vector cam_dir = S_vector(dir).RotateByMatrix(pCurrentCamera->unknown_164);
+   if(cam_dir.z > 0.0f){
+                              //facing away from the camera
+      if(cam_dir.z / cam_dir.Magnitude() > cos(pCurrentCamera->unknown_140 * .5f)){
+         mirror_flags &= ~(MIRF_VISIBLE | MIRF_DRAW);
+         return;
+      }
+   }
+   mirror_flags |= MIRF_VISIBLE;
+   float dist = FOVDistCorrection * draw_dist;
+   I3D_camera *cam = pCurrentCamera;
+   S_vector cam_to_mirror = (const S_vector&)GetMatrix().m[3] - (const S_vector&)cam->GetMatrix().m[3];
+                              //"!(a > b)": "a <= b" gives another compare
+   if(!(cam_to_mirror.Square() > dist * dist) && (m_HardwareCaps & 1) && renderState[RS_DRAWMIRRORS])
+      mirror_flags |= MIRF_DRAW;
+   else
+      mirror_flags &= ~MIRF_DRAW;
 }
 
 //----------------------------

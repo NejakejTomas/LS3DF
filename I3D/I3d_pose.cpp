@@ -21,6 +21,21 @@ I3D_pose::I3D_pose(){
 
 //----------------------------
 
+// LS3DF 0x10045980
+int I3D_pose::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount:0x%x   I3D_pose", this);
+      return 0;
+   }
+   if(!ref){
+      delete this;
+      return 0;
+   }
+   return ref;
+}
+
+//----------------------------
+
 // LS3DF 0x100459d0
 void I3D_pose::Clear(){
    flags = 0;

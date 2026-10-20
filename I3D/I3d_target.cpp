@@ -16,6 +16,14 @@ LS3D_RESULT I3D_target::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
+// LS3DF 0x100596d0
+void I3D_target::SetTargetFlags(unsigned int flags){
+   target_flags = flags;
+   UpdateFrames();
+}
+
+//----------------------------
+
 // LS3DF 0x10059880
 I3D_target *I3D_target::GetTarget(I3D_frame *frm){
    I3D_target **targets = &globalTargetList[0];
@@ -43,6 +51,17 @@ void I3D_target::DeleteFromAnyTarget(I3D_frame *frm){
          }
       }
    }
+}
+
+//----------------------------
+
+// LS3DF 0x10059920
+void I3D_target::UpdateV(){
+   if(!(frm_flags & FRMF_ON))
+      return;
+   if(!(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)))
+      return;
+   UpdateTargetList.push_back(this);
 }
 
 //----------------------------

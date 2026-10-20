@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <dsound.h>
 #include "LS3D.h"
+#include "C_list.h"
 
                               //member names from Insanity3D
 struct ISND_INIT{
@@ -35,6 +36,8 @@ struct S_eaxac3_functions{
    long (*ResumeStream)(int stream);         //+0x3c
 };
 
+extern bool ISndIsInit;       //true between Init and Close (LS3D name)
+
 #ifndef GHIDRA_TYPES
 
 class ISND_source;
@@ -50,6 +53,11 @@ class ISND_driver{
    IDirectSound3DListener8 *ds_listener8;  //+0x2c, used by ISND_3Dlistener::Update
    int unknown_30;
    float volume;              //+0x34, global volume (name from Insanity3D)
+   unsigned int unknown_38;   //max. frequency from DSCAPS (set by Init)
+   unsigned int unknown_3c;   //min. frequency from DSCAPS (set by Init)
+   C_list<ISND_source*> sources; //+0x40, created sources; Close lists the unreleased ones (name is a guess)
+
+   ~ISND_driver();            //private in LS3D (??1ISND_driver@@AAE@XZ)
 
    friend class ISND_3Dlistener;
    friend class ISND_sound;

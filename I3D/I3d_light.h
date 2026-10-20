@@ -11,7 +11,11 @@
                               //only verified values; I3DLIGHT_SPOT: name and value as in Insanity3D, the
                               // cone values are computed for it
 enum I3D_LIGHTTYPE{
+   I3DLIGHT_POINT = 1,        //names of 1, 3, 4 from Insanity3D; use in I3D_shadow::UpdateShadowBox fits
    I3DLIGHT_SPOT = 2,
+   I3DLIGHT_DIRECTIONAL = 3,
+   I3DLIGHT_AMBIENT = 4,
+   I3DLIGHT_8 = 8,            //name not known; UpdateShadowBox treats it as a point light that casts no shadow
 };
 
 #ifndef GHIDRA_TYPES
@@ -21,6 +25,7 @@ class I3D_sector;
 class I3D_light: public I3D_frame{
    friend class I3D_sector;   //DeleteLight reads ltype and light_sectors
    friend class I3D_scene;    //GetLightness
+   friend class I3D_shadow;   //UpdateShadowBox
    friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
 protected:
    C_list<I3D_sector*> light_sectors;  //+0x140, sectors the light is in (member names from Insanity3D)
@@ -55,6 +60,9 @@ protected:
    }
 
 public:
+                              //sum of the scaled color components (name is a guess; I3D_shadow::UpdateShadowBox)
+   float GetPower() const{ return scaled_color.x + scaled_color.y + scaled_color.z; }
+
    virtual void I3DAPI SetOn(bool on);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:

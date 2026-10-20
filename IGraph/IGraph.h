@@ -143,6 +143,7 @@ public:
    virtual bool I3DAPI ResizeImage(int, int, unsigned int, unsigned char *, int, int, unsigned int,
       unsigned char **, unsigned int, int);
 private:
+   IGraph();                  //private in LS3D (??0IGraph@@AAE@XZ)
    ~IGraph();                 //not virtual, private in LS3D (??1IGraph@@AAE@XZ)
 };
 

@@ -41,6 +41,26 @@ class MorphDef{
    int unknown_34;
 public:
    MorphDef(int num_regions, int num_levels);
+                              //out of line in LS3D (??1MorphDef@@QAE@XZ), inlined in LS3DF
+   ~MorphDef(){
+      delete[] regions;
+   }
+
+//----------------------------
+// Decrease the reference count; delete the object when it reaches 0. Returns the new count.
+// Inline: LS3DF inlines it into morphBase::DuplicateMorphDef.
+// LS3DF 0x100366b0
+   int Release(){
+      if(--ref < 0){
+         dbgPrintf("!! RefCount:0x%x    (MorphDef)", this);
+         return 0;
+      }
+      if(!ref){
+         delete this;
+         return 0;
+      }
+      return ref;
+   }
 };
 
 //----------------------------
@@ -60,6 +80,11 @@ protected:
    float GetWeightB(int region, int level) const;
 public:
    void NormalizeWeights();
+
+//----------------------------
+// Share the morph data of src and copy its weights.
+   LS3D_RESULT DuplicateMorphDef(morphBase *const src);
+
                               //read the morph data from LoadImageHandle
    void LoadImageB();
 };

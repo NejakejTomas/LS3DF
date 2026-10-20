@@ -294,6 +294,48 @@ bool ITexture::IsAvailable(){
 
 //----------------------------
 
+// LS3DF 0x1007ad20
+bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags){
+   MANAGED_TEXTURE *mt = new MANAGED_TEXTURE;
+   mt->texture = tex;
+   mt->last_use = 0;
+   char buf[256];
+   int size;
+   if((flags&TEXTCF_DXT) && m_DXTTexturePixelFormat){
+      mt->format = m_DXTTexturePixelFormat;
+      int len = strlen(name) - 4;
+      strncpy(buf, name, len);
+      mt->name_digit = name[len - 1] - '0';
+      buf[len] = 0;
+      strncat(buf, "_1.DX1", 7);
+      size = len + 7;
+   }else{
+      int len = strlen(name) - 4;
+      strncpy(buf, name, len);
+      mt->name_digit = name[len - 1] - '0';
+      buf[len] = 0;
+      strncat(buf, "_1.565", 7);
+      mt->format = m_TexturePixelFormat;
+      size = len + 7;
+                              //"_5.565" for other formats than R5G6B5
+      if(m_TexturePixelFormat != D3DFMT_R5G6B5)
+         buf[len + 1] = '5';
+   }
+   mt->cache_name = new char[size];
+   if(!mt->cache_name){
+      delete mt;
+      dbgPrintf("AddTextureToTextureManager() - ERROR! Memory low !!!");
+      return false;
+   }
+   strncpy(mt->cache_name, buf, size);
+   tex->d3d_texture = NULL;
+   tex->managed = mt;
+   m_ManagedTextureList.push_back(mt);
+   return true;
+}
+
+//----------------------------
+
 // LS3DF 0x1007aee0
 bool DeleteTextureFromTextureManager(ITexture *tex){
    EnterCriticalSection(&m_TextureManagerCriticalSection);
@@ -305,7 +347,7 @@ bool DeleteTextureFromTextureManager(ITexture *tex){
                   *p = NULL;
             }
          }
-         delete[] m_ManagedTextureList[i]->unknown_04;
+         delete[] m_ManagedTextureList[i]->cache_name;
          delete m_ManagedTextureList[i];
          m_ManagedTextureList.fast_remove(i);
          break;

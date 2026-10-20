@@ -8,6 +8,7 @@
 
                               //prt_flags
 #define PRTF_ON               0x00000004
+#define PRTF_IN_PORTAL        0x00000080  //guess; lies on another portal of the same sector (error)
 
 #define PORTAL_MAX_VERTICES   8     //size of the vertex arrays
 
@@ -18,6 +19,7 @@ class I3D_sector;
 
 class I3D_portal{
    friend class I3D_scene;    //MakeReadySectors walks the portal ring
+   friend void __fastcall UpdatePortalInterconnection(I3D_scene*);
    int num_vertices;          //+0x04
    unsigned int prt_flags;    //+0x08; LoadImage reads it and the 0x1c + num_vertices * 12 bytes after it
    unsigned char unknown_0c[0x24 - 0x0c];
@@ -25,7 +27,7 @@ class I3D_portal{
    S_vector world_vertices[PORTAL_MAX_VERTICES];   //+0x84 (UpdatePortal)
    S_plane plane;             //+0xe4, plane of world_vertices
    I3D_sector *sector;        //+0xf4, sector the portal belongs to (name is a guess)
-   int unknown_f8;
+   I3D_sector *connect_sector;//+0xf8, sector the portal leads into (name from Insanity3D)
    I3D_portal *connect_portal;//+0xfc, portal we are connected to (name from Insanity3D)
    I3D_portal *ring_next;     //+0x100, ring of the scene's portals
    I3D_portal *ring_prev;     //+0x104
@@ -54,6 +56,11 @@ public:
 //----------------------------
    virtual bool I3DAPI IsOn() const;
 };
+
+//----------------------------
+// Connect the portals of the scene that lie on each other; give every other portal the sector its
+// first vertex is in (the primary sector if none).
+void __fastcall UpdatePortalInterconnection(I3D_scene *scn);
 
 #endif   //!GHIDRA_TYPES
 

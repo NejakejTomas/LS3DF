@@ -6,7 +6,9 @@
 #define __I3D_SHADOW_H
 
 #include "I3D\I3d_frame.h"
+#include "I3D\I3d_visual.h"
 #include "C_list.h"
+#include "I3D\render.h"
 
 #ifdef GHIDRA_TYPES
 struct I3D_frame;             //the C parser knows no class (only a pointer is needed here)
@@ -15,7 +17,7 @@ struct I3D_frame;             //the C parser knows no class (only a pointer is n
                               //frame followed by a shadow (follow list entry)
 struct S_shadow_follow{
    I3D_frame *frm;
-   int unknown_04;
+   int num_vertices;          //shadow mesh vertices that follow this frame
 };
 
 #ifndef GHIDRA_TYPES
@@ -24,34 +26,65 @@ struct S_shadow_follow{
 enum I3D_LOCK{
 };
 
-                              //shared shadow data, reference counted (name from LS3DF's debug message)
-struct ShadowDef{
-   int ref;
+                              //mesh in a ShadowDef (names are guesses)
+struct S_shadow_mesh{
+   char *name;
+   int num_vertices;
+   int num_faces;
 };
 
+class I3D_sector;
+
+                              //shared shadow data, reference counted (name from LS3DF's debug message)
+class ShadowDef{
+public:
+   int ref;
+   C_list<S_vector> vertices;       //+0x04
+   C_list<unsigned short> indices;  //+0x14, 3 per face
+   C_list<S_shadow_mesh> meshes;    //+0x24
+
+                              //throw(): LS3DF has no exception frame for the member destructors
+   ~ShadowDef() throw();
+};
+
+                              //I3D_shadow::shadow_flags (names not known)
+#define SHDF_0002             0x00000002
+#define SHDF_0004             0x00000004
+#define SHDF_0008             0x00000008
+#define SHDF_DIR_VALID        0x00000800  //light direction up to date (UpdateShadowBox)
+#define SHDF_MESH_VALID       0x00001000  //guess (UpdateShadowMesh)
+#define SHDF_NO_SHADOW        0x00008000  //guess: no light casts the shadow
+
 class I3D_shadow: public I3D_frame{
+   friend class ShadowVisual;
 protected:
    bool orthogonal;           //+0x140
-   unsigned char unknown_141[0x144 - 0x141];
    ShadowDef *shadow_def;     //+0x144
-   unsigned char unknown_148[0x17c - 0x148];
+   S_vector *vertices;        //+0x148, vertices of the shadow mesh (local)
+   S_vector *world_vertices;  //+0x14c
+   S_vector2 *proj_vertices;  //+0x150, world_vertices projected by light_matrix
+   int num_vertices;          //+0x154
+   unsigned char unknown_158[0x160 - 0x158];
+   int unknown_160;
+   I3D_bbox proj_bbox;        //+0x164, box of the projected vertices (max.z not used)
    S_vector color;            //+0x17c, each component 0 - 1
-   unsigned char unknown_188[0x190 - 0x188];
+   int unknown_188;
+   I3D_sector *sector;        //+0x18c, first sector parent
    S_shadow_follow *follow_list; //+0x190, frames with FRMF_SHADOW_FOLLOW
    int num_follow;            //+0x194
-   unsigned char unknown_198[0x19c - 0x198];
+   I3D_frame *shadow_camera;  //+0x198, looks along light_dir (type and name are guesses)
    int texture_size_x;        //+0x19c, guess (SetTextureSize)
    int texture_size_y;        //+0x1a0, guess
    float range;               //+0x1a4
-   S_vector unknown_1a8;      //cleared when the shadow changes
-   unsigned char unknown_1b4[0x1f4 - 0x1b4];
+   S_vector light_dir;        //+0x1a8, cleared when the shadow changes
+   S_matrix light_matrix;     //+0x1b4, inverse of the matrix looking along light_dir
    I3D_LOCK shadow_lock;      //+0x1f4
-   int unknown_1f8;
+   float intensity;           //+0x1f8, 0 = no shadow
    float max_texture_distance;//+0x1fc
    float unknown_200;
-   int unknown_204;
-   int unknown_208;           //set to 0 when the shadow changes
-   int unknown_20c;           //set to -1 when the shadow changes
+   int follow_change_count;   //+0x204, sum of the change counts of the followed frames
+   unsigned int shadow_flags; //+0x208, SHDF_*, cleared when the shadow changes
+   int light_change_count;    //+0x20c, sector's plus own change count, -1 when the shadow changes
    float reverse_factor;      //+0x210, 0 - 1
 
 public:
@@ -74,6 +107,33 @@ public:
    virtual void I3DAPI SetReverseFactor(float factor);
    virtual void I3DAPI SetColor(const S_vector &color);
    virtual void I3DAPI SetOrthogonal(bool on);
+
+//----------------------------
+// Transform the shadow mesh by the followed frames into world_vertices. False if there is nothing to do it with.
+   bool UpdateShadowMesh();
+
+//----------------------------
+// Find the strongest light of the sector, set intensity, light_dir and light_matrix, project the vertices and
+// set up shadow_camera. False if no light makes a shadow.
+   bool UpdateShadowBox();
+};
+
+                              //visual drawing a shadow (only what is used so far)
+class ShadowVisual: public I3D_visual{
+protected:
+   unsigned char unknown_1dc[0x1e0 - 0x1dc];
+   I3D_shadow *shadow;        //+0x1e0
+   unsigned char unknown_1e4[0x1ec - 0x1e4];
+   int unknown_1ec;           //nothing is rendered when 0
+   unsigned char unknown_1f0[0x1f8 - 0x1f0];
+   int unknown_1f8;           //render_fg[0] is added when not 0
+   int unknown_1fc;           //render_fg[1] is added when not 0
+   unsigned char unknown_200[0x218 - 0x200];
+   RENDER_FG_HELP_STRUCT render_fg[2];  //+0x218
+public:
+//----------------------------
+// Add render_fg to the render list.
+   void AddToRenderList();
 };
 
                               //I3d_shadow.cpp (name from LS3D publics)

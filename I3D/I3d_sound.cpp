@@ -71,6 +71,17 @@ unsigned int I3D_sound::GetPlayTime() const{
 
 //----------------------------
 
+                              //not 100%: register roles differ in the non-NULL path (LS3DF loads the unused
+                              // temporary into edx, we use eax/ecx); the logic is the same
+// LS3DF 0x10059370
+const char *ISND_source::GetFileName() const{
+                              //the temporary empty string is destroyed before the caller uses the pointer
+                              // (harmless: the file name is never NULL)
+   return file_name ? file_name : C_string("");
+}
+
+//----------------------------
+
 // LS3DF 0x10059420
 void I3D_sound::SetOn(bool on){
    SetOn(on, false);

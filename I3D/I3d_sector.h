@@ -64,6 +64,8 @@ class I3D_sector: public I3D_frame{
    friend void __fastcall UOL_EnumProc(I3D_frame*);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
    friend class I3D_portal;   //UpdatePortal reads scene
+   friend class I3D_shadow;   //UpdateShadowBox reads the lights
+   friend void __fastcall UpdatePortalInterconnection(class I3D_scene*);
 protected:
    int sct_change_count;      //+0x140, incremented when a light in the sector or the group bits change
                               // (name is a guess)
@@ -76,7 +78,8 @@ protected:
    unsigned char unknown_1d8[0x1f0 - 0x1d8];
    I3D_light *fog_light;      //+0x1f0, current fog light, NULL = none
    C_list<I3D_portal*> portals;  //+0x1f4, portals of the sector (name is a guess)
-   unsigned char unknown_204[0x214 - 0x204];
+   C_list<I3D_portal*> connected_portals; //+0x204, portals of other sectors leading into this one
+                              // (name from Insanity3D; UpdatePortalInterconnection)
    class I3D_scene *scene;    //+0x214, scene of a primary sector (I3D_driver::FindFrameFast)
    int unknown_218;
    int unknown_21c;

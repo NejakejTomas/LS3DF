@@ -16,6 +16,21 @@ ISND_3Dlistener::ISND_3Dlistener(){
 
 //----------------------------
 
+// LS3DF 0x1007b0c0
+int ISND_3Dlistener::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount<0  this:0x%x  ISND_3Dlistener", this);
+      return 0;
+   }
+   if(!ref){
+      delete this;
+      return 0;
+   }
+   return ref;
+}
+
+//----------------------------
+
 // LS3DF 0x1007b100
 LS3D_RESULT ISND_3Dlistener::SetPos(const S_vector &pos){
    ds_data.vPosition.x = pos.x;

@@ -1,6 +1,7 @@
 #include "I3D\I3d_portal.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_sector.h"
+#include <math.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -109,6 +110,108 @@ void I3D_portal::UpdatePortal(){
    plane.d = -n.Dot(world_vertices[num_vertices - 1]);
    if(sector)
       AddToSceneRing(sector->scene);
+}
+
+//----------------------------
+
+                              //not 100%: 1632 bytes vs LS3DF's 1620; the order of the stores that set up the
+                              // box and register use differ, the code order and logic match
+// LS3DF 0x100450a0
+void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
+   I3D_portal *prt = scn->portal_ring;
+   if(!prt)
+      return;
+   do{
+      if(!prt->connect_sector){
+                              //look for a free portal lying on this one
+         for(I3D_portal *prt1 = prt->ring_prev; prt1 != scn->portal_ring; ){
+            if(prt1->connect_sector){
+               prt1 = prt1->ring_prev;
+               continue;
+            }
+                              //common bounding box and centers of both portals
+            const S_vector *vp = prt->world_vertices;
+            S_vector center = *vp;
+            float max_x = vp->x, min_x = vp->x;
+            float min_y = vp->y, max_y = min_y;
+            float min_z = vp->z, max_z = min_z;
+            int i;
+                              //vp moves to the next vertex before the test, as in LS3DF
+            for(i = prt->num_vertices - 1; vp++, i; i--){
+               if(min_x > vp->x) min_x = vp->x;
+               if(min_y > vp->y) min_y = vp->y;
+               if(min_z > vp->z) min_z = vp->z;
+               if(max_x < vp->x) max_x = vp->x;
+               if(max_y < vp->y) max_y = vp->y;
+               if(max_z < vp->z) max_z = vp->z;
+               center.x += vp->x;
+               center.y += vp->y;
+               center.z += vp->z;
+            }
+            center *= 1.0f / (float)prt->num_vertices;
+
+            S_vector center1(0.0f, 0.0f, 0.0f);
+            vp = prt1->world_vertices;
+            for(i = prt1->num_vertices; i; i--, vp++){
+               S_vector v = *vp;
+               if(min_x > v.x) min_x = v.x;
+               if(min_y > v.y) min_y = v.y;
+               if(min_z > v.z) min_z = v.z;
+               if(max_x < v.x) max_x = v.x;
+               if(max_y < v.y) max_y = v.y;
+               if(max_z < v.z) max_z = v.z;
+               center1.x += v.x;
+               center1.y += v.y;
+               center1.z += v.z;
+            }
+            center1 *= 1.0f / (float)prt1->num_vertices;
+                              //give a flat box some size
+            if(max_x - min_x < .01) max_x = min_x + .1;
+            if(max_y - min_y < .01) max_y = min_y + .1;
+            if(max_z - min_z < .01) max_z = min_z + .1;
+                              //the centers must be close
+            if(fabs(center1.x - center.x) > (max_x - min_x) * .1 ||
+               fabs(center1.y - center.y) > (max_y - min_y) * .1 ||
+               fabs(center1.z - center.z) > (max_z - min_z) * .1){
+               prt1 = prt1->ring_prev;
+               continue;
+            }
+            if(prt1->sector == prt->sector){
+               prt->prt_flags |= PRTF_IN_PORTAL;
+               prt1->prt_flags |= PRTF_IN_PORTAL;
+               prt1 = prt1->ring_prev;
+               dbgPrintf("!! Portal in portal (sector \"%s\")", prt->sector->GetName());
+            }else{
+               prt->connect_portal = prt1;
+               prt1->connect_portal = prt;
+               prt->connect_sector = prt1->sector;
+               prt1->connect_sector = prt->sector;
+               prt->sector->connected_portals.push_back(prt1);
+               prt1->sector->connected_portals.push_back(prt);
+                              //done
+               prt1 = scn->portal_ring;
+            }
+         }
+      }
+      if(!prt->connect_sector){
+                              //not connected: lead into the sector the portal's first vertex is in
+         S_vector pos = prt->world_vertices[0];
+         prt->connect_portal = NULL;
+         I3D_sector *sct = scn->first_sector;
+         for(int i = scn->num_sectors; i--; sct = sct->next_sector){
+            if(sct->CheckPoint(pos) && sct != prt->sector){
+               prt->connect_sector = sct;
+               sct->connected_portals.push_back(prt);
+               break;
+            }
+         }
+         if(!prt->connect_sector){
+            prt->connect_sector = scn->primary_sector;
+            scn->primary_sector->connected_portals.push_back(prt);
+         }
+      }
+      prt = prt->ring_prev;
+   }while(prt != scn->portal_ring);
 }
 
 //----------------------------

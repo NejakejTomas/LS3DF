@@ -127,6 +127,7 @@ class I3D_frame{
    friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
    friend class I3D_target;   //UpdateFrames changes the frames in the target
+   friend class I3D_interpolator;   //Update: flags and callback of the animated frame
 protected:
    int ref;                   //+0x04
    int unknown_08;
@@ -218,6 +219,28 @@ public:
                               //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
    I3D_frame *GetFFLeft() const{ return ff_left; }
    I3D_frame *GetParent() const{ return parent; }
+                              //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
+                              // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)
+   void SetPos(const S_vector &pos){
+      if(frm_flags & FRMF_POS_LOCKED)
+         return;
+      (S_vector&)f_matrix.m[3] = pos;
+      frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_CHANGED_2;
+   }
+   void SetRot(const S_quat &q){
+      rot = q;
+      rot.Normalize();
+      frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
+   }
+   void SetScale(const S_vector &s){
+      scale = s;
+      if(!(frm_flags & FRMF_0008))
+         rot.Make(f_matrix);
+      frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
+   }
                               //world matrix, updated first if needed (name from Insanity3D)
    const S_matrix &GetMatrix(){
       if(!(frm_flags & FRMF_WMAT_VALID))

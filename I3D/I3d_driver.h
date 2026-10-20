@@ -27,6 +27,14 @@ enum I3D_VISUAL_TYPE{
    I3D_VISUAL_OBJECT = 0x5f4a424f,        //"OBJ_"
 };
 
+                              //lit vertex, VF_LVERTEX (LS3D type name; size 0x18 from C_list<LVERTEX>; member
+                              // names are guesses, the color is set by DrawLines)
+struct LVERTEX{
+   float x, y, z;
+   unsigned int diffuse;      //+0x0c
+   float u, v;                //+0x10
+};
+
 #ifndef GHIDRA_TYPES
 
                               //empty enums are not valid C (Ghidra parser)
@@ -51,6 +59,8 @@ struct I3D_triface;
 struct I3D_text_coor;
 struct I3D_bbox;
 struct I3D_bsphere;
+struct S_vector2;
+class ITexture;
 
 typedef void I3DAPI I3D_ENUMVISUALPROC(unsigned int visual_type, const char *friendly_name);
 
@@ -86,6 +96,11 @@ public:
                               // with the name and following the chain of the same names up to 'frm';
                               // pFFLastUp_ is set to the parent of the result in the tree
    I3D_frame *FindFrameFast_(const char *name, I3D_frame *frm);
+
+                              //draw the faces (vertices in the xy plane of bbox) as a shadow mask into tex
+                              // (16 bit, 0xf000 where covered); with RS_SHADOW_SMOOTH 2 x 2 samples per texel
+   LS3D_RESULT m_CreateShadowTexture(S_vector2 *verts, unsigned int num_verts, I3D_triface *faces,
+      unsigned int num_faces, ITexture *const tex, const I3D_bbox &bbox);
 
    virtual LS3D_RESULT I3DAPI Init(unsigned int);
    virtual LS3D_RESULT I3DAPI Close();

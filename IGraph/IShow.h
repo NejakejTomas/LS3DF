@@ -23,12 +23,15 @@ class IShow{
    RECT rect;                 //+0x2c, returned by GetRect
    float volume;              //+0x3c
    REGION_STRUCT *regions;    //+0x40
-   char unknown_44[0x10];
+   char unknown_44[0xc];
+   class CTextureRenderer *texture_renderer; //+0x50, video renderer made by m_CreateCTextureRenderer
    int decoded_frame_num;     //+0x54, returned by GetDecodedFrameNum
    int ac3_stream;            //+0x58, EAX-AC3 stream, -1 = none
    bool ac3_device_open;      //+0x5c
    bool ac3_paused;           //+0x5d
    bool ac3_finished;         //+0x5e, set by the AC3 callback at the end of the stream
+
+   friend class CTextureRenderer;
 public:
    virtual int I3DAPI AddRef();
    virtual int I3DAPI Release();

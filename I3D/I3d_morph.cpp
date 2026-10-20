@@ -1,5 +1,6 @@
 #include "I3d_morph.h"
 #include <stddef.h>
+#include <string.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12)
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -63,6 +64,32 @@ void morphBase::NormalizeWeights(){
       }
       base += m_numLevels;
    }
+}
+
+//----------------------------
+
+// LS3DF 0x10034ad0
+LS3D_RESULT morphBase::DuplicateMorphDef(morphBase *const src){
+   if(!src->m_pMorphDef){
+      dbgPrintf("!! No m_pMorphDef  morphBase::DuplicateMorphDef()");
+      return I3DERR_GENERIC;
+   }
+   if(m_pMorphDef)
+      m_pMorphDef->Release();
+   m_pMorphDef = src->m_pMorphDef;
+   ++m_pMorphDef->ref;
+   m_numLevels = src->m_numLevels;
+   m_numRegions = src->m_numRegions;
+   delete[] weights;
+                              //weights and normalized weights in one block
+   weights = new float[m_numLevels * m_numRegions * 2];
+   if(!weights){
+      dbgPrintf("!! Out of memory  morphBase::DuplicateMorphDef()");
+      return I3DERR_OUTOFMEM;
+   }
+   norm_weights = weights + m_numLevels * m_numRegions;
+   memcpy(weights, src->weights, m_numLevels * m_numRegions * sizeof(float));
+   return I3D_OK;
 }
 
 //----------------------------

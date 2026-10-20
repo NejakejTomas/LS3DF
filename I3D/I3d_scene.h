@@ -57,6 +57,13 @@ enum WS_PARAM{
    WS_PARAM_15,
 };
 
+                              //weather system element (LS3D type name; size 0x48 from C_list<WE_STRUCT>; only
+                              // the S_vector array at the start is known from its constructor)
+struct WE_STRUCT{
+   S_vector unknown_00[4];
+   unsigned char unknown_30[0x48 - 0x30];
+};
+
                               //dummy in the weather system list (LS3D type name; size 0x54 from
                               // WeatherSystemDelDummy)
 struct DUMMY_STRUCT{
@@ -88,6 +95,7 @@ class I3D_scene: public I3D_frame{
    friend class I3D_portal;
    friend class I3D_occluder;
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
+   friend void __fastcall UpdatePortalInterconnection(I3D_scene*);
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)

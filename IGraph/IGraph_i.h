@@ -60,6 +60,7 @@ extern D3DTEXTUREADDRESS m_CurrAddressU, m_CurrAddressV;
 
                               //IGraph.cpp
 extern IDirect3DDevice8 *m_pD3DDevice8;
+extern D3DFORMAT m_TexturePixelFormat, m_DXTTexturePixelFormat;
 extern bool m_SceneBegun;
 extern VERTEX_FORMAT m_CurrVertexFormat;
 extern unsigned long m_TransVS, m_LVertexVS, m_LVertex2VS;

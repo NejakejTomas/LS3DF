@@ -1,4 +1,9 @@
 #include "I3D\I3d_shadow.h"
+#include "I3D\I3d_light.h"
+#include "I3D\I3d_sector.h"
+
+#define I3DLIGHTMODE_SHADOW   0x00000008  //light casts shadows (guess)
+#define SHADOW_MIN_INTENSITY  (1.0f / 256.0f)  //weaker shadows are not drawn
 
 C_list<I3D_shadow*> globalShadowList;  //LS3DF 0x101b4f4c
 
@@ -33,8 +38,8 @@ LS3D_RESULT I3D_shadow::Duplicate(I3D_frame *const src){
 // LS3DF 0x10051400
 void I3D_shadow::SetShadowLock(I3D_LOCK lock){
    shadow_lock = lock;
-   unknown_208 = 0;
-   unknown_20c = -1;
+   shadow_flags = 0;
+   light_change_count = -1;
 }
 
 //----------------------------
@@ -59,10 +64,10 @@ void I3D_shadow::DeleteFromAnyShadow(I3D_frame *frm){
 void I3D_shadow::SetRange(float r){
    if(r > 0.0f)
       range = r;
-   unknown_1a8.x = 0.0f;
-   unknown_1a8.y = 0.0f;
-   unknown_1a8.z = 0.0f;
-   unknown_208 = 0;
+   light_dir.x = 0.0f;
+   light_dir.y = 0.0f;
+   light_dir.z = 0.0f;
+   shadow_flags = 0;
 }
 
 //----------------------------
@@ -72,11 +77,11 @@ LS3D_RESULT I3D_shadow::SetMaxTextureDistance(float dist){
    if(dist < 0.0f || dist > 32.0f)
       return I3DERR_INVALIDPARAMS;
    max_texture_distance = dist;
-   unknown_1a8.x = 0.0f;
-   unknown_1a8.y = 0.0f;
-   unknown_1a8.z = 0.0f;
-   unknown_20c = -1;
-   unknown_208 = 0;
+   light_dir.x = 0.0f;
+   light_dir.y = 0.0f;
+   light_dir.z = 0.0f;
+   light_change_count = -1;
+   shadow_flags = 0;
    return I3D_OK;
 }
 
@@ -100,8 +105,8 @@ void I3D_shadow::SetColor(const S_vector &c){
    else
    if(color.z > 1.0f)
       color.z = 1.0f;
-   unknown_208 = 0;
-   unknown_20c = -1;
+   shadow_flags = 0;
+   light_change_count = -1;
 }
 
 //----------------------------
@@ -114,7 +119,7 @@ void I3D_shadow::SetReverseFactor(float f){
    else
    if(f > 1.0f)
       reverse_factor = 1.0f;
-   unknown_208 = 0;
+   shadow_flags = 0;
 }
 
 //----------------------------
@@ -122,11 +127,292 @@ void I3D_shadow::SetReverseFactor(float f){
 // LS3DF 0x100519e0
 void I3D_shadow::SetOrthogonal(bool on){
    orthogonal = on;
-   unknown_20c = -1;
-   unknown_1a8.x = 0.0f;
-   unknown_1a8.y = 0.0f;
-   unknown_1a8.z = 0.0f;
-   unknown_208 = 0;
+   light_change_count = -1;
+   light_dir.x = 0.0f;
+   light_dir.y = 0.0f;
+   light_dir.z = 0.0f;
+   shadow_flags = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10051ab0
+bool I3D_shadow::UpdateShadowMesh(){
+   if(!shadow_def)
+      return false;
+   if(!vertices)
+      return false;
+   if(!num_follow)
+      return false;
+   if(!follow_list)
+      return false;
+   if(shadow_lock && (shadow_flags & SHDF_MESH_VALID))
+      return true;
+                              //nothing to do if no followed frame changed
+   int change_count = 0;
+   S_shadow_follow *fl = follow_list;
+   int i;
+   for(i = num_follow; i; i--, fl++){
+      if(fl->frm)
+         change_count += fl->frm->change_count;
+   }
+   if(follow_change_count == change_count)
+      return true;
+   const S_vector *src = vertices;
+   S_vector *dst = world_vertices;
+   follow_change_count = change_count;
+   fl = follow_list;
+   for(i = num_follow; i; i--, fl++){
+      I3D_frame *frm = fl->frm;
+      if(!frm)
+         continue;
+      const S_matrix &m = frm->GetMatrix();
+      for(int j = fl->num_vertices; j; j--, src++, dst++)
+         *dst = *src * m;
+   }
+   shadow_flags = (shadow_flags & ~SHDF_NO_SHADOW) | SHDF_MESH_VALID | SHDF_0004;
+   return true;
+}
+
+//----------------------------
+
+//not 100%: same code order and logic; the three float zeros are stored from ebx (LS3DF: immediates), the
+// inline Normalize of the spot light direction and SetNormalized of the light direction use another x87
+// operand order, one load in the cone test is scheduled earlier, the center sums load the other operand first
+// and the inline SetPos keeps the flags in a register (LS3DF reads them again)
+// LS3DF 0x10051c00
+bool I3D_shadow::UpdateShadowBox(){
+   if(shadow_lock >= 2 && (shadow_flags & SHDF_DIR_VALID))
+      return true;
+                              //find the sector the shadow is in
+   I3D_frame *frm = parent;
+   while(true){
+      if(!frm)
+         break;
+      if(frm->type == FRAME_SECTOR){
+         if(sector != frm){
+            sector = (I3D_sector*)frm;
+            light_change_count = -1;
+         }
+         int new_change_count = sector->sct_change_count + change_count;
+         if(new_change_count != light_change_count){
+            light_change_count = new_change_count;
+            shadow_flags &= ~SHDF_DIR_VALID;
+         }
+         const S_vector &pos = (const S_vector&)GetMatrix().m[3];
+         if(!(shadow_flags & SHDF_DIR_VALID)){
+                              //find the strongest light
+            I3D_light **lights = &sector->lights[0];
+            int num_lights = sector->lights.size();
+            I3D_light *best_light = NULL;
+            float best_power = 0.0f, second_power = 0.0f, total_power = 0.0f;
+            for(; num_lights; num_lights--, lights++){
+               if(!((*lights)->mode & I3DLIGHTMODE_SHADOW) || !((*lights)->frm_flags & FRMF_ON))
+                  continue;
+               float power;
+               switch((*lights)->ltype){
+               case I3DLIGHT_AMBIENT:
+                  total_power += (*lights)->GetPower();
+                  continue;
+               case I3DLIGHT_SPOT:
+                  {
+                     S_vector dir = pos - (const S_vector&)(*lights)->GetMatrix().m[3];
+                     float dist_2 = dir.Square();
+                     if((*lights)->range_f_scaled_2 <= dist_2)
+                        continue;
+                     power = (*lights)->GetPower();
+                     if(!IsMrgZeroLess(dist_2)){
+                        float dist = (float)sqrt(dist_2);
+                        if(dist > (*lights)->range_n_scaled)
+                           power *= ((*lights)->range_f_scaled - dist) / (*lights)->range_delta;
+                        S_vector ldir = (const S_vector&)(*lights)->GetMatrix().m[2];
+                        ldir.Normalize();
+                        float cos_angle = ldir.Dot(dir) / dist;
+                        if(cos_angle <= (*lights)->cos_cone_out)
+                           continue;
+                        if(cos_angle <= (*lights)->cos_cone_in)
+                           power *= (cos_angle - (*lights)->cos_cone_out) * (*lights)->cone_k;
+                     }
+                  }
+                  break;
+               case I3DLIGHT_POINT:
+                  {
+                     float dist_2 = ((const S_vector&)(*lights)->GetMatrix().m[3] - pos).Square();
+                     if((*lights)->range_f_scaled_2 <= dist_2)
+                        continue;
+                     power = (*lights)->GetPower();
+                     float dist = (float)sqrt(dist_2);
+                     if(dist > (*lights)->range_n_scaled)
+                        power *= ((*lights)->range_f_scaled - dist) / (*lights)->range_delta;
+                  }
+                  break;
+               case I3DLIGHT_DIRECTIONAL:
+                  power = (*lights)->GetPower();
+                  break;
+               case I3DLIGHT_8:      //adds to the total only
+                  {
+                     float dist_2 = ((const S_vector&)(*lights)->GetMatrix().m[3] - pos).Square();
+                     if((*lights)->range_f_scaled_2 <= dist_2)
+                        continue;
+                     float p = (*lights)->GetPower();
+                     float dist = (float)sqrt(dist_2);
+                     if(dist > (*lights)->range_n_scaled)
+                        p *= ((*lights)->range_f_scaled - dist) / (*lights)->range_delta;
+                     total_power += p;
+                     power = 0.0f;
+                  }
+                  break;
+               default:
+                  continue;
+               }
+               total_power += power;
+               if(second_power < power){
+                  if(best_power < power){
+                     second_power = best_power;
+                     best_power = power;
+                     best_light = *lights;
+                  }else
+                     second_power = power;
+               }
+            }
+            if(total_power < SHADOW_MIN_INTENSITY)
+               break;
+                              //LS3DF has this code (and the next one) as separate copies, not a break
+            if(!best_light){
+               intensity = 0.0f;
+               shadow_flags |= SHDF_NO_SHADOW | SHDF_DIR_VALID | SHDF_0008 | SHDF_0002;
+               return false;
+            }
+                              //weaker when the best light is a small part of all light or when the second
+                              // one is almost as strong
+            float new_intensity = (best_power / total_power) * best_power * (1.0f / 3.0f);
+            if(second_power > best_power * .95f)
+               new_intensity *= 1.0f - (second_power - best_power * .95f) / (best_power * (1.0f - .95f));
+            if(new_intensity < SHADOW_MIN_INTENSITY){
+               intensity = 0.0f;
+               shadow_flags |= SHDF_NO_SHADOW | SHDF_DIR_VALID | SHDF_0008 | SHDF_0002;
+               return false;
+            }
+            shadow_flags &= ~SHDF_NO_SHADOW;
+            if(new_intensity > 1.0f)
+               new_intensity = 1.0f;
+            if(!IsAbsMrgZero(intensity - new_intensity)){
+               intensity = new_intensity;
+               shadow_flags |= SHDF_0008;
+            }
+            S_vector dir;
+            if(best_light->ltype == I3DLIGHT_DIRECTIONAL){
+               S_vector light_world_dir = (const S_vector&)best_light->GetMatrix().m[2];
+               light_world_dir.Normalize();
+               dir = light_world_dir;
+            }else
+               dir.SetNormalized(pos - (const S_vector&)best_light->GetMatrix().m[3]);
+            float dir_change = (float)(fabs(dir.x - light_dir.x) + fabs(dir.y - light_dir.y) +
+               fabs(dir.z - light_dir.z));
+            if(!IsMrgZeroLess(dir_change)){
+               light_dir = dir;
+               S_matrix m;
+               m.SetDir(light_dir, S_vector(0.0f, 1.0f, 0.0f));
+               light_matrix.Inverse(m);
+               shadow_flags |= SHDF_DIR_VALID | SHDF_0002;
+            }else
+               shadow_flags |= SHDF_DIR_VALID;
+         }
+         if((shadow_flags & SHDF_DIR_VALID) && !(shadow_flags & (SHDF_0002 | SHDF_0004)))
+            return (shadow_flags & SHDF_NO_SHADOW) ? false : true;
+                              //project the vertices along the light direction
+         S_vector v = world_vertices[0].RotateByMatrix(light_matrix);
+         proj_vertices[0].x = v.x;
+         proj_bbox.min.x = proj_bbox.max.x = v.x;
+         proj_vertices[0].y = v.y;
+         proj_bbox.min.y = proj_bbox.max.y = v.y;
+         proj_bbox.min.z = v.z;
+         const S_vector *src = world_vertices;
+         S_vector2 *dst = proj_vertices;
+         for(int i = num_vertices - 1; i; i--){
+            ++src;
+            ++dst;
+            v = src->RotateByMatrix(light_matrix);
+            dst->x = v.x;
+            dst->y = v.y;
+            if(v.x < proj_bbox.min.x)
+               proj_bbox.min.x = v.x;
+            else
+            if(v.x > proj_bbox.max.x)
+               proj_bbox.max.x = v.x;
+            if(v.y < proj_bbox.min.y)
+               proj_bbox.min.y = v.y;
+            else
+            if(v.y > proj_bbox.max.y)
+               proj_bbox.max.y = v.y;
+            if(v.z < proj_bbox.min.z)
+               proj_bbox.min.z = v.z;
+         }
+         if(IsAbsMrgZero(proj_bbox.max.x - proj_bbox.min.x) || IsAbsMrgZero(proj_bbox.max.y - proj_bbox.min.y))
+            break;
+                              //keep the near side within max_texture_distance from the shadow's position
+         float pos_z = light_matrix.m[2][2] * pos.z + light_matrix.m[1][2] * pos.y + light_matrix.m[0][2] * pos.x;
+         float delta = proj_bbox.min.z - pos_z;
+         if(fabs(delta) > max_texture_distance)
+            proj_bbox.min.z = (delta > 0.0f ? max_texture_distance : -max_texture_distance) + pos_z;
+                              //set up the camera looking along the light at the box
+         shadow_camera->SetDir(light_dir, 0.0f);
+         shadow_camera->SetScale(S_vector((proj_bbox.max.x - proj_bbox.min.x) * .5f,
+            (proj_bbox.max.y - proj_bbox.min.y) * .5f, range));
+         S_vector center((proj_bbox.max.x + proj_bbox.min.x) * .5f, (proj_bbox.min.y + proj_bbox.max.y) * .5f,
+            proj_bbox.min.z);
+         S_matrix m;
+         m.SetDir3(light_dir, S_vector(0.0f, 1.0f, 0.0f));
+         center = center.RotateByMatrix(m);
+         shadow_camera->SetPos(center);
+         shadow_camera->UpdateV();
+         return (shadow_flags & SHDF_NO_SHADOW) ? false : true;
+      }
+      frm = frm->parent;
+   }
+   intensity = 0.0f;
+   shadow_flags |= SHDF_NO_SHADOW | SHDF_DIR_VALID | SHDF_0008 | SHDF_0002;
+   return false;
+}
+
+//----------------------------
+
+// LS3DF 0x10052c70
+ShadowDef::~ShadowDef() throw(){
+   S_shadow_mesh *mesh = meshes.begin();
+   for(int i = meshes.size(); i; i--, mesh++)
+      delete[] mesh->name;
+}
+
+//----------------------------
+                              //__asm: same code as Insanity3D's FloatToInt (fld, fistp into the parameter)
+inline int FloatToInt(float f){
+   __asm{
+      fld f
+      fistp f
+   }
+   return *(int*)&f;
+}
+
+// LS3DF 0x10053060
+void ShadowVisual::AddToRenderList(){
+   if(!unknown_1ec)
+      return;
+   if(unknown_1f8){
+      render_fg[0].sector = shadow->sector;
+      render_fg[0].unknown_18 = shadow->unknown_160;
+      render_fg[0].sort_key = 0xbfffffff;
+      AddFGHlpStruct.fgroups.push_back(render_fg[0]);
+      ++AddFGHlpStruct.num_fgroups;
+   }
+   if(unknown_1fc){
+      render_fg[1].sector = shadow->sector;
+                              //LS3D and LS3DF set render_fg[0] here
+      render_fg[0].unknown_18 = shadow->unknown_160;
+      render_fg[1].sort_key = (FloatToInt(1.0f) & 0x3fffffff) | 0x80000000;
+      AddFGHlpStruct.fgroups.push_back(render_fg[1]);
+      ++AddFGHlpStruct.num_fgroups;
+   }
 }
 
 //----------------------------

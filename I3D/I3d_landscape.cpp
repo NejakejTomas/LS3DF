@@ -29,7 +29,7 @@ static S_land_vertex *land_verts;   //locked vertex buffer
 static int num_land_verts;
 static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
                               //render frame counter (render code; LS3DF 0x100afc24; name is a guess)
-extern int render_frame_count;
+extern unsigned int RenderNumber;
 
 //----------------------------
 
@@ -302,7 +302,7 @@ void I3D_landscape::m_Reset(){
          if(patch->variance_dirty)
             patch->m_ComputeVariance();
                               //visible in the last rendered frame: link it to its neighbors
-         if(render_frame_count == patch->unknown_13c){
+         if(RenderNumber == patch->unknown_13c){
             if(x > 0)
                patch->base_left.left_neighbor = &patches[y][x - 1].base_right;
             else

@@ -16,8 +16,12 @@ class ISND_3Dlistener{
    DS3DLISTENER ds_data;      //+0x08 (name from Insanity3D)
 
    ISND_3Dlistener();         //private in LS3D (??0ISND_3Dlistener@@AAE@XZ)
+                              //LS3D has it out of line (??1ISND_3Dlistener@@AAE@XZ), LS3DF inlines it
+   ~ISND_3Dlistener(){}
    friend class ISND_driver;
 public:
+   virtual int I3DAPI AddRef();
+   virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI SetPos(const S_vector &pos);
    virtual LS3D_RESULT I3DAPI SetDir(const S_vector &dir, const S_vector &up);
    virtual LS3D_RESULT I3DAPI SetVelocity(const S_vector &velocity);

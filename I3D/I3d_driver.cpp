@@ -12,7 +12,7 @@ int driverTickTime;           //LS3DF 0x100bffc4
 I3D_frame *pFFLastUp_;        //LS3DF 0x100afba4
 
                               //values set by SetState (name from LS3D's Ghidra database)
-static int renderState[NUM_RENDERSTATES];   //LS3DF 0x100bfca0
+int renderState[NUM_RENDERSTATES];   //LS3DF 0x100bfca0
 
 //----------------------------
 
@@ -208,6 +208,138 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, un
       end_fill:
       }
    }
+}
+
+//----------------------------
+
+                              //renderState index that selects the smoothed shadow texture (name is a guess)
+#define RS_SHADOW_SMOOTH      48
+
+// LS3DF 0x10016310
+LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num_verts, I3D_triface *faces,
+   unsigned int num_faces, ITexture *const tex, const I3D_bbox &bbox){
+
+                              //vertices in texels, x, y pairs
+   static C_list<int> coords(32);
+   coords.reserve(num_verts * 2);
+   unsigned int pitch;
+
+   if(renderState[RS_SHADOW_SMOOTH]){
+                              //rasterize into pABuffer at twice the size, then average 2 x 2 samples
+      unsigned short buf_size_y = tex->size_y * 2 - 1;
+      unsigned short buf_size_x = tex->size_x;
+                              //inline assembly: clear the used lines of pABuffer
+      __asm{
+         mov edi, pABuffer
+         xor ecx, ecx
+         mov cx, buf_size_y
+         inc ecx
+         imul ecx, ecx, 64
+         xor eax, eax
+         rep stosd
+      }
+      buf_size_x = buf_size_x * 2 - 1;
+      float scale_x = (float)buf_size_x / (bbox.max.x - bbox.min.x);
+      float scale_y = (float)buf_size_y / (bbox.max.y - bbox.min.y);
+                              //inline assembly: coords = (verts - bbox.min) * scale, rounded (fistp)
+      __asm{
+         mov ecx, num_verts
+         mov edi, dword ptr coords   ; coords.data
+         mov ebx, bbox
+         mov esi, verts
+         fld dword ptr [ebx]
+         fld dword ptr [ebx+4]
+         fld scale_x
+         fld scale_y
+         ALIGN 16
+      vert_loop_1:
+         fld dword ptr [esi]
+         fsub st, st(4)
+         fmul st, st(2)
+         fistp dword ptr [edi]
+         fld dword ptr [esi+4]
+         fsub st, st(3)
+         fmul st, st(1)
+         fistp dword ptr [edi+4]
+         add esi, 8
+         add edi, 8
+         dec ecx
+         jnz vert_loop_1
+         fcompp
+         fcompp
+      }
+      m_DrawFilledTrianglesSW_BYTE(&coords[0], faces, num_faces);
+      unsigned short *dest = (unsigned short*)tex->Lock(NULL, pitch, 0);
+      unsigned int tex_size = tex->size_x; //the texture is square
+      int src_skip = 512 - (tex_size << 1);
+                              //inline assembly: texel = 0xf000 * (sum of 2 x 2 samples) / 4 / 0xff (top 4 bits)
+      __asm{
+         mov edi, dest
+         mov esi, pABuffer
+         mov ecx, tex_size
+         ALIGN 16
+      line_loop:
+         mov edx, edi
+         mov ebx, tex_size
+         ALIGN 16
+      texel_loop:
+         xor eax, eax
+         mov al, [esi]
+         add al, [esi+1]
+         adc ah, 0
+         add al, [esi+256]
+         adc ah, 0
+         add al, [esi+257]
+         adc ah, 0
+         shr eax, 6
+         shl eax, 12
+         mov [edx], ax
+         add edx, 2
+         add esi, 2
+         dec ebx
+         jnz texel_loop
+         add edi, pitch
+         add esi, src_skip
+         dec ecx
+         jnz line_loop
+      }
+   }else{
+      tex->Fill(NULL, 0, 0);
+      float scale_x = (float)(tex->size_x - 1) / (bbox.max.x - bbox.min.x);
+      float scale_y = (float)(tex->size_y - 1) / (bbox.max.y - bbox.min.y);
+                              //inline assembly: see above
+      __asm{
+         mov ecx, num_verts
+         mov edi, dword ptr coords   ; coords.data
+         mov ebx, bbox
+         mov esi, verts
+         fld dword ptr [ebx]
+         fld dword ptr [ebx+4]
+         fld scale_x
+         fld scale_y
+         ALIGN 16
+      vert_loop_2:
+         fld dword ptr [esi]
+         fsub st, st(4)
+         fmul st, st(2)
+         fistp dword ptr [edi]
+         fld dword ptr [esi+4]
+         fsub st, st(3)
+         fmul st, st(1)
+         fistp dword ptr [edi+4]
+         add esi, 8
+         add edi, 8
+         dec ecx
+         jnz vert_loop_2
+         fcompp
+         fcompp
+      }
+      unsigned short *dest = (unsigned short*)tex->Lock(NULL, pitch, 0);
+      m_DrawFilledTrianglesSW(&coords[0], faces, num_faces, dest, pitch);
+   }
+   tex->Unlock();
+   tex->UpdateToVRAM(NULL);
+   return I3D_OK;
 }
 
 //----------------------------
