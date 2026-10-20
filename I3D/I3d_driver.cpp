@@ -694,3 +694,17 @@ void I3D_driver::DeleteFromSceneTickList(I3D_frame *frm){
          break;
    }
 }
+
+//----------------------------
+
+// LS3DF 0x1001a0e0
+void I3D_driver::DeleteFromAllShadows(I3D_frame *frm){
+   I3D_shadow::DeleteFromAnyShadow(frm);
+}
+
+//----------------------------
+
+// LS3DF 0x1001a0f0
+void I3D_driver::DeleteFromAllTargets(I3D_frame *frm){
+   I3D_target::DeleteFromAnyTarget(frm);
+}

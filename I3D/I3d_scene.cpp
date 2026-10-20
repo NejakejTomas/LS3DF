@@ -8,6 +8,8 @@
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_camera.h"
 #include "I3D\I3d_interpolator.h"
+#include "I3D\I3d_shadow.h"
+#include "I3D\I3d_mirror.h"
 
                               //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
 struct S_vector4: public S_vector{
@@ -46,8 +48,8 @@ static S_sector_sound_properties default_sound_props;   //LS3DF 0x101b4e78
 // LS3DF 0x10048ab0
 I3D_scene::I3D_scene():
    tick_frames(32),
-   unknown_list_158(32),
-   unknown_list_168(32),
+   shadows(32),
+   mirrors(32),
    frames(32),
    unknown_list_288(32),
    ws_elements(1),
@@ -305,6 +307,17 @@ LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsig
 
 //----------------------------
 
+//not 100%: same code; LS3DF keeps the count from the search for the push_back compare and uses edi in
+// the search loop, we read the count again
+// LS3DF 0x10049f90
+void I3D_scene::AddTickFrame(I3D_frame *const frm){
+   if(!tick_frames.exist(frm))
+      tick_frames.push_back(frm);
+   frm->frm_flags |= FRMF_TICK;
+}
+
+//----------------------------
+
 // LS3DF 0x1004a050
 LS3D_RESULT I3D_scene::DeleteTickFrame(I3D_frame *const frm){
    if(tick_frames.fast_pop(frm)){
@@ -312,6 +325,17 @@ LS3D_RESULT I3D_scene::DeleteTickFrame(I3D_frame *const frm){
       return I3D_OK;
    }
    return I3DERR_OBJECTNOTFOUND;
+}
+
+//----------------------------
+
+// LS3DF 0x1004a140
+I3D_sector *I3D_scene::CreateSector(){
+   I3D_sector *sct = new I3D_sector;
+   if(!sct)
+      return NULL;
+   sct->AddToRemoveFromSceneRing(this);
+   return sct;
 }
 
 //----------------------------
@@ -361,6 +385,30 @@ LS3D_RESULT I3D_scene::SetFrameSectorPos(I3D_frame *frm, const S_vector &pos){
    if(prnt == sct)
       return I3D_OK;
    return frm->LinkTo(sct, 1);
+}
+
+//----------------------------
+
+// LS3DF 0x1004a640
+LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *const shd){
+   if(shadows.fast_pop(shd)){
+      shd->scene = NULL;
+      return I3D_OK;
+   }
+   dbgPrintf("!! frame not found in the list  pS:0x%x   I3D_scene::DeleteShadow(", shd);
+   return I3DERR_OBJECTNOTFOUND;
+}
+
+//----------------------------
+
+// LS3DF 0x1004a790
+LS3D_RESULT I3D_scene::DeleteMirror(I3D_mirror *const mir){
+   if(mirrors.fast_pop(mir)){
+      mir->scene = NULL;
+      return I3D_OK;
+   }
+   dbgPrintf("!! frame not found in the list  pM:0x%x   I3D_scene::DeleteMirror(", mir);
+   return I3DERR_OBJECTNOTFOUND;
 }
 
 //----------------------------
@@ -426,6 +474,14 @@ I3D_animation_set *I3D_scene::GetAnimationSet(unsigned int stage) const{
    if(!ipol_set)
       return NULL;
    return ipol_set->stages[stage].anim_set;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b1e0
+void I3D_scene::StopAnimation(unsigned int stage){
+   if(stage < IPOL_NUM_STAGES && ipol_set)
+      ipol_set->stages[stage].is_on = false;
 }
 
 //----------------------------

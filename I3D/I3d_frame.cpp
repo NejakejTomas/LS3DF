@@ -2,8 +2,16 @@
 #include "I3D\I3d_visual.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_target.h"
+#include "I3D\I3d_model.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\I3d_shadow.h"
+#include "I3D\I3d_sector.h"
+#include "I3D\I3d_occluder.h"
+#include "I3D\I3d_area.h"
 #include <string.h>
+#include <stdio.h>
 #include <math.h>
+#include <ctype.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -35,7 +43,7 @@ I3D_frame::I3D_frame(){
    type = FRAME_NULL;
    parent = NULL;
    first_child = NULL;
-   unknown_128 = 0;
+   prev_sibling = NULL;
    next_sibling = NULL;
    num_children = 0;
    f_matrix.Identity();
@@ -68,12 +76,69 @@ I3D_frame::I3D_frame(){
 
 //----------------------------
 
+// LS3DF 0x1001a9a0
+I3D_frame::~I3D_frame(){
+   if(frm_flags & FRMF_IN_FF_TREE)
+      RemoveFromFFTree();
+                              //same as DeleteFromOwner (inlined in LS3DF)
+   if(owner){
+      switch(owner->type){
+      case FRAME_MODEL: ((I3D_model*)owner)->DeleteFrame(this); break;
+      case FRAME_SCENE: ((I3D_scene*)owner)->DeleteFrame(this); break;
+      default:
+         dbgPrintf("!! Invalid owner type:%d  m_pOwner:0x%x  this:0x%x  %s  I3D_frame::DeleteFromOwner()",
+            owner->type, owner, this, GetName());
+      }
+   }
+   if(frm_flags & FRMF_TARGET)
+      I3D_target::DeleteFromAnyTarget(this);
+   if(frm_flags & FRMF_SHADOW_FOLLOW)
+      I3D_shadow::DeleteFromAnyShadow(this);
+   if(frm_flags & FRMF_TICK_LIST)
+      pI3DDriver->DeleteFromSceneTickList(this);
+   if(parent)
+      parent->RemoveChild(this);
+   for(I3D_frame *child = first_child; child; ){
+      if(child->parent != this){
+         dbgPrintf("!! Bad child in list  I3D_frame destructor  this:0x%x\t%s   child:0x%x", this, GetName(),
+            child);
+         break;
+      }
+      I3D_frame *next = child->next_sibling;
+      if(child->type == FRAME_SHADOW)
+         ((I3D_shadow*)child)->SetTo(NULL);
+      RemoveChild(child);
+      child = next;
+   }
+   delete[] property;
+   delete[] name;
+                              //stop an enumeration from going into the deleted frame's children
+   enum_deleted_frame = this;
+}
+
+//----------------------------
+
 // LS3DF 0x1001aae0
 int I3D_frame::Release(){
    if(--ref > 0)
       return ref;
    delete this;
    return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x1001ab00
+void I3D_frame::DeleteFromOwner(){
+   if(owner){
+      switch(owner->type){
+      case FRAME_MODEL: ((I3D_model*)owner)->DeleteFrame(this); break;
+      case FRAME_SCENE: ((I3D_scene*)owner)->DeleteFrame(this); break;
+      default:
+         dbgPrintf("!! Invalid owner type:%d  m_pOwner:0x%x  this:0x%x  %s  I3D_frame::DeleteFromOwner()",
+            owner->type, owner, this, GetName());
+      }
+   }
 }
 
 //----------------------------
@@ -119,6 +184,65 @@ void I3D_frame::SetDir(const S_vector &dir, float roll){
    rot = q_roll * q_pitch * q_yaw;
    frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
    frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
+}
+
+//----------------------------
+                              //not 100%: LS3DF shares the stack slot of the RotateZMatrix temporary
+                              // with the second product (stack 0x100), we don't (0x140)
+// LS3DF 0x1001b040
+void I3D_frame::SetWorldDir(const S_vector &dir, float roll){
+   if(!parent){
+      SetDir(dir, roll);
+      return;
+   }
+   S_matrix m_inv;
+   m_inv.Inverse(parent->GetMatrix());
+   S_matrix m;
+   m.SetDir(dir);
+   if(fabs(roll) > 1e-5f)
+      m = RotateZMatrix(roll) * m;
+   m = m * m_inv;
+   f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
+   frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+   frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
+}
+
+//----------------------------
+
+// LS3DF 0x1001b160
+void I3D_frame::SetWorldPos(const S_vector &pos){
+   if(!parent){
+      SetPos(pos);
+      return;
+   }
+   S_matrix m_inv;
+   m_inv.Inverse(parent->GetMatrix());
+   SetPos(pos * m_inv);
+}
+
+//----------------------------
+                              //the position of the parented frame is taken from row 3 of the direction
+                              // matrix times the parent's inverse matrix; pos is not used there (as in LS3DF)
+                              //not 100%: temporaries as in SetWorldDir; we merge the SetPos tails
+                              // of both branches, LS3DF doesn't
+// LS3DF 0x1001b230
+void I3D_frame::SetWorldPosDir(const S_vector &pos, const S_vector &dir, float roll){
+   if(!parent){
+      SetDir(dir, roll);
+      SetPos(pos);
+      return;
+   }
+   S_matrix m_inv;
+   m_inv.Inverse(parent->GetMatrix());
+   S_matrix m;
+   m.SetDir(dir);
+   if(fabs(roll) > 1e-5f)
+      m = RotateZMatrix(roll) * m;
+   m = m * m_inv;
+   f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
+   frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+   frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
+   SetPos((const S_vector&)m.m[3]);
 }
 
 //----------------------------
@@ -278,6 +402,260 @@ LS3D_RESULT I3D_frame::SetName(const char *new_name){
 
 //----------------------------
 
+                              //not 100%: register choice differs (orig_name for sprintf in eax, not ecx)
+                              // and two instructions swap at the end
+// LS3DF 0x1001b800
+LS3D_RESULT I3D_frame::SetModelName(const char *model_name){
+   if(!orig_name)
+      orig_name = "";
+   char *new_name = new char[strlen(model_name) + 1 + strlen(orig_name) + 1];
+   if(!new_name){
+      dbgPrintf("!! Out of memory  I3D_frame::SetModelName()");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return I3DERR_OUTOFMEM;
+   }
+   sprintf(new_name, "%s.%s", model_name, orig_name);
+   if(frm_flags & FRMF_IN_FF_TREE)
+      RemoveFromFFTree();
+   delete[] name;
+   name = new_name;
+   orig_name = new_name + strlen(model_name) + 1;
+   if(ff_tree_enabled)
+      AddToFFTree();
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1001b8f0
+LS3D_RESULT I3D_frame::ResetModelName(){
+   if(orig_name == name)
+      return I3D_OK;
+   if(frm_flags & FRMF_IN_FF_TREE)
+      RemoveFromFFTree();
+   if(!orig_name){
+      delete[] name;
+      name = NULL;
+      return I3D_OK;
+   }
+   int size = strlen(orig_name) + 1;
+   char *new_name = new char[size];
+   if(!new_name){
+      dbgPrintf("!! Out of memory  I3D_frame::ResetModelName()");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return I3DERR_OUTOFMEM;
+   }
+   memcpy(new_name, orig_name, size);
+   delete[] name;
+   name = new_name;
+   orig_name = new_name;
+   if(ff_tree_enabled)
+      AddToFFTree();
+   return I3D_OK;
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF stores old_parent after the first branch and reads
+                              // frm_flags again in the inlined SetPos
+// LS3DF 0x1001b9d0
+LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frm, unsigned int flags){
+   if(frm == parent)
+      return I3D_OK;
+   I3D_frame *old_parent = parent;
+   if((flags & I3DLINK_UPDMATRIX) && !(frm_flags & FRMF_WMAT_VALID))
+      UpdateWMatrixProc();
+   I3D_frame *prnt = parent;
+   if(prnt){
+      prnt->RemoveChild(this);
+                              //same as prnt->DiscardHRBoundVol() (inlined in LS3DF)
+      if((flags & I3DLINK_DISCARD_HR) && prnt->type != FRAME_SECTOR){
+         prnt->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+         for(I3D_frame *ancestor = prnt->parent; ancestor; ancestor = ancestor->parent){
+            if(!(ancestor->frm_flags & FRMF_HR_BOUND_VALID))
+               break;
+            if(ancestor->type == FRAME_SECTOR)
+               break;
+            ancestor->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+         }
+      }
+   }
+                              //same as frm->AddChild(this) (inlined in LS3DF)
+   if(frm){
+      frm->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+      if(!frm->first_child){
+         frm->first_child = this;
+         next_sibling = NULL;
+         prev_sibling = NULL;
+         parent = frm;
+         frm->num_children = 1;
+      }else{
+         next_sibling = frm->first_child;
+         prev_sibling = NULL;
+         frm->first_child->prev_sibling = this;
+         frm->first_child = this;
+         parent = frm;
+         ++frm->num_children;
+      }
+   }
+   if(flags & I3DLINK_UPDMATRIX){
+                              //new local matrix = world matrix * inverse of the new parent's world matrix
+      S_matrix m;
+      if(frm){
+         m = frm->GetMatrix();
+         m.Inverse(S_matrix(m));
+         m = GetMatrix() * m;
+      }else
+         m = GetMatrix();
+      SetPos((const S_vector&)m.m[3]);
+      SetScale(m.GetScale());
+      f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
+      frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
+   }else{
+      frm_flags &= ~FRMF_WMAT_VALID;
+      frm_flags |= FRMF_CHANGED_2;
+   }
+   if(flags & I3DLINK_UPDATE)
+      Update();
+   else
+   if(flags & I3DLINK_DISCARD_HR){
+                              //same as DiscardHRBoundVol (inlined in LS3DF)
+      if(type != FRAME_SECTOR){
+         frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+         for(I3D_frame *ancestor = parent; ancestor; ancestor = ancestor->parent){
+            if(!(ancestor->frm_flags & FRMF_HR_BOUND_VALID))
+               break;
+            if(ancestor->type == FRAME_SECTOR)
+               break;
+            ancestor->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+         }
+      }
+   }
+                              //sectors, occluders or areas in the subtree: update the flags of the new
+                              // and old parents and move them to the new scene
+   unsigned int has_flags = frm_flags & FRMF_HAS_MASK;
+   if(has_flags){
+      I3D_frame *ancestor;
+      for(ancestor = frm; ancestor; ancestor = ancestor->parent)
+         ancestor->frm_flags |= has_flags;
+      for(ancestor = old_parent; ancestor; ancestor = ancestor->parent){
+         switch(ancestor->type){
+         case FRAME_SECTOR: ancestor->frm_flags &= ~(FRMF_HAS_AREA | FRMF_HAS_OCCLUDER); break;
+         case FRAME_OCCLUDER: ancestor->frm_flags &= ~(FRMF_HAS_AREA | FRMF_HAS_SECTOR); break;
+         case FRAME_AREA: ancestor->frm_flags &= ~(FRMF_HAS_SECTOR | FRMF_HAS_OCCLUDER); break;
+         default: ancestor->frm_flags &= ~FRMF_HAS_MASK;
+         }
+                              //the children's flags are not added back (the loop does nothing in LS3DF)
+         unsigned int child_flags = 0;
+         for(I3D_frame *child = ancestor->first_child; child; child = child->next_sibling)
+            child_flags |= 0;
+         ancestor->frm_flags |= child_flags;
+      }
+      I3D_scene *old_scene = NULL, *new_scene = NULL;
+      for(ancestor = old_parent; ancestor; ancestor = ancestor->parent){
+         if(ancestor->type == FRAME_SECTOR){
+            old_scene = ((I3D_sector*)ancestor)->scene;
+            break;
+         }
+      }
+      for(ancestor = frm; ancestor; ancestor = ancestor->parent){
+         if(ancestor->type == FRAME_SECTOR){
+            new_scene = ((I3D_sector*)ancestor)->scene;
+            break;
+         }
+      }
+      if(old_scene != new_scene){
+         if(type == FRAME_SECTOR)
+            ((I3D_sector*)this)->AddToRemoveFromSceneRing(new_scene);
+         {
+            struct EnumHelp{
+               static I3DENUMRET I3DAPI I3D_EnumProc(I3D_frame *frm, unsigned int scene){
+                  ((I3D_sector*)frm)->AddToRemoveFromSceneRing((I3D_scene*)scene);
+                  return I3DENUMRET_OK;
+               }
+            };
+            EnumFrames(EnumHelp::I3D_EnumProc, (unsigned int)new_scene, ENUMF_SECTOR, NULL);
+         }
+         if(type == FRAME_OCCLUDER)
+            ((I3D_occluder*)this)->AddToRemoveFromSceneRing(new_scene);
+         {
+            struct EnumHelp{
+               static I3DENUMRET I3DAPI I3D_EnumProc(I3D_frame *frm, unsigned int scene){
+                  ((I3D_occluder*)frm)->AddToRemoveFromSceneRing((I3D_scene*)scene);
+                  return I3DENUMRET_OK;
+               }
+            };
+            EnumFrames(EnumHelp::I3D_EnumProc, (unsigned int)new_scene, ENUMF_OCCLUDER, NULL);
+         }
+         if(type == FRAME_AREA)
+            ((I3D_area*)this)->AddToRemoveFromSceneRing(new_scene);
+         {
+            struct EnumHelp{
+               static I3DENUMRET I3DAPI I3D_EnumProc(I3D_frame *frm, unsigned int scene){
+                  ((I3D_area*)frm)->AddToRemoveFromSceneRing((I3D_scene*)scene);
+                  return I3DENUMRET_OK;
+               }
+            };
+            EnumFrames(EnumHelp::I3D_EnumProc, (unsigned int)new_scene, ENUMF_AREA, NULL);
+         }
+      }
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1001bea0
+void I3D_frame::AddChild(I3D_frame *frm){
+   frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+   if(!first_child){
+      first_child = frm;
+      frm->next_sibling = NULL;
+      frm->prev_sibling = NULL;
+      frm->parent = this;
+      num_children = 1;
+   }else{
+      frm->next_sibling = first_child;
+      frm->prev_sibling = NULL;
+      first_child->prev_sibling = frm;
+      first_child = frm;
+      frm->parent = this;
+      ++num_children;
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1001bf20
+void I3D_frame::RemoveChild(I3D_frame *frm){
+   if(frm->parent != this)
+      return;
+   --num_children;
+   if(frm->prev_sibling){
+      frm->prev_sibling->next_sibling = frm->next_sibling;
+      if(frm->next_sibling){
+         frm->next_sibling->prev_sibling = frm->prev_sibling;
+         frm->next_sibling = NULL;
+      }
+      frm->prev_sibling = NULL;
+   }else
+   if(frm->next_sibling){
+      first_child = frm->next_sibling;
+      frm->next_sibling->prev_sibling = NULL;
+      frm->next_sibling = NULL;
+   }else{
+      first_child = NULL;
+      num_children = 0;
+   }
+   frm->prev_sibling = NULL;
+   frm->next_sibling = NULL;
+   frm->parent = NULL;
+   frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
+}
+
+//----------------------------
+
 // LS3DF 0x1001bfd0
 I3D_frame *I3D_frame::GetChild(int index) const{
    if(index >= num_children)
@@ -414,6 +792,83 @@ I3D_frame *I3D_frame::FindChildFrame(const char *name, unsigned int flags) const
    I3D_frame *frm = NULL;
    EnumFrames(FindChildCallBack, (unsigned int)&frm, flags, name);
    return frm;
+}
+
+//----------------------------
+
+                              //not 100%: in the wildcard loops LS3DF keeps the count in another register
+                              // and reads *m again for toupper (call order of toupper differs)
+// LS3DF 0x1001c360
+I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
+   unsigned int type_mask = flags & ENUMF_ALL;
+   if(type_mask != ENUMF_ALL){
+      switch(type){
+      case FRAME_VISUAL: type_mask &= ENUMF_VISUAL; break;
+      case FRAME_LIGHT: type_mask &= ENUMF_LIGHT; break;
+      case FRAME_CAMERA: type_mask &= ENUMF_CAMERA; break;
+      case FRAME_SOUND: type_mask &= ENUMF_SOUND; break;
+      case FRAME_SECTOR: type_mask &= ENUMF_SECTOR; break;
+      case FRAME_DUMMY: type_mask &= ENUMF_DUMMY; break;
+      case FRAME_MODEL: type_mask &= ENUMF_MODEL; break;
+      case FRAME_USER: type_mask &= ENUMF_USER; break;
+      case FRAME_VOLUME: type_mask &= ENUMF_VOLUME; break;
+      case FRAME_SHADOW: type_mask &= ENUMF_SHADOW; break;
+      case FRAME_TARGET: type_mask &= ENUMF_TARGET; break;
+      case FRAME_AREA: type_mask &= ENUMF_AREA; break;
+      default: goto children;
+      }
+      if(!type_mask)
+         goto children;
+   }
+   if(!mask)
+      return this;
+   if(!name)
+      goto children;
+   if(!(flags & ENUMF_WILDMASK)){
+      if(flags & ENUMF_CASESENS){
+         if(strcmp(mask, name))
+            goto children;
+      }else
+      if(_strcmpi(mask, name))
+         goto children;
+   }else{
+                              //compare up to the shorter string (incl. its terminator); '*' matches
+                              // the rest, '?' any character
+      if(flags & ENUMF_CASESENS){
+         size_t len = strlen((strlen(mask) < strlen(name)) ? mask : name) + 1;
+         int name_offset = name - mask;
+         for(const char *m = mask; len; m++){
+            char c = *m;
+            --len;
+            if(c == '*')
+               break;
+            if(c == '?')
+               continue;
+            if(c != m[name_offset])
+               goto children;
+         }
+      }else{
+         size_t len = strlen((strlen(mask) < strlen(name)) ? mask : name) + 1;
+         const char *n = name;
+         for(const char *m = mask; len; m++, n++){
+            --len;
+            if(*m == '*')
+               break;
+            if(*m == '?')
+               continue;
+            if(toupper(*n) != toupper(*m))
+               goto children;
+         }
+      }
+   }
+   return this;
+children:
+   for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
+      I3D_frame *found = frm->GetChildFrame(mask, flags);
+      if(found)
+         return found;
+   }
+   return NULL;
 }
 
 //----------------------------
@@ -586,6 +1041,56 @@ void I3D_frame::DiscardHRBoundVol(){
 }
 
 //----------------------------
+                              //expand the box to contain v (inline copy of I3D_bbox::Absorb, which is
+                              // in another file; name is a guess)
+static inline void AbsorbVertex(I3D_bbox &bbox, const S_vector &v){
+   if(bbox.min.x > v.x) bbox.min.x = v.x;
+   if(bbox.max.x < v.x) bbox.max.x = v.x;
+   if(bbox.min.y > v.y) bbox.min.y = v.y;
+   if(bbox.max.y < v.y) bbox.max.y = v.y;
+   if(bbox.min.z > v.z) bbox.min.z = v.z;
+   if(bbox.max.z < v.z) bbox.max.z = v.z;
+}
+
+//----------------------------
+                              //not 100%: LS3DF calls UpdateMatrix out of line (inline budget), we
+                              // inline it; registers differ
+// LS3DF 0x1001cc50
+void I3D_frame::UpdateHRBoundVol(){
+   if(type != FRAME_SECTOR){
+      I3D_bbox &bbox = hr_bound.bbox;
+      if(type == FRAME_VISUAL){
+         I3D_visual *vis = (I3D_visual*)this;
+         if(!(vis->vis_flags & VISF_20000))
+            vis->UpdateBoundProc();
+         bbox = vis->bound_volume.bbox;
+      }else
+         bbox.Invalidate();
+                              //add the boxes of the children, in local space
+      for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
+         if(frm->type == FRAME_VOLUME || !(frm->frm_flags & FRMF_ON))
+            continue;
+         if(!(frm->frm_flags & FRMF_HR_BOUND_VALID))
+            frm->UpdateHRBoundVol();
+         if(!frm->hr_bound.bbox.IsValid())
+            continue;
+         const S_vector *verts = BBoxVertices(frm->hr_bound.bbox);
+         const S_matrix &m = frm->GetLocalMatrix();
+         for(int i = 0; i < 8; i++){
+            AbsorbVertex(bbox, verts[i] * m);
+         }
+      }
+      if(bbox.IsValid()){
+         S_vector half_size = (bbox.max - bbox.min) * .5f;
+         hr_bound.bsphere.pos = bbox.min + half_size;
+         hr_bound.bsphere.radius = (float)sqrt(half_size.Square());
+      }else
+         hr_bound.bsphere.radius = 0.0f;
+   }
+   frm_flags |= FRMF_HR_BOUND_VALID;
+}
+
+//----------------------------
 
 // LS3DF 0x1001ce80
 void I3D_frame::SetHRBBox(const I3D_bbox &bbox){
@@ -599,6 +1104,30 @@ void I3D_frame::SetHRBBox(const I3D_bbox &bbox){
       hr_bound.bsphere.radius = 0.0f;
    }
    frm_flags = (frm_flags & ~FRMF_HR_BOUND_VALID_W) | FRMF_HR_BOUND_VALID;
+}
+
+//----------------------------
+
+// LS3DF 0x1001cf90
+void I3D_frame::UpdateHRBoundVolW(){
+   if(!(frm_flags & FRMF_HR_BOUND_VALID))
+      UpdateHRBoundVol();
+   hr_bound_w.bbox.Invalidate();
+   if(hr_bound.bbox.IsValid()){
+      const S_vector *verts = BBoxVertices(hr_bound.bbox);
+      hr_bound_w.bbox.min = hr_bound_w.bbox.max = *verts * GetMatrix();
+      for(int i = 7; i--; ){
+         ++verts;
+         AbsorbVertex(hr_bound_w.bbox, *verts * GetMatrix());
+      }
+      S_vector half_size = (hr_bound_w.bbox.max - hr_bound_w.bbox.min) * .5f;
+      hr_bound_w.bsphere.pos = hr_bound_w.bbox.min + half_size;
+      hr_bound_w.bsphere.radius = (float)sqrt(half_size.Square());
+   }else{
+      hr_bound_w.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
+      hr_bound_w.bsphere.radius = 0.0f;
+   }
+   frm_flags |= FRMF_HR_BOUND_VALID_W;
 }
 
 //----------------------------

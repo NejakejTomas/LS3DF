@@ -22,6 +22,10 @@
 #define FRMF_CHANGED          0x00002000  //guess
 #define FRMF_TARGET           0x00004000  //guess; in a target's list (LS3D: I3D_target::DeleteFromAnyTarget)
 #define FRMF_SHADOW_FOLLOW    0x00008000  //guess; in a shadow's follow list (I3D_shadow::DeleteFromAnyShadow)
+#define FRMF_HAS_AREA         0x00040000  //guess: an area is in the subtree (LinkTo)
+#define FRMF_HAS_SECTOR       0x00080000  //guess: a sector is in the subtree (LinkTo)
+#define FRMF_HAS_OCCLUDER     0x00100000  //guess: an occluder is in the subtree (LinkTo)
+#define FRMF_HAS_MASK         (FRMF_HAS_AREA | FRMF_HAS_SECTOR | FRMF_HAS_OCCLUDER)
 #define FRMF_TICK_LIST        0x00400000  //guess; in the driver's scene tick list
 #define FRMF_08000000         0x08000000  //meaning not known; set by I3D_camera::Duplicate
 #define FRMF_IN_FF_TREE       0x20000000  //in the fast-find tree (AddToFFTree, RemoveFromFFTree)
@@ -68,11 +72,17 @@ enum I3DENUMRET{
 #define ENUMF_USER            0x0100
 #define ENUMF_VOLUME          0x0200
 #define ENUMF_JOINT           0x0400
+#define ENUMF_OCCLUDER        0x0800      //guess (LinkTo enumerates the occluders with it)
 #define ENUMF_AREA            0x1000
 #define ENUMF_SHADOW          0x2000
 #define ENUMF_ALL             0xffff
 #define ENUMF_WILDMASK        0x10000     //mask has wildcards '*' and '?'
 #define ENUMF_CASESENS        0x20000     //case-sensitive mask
+
+                              //LinkTo flags (I3DLINK_UPDMATRIX from Insanity3D, the others are guesses)
+#define I3DLINK_UPDMATRIX     0x0001      //keep the world matrix: make the local matrix relative to the new parent
+#define I3DLINK_DISCARD_HR    0x0002      //discard the hierarchy bounding volumes (DiscardHRBoundVol)
+#define I3DLINK_UPDATE        0x0004      //call Update after linking
 
                               //bounding box (from Insanity3D; the file is a guess)
 struct I3D_bbox{
@@ -90,6 +100,11 @@ struct I3D_bbox{
    void Absorb(const S_vector &v);
 #endif
 };
+
+#ifndef GHIDRA_TYPES
+                              //the 8 corners of a box, in a static array (LS3D name)
+S_vector *BBoxVertices(const I3D_bbox &bbox);
+#endif
 
                               //bounding sphere (from Insanity3D)
 struct I3D_bsphere{
@@ -159,7 +174,7 @@ protected:
    int num_children;          //+0x11c
    I3D_frame *parent;         //+0x120
    I3D_frame *first_child;    //+0x124, children are a linked list
-   int unknown_128;
+   I3D_frame *prev_sibling;   //+0x128
    I3D_frame *next_sibling;   //+0x12c
    int unknown_130;
    I3D_frame *ff_left;        //+0x134, fast-find tree of the frames (names are guesses)
@@ -170,6 +185,15 @@ protected:
    I3D_frame();
 
 private:
+//----------------------------
+// Put frm at the start of the children list.
+   void AddChild(I3D_frame *frm);
+
+//----------------------------
+// Remove frm from the children list (nothing if this is not its parent).
+   void RemoveChild(I3D_frame *frm);
+
+//----------------------------
    void RemoveFromFFTree();
 
 //----------------------------
@@ -193,6 +217,14 @@ private:
 //----------------------------
 // Update the world matrix (parents first) and the world scale.
    void UpdateWMatrixProc();
+
+//----------------------------
+// Update hr_bound from the visual's bound volume and the children's boxes (nothing for sectors).
+   void I3DAPI UpdateHRBoundVol();
+
+//----------------------------
+// Update hr_bound_w: hr_bound in world space.
+   void I3DAPI UpdateHRBoundVolW();
 protected:
 //----------------------------
 // Multiply the rotation rows of f_matrix by scale.
@@ -224,6 +256,23 @@ protected:
    void SetHRBBox(const I3D_bbox &bbox);
 public:
    void DiscardHRBoundVol();
+
+//----------------------------
+// Remove the frame from its owner (model or scene).
+   void DeleteFromOwner();
+
+//----------------------------
+// Find this frame or a frame in its subtree by name; flags as in EnumFrames (ENUMF_*).
+   I3D_frame *GetChildFrame(const char *name, unsigned int flags);
+
+//----------------------------
+// Set the name to "<model_name>.<orig_name>"; orig_name then points behind the dot.
+   LS3D_RESULT SetModelName(const char *model_name);
+
+//----------------------------
+// Set the name back to orig_name (without the model prefix).
+   LS3D_RESULT ResetModelName();
+
 // LS3DF 0x10027570
    const char *GetName() const{ return name ? name : ""; }
                               //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
@@ -231,10 +280,12 @@ public:
    I3D_frame *GetParent() const{ return parent; }
                               //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
                               // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)
+                              //the byte read of frm_flags and the store through f_matrix() give
+                              // LS3DF's bytes (byte load of the flags, flags read again after the store)
    void SetPos(const S_vector &pos){
-      if(frm_flags & FRMF_POS_LOCKED)
+      if(*(unsigned char*)&frm_flags & FRMF_POS_LOCKED)
          return;
-      (S_vector&)f_matrix.m[3] = pos;
+      (S_vector&)f_matrix(3, 0) = pos;
       frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
       frm_flags |= FRMF_CHANGED_2;
    }
@@ -257,6 +308,11 @@ public:
          UpdateWMatrixProc();
       return matrix;
    }
+                              //local matrix, updated first if needed (name from Insanity3D)
+   const S_matrix &GetLocalMatrix(){
+      UpdateMatrix();
+      return f_matrix;
+   }
    I3D_frame *GetFFRight() const{ return ff_right; }
 
    virtual int I3DAPI Release();
@@ -277,6 +333,7 @@ public:
    virtual I3D_frame *I3DAPI FindChildFrame(const char *name, unsigned int flags) const;
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 protected:
+// LS3DF 0x1001a980 I3D_frame::`scalar deleting destructor'
    virtual ~I3D_frame();      //LS3D: ??_GI3D_frame@@MAEPAXI@Z
 public:
    virtual void UpdateV();

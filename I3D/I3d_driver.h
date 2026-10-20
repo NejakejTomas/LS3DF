@@ -150,7 +150,7 @@ public:
    virtual void I3DAPI DeleteFromAllShadows(I3D_frame *frm);
    virtual void I3DAPI DeleteFromAllTargets(I3D_frame *frm);
    virtual void I3DAPI Unknown39();
-   virtual void I3DAPI Unknown40(int);
+   virtual void I3DAPI Unknown40();   //LS3DF 0x10087ec0: empty, ret 4 (only this)
 };
 
                               //fast-find tree of all frames, sorted by name (names from LS3D publics)

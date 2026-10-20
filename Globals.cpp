@@ -1,4 +1,5 @@
 #include "LS3D.h"
+#include "I3D\I3d_frame.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -146,14 +147,32 @@ int __cdecl dbgPrintf1(const char *fmt, ...){
 }
 
 //----------------------------
+
+// LS3DF 0x1006bc00
+S_vector *BBoxVertices(const I3D_bbox &bbox){
+   static S_vector verts[8];
+   S_vector *v = verts;
+   for(int i = 0; i < 2; i++){
+      for(int j = 0; j < 2; j++){
+         v->x = i ? bbox.min.x : bbox.max.x;
+         v->y = j ? bbox.min.y : bbox.max.y;
+         v->z = bbox.min.z;
+         ++v;
+         v->x = i ? bbox.min.x : bbox.max.x;
+         v->y = j ? bbox.min.y : bbox.max.y;
+         v->z = bbox.max.z;
+         ++v;
+      }
+   }
+   return verts;
+}
+
+//----------------------------
                               //error callback, called by ReportError (LS3DF 0x101c55f0; name is a guess,
                               // nothing in LS3DF sets it)
 void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);
 
 //----------------------------
-                              //report an error to the error callback; severity > 2 ends the process
-                              // (not in LS3D, name is a guess)
-void ReportError(LS3D_RESULT err, int severity, const char *text = NULL);
 
 // LS3DF 0x1006bce0
 void ReportError(LS3D_RESULT err, int severity, const char *text){

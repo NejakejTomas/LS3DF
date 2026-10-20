@@ -15,8 +15,13 @@
 
 #ifndef GHIDRA_TYPES
 
+class I3D_scene;
+
 class I3D_mirror: public I3D_visual{
-   unsigned char unknown_1dc[0x288 - 0x1dc];
+   friend class I3D_scene;    //DeleteMirror clears scene
+   int unknown_1dc;
+   I3D_scene *scene;          //+0x1e0, scene whose mirror list has the mirror (name is a guess)
+   unsigned char unknown_1e4[0x288 - 0x1e4];
    unsigned int mirror_flags; //+0x288
    S_matrix view_matrix;      //+0x28c, set by SetViewBox
    S_vector color;            //+0x2cc

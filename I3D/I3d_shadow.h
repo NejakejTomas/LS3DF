@@ -34,6 +34,9 @@ struct S_shadow_mesh{
 };
 
 class I3D_sector;
+class I3D_scene;
+class ITexture;
+struct I3D_triface;
 
                               //shared shadow data, reference counted (name from LS3DF's debug message)
 class ShadowDef{
@@ -45,12 +48,24 @@ public:
 
                               //throw(): LS3DF has no exception frame for the member destructors
    ~ShadowDef() throw();
+
+//----------------------------
+// Decrease the reference count, delete the object at zero.
+   void Release(){
+      if(--ref < 0)
+         dbgPrintf("!! RefCount  this:0x%x  ShadowDef", this);
+      else
+      if(!ref)
+         delete this;
+   }
 };
 
                               //I3D_shadow::shadow_flags (names not known)
+#define SHDF_0001             0x00000001
 #define SHDF_0002             0x00000002
 #define SHDF_0004             0x00000004
 #define SHDF_0008             0x00000008
+#define SHDF_TEXTURE_VALID    0x00000400  //guess: shadow_texture up to date (UpdateShadowTexture)
 #define SHDF_DIR_VALID        0x00000800  //light direction up to date (UpdateShadowBox)
 #define SHDF_MESH_VALID       0x00001000  //guess (UpdateShadowMesh)
 #define SHDF_NO_SHADOW        0x00008000  //guess: no light casts the shadow
@@ -58,6 +73,7 @@ public:
 class I3D_shadow: public I3D_frame{
    friend class ShadowVisual;
    friend class I3D_driver;   //CreateFrame
+   friend class I3D_scene;    //DeleteShadow clears scene
 protected:
    bool orthogonal;           //+0x140
    ShadowDef *shadow_def;     //+0x144
@@ -65,12 +81,12 @@ protected:
    S_vector *world_vertices;  //+0x14c
    S_vector2 *proj_vertices;  //+0x150, world_vertices projected by light_matrix
    int num_vertices;          //+0x154
-   int unknown_158;
-   int unknown_15c;
-   int unknown_160;
+   I3D_triface *faces;        //+0x158, faces of the shadow mesh (names are guesses)
+   int num_faces;             //+0x15c
+   ITexture *shadow_texture;  //+0x160, made by UpdateShadowTexture
    I3D_bbox proj_bbox;        //+0x164, box of the projected vertices (max.z not used)
    S_vector color;            //+0x17c, each component 0 - 1
-   int unknown_188;
+   I3D_scene *scene;          //+0x188, scene whose shadow list has the shadow (name is a guess)
    I3D_sector *sector;        //+0x18c, first sector parent
    S_shadow_follow *follow_list; //+0x190, frames with FRMF_SHADOW_FOLLOW
    int num_follow;            //+0x194
@@ -92,8 +108,22 @@ protected:
 private:
    I3D_shadow();
 
+                              //SetTo's helper: add the children of frm (recursive) that are on and are named
+                              // like a ShadowDef mesh to SetTo's list. Not named in LS3D; a free function there,
+                              // a member here only to reach I3D_frame's protected members (name is ours)
+   static void CollectShadowMeshes(I3D_frame *frm);
+
 public:
    static void DeleteFromAnyShadow(I3D_frame *frm);
+
+//----------------------------
+// Build the shadow mesh from the children of frm whose names are meshes of shadow_def; the matching frames
+// are followed. NULL removes the shadow from its scene.
+   void SetTo(I3D_frame *const frm);
+
+//----------------------------
+// Draw the projected shadow mesh into shadow_texture (made on the first use). False if there is no shadow.
+   bool UpdateShadowTexture();
 
                               //Duplicate copies unknown_200 with fld/fstp, which needs an inline getter
    float GetUnknown200() const{ return unknown_200; }

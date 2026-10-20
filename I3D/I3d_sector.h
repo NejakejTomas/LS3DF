@@ -58,6 +58,7 @@ struct S_sector_sound_properties{
 #ifndef GHIDRA_TYPES
 
 class I3D_sector: public I3D_frame{
+   friend class I3D_frame;    //LinkTo reads scene
    friend class I3D_light;
    friend class I3D_scene;
    friend class I3D_driver;

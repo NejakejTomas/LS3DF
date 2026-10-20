@@ -55,6 +55,10 @@ protected:
       env_alpha = 1.0f;
    }
 public:
+//----------------------------
+// Read the material from LoadImageHandle and create its textures.
+   void LoadImage();
+
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI SetAmbient(const S_vector &color);
    virtual LS3D_RESULT I3DAPI SetDiffuse(const S_vector &color);
@@ -76,6 +80,7 @@ public:
    virtual LS3D_RESULT I3DAPI SetEnvTile(unsigned int tile);
    virtual LS3D_RESULT I3DAPI SetEnvAlpha(float alpha);
 protected:
+// LS3DF 0x1002ae80 I3D_material::`scalar deleting destructor'
                               //last vtable entry (LS3D: ??_GI3D_material@@MAEPAXI@Z, protected); inline:
                               //~I3D_anim_material inlines it
 // LS3DF 0x1002aec0
@@ -111,6 +116,7 @@ public:
    virtual bool I3DAPI SetCurrentFrame(int frame);
    virtual bool I3DAPI SetEnvCurrentFrame(int frame);
 private:
+// LS3DF 0x1002b430 I3D_anim_material::`scalar deleting destructor'
    virtual ~I3D_anim_material();   //LS3D: ??_GI3D_anim_material@@EAEPAXI@Z (private)
 };
 

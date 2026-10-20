@@ -1,6 +1,10 @@
 #include "I3D\I3d_shadow.h"
 #include "I3D\I3d_light.h"
 #include "I3D\I3d_sector.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\I3d_mesh.h"
+#include "I3D\I3d_driver.h"
+#include "IGraph\IGraph.h"
 #include <string.h>
 #include <math.h>
 
@@ -19,17 +23,17 @@ I3D_shadow::I3D_shadow(){
    type = FRAME_SHADOW;
    orthogonal = true;
    shadow_def = NULL;
-   unknown_188 = 0;
+   scene = NULL;
    sector = NULL;
    vertices = NULL;
    world_vertices = NULL;
    proj_vertices = NULL;
    num_vertices = 0;
-   unknown_158 = 0;
-   unknown_15c = 0;
+   faces = NULL;
+   num_faces = 0;
    follow_list = NULL;
    num_follow = 0;
-   unknown_160 = 0;
+   shadow_texture = NULL;
    range = 8.0f;
    reverse_factor = .5f;
    shadow_lock = (I3D_LOCK)0;
@@ -84,6 +88,133 @@ LS3D_RESULT I3D_shadow::Duplicate(I3D_frame *const src){
 }
 
 //----------------------------
+                              //SetTo's work data; unnamed in LS3D too, so these names are ours
+                              //frame with the ShadowDef mesh of the same name
+struct S_shadow_frame_mesh{
+   I3D_frame *frm;
+   int mesh_index;
+};
+
+static S_shadow_mesh *shadow_meshes;   //LS3DF 0x101b4f5c, meshes of the ShadowDef
+static C_list<S_shadow_frame_mesh> shadow_frame_meshes(16);  //LS3DF 0x101b4f60
+static int shadow_num_faces;  //LS3DF 0x101b4f70, faces of the found meshes
+static int shadow_num_meshes; //LS3DF 0x101b4f74
+static int shadow_num_vertices;  //LS3DF 0x101b4f78, vertices of the found meshes
+
+//----------------------------
+                              //defined before SetTo, which inlines one level of it
+
+// LS3DF 0x10051260
+inline void I3D_shadow::CollectShadowMeshes(I3D_frame *frm){
+   for(I3D_frame *child = frm->first_child; child; child = child->next_sibling){
+      if(!(child->frm_flags & FRMF_ON))
+         continue;
+      const S_shadow_mesh *mesh = shadow_meshes;
+      for(int i = 0; i < shadow_num_meshes; mesh++, i++){
+         if(!strcmp(child->orig_name ? child->orig_name : "", mesh->name)){
+            S_shadow_frame_mesh *frame_mesh = shadow_frame_meshes.push_back();
+            frame_mesh->mesh_index = i;
+            frame_mesh->frm = child;
+            shadow_num_faces += mesh->num_faces;
+            shadow_num_vertices += mesh->num_vertices;
+            break;
+         }
+      }
+      CollectShadowMeshes(child);
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x10050d80
+void I3D_shadow::SetTo(I3D_frame *const frm){
+   if(!frm && scene)
+      scene->DeleteShadow(this);
+   if(shadow_visual && shadow_visual->parent)
+      shadow_visual->LinkTo(NULL, 0);
+                              //stop following the old frames
+   S_shadow_follow *follow = follow_list;
+   int i;
+   for(i = num_follow; i; i--, follow++){
+      if(follow->frm)
+         follow->frm->frm_flags &= ~FRMF_SHADOW_FOLLOW;
+   }
+   delete[] follow_list;
+   follow_list = NULL;
+   num_follow = 0;
+   delete[] vertices;
+   vertices = NULL;
+   world_vertices = NULL;
+   num_vertices = 0;
+   delete[] faces;
+   follow_change_count = -1;
+   light_change_count = -1;
+   faces = NULL;
+   num_faces = 0;
+   shadow_flags = 0;
+   if(!shadow_def || !frm)
+      return;
+
+   shadow_frame_meshes.reset();
+   shadow_num_vertices = 0;
+   shadow_num_faces = 0;
+   shadow_meshes = shadow_def->meshes.begin();
+   shadow_num_meshes = shadow_def->meshes.size();
+   CollectShadowMeshes(frm);
+   if(!shadow_num_faces)
+      return;
+
+   faces = new I3D_triface[shadow_num_faces];
+                              //vertices and world_vertices in one block
+   vertices = new S_vector[shadow_num_vertices * 2];
+   proj_vertices = new S_vector2[shadow_num_vertices];
+   follow_list = new S_shadow_follow[shadow_frame_meshes.size()];
+   if(!faces || !vertices || !proj_vertices || !follow_list){
+      dbgPrintf("!! Out of memory  I3D_shadow::SetTo()");
+      delete[] vertices;
+      vertices = NULL;
+      delete[] proj_vertices;
+                              //LS3D and LS3DF clear vertices here, not proj_vertices
+      vertices = NULL;
+      delete[] faces;
+      faces = NULL;
+      delete[] follow_list;
+      follow_list = NULL;
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return;
+   }
+   world_vertices = vertices + shadow_num_vertices;
+   num_vertices = shadow_num_vertices;
+   num_faces = shadow_num_faces;
+   num_follow = shadow_frame_meshes.size();
+   S_vector *dst_vertex = vertices;
+   unsigned short *dst_index = (unsigned short*)faces;
+   follow = follow_list;
+                              //copy the meshes; the indices are moved behind the vertices copied before
+   int base_index = 0;
+   S_shadow_frame_mesh *frame_mesh = shadow_frame_meshes.begin();
+   for(int num_frames = shadow_frame_meshes.size(); num_frames; num_frames--, frame_mesh++){
+      int first_vertex = 0, first_face = 0;
+      const S_shadow_mesh *mesh = shadow_meshes;
+      for(i = frame_mesh->mesh_index; i; i--, mesh++){
+         first_vertex += mesh->num_vertices;
+         first_face += mesh->num_faces;
+      }
+      const unsigned short *src_index = shadow_def->indices.begin() + first_face * 3;
+      for(i = mesh->num_faces * 3; i; i--)
+         *dst_index++ = *src_index++ + base_index;
+      memcpy(dst_vertex, shadow_def->vertices.begin() + first_vertex, mesh->num_vertices * sizeof(S_vector));
+      int mesh_num_vertices = mesh->num_vertices;
+      dst_vertex += mesh_num_vertices;
+      follow->num_vertices = mesh_num_vertices;
+      base_index += mesh_num_vertices;
+      follow->frm = frame_mesh->frm;
+      frame_mesh->frm->frm_flags |= FRMF_SHADOW_FOLLOW;
+      ++follow;
+   }
+}
+
+//----------------------------
 // LS3DF 0x10051400
 void I3D_shadow::SetShadowLock(I3D_LOCK lock){
    shadow_lock = lock;
@@ -105,6 +236,38 @@ void I3D_shadow::DeleteFromAnyShadow(I3D_frame *frm){
          }
       }
    }
+}
+
+//----------------------------
+
+// LS3DF 0x100514e0
+void I3D_shadow::Close(){
+   S_shadow_follow *follow = follow_list;
+   for(int i = num_follow; i; i--, follow++){
+      if(follow->frm)
+         follow->frm->frm_flags &= ~FRMF_SHADOW_FOLLOW;
+   }
+   delete[] follow_list;
+   follow_list = NULL;
+   num_follow = 0;
+   if(shadow_def)
+      shadow_def->Release();
+   shadow_def = NULL;
+   delete[] vertices;
+   vertices = NULL;
+   num_vertices = 0;
+   delete[] proj_vertices;
+   proj_vertices = NULL;
+   delete[] faces;
+   faces = NULL;
+   num_faces = 0;
+   if(shadow_texture){
+      shadow_texture->Release();
+      shadow_texture = NULL;
+   }
+   shadow_flags = 0;
+   follow_change_count = -1;
+   light_change_count = -1;
 }
 
 //----------------------------
@@ -181,6 +344,33 @@ void I3D_shadow::SetOrthogonal(bool on){
    light_dir.y = 0.0f;
    light_dir.z = 0.0f;
    shadow_flags = 0;
+}
+
+//----------------------------
+
+#define SHADOW_MAX_TEXTURE_SIZE 128
+
+//not 100%: same code; LS3DF keeps size_x in eax and the 4 in ecx, we swap the registers
+// LS3DF 0x10051a20
+LS3D_RESULT I3D_shadow::SetTextureSize(int size_x, int size_y){
+   if(size_x <= SHADOW_MAX_TEXTURE_SIZE && size_y <= SHADOW_MAX_TEXTURE_SIZE){
+                              //the next power of two, at least 4
+      texture_size_x = 4;
+      while(texture_size_x < size_x)
+         texture_size_x *= 2;
+                              //LS3DF uses size_x here too
+      texture_size_y = 4;
+      while(texture_size_y < size_x)
+         texture_size_y *= 2;
+      if(shadow_texture){
+         shadow_texture->Release();
+         shadow_texture = NULL;
+      }
+      light_change_count = -1;
+      shadow_flags = 0;
+      return I3D_OK;
+   }
+   return I3DERR_INVALIDPARAMS;
 }
 
 //----------------------------
@@ -426,6 +616,30 @@ bool I3D_shadow::UpdateShadowBox(){
 
 //----------------------------
 
+#define SHADOW_TEXTURE_FLAGS  0xc004 //ITexture::Create flags of the shadow texture (meaning not known)
+
+// LS3DF 0x100529c0
+bool I3D_shadow::UpdateShadowTexture(){
+   if((shadow_flags & SHDF_TEXTURE_VALID) && (!(shadow_flags & (SHDF_0002 | SHDF_0004)) || shadow_lock > 1))
+      return true;
+   if(shadow_flags & SHDF_NO_SHADOW)
+      return false;
+   if(!shadow_texture){
+      shadow_texture = pGlobalIGraph->CreateITexture();
+      if(I3D_FAIL(shadow_texture->Create(NULL, NULL, SHADOW_TEXTURE_FLAGS, (unsigned short)texture_size_x,
+         (unsigned short)texture_size_y, 0))){
+         shadow_flags |= SHDF_NO_SHADOW;
+         return false;
+      }
+      pI3DDriver->Unknown40();
+   }
+   pI3DDriver->m_CreateShadowTexture(proj_vertices, num_vertices, faces, num_faces, shadow_texture, proj_bbox);
+   shadow_flags |= SHDF_TEXTURE_VALID | SHDF_0001;
+   return true;
+}
+
+//----------------------------
+
 // LS3DF 0x10052c70
 ShadowDef::~ShadowDef() throw(){
    S_shadow_mesh *mesh = meshes.begin();
@@ -484,7 +698,7 @@ void ShadowVisual::AddToRenderList(){
       return;
    if(unknown_1f8){
       render_fg[0].sector = shadow->sector;
-      render_fg[0].unknown_18 = shadow->unknown_160;
+      render_fg[0].unknown_18 = (int)shadow->shadow_texture;
       render_fg[0].sort_key = 0xbfffffff;
       AddFGHlpStruct.fgroups.push_back(render_fg[0]);
       ++AddFGHlpStruct.num_fgroups;
@@ -492,7 +706,7 @@ void ShadowVisual::AddToRenderList(){
    if(unknown_1fc){
       render_fg[1].sector = shadow->sector;
                               //LS3D and LS3DF set render_fg[0] here
-      render_fg[0].unknown_18 = shadow->unknown_160;
+      render_fg[0].unknown_18 = (int)shadow->shadow_texture;
       render_fg[1].sort_key = (FloatToInt(1.0f) & 0x3fffffff) | 0x80000000;
       AddFGHlpStruct.fgroups.push_back(render_fg[1]);
       ++AddFGHlpStruct.num_fgroups;

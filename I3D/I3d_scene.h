@@ -43,6 +43,8 @@ class I3D_dummy;
 class I3D_area;
 class I3D_portal;
 class I3D_occluder;
+class I3D_shadow;
+class I3D_mirror;
 class ISND_3Dlistener;
 struct S_vector4;
 
@@ -107,8 +109,8 @@ class I3D_scene: public I3D_frame{
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
-   C_list<void*> unknown_list_158;         //element type not known
-   C_list<void*> unknown_list_168;         //element type not known
+   C_list<I3D_shadow*> shadows;            //+0x158 (names are guesses)
+   C_list<I3D_mirror*> mirrors;            //+0x168
    I3D_IPolSet *ipol_set;                  //+0x178, animation stages and interpolators; NULL = none
    I3D_camera *current_camera;             //+0x17c, name from Insanity3D
    float viewport_center[2];               //+0x180, names from Insanity3D
@@ -158,6 +160,14 @@ class I3D_scene: public I3D_frame{
    I3D_scene();
 public:
    void SetViewProjMatrix(const S_matrix &m);
+
+//----------------------------
+// Remove the shadow from the scene's shadow list and clear its scene.
+   LS3D_RESULT DeleteShadow(I3D_shadow *const shd);
+
+//----------------------------
+// Remove the mirror from the scene's mirror list and clear its scene.
+   LS3D_RESULT DeleteMirror(I3D_mirror *const mir);
 
 //----------------------------
 // Make all sectors ready and update all portals.
