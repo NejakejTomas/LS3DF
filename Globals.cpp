@@ -1,10 +1,14 @@
 #include "LS3D.h"
 #include "I3D\I3d_frame.h"
+#include "I3D\I3d_driver.h"
+#include "IGraph\IGraph.h"
+#include "ISnd\IS_driver.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <time.h>
 
 #define ENGINE_VERSION 395    //name is a guess; GetEngineVersion, TEV
 
@@ -20,6 +24,61 @@ bool dbg_log_disabled;
                               //full name of the log file, made on the first dbgPrintf (LS3DF 0x101c5048;
                               // size: I3DGetResultMessage's buffer follows at 0x101c5148)
 static char log_name[256];
+
+                              //QueryPerformanceFrequency in MHz, times 16 (LS3D name; LS3DF 0x101c51a0)
+unsigned __int64 PerformanceFrequencyMHz16;
+
+//----------------------------
+                              //creates the engine singletons when the DLL is loaded and deletes them when it
+                              // is unloaded (LS3D name)
+class BreBre{
+public:
+   BreBre();
+   ~BreBre(){
+      delete pI3DDriver;
+      pI3DDriver = NULL;
+      delete pGlobalIGraph;
+      pGlobalIGraph = NULL;
+      delete pISndDriver;
+      pISndDriver = NULL;
+   }
+};
+
+static BreBre brebre;         //LS3DF 0x101c5292
+
+//----------------------------
+
+// LS3DF 0x1006b450
+BreBre::BreBre(){
+                              //new log.txt in the folder of the exe (as in dbgPrintf)
+   if(!log_name[0]){
+      char dir[248];
+      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      if(dir[0]=='"')
+         strcat(log_name, dir+1);
+      else
+         strcat(log_name, dir);
+      strcat(log_name, "log.txt");
+   }
+   FILE *f = fopen(log_name, "wt");
+   if(f){
+      char date[16], time[16];
+      _strdate(date);
+      _strtime(time);
+      fprintf(f, "Date: %s    time:%s\n", date, time);
+      fclose(f);
+   }
+   dbgPrintf("LS3D Engine V3.95.1\t\t\t%s    GetVer:%d\n", "Jun 24 2003", ENGINE_VERSION);
+
+   QueryPerformanceFrequency((LARGE_INTEGER*)&PerformanceFrequencyMHz16);
+   PerformanceFrequencyMHz16 = (PerformanceFrequencyMHz16 << 4) / 1000000;
+   if(!PerformanceFrequencyMHz16)
+      PerformanceFrequencyMHz16 = 1;
+
+   pGlobalIGraph = new IGraph;
+   pI3DDriver = new I3D_driver;
+   pISndDriver = new ISND_driver;
+}
 
 //----------------------------
 

@@ -46,7 +46,13 @@ class ISND_3Dsound;
 class ISND_3Dlistener;
 
 class ISND_driver{
-   char unknown_04[0x1c];
+   int unknown_04;
+   int unknown_08;            //1 after construction
+   int unknown_0c;
+   int unknown_10;
+   int unknown_14;
+   int unknown_18;
+   int unknown_1c;
    S_eaxac3_functions *eax_ac3;  //+0x20, NULL without EAX-AC3 (name is a guess)
    int unknown_24;
    IDirectSoundBuffer *lpDSP; //+0x28, primary buffer (name from Insanity3D)
@@ -56,9 +62,13 @@ class ISND_driver{
    unsigned int unknown_38;   //max. frequency from DSCAPS (set by Init)
    unsigned int unknown_3c;   //min. frequency from DSCAPS (set by Init)
    C_list<ISND_source*> sources; //+0x40, created sources; Close lists the unreleased ones (name is a guess)
+   int unknown_50;
+   int unknown_54;
 
+   ISND_driver();             //private in LS3D (??0ISND_driver@@AAE@XZ)
    ~ISND_driver();            //private in LS3D (??1ISND_driver@@AAE@XZ)
 
+   friend class BreBre;       //creates and deletes it (Globals.cpp)
    friend class ISND_3Dlistener;
    friend class I3D_scene;    //m_UpdateSoundProperties reads unknown_30
    friend class ISND_sound;

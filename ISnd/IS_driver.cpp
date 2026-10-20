@@ -6,6 +6,28 @@ bool ISndIsInit;
 
 //----------------------------
 
+// LS3DF 0x1007b690
+ISND_driver::ISND_driver():
+   sources(32)
+{
+   unknown_08 = 1;
+   unknown_0c = 0;
+   unknown_10 = 0;
+   unknown_14 = 0;
+   unknown_18 = 0;
+   unknown_1c = 0;
+   eax_ac3 = NULL;
+   lpDSP = NULL;
+   ds_listener8 = NULL;
+   volume = 0.0f;
+   unknown_30 = 0;
+   unknown_04 = 0;
+   unknown_50 = 0;
+   unknown_54 = 0;
+}
+
+//----------------------------
+
 // LS3DF 0x1007b6e0
 ISND_driver::~ISND_driver(){
    if(ISndIsInit)

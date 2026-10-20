@@ -101,6 +101,7 @@ const char *FrameType2StringFunc(I3D_FRAME_TYPE type);
 class I3D_driver{
    friend class I3D_landscape;   //constructor adds itself to unknown_list_18
    friend class I3D_emitor;   //constructor reads unknown_58
+   friend class BreBre;       //creates and deletes it (Globals.cpp)
    int unknown_04;
    C_list<void*> unknown_list_08;
    C_list<void*> unknown_list_18;
