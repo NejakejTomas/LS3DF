@@ -22,6 +22,10 @@ I3D_area::I3D_area():
    switch_fade_time = 500;
 }
 
+// LS3DF 0x10005240
+void I3D_frame::Tick(int time){
+}
+
 //----------------------------
 
 // LS3DF 0x10005250
