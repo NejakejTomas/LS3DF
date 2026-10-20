@@ -50,7 +50,38 @@ class I3D_camera: public I3D_frame{
    friend class I3D_driver;
    I3D_camera();
 
+   ~I3D_camera();
+
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+public:
+//----------------------------
+// Set field of view (radians); out of range values are clamped to <0.01, PI>.
+   virtual void I3DAPI SetFOV(float fov);
+
+//----------------------------
+// Set field of view of the near projection.
+   virtual void I3DAPI SetNearFOV(float fov);
+
+//----------------------------
+// Set near and far clipping planes.
+   virtual void I3DAPI SetRange(float range_n, float range_f);
+
+//----------------------------
+// Set clipping planes of the near projection.
+   virtual void I3DAPI SetNearRange(float range_n, float range_f);
+
+//----------------------------
+// Set scale of the orthogonal projection.
+   virtual void I3DAPI SetOrthoScale(float scale);
+
+//----------------------------
+// Switch between orthogonal and perspective projection.
+   virtual void I3DAPI SetOrthogonal(bool b);
+
+//----------------------------
+// Set aspect ratio (height / width scale of the projection).
+   virtual void I3DAPI SetAspectRatio(float aspect);
+private:
 
 //----------------------------
 // Find the sector the camera is in.

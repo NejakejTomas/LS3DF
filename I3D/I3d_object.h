@@ -28,7 +28,7 @@ class lod{
 public:
    bool vertices_dirty;       //+0x2c, set by I3D_object::UpdateVertices
 private:
-   bool unknown_2d;
+   bool unknown_2d;           //set by I3D_object::SetTransparency
    unsigned char unknown_2e;  //set to 0xff by the constructor
 public:
    lod();
@@ -40,16 +40,30 @@ public:
 class I3D_mesh_object;
 
 class I3D_object: public I3D_visual{
+   friend class I3D_emitor;   //Duplicate takes the mesh
 protected:
    int unknown_1dc;
    I3D_mesh_object *mesh;     //+0x1e0
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4
    int unknown_20c;
    float lightness;           //+0x210, SetLightness (name is a guess)
-   unsigned char unknown_214[0x21c - 0x214];
+   float transparency;        //+0x214, SetTransparency (name is a guess)
+   float unknown_218;         //set to 1.0 by the constructor
+
+   I3D_object();
+   virtual ~I3D_object();     //LS3D: ??_GI3D_object@@MAEPAXI@Z; LS3DF 0x10036840, not decompiled yet
+                              //delete all levels of detail
+   inline void DeleteLods(){
+      for(int i = 0; i < I3D_OBJECT_NUM_LODS; i++)
+         delete lods[i];
+      memset(lods, 0, sizeof(lods));
+   }
 public:
                               //vtable slots 0x70..0x8c (LS3DF 0x1009bd70, I3D_lit_object's vtable)
-   virtual void I3DAPI SetMesh(I3D_mesh_object *const mesh, bool);
+                              //set the mesh; keep_lods: keep the levels of detail if the new mesh is
+                              // compatible with the old one
+   virtual void I3DAPI SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods);
+                              //give the object its own copy of a shared mesh
    virtual LS3D_RESULT I3DAPI DetachMesh();
                               //overloads: VC6 puts them into the vtable in reverse order
 //----------------------------

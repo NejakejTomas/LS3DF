@@ -18,6 +18,12 @@ I3D_visual::I3D_visual(){
 
 //----------------------------
 
+// LS3DF 0x1005a370
+I3D_visual::~I3D_visual(){
+}
+
+//----------------------------
+
 // LS3DF 0x1005a390
 void I3D_visual::UpdateV(){
    if(!(vis_flags & VISF_0040) && (frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)))
@@ -37,6 +43,91 @@ void I3D_visual::SetSpace(bool on){
    }
    dbgPrintf("!! Unsupported for visual type:%s  I3D_visual::SetSpace()\tthis:0x%x  %s",
       pI3DDriver->VisualType2String((I3D_VISUAL_TYPE)unknown_1d4), this, GetName());
+}
+
+//----------------------------
+
+// LS3DF 0x1005a410
+void I3D_visual::SetShadowMode(SHADOW_MODE mode){
+   switch(mode){
+   case SHADOW_MODE_0:
+      vis_flags &= ~(VISF_SHADOW_1 | VISF_SHADOW_2);
+      break;
+   case SHADOW_MODE_1:
+      vis_flags = (vis_flags & ~VISF_SHADOW_2) | VISF_SHADOW_1;
+      break;
+   case SHADOW_MODE_2:
+      vis_flags |= VISF_SHADOW_1 | VISF_SHADOW_2;
+      break;
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1005a460
+SHADOW_MODE I3D_visual::GetShadowMode() const{
+   if(vis_flags & VISF_SHADOW_2)
+      return SHADOW_MODE_2;
+   return (vis_flags & VISF_SHADOW_1) ? SHADOW_MODE_1 : SHADOW_MODE_0;
+}
+
+//----------------------------
+
+// LS3DF 0x1005a480
+void I3D_visual::SetProjectorMode(SHADOW_MODE mode){
+   switch(mode){
+   case SHADOW_MODE_0:
+      vis_flags &= ~(VISF_PROJECTOR_1 | VISF_PROJECTOR_2);
+      break;
+   case SHADOW_MODE_1:
+      vis_flags = (vis_flags & ~VISF_PROJECTOR_2) | VISF_PROJECTOR_1;
+      break;
+   case SHADOW_MODE_2:
+      vis_flags |= VISF_PROJECTOR_1 | VISF_PROJECTOR_2;
+      break;
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1005a4d0
+SHADOW_MODE I3D_visual::GetProjectorMode() const{
+   if(vis_flags & VISF_PROJECTOR_2)
+      return SHADOW_MODE_2;
+   return (vis_flags & VISF_PROJECTOR_1) ? SHADOW_MODE_1 : SHADOW_MODE_0;
+}
+
+//----------------------------
+
+// LS3DF 0x1005a4f0
+void I3D_visual::UpdateBoundProc(){
+   vis_flags |= VISF_20000;
+}
+
+//----------------------------
+
+// LS3DF 0x1005a510
+void I3D_visual::UpdateWBoundProc(){
+   vis_flags |= VISF_40000;
+   unknown_184.bbox.Invalidate();
+   if(!(vis_flags & VISF_20000))
+      UpdateBoundProc();
+   if(bound_volume.bbox.IsValid()){
+      const S_vector *verts = BBoxVertices(bound_volume.bbox);
+      unknown_184.bbox.min = unknown_184.bbox.max = *verts * GetMatrix();
+      for(int i = 7; i--; ){
+         ++verts;
+         AbsorbVertex(unknown_184.bbox, *verts * GetMatrix());
+      }
+      S_vector half_size = (unknown_184.bbox.max - unknown_184.bbox.min) * .5f;
+      unknown_184.bsphere.pos = unknown_184.bbox.min + half_size;
+      unknown_184.bsphere.radius = (float)sqrt(half_size.Square());
+   }else{
+      unknown_184.bsphere.pos.x = 0.0f;
+      unknown_184.bsphere.pos.y = 0.0f;
+      unknown_184.bsphere.pos.z = 0.0f;
+      unknown_184.bsphere.radius = 0.0f;
+   }
 }
 
 //----------------------------

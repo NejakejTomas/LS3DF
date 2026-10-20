@@ -24,6 +24,20 @@
 
 //----------------------------
 
+// LS3DF 0x100048b0
+int I3D_animation_set::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount<0  I3D_animation_set::Release()  this:0x%x", this);
+      return 0;
+   }
+   if(ref)
+      return ref;
+   delete this;
+   return 0;
+}
+
+//----------------------------
+
 // LS3DF 0x10004a00
 int I3D_animation_set::NumAnimations() const{
    if(!header)

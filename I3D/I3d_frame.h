@@ -104,6 +104,17 @@ struct I3D_bbox{
 #ifndef GHIDRA_TYPES
                               //the 8 corners of a box, in a static array (LS3D name)
 S_vector *BBoxVertices(const I3D_bbox &bbox);
+
+                              //expand the box to contain v; inline copy of I3D_bbox::Absorb, which is not
+                              // inlined (name is ours)
+inline void AbsorbVertex(I3D_bbox &bbox, const S_vector &v){
+   if(bbox.min.x > v.x) bbox.min.x = v.x;
+   if(bbox.max.x < v.x) bbox.max.x = v.x;
+   if(bbox.min.y > v.y) bbox.min.y = v.y;
+   if(bbox.max.y < v.y) bbox.max.y = v.y;
+   if(bbox.min.z > v.z) bbox.min.z = v.z;
+   if(bbox.max.z < v.z) bbox.max.z = v.z;
+}
 #endif
 
                               //bounding sphere (from Insanity3D)
@@ -150,6 +161,7 @@ class I3D_frame{
    friend class I3D_target;   //UpdateFrames changes the frames in the target
    friend class I3D_interpolator;   //Update: flags and callback of the animated frame
    friend class I3D_model;    //DeleteFrame: owner and ref of the deleted frame
+   friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
 protected:
    int ref;                   //+0x04
    int unknown_08;

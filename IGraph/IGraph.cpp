@@ -365,18 +365,7 @@ int IGraph::BPP(){
 short RLE8Encode(unsigned int *src, unsigned char *dst, int num_pixels, unsigned int mask, unsigned int shift){
    int size = 0;
    while(num_pixels > 0){
-      if(num_pixels > 2 && RLE_PIXEL(src) == RLE_PIXEL(src + 1) && RLE_PIXEL(src + 1) == RLE_PIXEL(src + 2)){
-                              //repeated pixels
-         int run = 2;
-         while(run < num_pixels && RLE_PIXEL(src + run) == RLE_PIXEL(src + run - 1) && run < 127)
-            ++run;
-         dst[0] = (unsigned char)(run - 1);
-         dst[1] = (unsigned char)RLE_PIXEL(src);
-         dst += 2;
-         src += run;
-         size += 2;
-         num_pixels -= run;
-      }else{
+      if(!(num_pixels > 2 && RLE_PIXEL(src) == RLE_PIXEL(src + 1) && RLE_PIXEL(src + 2) == RLE_PIXEL(1 + src))){
                               //different pixels, up to the next 3 equal ones
          int run;
          for(run = 1; run < num_pixels; run++){
@@ -389,13 +378,24 @@ short RLE8Encode(unsigned int *src, unsigned char *dst, int num_pixels, unsigned
          *dst++ = (unsigned char)-run;
          ++size;
          if(run > 0){
-            size += run;
             num_pixels -= run;
+            size = size + run;
             for(int i = run; i; i--){
                *dst++ = (unsigned char)RLE_PIXEL(src);
                ++src;
             }
          }
+      }else{
+                              //repeated pixels
+         int run = 2;
+         while(run < num_pixels && RLE_PIXEL(src + run - 1) == RLE_PIXEL(src + run) && run < 127)
+            ++run;
+         dst[0] = (unsigned char)(run - 1);
+         dst[1] = (unsigned char)RLE_PIXEL(src);
+         src = src + run;
+         size = size + 2;
+         num_pixels = num_pixels - run;
+         dst = dst + 2;
       }
    }
    return (short)size;

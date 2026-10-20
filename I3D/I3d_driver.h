@@ -35,12 +35,42 @@ struct LVERTEX{
    float u, v;                //+0x10
 };
 
+                              //texture coordinates (name from LS3D)
+struct I3D_text_coor{
+   float u, v;
+};
+
+                              //transformed position (Insanity3D name)
+struct S_vectorw{
+   float x, y, z, w;
+};
+
 #ifndef GHIDRA_TYPES
+
+                              //DrawTriangles flags (the low byte is the transparency; names are guesses)
+#define I3DDRAW_TRANSFORMED   0x100 //verts are S_vectorw (x, y, z, rhw)
+#define I3DDRAW_NOCULL        0x200
+#define I3DDRAW_CULL_CW       0x400
 
                               //empty enums are not valid C (Ghidra parser)
 enum I3D_RENDERSTATE{
 };
-enum I3DSTATSINDEX{
+enum I3DSTATSINDEX{          //names from Insanity3D
+   I3DSTATS_VOLUME,
+   I3DSTATS_RENDER,
+   I3DSTATS_SCENE,
+   I3DSTATS_VIDEO,
+   I3DSTATS_MEMORY,
+   I3DSTATS_SOUND,
+   I3DSTATS_BSP,
+};
+
+                              //collision test counters (I3DSTATS_VOLUME; names from Insanity3D)
+struct I3D_stats_volume{
+   unsigned int sphere_sphere, sphere_rectangle;
+   unsigned int sphere_box, sphere_face;
+   unsigned int line_sphere, line_rectangle;
+   unsigned int line_box, line_face;
 };
 
 #define NUM_RENDERSTATES      0x3f  //number of I3D_RENDERSTATE values (name is a guess)
@@ -56,7 +86,6 @@ class I3D_animation_set;
 class I3D_pose;
 class I3D_pose_set;
 struct I3D_triface;
-struct I3D_text_coor;
 struct I3D_bbox;
 struct I3D_bsphere;
 struct S_vector2;
@@ -81,6 +110,7 @@ class I3D_driver{
    unsigned short unknown_58; //next emitor id
 
    I3D_driver();
+   ~I3D_driver();
 
                               //build a balanced fast-find tree of OFFD_pFrameList[first .. first+count) into
                               // *branch; frames with the same name are chained by ff_right

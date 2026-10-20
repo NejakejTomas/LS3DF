@@ -268,8 +268,8 @@ void CodeRGBBlock(struct S_rgb_block *block){
          split_errs[best] = BestSplitClamped(&nc[best], num_unique, unique_centered, unique_weights, orders[k],
             rgb_range, split_ends[best], rgb_axis);
          k = (k + 1) % 16;
-         wrapped |= (k == 0);
          cur = orders[k];
+         wrapped |= (k == 0);
          for(stable = 0; stable < 2; stable++){
             SortAlongAxis(num_unique, unique_points, rgb_axis, cur, stable);
             for(j = k - 1; j >= 0; j--)
@@ -569,9 +569,9 @@ static double BestSplitClamped(int *num_colors, int num_points, double (*points)
          for(;;){
             a = -split2_weight[2];
             b = num_used - split2_weight[2];
-            aa = a*a + split2_err[2];
             ab = b*a + split2_err[2];
             bb = b*b + split2_err[2];
+            aa = a*a + split2_err[2];
             det = bb*aa;
             scale = (double)num_used*num_used*split2_err[2]*det*det;
             err_sum = 0.0;
@@ -640,8 +640,8 @@ static double BestSplitClamped(int *num_colors, int num_points, double (*points)
    num_used = 0;
    for(m = 0; m < 4; m++){
       for(; start < best[m]; start++){
-         split2_weight[2] += sorted_weights2[start]*m;
-         sq_sum += sorted_weights2[start]*m*m;
+         split2_weight[2] = split2_weight[2] + (sorted_weights2[start]*m);
+         sq_sum = sq_sum + (sorted_weights2[start]*m*m);
          split2_sum[2][0] += m*sorted_points2[start][0];
          split2_sum[2][1] += m*sorted_points2[start][1];
          split2_sum[2][2] += m*sorted_points2[start][2];
@@ -664,11 +664,11 @@ static double BestSplitClamped(int *num_colors, int num_points, double (*points)
       r = b*split2_sum[2][m];
       lo0 = p0 - q;
       hi0 = p1 - q;
-      lo1 = (p0 - r)*aa;
       hi1 = (p1 - r)*aa;
+      lo1 = (p0 - r)*aa;
       z = CLAMP0(lo0, hi0)*ab;
-      lo0 *= det;
       hi0 *= det;
+      lo0 = lo0 * det;
       g = CLAMP(z, lo1, hi1);
       gab = g*ab;
       h = g*bb;
@@ -1028,7 +1028,7 @@ void CodeAlphaBlock(struct S_alpha_block *block){
    try_mode[1] = 1;
    try_mode[2] = (count[2] != count[1]);
    try_mode[3] = (count[3] != count[1]);
-   try_mode[4] = (count[4] != count[1]);
+   try_mode[4] = (count[1] != count[4]);
    for(m = 0; m < 5; m++){
       if(try_mode[m]){
          alpha_mode_err[m] = AlphaFit(mode_colors[m], count[m], alpha_values[m], mode_ends[m], mode_indices[m]);
@@ -1093,14 +1093,14 @@ static double AlphaFit(int num_colors, int num_points, double *values, int *ends
    alpha_mean *= alpha_inv_n;
    for(i = 0; i < num_points; i++)
       alpha_centered[i] = values[i] - alpha_mean;
-   alpha_ends[0] -= alpha_mean;
-   alpha_ends[1] -= alpha_mean;
    m1 = num_colors - 1;
+   alpha_ends[0] = alpha_ends[0] - alpha_mean;
+   alpha_ends[1] -= alpha_mean;
 again:
    stable = 1;
    if(m1 > 0){
       step = (alpha_ends[1] - alpha_ends[0]) / m1;
-      for(k = 0; k < m1; k++){
+      for(k = 0; m1 > k; k++){
          counts[k] = 0;
          alpha_thresholds[k] = (k + 0.5)*step + alpha_ends[0];
       }
@@ -1128,41 +1128,41 @@ again:
       alpha_sx += indices[i];
       alpha_sxx += (double)indices[i]*indices[i];
    }
-   alpha_sx *= alpha_inv_n;
-   alpha_sxx -= alpha_sx*alpha_sx*alpha_n;
+   alpha_sx = alpha_sx * alpha_inv_n;
+   alpha_sxx = alpha_sxx - (alpha_sx*alpha_sx*alpha_n);
    a = -alpha_sx;
    emax = num_colors - 1.0;
    b = emax - alpha_sx;
    aa = alpha_n*a*a + alpha_sxx;
    ab = alpha_n*b*a + alpha_sxx;
-   bb = alpha_n*b*b + alpha_sxx;
-   det = bb*aa;
    emax2 = emax*emax;
+   bb = alpha_n*b*b + alpha_sxx;
+   det = aa*bb;
    scale = emax2*alpha_sxx*det*det;
    p0 = -(alpha_sxx*alpha_mean);
    one_m = 1.0 - alpha_mean;
-   p1 = one_m*alpha_sxx;
    q = alpha_sxy*a;
    r = alpha_sxy*b;
-   lo0 = p0 - q;
-   hi0 = p1 - q;
+   p1 = one_m*alpha_sxx;
    lo1 = (p0 - r)*aa;
+   hi0 = p1 - q;
+   lo0 = p0 - q;
    hi1 = (p1 - r)*aa;
    z = CLAMP0(lo0, hi0)*ab;
    lo0 *= det;
-   hi0 *= det;
    alpha_old_ends[0] = alpha_ends[0];
+   hi0 = hi0 * det;
    alpha_old_ends[1] = alpha_ends[1];
    g = CLAMP(z, lo1, hi1);
    gab = g*ab;
    h = g*bb;
    f = CLAMP(gab, lo0, hi0);
    fh = f - h;
-   d = h*a - f*b;
-   alpha_num = alpha_sxx*fh*fh + alpha_n*d*d - alpha_sxy*alpha_sxy*scale;
-   alpha_den = alpha_sxx*scale;
+   d = h*a - b*f;
+   alpha_num = alpha_sxx*fh*fh + d*alpha_n*d - alpha_sxy*alpha_sxy*scale;
    alpha_ends[0] = (f/det + q)/alpha_sxx;
    alpha_ends[1] = (h/det + r)/alpha_sxx;
+   alpha_den = alpha_sxx*scale;
    if(!tries--)
       goto done;
    if(!stable)
@@ -1195,17 +1195,17 @@ again:
             continue;
          pt = ext[1 - dir][j];
          sxy2 = s*alpha_centered[pt] + alpha_sxy;
-         sxx2 = 2.0*j*s + t2;
          a = -msx;
+         sxx2 = 2.0*j*s + t2;
          b = emax - msx;
          aa = a*a*alpha_n + sxx2;
-         ab = b*a*alpha_n + sxx2;
          bb = b*b*alpha_n + sxx2;
+         ab = b*a*alpha_n + sxx2;
          det = bb*aa;
          scale = emax2*det*det*sxx2;
-         p0 = -(sxx2*alpha_mean);
-         p1 = one_m*sxx2;
-         q = a*sxy2;
+         p1 = sxx2*one_m;
+         p0 = -(alpha_mean*sxx2);
+         q = sxy2*a;
          r = b*sxy2;
          lo0 = p0 - q;
          hi0 = p1 - q;
@@ -1215,18 +1215,18 @@ again:
          lo0 *= det;
          hi0 *= det;
          g = CLAMP(z, lo1, hi1);
+         h = bb*g;
          gab = g*ab;
-         h = g*bb;
          f = CLAMP(gab, lo0, hi0);
-         fh = f - h;
          d = h*a - f*b;
+         fh = f - h;
          num2 = d*d*alpha_n + fh*fh*sxx2 - scale*sxy2*sxy2;
          scale *= sxx2;
          if(num2*alpha_den < scale*alpha_num){
-            alpha_den = scale;
-            alpha_ends[0] = (f/det + a*sxy2)/sxx2;
-            alpha_ends[1] = (h/det + b*sxy2)/sxx2;
             alpha_num = num2;
+            alpha_ends[0] = (f/det + a*sxy2)/sxx2;
+            alpha_den = scale;
+            alpha_ends[1] = (h/det + b*sxy2)/sxx2;
             goto again;
          }
       }

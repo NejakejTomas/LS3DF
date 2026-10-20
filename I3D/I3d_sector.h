@@ -9,6 +9,8 @@
 #include "C_list.h"
 
                               //sct_flags (name is a guess)
+#define SCTF_READY            0x00000004  //set by MakeReady
+#define SCTF_OCCLUDER         0x00000040  //MakeReady creates an occluder from the bounding mesh
 #define SCTF_SOUND_CHANGED    0x00000800  //set by SetSoundData
 
 #ifndef GHIDRA_TYPES
@@ -76,10 +78,12 @@ protected:
    S_sector_sound_properties sound_props; //+0x168
    unsigned int sct_flags;    //+0x1d0 (name is a guess; I3D_scene tests 0x200, 0x1000, 0x2000)
    unsigned int group_bits;   //+0x1d4
-   int unknown_1d8;
-   int unknown_1dc;
-   int unknown_1e0;
-   int unknown_1e4;
+                              //bounding mesh of the sector in local space (names are guesses; Duplicate,
+                              // UpdateCHPlanesW)
+   int num_bound_verts;       //+0x1d8
+   int num_bound_faces;       //+0x1dc
+   S_vector *bound_verts;     //+0x1e0
+   unsigned short *bound_faces;  //+0x1e4, 3 vertex indices per face
    int unknown_1e8;
    int unknown_1ec;
    I3D_light *fog_light;      //+0x1f0, current fog light, NULL = none
@@ -87,8 +91,10 @@ protected:
    C_list<I3D_portal*> connected_portals; //+0x204, portals of other sectors leading into this one
                               // (name from Insanity3D; UpdatePortalInterconnection)
    class I3D_scene *scene;    //+0x214, scene of a primary sector (I3D_driver::FindFrameFast)
-   int unknown_218;
-   int unknown_21c;
+                              //planes of the bounding mesh in world space (convex hull; names are guesses,
+                              // from UpdateCHPlanesW)
+   int num_ch_planes;         //+0x218
+   S_plane *ch_planes;        //+0x21c
    I3D_sector *next_sector;   //+0x220, list of the scene's sectors (I3D_scene::GetSector)
    I3D_sector *prev_sector;   //+0x224, ring of the scene's sectors with next_sector
    I3D_occluder *first_occluder; //+0x228
@@ -98,11 +104,16 @@ protected:
 private:
    I3D_sector();
 
+//----------------------------
+// Make ch_planes from the bounding mesh and the world matrix (equal planes only once).
+   void UpdateCHPlanesW();
+
 public:
 //----------------------------
 // Move the sector from its scene's ring to the ring of scn (NULL = only remove it).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
    void MakeReady();
+
 
    virtual LS3D_RESULT I3DAPI SetName(const char *name);
 private:

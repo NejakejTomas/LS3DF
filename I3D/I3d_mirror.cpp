@@ -4,7 +4,6 @@
 
 extern unsigned int RenderNumber;   //render.cpp
 extern float FOVDistCorrection;  //LS3D name; set by the render code
-extern unsigned int m_HardwareCaps;  //IGraph.cpp
 extern int renderState[];        //I3d_driver.cpp (public in LS3D: ?renderState@@3PAHA)
                               //render state index (name from Insanity3D, value from LS3DF)
 #define RS_DRAWMIRRORS        59
@@ -77,20 +76,6 @@ void I3D_mirror::SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix){
    pos = center * view_matrix;
    mirror_flags &= ~MIRF_0004;
    mirror_flags |= MIRF_0001;
-}
-
-//----------------------------
-                              //set D3DRS_CLIPPING if the clip state changed; clipping is on for state 1
-// LS3DF 0x100333d0
-void setNewClipState(CLIP_STATE state){
-
-   if(m_CurrClipState != state){
-      m_CurrClipState = state;
-      if(state == (CLIP_STATE)1)
-         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
-      else
-         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, FALSE);
-   }
 }
 
 //----------------------------

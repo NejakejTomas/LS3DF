@@ -1426,9 +1426,9 @@ static inline S_vector RotateRightUp(const S_quat &q){
                               // final q1 * q2, our build runs out of inline budget (see docs/matching.md)
 // LS3DF 0x1002eef0
 void I3DAPI S_quat::Make(const S_matrix &m){
+   const S_vector &dir = (const S_vector&)m.m[2];
    const S_vector &right = (const S_vector&)m.m[0];
    const S_vector &up = (const S_vector&)m.m[1];
-   const S_vector &dir = (const S_vector&)m.m[2];
    S_vector scale = m.GetScale();
    if(!(scale.x + scale.y + scale.z < MRG_ZERO)){
       if(scale.x * scale.y * scale.z < MRG_ZERO){
@@ -1477,7 +1477,7 @@ void I3DAPI S_quat::Make(const S_matrix &m){
                               //q1: rotate the y axis to up
          S_quat q1;
          if(fabs(norm_up.y) >= 1.0 - MRG_ZERO){
-            if(norm_up.y > 0.0f)
+            if(0.0f < norm_up.y)
                q1 = S_quat(1.0f, S_vector(0.0f, 0.0f, 0.0f));
             else
                q1 = S_quat(0.0f, S_vector(0.0f, 0.0f, 1.0f));
@@ -1491,7 +1491,13 @@ void I3DAPI S_quat::Make(const S_matrix &m){
          S_vector m_right = norm_right_up - norm_up;
          float cos_angle = q1_right.Dot(m_right);
          S_quat q2;
-         if(fabs(cos_angle) >= 1.0 - MRG_ZERO){
+         if(!(fabs(cos_angle) >= 1.0 - MRG_ZERO)){
+            S_vector axis;
+            axis.SetNormalized(S_vector(q1_right.y * m_right.z - q1_right.z * m_right.y,
+               q1_right.z * m_right.x - q1_right.x * m_right.z,
+               q1_right.x * m_right.y - q1_right.y * m_right.x));
+            q2.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(cos_angle));
+         }else{
             float side = m_right.Dot(S_vector(norm_up.y * q1_right.z - norm_up.z * q1_right.y,
                norm_up.z * q1_right.x - norm_up.x * q1_right.z,
                norm_up.x * q1_right.y - norm_up.y * q1_right.x));
@@ -1500,19 +1506,13 @@ void I3DAPI S_quat::Make(const S_matrix &m){
                q2.Make(S_vector(-norm_up.x, -norm_up.y, -norm_up.z), angle);
             else
                q2.Make(norm_up, angle);
-         }else{
-            S_vector axis;
-            axis.SetNormalized(S_vector(q1_right.y * m_right.z - q1_right.z * m_right.y,
-               q1_right.z * m_right.x - q1_right.x * m_right.z,
-               q1_right.x * m_right.y - q1_right.y * m_right.x));
-            q2.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(cos_angle));
          }
          *this = q1 * q2;
          return;
       }
    }
-   s = 1.0f;
    v.z = 0.0f;
+   s = 1.0f;
    v.y = 0.0f;
    v.x = 0.0f;
 }

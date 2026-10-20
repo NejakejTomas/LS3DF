@@ -1,6 +1,7 @@
 #include <string.h>
 #include <math.h>
 #include "I3d_mesh.h"
+#include "I3D\I3d_driver.h"
 
 //----------------------------
 
@@ -67,6 +68,34 @@ LS3D_RESULT I3D_face_group::Duplicate(I3D_face_group *const src){
 
 //----------------------------
 
+// LS3DF 0x10030860
+LS3D_RESULT I3D_face_group::DetachMaterial(){
+                              //a shared material gets its own copy
+   if(!material || material->ref < 2)
+      return I3D_OK;
+   I3D_material *mat;
+   if(material->mat_flags&MATF_ANIM)
+      mat = pI3DDriver->CreateAnimMaterial();
+   else
+      mat = pI3DDriver->CreateMaterial();
+   if(!mat){
+      dbgPrintf("!! Out of memory  I3D_face_group::DetachMaterial()");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return I3DERR_OUTOFMEM;
+   }
+   LS3D_RESULT ir = mat->Duplicate(material);
+   if(I3D_FAIL(ir)){
+      mat->Release();
+      dbgPrintf("!! Can't duplicate mesh  I3D_face_group::DetachMaterial()");
+      return ir;
+   }
+   material->Release();
+   material = mat;
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x10030900
 I3D_mesh_level::I3D_mesh_level(){
    ref = 1;
@@ -78,6 +107,32 @@ I3D_mesh_level::I3D_mesh_level(){
    unknown_38 = 0;
    level_flags = 0;
    env_scale = (float)(sqrt(2.0) * 2);
+}
+
+//----------------------------
+
+                              //LS3DF leaves the vertices locked
+                              //not 100%: LS3DF keeps the counter in esi (this is not needed after the
+                              // copies), we keep this in esi and the counter in edi
+// LS3DF 0x10030a50
+void I3D_mesh_level::UpdateBBox(){
+   const I3D_vertex_mesh *verts = LockVertices(0);
+   if(!verts){
+      bbox.Invalidate();
+      return;
+   }
+   int i = num_vertices - 1;
+   bbox.max = verts->pos;
+   bbox.min = verts->pos;
+   for(; i; i--){
+      ++verts;
+      if(bbox.min.x > verts->pos.x) bbox.min.x = verts->pos.x;
+      if(bbox.max.x < verts->pos.x) bbox.max.x = verts->pos.x;
+      if(bbox.min.y > verts->pos.y) bbox.min.y = verts->pos.y;
+      if(bbox.max.y < verts->pos.y) bbox.max.y = verts->pos.y;
+      if(bbox.min.z > verts->pos.z) bbox.min.z = verts->pos.z;
+      if(bbox.max.z < verts->pos.z) bbox.max.z = verts->pos.z;
+   }
 }
 
 //----------------------------
@@ -271,6 +326,45 @@ LS3D_RESULT I3D_mesh_object::SetLOD(I3D_mesh_level *const level, int index){
    if(!level)
       return I3D_OK;
    UpdateBoundVolume();
+   return I3D_OK;
+}
+
+//----------------------------
+
+                              //LS3DF does not release the new level when Duplicate fails
+// LS3DF 0x100315e0
+LS3D_RESULT I3D_mesh_object::Duplicate(I3D_mesh_object *const src){
+   if(src == this)
+      return I3D_OK;
+   int i;
+   for(i = 0; i < MESH_MAX_LODS; i++){
+      if(lods[i])
+         lods[i]->Release();
+   }
+   num_lods = 0;
+   memset(lods, 0, sizeof(lods));
+   if(!src){
+      bbox.Invalidate();
+      bsphere.pos = S_vector(0, 0, 0);
+      bsphere.radius = 0;
+      unknown_5c = unknown_60 = 0;
+      return I3D_OK;
+   }
+   for(i = 0; i < MESH_MAX_LODS; i++){
+      if(!src->lods[i])
+         continue;
+      I3D_mesh_level *level = pI3DDriver->CreateMeshLevel();
+      if(!level){
+         dbgPrintf("!! Out of memory  I3D_mesh_object::Duplicate()");
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return I3DERR_OUTOFMEM;
+      }
+      LS3D_RESULT ir = level->Duplicate(src->lods[i]);
+      if(I3D_FAIL(ir))
+         return ir;
+      SetLOD(level, i);
+      level->Release();
+   }
    return I3D_OK;
 }
 

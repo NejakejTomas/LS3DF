@@ -10,6 +10,8 @@
 #include "I3D\I3d_interpolator.h"
 #include "I3D\I3d_shadow.h"
 #include "I3D\I3d_mirror.h"
+#include "ISnd\IS_driver.h"
+#include "ISnd\IS_3Dlistener.h"
 
                               //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
 struct S_vector4: public S_vector{
@@ -18,7 +20,6 @@ struct S_vector4: public S_vector{
 
                               //LS3D publics (defined elsewhere)
 extern const S_matrix *const pViewProjMatrix;
-extern unsigned int m_HardwareCaps;  //IGraph.cpp
 
                               //I3D_light::mode flag: the light lights the GetLightness points (name not known)
 #define LIGHT_MODE_0040       0x40
@@ -29,14 +30,6 @@ extern unsigned int m_HardwareCaps;  //IGraph.cpp
                               //TestColGeo flags used by GetLightness (names not known)
 #define COLF_LIGHT_TEST       0x21000000
 #define COLF_DIRECTIONAL      0x00040000
-
-                              //fog mode render state: table fog if the hardware has it (m_HardwareCaps bit 4)
-#define FOG_MODE_STATE ((m_HardwareCaps&4) ? D3DRS_FOGTABLEMODE : D3DRS_FOGVERTEXMODE)
-
-                              //bits of a float (Insanity3D: IGraph2\Igraph_i.h)
-inline int FloatAsInt(float f){
-   return *(DWORD*)&f;
-}
 
                               //scene statics (names are guesses)
 static int num_scenes;        //LS3DF 0x101b4f10, scenes that exist
@@ -160,6 +153,50 @@ LS3D_RESULT I3D_scene::EnumFrames(I3D_ENUMPROC *proc, unsigned int user, unsigne
 
 //----------------------------
 
+// LS3DF 0x10049210
+I3D_frame *I3D_scene::FindFrame(const char *name, unsigned int flags) const{
+   I3D_frame *frm = primary_sector->GetChildFrame(name, flags);
+   if(frm)
+      return frm;
+   if(flags&ENUMF_EXTRA_SECTOR_1){
+      frm = extra_sectors[0]->GetChildFrame(name, flags);
+      if(frm)
+         return frm;
+   }
+   if(flags&ENUMF_EXTRA_SECTOR_2){
+      frm = extra_sectors[1]->GetChildFrame(name, flags);
+      if(frm)
+         return frm;
+   }
+   if(flags&ENUMF_EXTRA_SECTOR_3){
+      frm = extra_sectors[2]->GetChildFrame(name, flags);
+      if(frm)
+         return frm;
+   }
+   return NULL;
+}
+
+//----------------------------
+
+                              //the owner test compares with frm, not with this (bug of the original?)
+// LS3DF 0x10049290
+void I3D_scene::AddFrame(I3D_frame *const frm){
+   if(frm->owner == frm)
+      return;
+   ++frm->ref;
+   frm->DeleteFromOwner();
+   frm->owner = this;
+   frames.push_back(frm);
+   if(frm->type == FRAME_EMITOR){
+                              //like AddTickFrame, but the flag is set only for a new entry
+      if(tick_frames.exist(frm))
+         return;
+      tick_frames.push_back(frm);
+      frm->frm_flags |= FRMF_TICK;
+   }
+}
+//----------------------------
+
 // LS3DF 0x10049400
 LS3D_RESULT I3D_scene::DeleteFrame(I3D_frame *const frm){
    if(frames.fast_pop(frm)){
@@ -279,6 +316,36 @@ void I3D_scene::SetActiveCamera(I3D_camera *cam){
    }
 }
 
+//----------------------------
+
+// LS3DF 0x10049a30
+LS3D_RESULT I3D_scene::UnmapScreenPoint(int x1, int y1, S_vector &pos, S_vector &dir) const{
+   if(!current_camera)
+      return I3DERR_NOTINITIALIZED;
+                              //screen position relative to the screen center (-1 .. 1)
+   float half_sx = pGlobalIGraph->Scrn_sx() * .5f;
+   float half_sy = pGlobalIGraph->Scrn_sy() * .5f;
+   float x = ((float)x1 - half_sx) / half_sx;
+   float y = ((float)y1 - half_sy) / half_sy;
+   if(current_camera->orthogonal){
+                              //orthogonal camera: start on the screen plane, look along the camera's z axis
+      float s = 1.0f / current_camera->ortho_scale;
+      pos = S_vector(x * s, -(y / current_camera->aspect_ratio * s), 0.0f) * current_camera->GetMatrix();
+      S_vector cam_dir = (const S_vector&)current_camera->GetMatrix().m[2];
+      cam_dir.Normalize();
+      dir = cam_dir;
+   }else{
+                              //perspective camera: start at the camera
+      pos = (const S_vector&)current_camera->GetMatrix().m[3];
+                              //point on the near plane in camera space
+      S_vector near_point(x * current_camera->near_half_x, -(y * current_camera->near_half_y),
+         current_camera->range_n);
+      S_matrix m = current_camera->unknown_224;
+      dir = near_point.RotateByMatrix(m);
+      dir.Normalize();
+   }
+   return I3D_OK;
+}
 //----------------------------
 
                               //not 100%: in out->x * rhw LS3DF loads out->x first, we load rhw first
@@ -465,6 +532,120 @@ void I3D_scene::SetViewProjMatrix(const S_matrix &m){
    }
 }
 
+//----------------------------
+
+                              //ISND_driver::unknown_30 flag (guess: EAX 3 is available)
+#define ISNDF_EAX3            0x00200000
+
+                              //EAX 3.0 listener properties (layout and names of Creative's EAX 3.0 SDK
+                              // EAXLISTENERPROPERTIES; the SDK header is not available)
+struct S_eax3_listener_properties{
+   unsigned long ulEnvironment;
+   float flEnvironmentSize;
+   float flEnvironmentDiffusion;
+   long lRoom;
+   long lRoomHF;
+   long lRoomLF;
+   float flDecayTime;
+   float flDecayHFRatio;
+   float flDecayLFRatio;
+   long lReflections;
+   float flReflectionsDelay;
+   S_vector vReflectionsPan;
+   long lReverb;
+   float flReverbDelay;
+   S_vector vReverbPan;
+   float flEchoTime;
+   float flEchoDepth;
+   float flModulationTime;
+   float flModulationDepth;
+   float flAirAbsorptionHF;
+   float flHFReference;
+   float flLFReference;
+   float flRoomRolloffFactor;
+   unsigned long ulFlags;
+};
+
+#define EAX_ENVIRONMENT_UNDEFINED 26
+#define EAXLISTENERFLAGS_DEFAULT  0x3f   //all six EAXLISTENERFLAGS_..._SCALE / _LIMIT flags
+#define DSPROPERTY_EAXLISTENER_ALLPARAMETERS 1
+
+                              //clamp v to the range min .. max
+#define CLAMP(v, min, max) if(v < min) v = min; else if(v > max) v = max
+
+// LS3DF 0x1004aaa0
+void I3D_scene::m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, float blend){
+   if(!listener)
+      return;
+   const S_sector_sound_properties &sct_props = sct->sound_props;
+   bool is_full = false;
+   S_sector_sound_properties ssp;
+   if(IsAbsMrgZero(1.0 - blend)){
+      is_full = true;
+      ssp = sct_props;
+   }else
+   if(!prev_sct)
+      ssp.MakeBlend(default_sound_props, sct_props, blend, true);
+   else
+      ssp.MakeBlend(prev_sct->sound_props, sct_props, blend, true);
+
+   if(pISndDriver->unknown_30 & ISNDF_EAX3){
+                              //update at most every 100 ms, unless the sector's properties are used fully
+      static DWORD last_time = timeGetTime();
+      DWORD time = timeGetTime();
+      if(is_full || time - last_time > 100){
+         S_eax3_listener_properties props;
+         props.ulEnvironment = EAX_ENVIRONMENT_UNDEFINED;
+         props.ulFlags = EAXLISTENERFLAGS_DEFAULT;
+         props.flEnvironmentSize = 7.5f;
+         props.lRoomLF = (long)(ssp.unknown_00 * 10000.0f - 10000.0f);
+         CLAMP(props.lRoomLF, -10000, 0);
+         props.lRoomHF = (long)(ssp.unknown_04 * 10000.0f - 10000.0f);
+         CLAMP(props.lRoomHF, -10000, 0);
+         props.flDecayTime = ssp.unknown_08 * .001f;
+         CLAMP(props.flDecayTime, .1f, 20.0f);
+         props.flDecayHFRatio = ssp.unknown_0c * 1.9f + .1f;
+         CLAMP(props.flDecayHFRatio, .1f, 2.0f);
+         props.lReflections = (long)(ssp.unknown_10 * 11000.0f - 10000.0f);
+         CLAMP(props.lReflections, -10000, 1000);
+         props.flReflectionsDelay = ssp.unknown_14 * .001f;
+         CLAMP(props.flReflectionsDelay, 0.0f, .3f);
+         props.lReverb = (long)(ssp.unknown_18 * 12000.0f - 10000.0f);
+         CLAMP(props.lReverb, -10000, 2000);
+         props.flReverbDelay = ssp.unknown_1c * .001f;
+         CLAMP(props.flReverbDelay, 0.0f, .1f);
+         props.flEnvironmentDiffusion = ssp.unknown_20;
+         CLAMP(props.flEnvironmentDiffusion, 0.0f, 1.0f);
+         props.flDecayLFRatio = ssp.unknown_28 * 1.9f + .1f;
+         CLAMP(props.flDecayLFRatio, .1f, 2.0f);
+         props.lRoom = (long)(ssp.unknown_2c * 10000.0f - 10000.0f);
+         CLAMP(props.lRoom, -10000, 0);
+         props.flEchoTime = ssp.unknown_30 * .001f;
+         CLAMP(props.flEchoTime, .075f, .25f);
+         props.flEchoDepth = ssp.unknown_34;
+         CLAMP(props.flEchoDepth, 0.0f, 1.0f);
+         props.flModulationTime = ssp.unknown_38 * .001f;
+         CLAMP(props.flModulationTime, .04f, 4.0f);
+         props.flModulationDepth = ssp.unknown_3c;
+         CLAMP(props.flModulationDepth, 0.0f, 1.0f);
+         props.flRoomRolloffFactor = ssp.unknown_40 * 10.0f;
+         CLAMP(props.flRoomRolloffFactor, 0.0f, 10.0f);
+         props.flAirAbsorptionHF = ssp.unknown_44 * 100.0f - 100.0f;
+         CLAMP(props.flAirAbsorptionHF, -100.0f, 0.0f);
+         props.flHFReference = ssp.unknown_48 * 19000.0f + 1000.0f;
+         CLAMP(props.flHFReference, 1000.0f, 20000.0f);
+         props.flLFReference = ssp.unknown_4c * 980.0f + 20.0f;
+         CLAMP(props.flLFReference, 20.0f, 1000.0f);
+         props.vReflectionsPan = ssp.unknown_50;
+         props.vReverbPan = ssp.unknown_5c;
+         listener->SetEAX3Property(DSPROPERTY_EAXLISTENER_ALLPARAMETERS, &props, sizeof(props));
+         last_time = time;
+      }
+   }
+   if(prev_sct)
+      prev_sct->sct_flags &= ~SCTF_SOUND_CHANGED;
+   sct->sct_flags &= ~SCTF_SOUND_CHANGED;
+}
 //----------------------------
 
 // LS3DF 0x1004b1b0
@@ -719,59 +900,41 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
 
 //----------------------------
 
-                              //FOG_STATE: 0 = off, 1 = on; FOG_TYPE: 0 = linear, 1 = exp, 2 = exp2 (D3D values
-                              // 3, 1, 2; enum value names not known)
-// LS3DF 0x1004e390
-void setNewFogState(FOG_STATE state, FOG_TYPE type, float start, float end, unsigned int color){
-   if(m_CurrFogState != state){
-      m_CurrFogState = state;
-      if(state == 1)
-         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
-      else{
-         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
-         return;
-      }
-   }else
-   if(!state)
-      return;
-
-   if(m_CurrFogType != type){
-      m_CurrFogType = type;
-      switch(type){
-      case 0:
-         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_LINEAR);
-         break;
-      case 1:
-         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP);
-         break;
-      case 2:
-         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP2);
-         break;
-      }
-   }
-   switch(m_CurrFogType){
-   case 0:
-      if(!IsAbsMrgZero(m_CurrFogEnd - end)){
-         m_CurrFogEnd = end;
-         m_pD3DDevice8->SetRenderState(D3DRS_FOGEND, FloatAsInt(end));
-      }
-      if(!IsAbsMrgZero(m_CurrFogStart - start)){
-         m_CurrFogStart = start;
-         m_pD3DDevice8->SetRenderState(D3DRS_FOGSTART, FloatAsInt(start));
-      }
-      break;
-   case 1:
-   case 2:
-                              //exp fog: start is the density
-      if(!IsAbsMrgZero(m_CurrFogStart - start)){
-         m_CurrFogStart = start;
-         m_pD3DDevice8->SetRenderState(D3DRS_FOGDENSITY, FloatAsInt(start));
-      }
-      break;
-   }
-   if(m_CurrFogColor != color){
-      m_CurrFogColor = color;
-      m_pD3DDevice8->SetRenderState(D3DRS_FOGCOLOR, color);
-   }
+// LS3DF 0x1004e970
+void I3D_scene::Update(){
 }
+
+//----------------------------
+
+                              //LS3DF's SetCallback (I3D_frame version) is the same code (folded by the linker)
+// LS3DF 0x1004e980
+void I3D_scene::SetDir(const S_vector &dir, float roll){
+}
+
+//----------------------------
+
+void I3D_scene::SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask){
+}
+
+//----------------------------
+
+                              //LS3DF's Duplicate is the same code (folded by the linker)
+// LS3DF 0x1004e990
+LS3D_RESULT I3D_scene::SetName(const char *name){
+   return I3D_OK;
+}
+
+//----------------------------
+
+LS3D_RESULT I3D_scene::Duplicate(I3D_frame *const src){
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1004e9a0
+LS3D_RESULT I3D_scene::LinkTo(I3D_frame *frm, unsigned int flags){
+   return I3DERR_UNSUPPORTED;
+}
+
 //----------------------------

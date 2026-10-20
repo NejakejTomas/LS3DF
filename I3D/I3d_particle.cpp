@@ -1,5 +1,6 @@
 #include "I3D\I3d_particle.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_mesh.h"
 
 //----------------------------
 
@@ -11,13 +12,169 @@ I3D_emitor::I3D_emitor():
    elements(32)
 {
    type = FRAME_EMITOR;
-   unknown_148 = 0;
+   mesh = NULL;
    Reset();
    unknown_15c = 0;
    unknown_160 = 0;
    unknown_164 = 0;
    unknown_168 = 0;
    emitor_id = pI3DDriver->unknown_58++;
+}
+
+//----------------------------
+
+// LS3DF 0x1003df20
+I3D_emitor::~I3D_emitor(){
+                              //the elements live on without their emitor
+   I3D_part_element_base **elems = elements.begin();
+   for(int i = elements.size(); i; i--)
+      (*elems++)->emitor = NULL;
+   if(mesh)
+      mesh->Release();
+}
+
+//----------------------------
+
+// LS3DF 0x1003dfc0
+void I3D_emitor::SetMesh(I3D_mesh_object *const new_mesh){
+   if(new_mesh == mesh)
+      return;
+   if(mesh)
+      mesh->Release();
+   if(new_mesh)
+      ++new_mesh->ref;
+   mesh = new_mesh;
+}
+
+//----------------------------
+                              //float parameters are passed as their bits
+inline float IntAsFloat(unsigned int i){ return *(float*)&i; }
+inline bool IntAsBool(unsigned int i){ return *(bool*)&i; }
+inline unsigned int FloatAsInt(float f){ return *(unsigned int*)&f; }
+inline unsigned int BoolAsInt(bool b){ unsigned int i; *(bool*)&i = b; return i & 0xff; }
+
+//----------------------------
+
+// LS3DF 0x1003dff0
+LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
+   if(param >= 34){
+      dbgPrintf("!! Invalid index:%u  I3D_emitor::SetParam()", param);
+      return I3DERR_INVALIDPARAMS;
+   }
+   switch(param){
+   case 0:
+      out_time = value;
+      unknown_160 = 0;
+      return I3D_OK;
+   case 1:
+      out_time_thresh = value;
+      unknown_160 = (int)(RandFloat() * out_time_thresh + out_time);
+      return I3D_OK;
+   case 2: life_len = value; return I3D_OK;
+   case 3: life_len_thresh = value; return I3D_OK;
+   case 26: element_scale = IntAsFloat(value); return I3D_OK;
+   case 4: scale_grow_min = IntAsFloat(value); return I3D_OK;
+   case 5: scale_grow_max = IntAsFloat(value); return I3D_OK;
+   case 6: param_6 = IntAsFloat(value); return I3D_OK;
+   case 7: param_7 = IntAsFloat(value); return I3D_OK;
+   case 11: param_11 = IntAsFloat(value); return I3D_OK;
+   case 12: param_12 = IntAsFloat(value); return I3D_OK;
+   case 8: param_8 = value; return I3D_OK;
+   case 9: param_9 = value; return I3D_OK;
+   case 10: param_10 = IntAsFloat(value); return I3D_OK;
+   case 13: params_13.x = IntAsFloat(value); return I3D_OK;
+   case 14: params_13.y = IntAsFloat(value); return I3D_OK;
+   case 15: params_13.z = IntAsFloat(value); return I3D_OK;
+   case 16: params_16.x = IntAsFloat(value); return I3D_OK;
+   case 17: params_16.y = IntAsFloat(value); return I3D_OK;
+   case 18: params_16.z = IntAsFloat(value); return I3D_OK;
+   case 20:
+      param_20 = value;
+      SetOn(true);
+      return I3D_OK;
+   case 21: param_21 = IntAsBool(value); return I3D_OK;
+   case 22: param_22 = IntAsBool(value); return I3D_OK;
+   case 24: rotation_speed_min = IntAsFloat(value); return I3D_OK;
+   case 25: rotation_speed_max = IntAsFloat(value); return I3D_OK;
+   case 23:
+      param_23 = value;
+      if(value){
+         Tick(value);
+         return I3D_OK;
+      }
+      break;
+   case 28: param_28 = (value != 0); return I3D_OK;
+   case 32: param_32 = value; return I3D_OK;
+   case 33: param_33 = value; return I3D_OK;
+   case 29:
+      if(!value)
+         return I3DERR_INVALIDPARAMS;
+      base_dir = *(const S_vector*)value;
+                              //keep the members in the range 0 - 1
+      if(base_dir.x < 0.0f) base_dir.x = 0.0f; else if(base_dir.x > 1.0f) base_dir.x = 1.0f;
+      if(base_dir.y < 0.0f) base_dir.y = 0.0f; else if(base_dir.y > 1.0f) base_dir.y = 1.0f;
+      if(base_dir.z < 0.0f) base_dir.z = 0.0f; else if(base_dir.z > 1.0f) base_dir.z = 1.0f;
+      break;
+   case 30:
+      if(!value)
+         return I3DERR_INVALIDPARAMS;
+      dest_dir = *(const S_vector*)value;
+                              //keep the members in the range 0 - 1
+      if(dest_dir.x < 0.0f) dest_dir.x = 0.0f; else if(dest_dir.x > 1.0f) dest_dir.x = 1.0f;
+      if(dest_dir.y < 0.0f) dest_dir.y = 0.0f; else if(dest_dir.y > 1.0f) dest_dir.y = 1.0f;
+      if(dest_dir.z < 0.0f) dest_dir.z = 0.0f; else if(dest_dir.z > 1.0f) dest_dir.z = 1.0f;
+      break;
+   case 31: param_31 = (value != 0); return I3D_OK;
+   case 19: unknown_144 = value; break;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1003e660
+unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
+   if(param >= 34){
+      dbgPrintf("!! Invalid index:%u  I3D_emitor::GetParam()", param);
+      return 0;
+   }
+   switch(param){
+   case 0: return out_time;
+   case 1: return out_time_thresh;
+   case 2: return life_len;
+   case 3: return life_len_thresh;
+   case 26: return FloatAsInt(element_scale);
+   case 4: return FloatAsInt(scale_grow_min);
+   case 5: return FloatAsInt(scale_grow_max);
+   case 6: return FloatAsInt(param_6);
+   case 7: return FloatAsInt(param_7);
+   case 11: return FloatAsInt(param_11);
+   case 12: return FloatAsInt(param_12);
+   case 8: return param_8;
+   case 9: return param_9;
+   case 10: return FloatAsInt(param_10);
+   case 13: return FloatAsInt(params_13.x);
+   case 14: return FloatAsInt(params_13.y);
+   case 15: return FloatAsInt(params_13.z);
+   case 16: return FloatAsInt(params_16.x);
+   case 17: return FloatAsInt(params_16.y);
+   case 18: return FloatAsInt(params_16.z);
+   case 20: return param_20;
+   case 21: return BoolAsInt(param_21);
+   case 22: return BoolAsInt(param_22);
+   case 24: return FloatAsInt(rotation_speed_min);
+   case 25: return FloatAsInt(rotation_speed_max);
+   case 23: return param_23;
+   case 27:
+   case 28: return param_28;
+   case 32: return param_32;
+   case 33: return param_33;
+   case 29: return (unsigned int)&base_dir;
+   case 30: return (unsigned int)&dest_dir;
+   case 31: return param_31;
+   case 19: return unknown_144;
+   }
+   return 0;
 }
 
 //----------------------------
@@ -41,15 +198,15 @@ void I3D_emitor::Reset(){
    scale_grow_min = -.25f;
    scale_grow_max = .6f;
    param_7 = 0.0f;
-   param_8 = 0.0f;
-   param_9 = 0.0f;
+   param_8 = 0;
+   param_9 = 0;
    param_20 = 0;
    param_21 = false;
    param_22 = false;
    rotation_speed_min = -1.2566371f;
    rotation_speed_max = 1.2566371f;
    param_23 = 0;
-   param_27 = true;
+   param_28 = true;
    param_32 = 0;
    param_33 = 3;
    base_dir = UnitVector;
@@ -60,10 +217,102 @@ void I3D_emitor::Reset(){
 
 //----------------------------
 
+// LS3DF 0x1003eac0
+void I3D_emitor::SetOn(bool on){
+   if(on)
+      frm_flags |= FRMF_ON;
+   else
+      frm_flags &= ~FRMF_ON;
+                              //'== true': LS3DF compares with 1 here
+   if(on == true){
+      unknown_164 = 0;
+      unknown_160 = 0;
+      unknown_15c = 0;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1003eb10
 void I3D_emitor::UpdateV(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
       unknown_168 = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x1003f6b0
+LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+   const I3D_emitor *emt = (I3D_emitor*)src;
+   if(emt->type == FRAME_EMITOR){
+      SetMesh(emt->mesh);
+      out_time = emt->out_time;
+      out_time_thresh = emt->out_time_thresh;
+      life_len = emt->life_len;
+      life_len_thresh = emt->life_len_thresh;
+      element_scale = emt->element_scale;
+      scale_grow_min = emt->scale_grow_min;
+      scale_grow_max = emt->scale_grow_max;
+      param_6 = emt->param_6;
+      param_7 = emt->param_7;
+      param_11 = emt->param_11;
+      param_12 = emt->param_12;
+      param_8 = emt->param_8;
+      param_9 = emt->param_9;
+      param_10 = emt->param_10;
+      params_13 = emt->params_13;
+      params_16 = emt->params_16;
+      unknown_144 = emt->unknown_144;
+      param_20 = emt->param_20;
+      param_21 = emt->param_21;
+      param_22 = emt->param_22;
+      rotation_speed_min = emt->rotation_speed_min;
+      rotation_speed_max = emt->rotation_speed_max;
+      param_28 = emt->param_28;
+      param_32 = emt->param_32;
+      param_33 = emt->param_33;
+      param_23 = emt->param_23;
+      base_dir = emt->base_dir;
+      dest_dir = emt->dest_dir;
+      param_31 = emt->param_31;
+      return I3D_OK;
+   }
+   if(emt->type != FRAME_VISUAL)
+      return I3D_OK;
+                              //take the mesh of the visual
+   param_28 = false;
+   switch(((I3D_visual*)src)->unknown_1d4){
+   case I3D_VISUAL_BILLBOARD:
+      param_28 = true;
+                              //flow
+   case I3D_VISUAL_LIT_OBJECT:
+   case I3D_VISUAL_MORPH:
+   case I3D_VISUAL_SINGLEMESH:
+   case I3D_VISUAL_SINGLEMORPH:
+   case I3D_VISUAL_LENSF:
+   case I3D_VISUAL_OBJECT:
+      SetMesh(((I3D_object*)src)->mesh);
+      break;
+   default:
+      return I3DERR_GENERIC;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1003f910
+void I3D_emitor::KillElements(){
+   I3D_part_element_base **elems = elements.begin();
+   for(int i = elements.size(); i; i--, elems++){
+      (*elems)->emitor = NULL;
+      (*elems)->LinkTo(NULL, 0);
+      (*elems)->Release();
+   }
+   elements.reset();
 }
 
 //----------------------------
@@ -96,9 +345,24 @@ void I3D_emitor::SetOnElements(bool on){
 
 //----------------------------
 
+                              //not 100%: LS3DF has only a jump to 0x10005e10 (the same code as
+                              // ~I3D_billboard: vtables, then ~I3D_object), folded by the linker
+// LS3DF 0x10040760
+I3D_part_element_base::~I3D_part_element_base(){
+}
+
+//----------------------------
+
 // LS3DF 0x100417d0
 void I3D_part_element_base::SetSector(I3D_sector *sct){
    sector = sct;
+}
+
+//----------------------------
+
+// LS3DF 0x100417f0
+I3D_sector *I3D_part_element_base::GetSector(){
+   return sector;
 }
 
 //----------------------------

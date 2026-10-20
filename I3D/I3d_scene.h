@@ -158,6 +158,14 @@ class I3D_scene: public I3D_frame{
 
    friend class I3D_driver;   //CreateFrame
    I3D_scene();
+
+                              //I3D_frame methods that do nothing for a scene
+   virtual void I3DAPI SetDir(const S_vector &dir, float roll);
+   virtual void I3DAPI Update();
+   virtual void I3DAPI SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask);
+   virtual LS3D_RESULT I3DAPI SetName(const char *name);
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
 public:
    void SetViewProjMatrix(const S_matrix &m);
 
@@ -168,6 +176,11 @@ public:
 //----------------------------
 // Remove the mirror from the scene's mirror list and clear its scene.
    LS3D_RESULT DeleteMirror(I3D_mirror *const mir);
+
+//----------------------------
+// Send the sound environment to the listener (EAX 3): the blend of prev_sct's (default for NULL) and sct's
+// sound properties; blend 1 = only sct. Clears SCTF_SOUND_CHANGED of both sectors.
+   void m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, float blend);
 
 //----------------------------
 // Make all sectors ready and update all portals.

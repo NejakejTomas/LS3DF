@@ -13,12 +13,18 @@
 #define VISF_20000            0x00020000  //meaning not known (I3D_singlemesh::SetJointsChanged clears it)
 #define VISF_40000            0x00040000
 #define VISF_1C0000           0x001c0000
+#define VISF_0800             0x00000800  //meaning not known; set by I3D_object's constructor
+#define VISF_SHADOW_1         0x00000200  //shadow mode 1 or 2
+#define VISF_SHADOW_2         0x00000400  //shadow mode 2
+#define VISF_PROJECTOR_1      0x00002000  //projector mode 1 or 2
+#define VISF_PROJECTOR_2      0x00004000  //projector mode 2
 
-#ifndef GHIDRA_TYPES
-                              //empty enums are not valid C (Ghidra parser)
+                              //meaning of the modes not known
 enum SHADOW_MODE{
+   SHADOW_MODE_0,
+   SHADOW_MODE_1,
+   SHADOW_MODE_2
 };
-#endif
 
 struct RENDER_FG_HELP_STRUCT;
 
@@ -41,6 +47,7 @@ public:
 
 class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_frame;    //UpdateChildren
+   friend class I3D_emitor;   //Duplicate reads unknown_1d4
 protected:
    S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)
@@ -78,6 +85,10 @@ public:
    virtual SHADOW_MODE I3DAPI GetProjectorMode() const;
 private:
    virtual void I3DAPI UpdateBoundProc();
+
+//----------------------------
+// Compute the world bound volume (unknown_184) from bound_volume and the world matrix.
+   void I3DAPI UpdateWBoundProc(); //LS3D: ?UpdateWBoundProc@I3D_visual@@AAGXXZ
 public:
    virtual void m_AddFGroups();
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT*);

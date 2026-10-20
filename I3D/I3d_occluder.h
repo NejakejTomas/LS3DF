@@ -15,6 +15,7 @@ class I3D_occluder: public I3D_frame{
    friend void __fastcall UOL_EnumProc(I3D_frame *frm);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn);
    friend class I3D_driver;
+   friend class I3D_sector;   //MakeReady sets unknown_5e4
    unsigned int unknown_140;  //+0x140, meaning of the unknown members not known
    unsigned int unknown_144;
    unsigned int unknown_148;
@@ -45,6 +46,11 @@ public:
 //----------------------------
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
+
+//----------------------------
+// Build the occluder from a mesh (faces: 3 vertex indices each).
+   virtual LS3D_RESULT I3DAPI Build(const S_vector *verts, unsigned int num_verts, const unsigned short *faces,
+      unsigned int num_faces, unsigned int flags);
 };
 
 //----------------------------

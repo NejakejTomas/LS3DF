@@ -44,6 +44,15 @@ inline bool IsAbsMrgZero(float f){
    }
 }
 #pragma warning(default:4035)
+                              //round to the nearest integer (FPU rounding mode)
+                              //__asm: same code as Insanity3D's FloatToInt (fld, fistp into the parameter)
+inline int FloatToInt(float f){
+   __asm{
+      fld f
+      fistp f
+   }
+   return *(int*)&f;
+}
 
 #endif   //!GHIDRA_TYPES
 

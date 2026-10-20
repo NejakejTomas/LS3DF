@@ -1041,18 +1041,6 @@ void I3D_frame::DiscardHRBoundVol(){
 }
 
 //----------------------------
-                              //expand the box to contain v (inline copy of I3D_bbox::Absorb, which is
-                              // in another file; name is a guess)
-static inline void AbsorbVertex(I3D_bbox &bbox, const S_vector &v){
-   if(bbox.min.x > v.x) bbox.min.x = v.x;
-   if(bbox.max.x < v.x) bbox.max.x = v.x;
-   if(bbox.min.y > v.y) bbox.min.y = v.y;
-   if(bbox.max.y < v.y) bbox.max.y = v.y;
-   if(bbox.min.z > v.z) bbox.min.z = v.z;
-   if(bbox.max.z < v.z) bbox.max.z = v.z;
-}
-
-//----------------------------
                               //not 100%: LS3DF calls UpdateMatrix out of line (inline budget), we
                               // inline it; registers differ
 // LS3DF 0x1001cc50

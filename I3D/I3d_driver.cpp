@@ -19,12 +19,21 @@
 #include "I3D\I3d_shadow.h"
 #include "I3D\I3d_landscape.h"
 #include "I3D\I3d_particle.h"
+#include "I3D\I3d_pose.h"
 #include "IGraph\IGraph.h"
+#include "IGraph\IGraph_i.h"
 #include "ISnd\IS_driver.h"
+
+void AtExitClipper();         //clipping.cpp
 
                               //names from LS3D publics
 int driverTickTime;           //LS3DF 0x100bffc4
 I3D_frame *pFFLastUp_;        //LS3DF 0x100afba4
+bool I3DIsInit;               //LS3DF 0x100c0009
+I3D_stats_volume volumeStats; //LS3DF 0x100afb84
+int OFFD_ListSize;            //LS3DF 0x100bfc9c
+C_list<TLVERTEX> TLVertList(4);  //LS3DF 0x100bfc78, vertices for DrawTriangles, DrawText2D
+C_list<LVERTEX> LVertList(5); //LS3DF 0x100afb74, vertices for DrawLines, DrawTriangles, DrawText
 
                               //values set by SetState (name from LS3D's Ghidra database)
 int renderState[NUM_RENDERSTATES];   //LS3DF 0x100bfca0
@@ -40,6 +49,51 @@ I3D_driver::I3D_driver():
    scenes(0x20)
 {
    unknown_58 = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10015670
+I3D_driver::~I3D_driver(){
+   if(I3DIsInit)
+      dbgPrintf("!! I3D_driver was initialised, but not closed");
+   AtExitClipper();
+}
+
+//----------------------------
+
+// LS3DF 0x10015730
+void I3D_driver::Tick(int time){
+   driverTickTime += time;
+}
+
+//----------------------------
+
+// LS3DF 0x10015750
+int I3D_driver::GetTickTime() const{
+   return driverTickTime;
+}
+
+//----------------------------
+
+// LS3DF 0x100159b0
+LS3D_RESULT I3D_driver::GetStats(I3DSTATSINDEX index, void *data){
+   if(data){
+      switch(index){
+      case I3DSTATS_VOLUME:
+         *(I3D_stats_volume*)data = volumeStats;
+         return I3D_OK;
+      case I3DSTATS_RENDER: return I3DERR_UNSUPPORTED;
+      case I3DSTATS_SCENE: return I3DERR_UNSUPPORTED;
+      case I3DSTATS_VIDEO: return I3DERR_UNSUPPORTED;
+      case I3DSTATS_MEMORY: return I3DERR_UNSUPPORTED;
+      case I3DSTATS_SOUND: return I3DERR_UNSUPPORTED;
+      case I3DSTATS_BSP: return I3DERR_UNSUPPORTED;
+      default:
+         dbgPrintf("!! Invalid index:%d  I3D_driver::GetStats()", index);
+      }
+   }
+   return I3DERR_INVALIDPARAMS;
 }
 
 //----------------------------
@@ -358,6 +412,311 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
 }
 
 //----------------------------
+                              //alpha from the transparency in the low byte of the flags (0 = opaque)
+#define FLAGS_ALPHA(flags)    ((float)(0xff - ((flags) & 0xff)) * (1.0f / 255.0f))
+
+//----------------------------
+
+// LS3DF 0x100166c0
+void I3D_driver::DrawPoint(const S_vector &pos, const S_vector &color, unsigned int flags){
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   LVERTEX v;
+   float alpha = FLAGS_ALPHA(flags);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   v.x = pos.x;
+   v.y = pos.y;
+   v.z = pos.z;
+   v.diffuse = diffuse;
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_LVERTEX);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_POINTLIST, 1, &v, sizeof(v));
+}
+
+//----------------------------
+
+// LS3DF 0x100168f0
+void I3D_driver::DrawPoint2D(int x, int y, const S_vector &color, unsigned int flags){
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   TLVERTEX v;
+   float alpha = FLAGS_ALPHA(flags);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   v.x = (float)x;
+   v.y = (float)y;
+   v.z = 0.0f;
+   v.rhw = 1.0f;
+   v.diffuse = diffuse;
+   v.specular = 0;
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_TLVERTEX);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_POINTLIST, 1, &v, sizeof(v));
+}
+
+//----------------------------
+
+// LS3DF 0x10016b20
+void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vector &color, unsigned int flags){
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   LVERTEX v[2];
+   float alpha = FLAGS_ALPHA(flags);
+   v[0].diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   v[0].x = from.x;
+   v[0].y = from.y;
+   v[0].z = from.z;
+   v[1].x = to.x;
+   v[1].y = to.y;
+   v[1].z = to.z;
+   v[1].diffuse = v[0].diffuse;
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_LVERTEX);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_LINELIST, 1, v, sizeof(LVERTEX));
+}
+
+//----------------------------
+
+// LS3DF 0x10016d70
+void I3D_driver::DrawLines(const S_vector *verts, unsigned int num_verts, const unsigned short *indices,
+   unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags){
+
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   float alpha = FLAGS_ALPHA(flags);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_LVERTEX);
+
+   LVertList.reserve(num_verts);
+   LVertList.set_count(num_verts);
+   LVERTEX *v = LVertList.begin();
+   for(unsigned int i = 0; i < num_verts; v++, i++){
+      const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
+      v->x = pos.x;
+      v->y = pos.y;
+      v->z = pos.z;
+      v->diffuse = diffuse;
+   }
+   m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_LINELIST, 0, num_verts, num_indices / 2, indices,
+      D3DFMT_INDEX16, LVertList.begin(), sizeof(LVERTEX));
+}
+//----------------------------
+
+//not 100%: other register roles (LS3DF keeps 0 in ebx and 1 in esi, flags in edi); calls and inlining match
+// LS3DF 0x10016ff0
+LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts, const unsigned short *indices,
+   unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags,
+   I3D_text_coor *tc){
+
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   float alpha = FLAGS_ALPHA(flags);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   if(flags & I3DDRAW_NOCULL)
+      setNewCullState(D3DCULL_NONE);
+   else
+   if(flags & I3DDRAW_CULL_CW)
+      setNewCullState(D3DCULL_CW);
+   else
+      setNewCullState(D3DCULL_CCW);
+
+   void *vertex_data;
+   unsigned int vertex_size;
+   if(!(flags & I3DDRAW_TRANSFORMED)){
+      LVertList.reserve(num_verts);
+      LVertList.set_count(num_verts);
+      LVERTEX *v = LVertList.begin();
+      if(tc){
+         for(unsigned int i = 0; i < num_verts; v++, i++){
+            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
+            const I3D_text_coor &uv = *(const I3D_text_coor*)((const char*)tc + i * stride);
+            v->x = pos.x;
+            v->y = pos.y;
+            v->z = pos.z;
+            v->diffuse = diffuse;
+            v->u = uv.u;
+            v->v = uv.v;
+         }
+      }else{
+         for(unsigned int i = 0; i < num_verts; v++, i++){
+            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
+            v->x = pos.x;
+            v->y = pos.y;
+            v->z = pos.z;
+            v->diffuse = diffuse;
+         }
+         m_pD3DDevice8->SetTexture(0, NULL);
+      }
+      SetVertexFormat(VF_LVERTEX);
+      vertex_data = LVertList.begin();
+      vertex_size = sizeof(LVERTEX);
+   }else{
+      TLVertList.reserve(num_verts);
+      TLVertList.set_count(num_verts);
+      TLVERTEX *v = TLVertList.begin();
+      if(tc){
+         for(unsigned int i = 0; i < num_verts; v++, i++){
+            const S_vectorw &pos = *(const S_vectorw*)((const char*)verts + i * stride);
+            const I3D_text_coor &uv = *(const I3D_text_coor*)((const char*)tc + i * stride);
+            v->x = pos.x;
+            v->y = pos.y;
+            v->z = pos.z;
+            v->rhw = pos.w;
+            v->diffuse = diffuse;
+            v->specular = 0;
+            v->u = uv.u;
+            v->v = uv.v;
+         }
+      }else{
+         for(unsigned int i = 0; i < num_verts; v++, i++){
+            const S_vectorw &pos = *(const S_vectorw*)((const char*)verts + i * stride);
+            v->x = pos.x;
+            v->y = pos.y;
+            v->z = pos.z;
+            v->rhw = pos.w;
+            v->diffuse = diffuse;
+            v->specular = 0;
+         }
+         m_pD3DDevice8->SetTexture(0, NULL);
+      }
+      SetVertexFormat(VF_TLVERTEX);
+      vertex_data = TLVertList.begin();
+      vertex_size = sizeof(TLVERTEX);
+   }
+   m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indices / 3, indices,
+      D3DFMT_INDEX16, vertex_data, vertex_size);
+                              //same as setNewCullState(D3DCULL_CCW); written out: as a call it is not
+                              // inlined (inline budget), LS3DF has it inlined
+   if((flags & I3DDRAW_NOCULL) || (flags & I3DDRAW_CULL_CW)){
+      if(m_CurrCullState != D3DCULL_CCW){
+         m_CurrCullState = D3DCULL_CCW;
+         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, m_CullMode);
+      }
+   }
+   return I3D_OK;
+}
+//----------------------------
+
+                              //I3D_material::mat_flags bit used by DrawSprite: additive blending (name is a guess)
+#define MATF_ADDITIVE         0x80000000
+
+//not 100%: LS3DF also inlines setNewAlphaState(1) in the MATF_TXT_ALPHA branch (inline budget); other
+// register use
+// LS3DF 0x100182f0
+void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char transparency,
+   float size){
+
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   if(!pCurrentCamera)
+      return;
+                              //the camera's matrix moved to pos: the sprite faces the camera
+   S_matrix m = pCurrentCamera->GetMatrix();
+   *(S_vector*)m.m[3] = pos;
+   pGlobalIGraph->SetWorldMatrix(m);
+
+   float alpha = (float)(0xff - transparency) * (1.0f / 255.0f);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 |
+      FloatToInt(mat->diffuse.x * 255.0f)) << 8 | FloatToInt(mat->diffuse.y * 255.0f)) << 8) |
+      FloatToInt(mat->diffuse.z * 255.0f);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+
+   float s1 = size * -.5f, s2 = size * .5f;
+   LVERTEX v[4] = {
+      {s1, s1, 0.0f, diffuse, .001f, .999f},
+      {s1, s2, 0.0f, diffuse, .001f, .001f},
+      {s2, s1, 0.0f, diffuse, .999f, .999f},
+      {s2, s2, 0.0f, diffuse, .999f, .001f},
+   };
+   if(mat->mat_flags & MATF_ADDITIVE){
+      setNewAlphaState((ALPHA_STATE)1);
+      setNewBlendState((BLEND_STATE)1);
+   }else
+   if(mat->mat_flags & MATF_TXT_ALPHA){
+      setNewAlphaState((ALPHA_STATE)1);
+                              //emissive compared as integer bits
+      if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+         setNewBlendState((BLEND_STATE)0);
+      else
+         setNewBlendState((BLEND_STATE)1);
+   }else
+   if(mat->mat_flags & MATF_CKEY){
+      setNewAlphaState((ALPHA_STATE)3);
+      setNewBlendState((BLEND_STATE)0);
+   }else
+      setNewAlphaState((ALPHA_STATE)0);
+   ITexture *tex = mat->texture;
+   m_pD3DDevice8->SetTexture(0, tex ? tex->d3d_texture : NULL);
+   SetVertexFormat(VF_LVERTEX);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(LVERTEX));
+}
+
+// LS3DF 0x100186a0
+void I3D_driver::DrawBox(const I3D_bbox &bbox, const S_vector *line_color, const S_vector *fill_color,
+   unsigned short flags){
+
+                              //12 edges and 12 triangles of the 8 corners from BBoxVertices
+   unsigned short line_indices[] = {
+      0, 1, 0, 2, 0, 4, 1, 3, 1, 5, 2, 3, 2, 6, 3, 7, 4, 5, 4, 6, 5, 7, 6, 7,
+   };
+   unsigned short fill_indices[] = {
+      0, 1, 2, 2, 1, 3, 4, 6, 5, 5, 6, 7, 0, 2, 4, 2, 6, 4, 1, 5, 3, 5, 7, 3, 0, 4, 1, 1, 4, 5,
+      2, 3, 6, 3, 7, 6,
+   };
+   if(!bbox.IsValid())
+      return;
+   m_pD3DDevice8->SetTexture(0, NULL);
+   const S_vector *verts = BBoxVertices(bbox);
+                              //low byte of flags: transparency of the faces, high byte: of the lines
+   if(fill_color)
+      DrawTriangles(verts, 8, fill_indices, sizeof(fill_indices) / sizeof(unsigned short), *fill_color,
+         sizeof(S_vector), flags, NULL);
+   if(line_color)
+      DrawLines(verts, 8, line_indices, sizeof(line_indices) / sizeof(unsigned short), *line_color,
+         sizeof(S_vector), flags >> 8);
+}
+//----------------------------
                               //circles in the planes xy, xz and yz (16 points each), for DrawSphere
 static const S_vector sphere_verts[] = {
    S_vector(1.0f, 0.0f, 0.0f), S_vector(.92f, .39f, 0.0f), S_vector(.71f, .71f, 0.0f), S_vector(.39f, .92f, 0.0f),
@@ -407,9 +766,54 @@ void I3D_driver::DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, 
 
 //----------------------------
 
+// LS3DF 0x10019100
+I3D_anim_material *I3D_driver::CreateAnimMaterial(){
+   I3D_anim_material *mat = new I3D_anim_material;
+   if(!mat)
+      ReportError(I3DERR_OUTOFMEM, 3);
+   return mat;
+}
+
+//----------------------------
+
 // LS3DF 0x10019180
 I3D_triface *I3D_driver::CreateTrifaceArray(int num_faces){
    return new I3D_triface[num_faces];
+}
+
+//----------------------------
+
+// LS3DF 0x100191a0
+I3D_face_group *I3D_driver::CreateFaceGroup(){
+   return new I3D_face_group;
+}
+
+//----------------------------
+
+// LS3DF 0x10019200
+I3D_mesh_level *I3D_driver::CreateMeshLevel(){
+   return new I3D_mesh_level;
+}
+
+//----------------------------
+
+// LS3DF 0x10019260
+I3D_mesh_object *I3D_driver::CreateMesh(){
+   return new I3D_mesh_object;
+}
+
+//----------------------------
+
+// LS3DF 0x10019320
+I3D_pose *I3D_driver::CreatePose(){
+   return new I3D_pose;
+}
+
+//----------------------------
+
+// LS3DF 0x10019380
+I3D_pose_set *I3D_driver::CreatePoseSet(){
+   return new I3D_pose_set;
 }
 
 //----------------------------
@@ -619,6 +1023,23 @@ I3D_frame *I3D_driver::FindFrameFast_(const char *name, I3D_frame *frm){
       }while(!strcmp(name, curr->GetName()));
    }
    return NULL;
+}
+
+//----------------------------
+
+// LS3DF 0x10019d30
+void I3D_driver::OptimalizeFastFindData(){
+   OFFD_ListSize = pFFRoot->OFFD_CountFrames();
+   OFFD_ListUsed = 0;
+   OFFD_pFrameList = new I3D_frame*[OFFD_ListSize];
+   if(!OFFD_pFrameList){
+      dbgPrintf("!! Out of memory !!  OptimalizeFastFindData() [1]");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return;
+   }
+   pFFRoot->AlphabeticalListOfFrames_();
+   OFFD_RebuildBranchOfFFTree_(&pFFRoot, 0, OFFD_ListUsed);
+   delete[] OFFD_pFrameList;
 }
 
 //----------------------------

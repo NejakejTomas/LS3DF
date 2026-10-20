@@ -4,7 +4,11 @@
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_camera.h"
 #include "I3D\I3d_portal.h"
+#include "I3D\I3d_occluder.h"
+#include "I3D\I3d_model.h"
+#include "I3D\I3d_driver.h"
 #include <string.h>
+#include <math.h>
 
                               //from Insanity3D's Rules.h (no shared header yet)
 template<class T> const T &Max(const T &t1, const T &t2){ return t1>t2 ? t1 : t2; }
@@ -98,12 +102,13 @@ I3D_sector::I3D_sector():
 {
    type = FRAME_SECTOR;
    scene = NULL;
-   unknown_1d8 = 0;
-   unknown_1dc = unknown_1e0 = 0;
-   unknown_1e4 = 0;
+   num_bound_verts = 0;
+   bound_verts = NULL;
+   num_bound_faces = 0;
+   bound_faces = NULL;
    sct_flags = 0x801;         //meaning not known
-   unknown_218 = 0;
-   unknown_21c = 0;
+   num_ch_planes = 0;
+   ch_planes = NULL;
    sct_change_count = 0;
    fog_light = NULL;
    num_fog_lights = 0;
@@ -174,6 +179,24 @@ void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *scn){
 
 //----------------------------
 
+// LS3DF 0x1004f3d0
+void I3D_sector::AddLight(I3D_light *lp){
+   if(lights.exist(lp))
+      return;
+   if(lp->ltype >= 5 && lp->ltype <= 7){
+                              //fog light
+      ++num_fog_lights;
+      if(lp->frm_flags & FRMF_ON)
+         fog_light = lp;
+   }
+   ++sct_change_count;
+   lights.push_back(lp);
+   if(!lp->light_sectors.exist(this))
+      lp->light_sectors.push_back(this);
+}
+
+//----------------------------
+
 // LS3DF 0x1004f550
 LS3D_RESULT I3D_sector::DeleteLight(I3D_light *lp){
    if(!lights.exist(lp))
@@ -196,6 +219,118 @@ LS3D_RESULT I3D_sector::DeleteLight(I3D_light *lp){
    lp->light_sectors.fast_pop(this);
    lights.fast_pop(lp);
    return I3D_OK;
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF calls S_vector::GetNormal out of line (inline budget) and so
+                              // allocates registers and stack differently; same logic
+// LS3DF 0x1004f710
+void I3D_sector::UpdateCHPlanesW(){
+   if(!(sct_flags & SCTF_READY))
+      return;
+   if(ch_planes)
+      delete[] ch_planes;
+   C_list<S_plane> planes(8);
+   int i = num_bound_faces;
+   const unsigned short *face = bound_faces;
+   const S_matrix &m = GetMatrix();
+   S_vector v0, v1, v2;
+   for(; i; i--){
+      v0 = bound_verts[*face++] * m;
+      v1 = bound_verts[*face++] * m;
+      v2 = bound_verts[*face++] * m;
+      S_plane pl;
+      pl.normal.GetNormal(v0, v1, v2);
+      pl.normal.Normalize();
+      pl.d = -v0.Dot(pl.normal);
+                              //add the plane only once
+      const S_plane *p;
+      for(p = planes.begin(); p < planes.end(); p++){
+         if(fabs(p->d - pl.d) < .001 && fabs(p->normal.x - pl.normal.x) < .001 &&
+            fabs(p->normal.y - pl.normal.y) < .001 && fabs(p->normal.z - pl.normal.z) < .001)
+            break;
+      }
+      if(p < planes.end())
+         continue;
+      planes.push_back(pl);
+   }
+   num_ch_planes = planes.size();
+   ch_planes = new S_plane[num_ch_planes];
+   if(!ch_planes){
+      dbgPrintf(" !! Out of memory !!  I3D_sector::UpdateCHPlanesW() [1]");
+      return;
+   }
+   for(const S_plane *src = planes.begin(); src < planes.end(); src++)
+      ch_planes[src - planes.begin()] = *src;
+}
+
+//----------------------------
+
+                              //not 100%: register choice differs (EBP pushed before the first test, Build's
+                              // arguments loaded into other registers); same logic
+// LS3DF 0x1004fb40
+void I3D_sector::MakeReady(){
+   if(sct_flags & SCTF_READY)
+      return;
+   sct_flags |= SCTF_READY;
+   if(!num_bound_verts)
+      return;
+   if(sct_flags & SCTF_OCCLUDER){
+                              //occluder made of the bounding mesh
+      I3D_occluder *occ = (I3D_occluder*)pI3DDriver->CreateFrame(FRAME_OCCLUDER);
+      if(!occ){
+         dbgPrintf(" !! Out of memory !!  I3D_sector::MakeReady() [2]");
+         UpdateV();
+         return;
+      }
+      occ->Build(bound_verts, num_bound_verts, bound_faces, num_bound_faces, 0xc);
+      if(!owner)
+         dbgPrintf("!!+ Sector has no owner. I3D_sector::MakeReady() this:0x%x %s", this, GetName());
+      else{
+         if(owner->type == FRAME_SCENE)
+            ((I3D_scene*)owner)->AddFrame(occ);
+         else
+            ((I3D_model*)owner)->AddFrame(occ);
+         occ->Release();
+      }
+      if(scene){
+                              //same world matrix as the sector, in the scene's primary sector
+         occ->f_matrix = GetMatrix();
+         occ->scale = occ->f_matrix.GetScale();
+         occ->frm_flags = (occ->frm_flags & ~(FRMF_0008 | FRMF_WMAT_VALID)) | FRMF_0004 | FRMF_0010 |
+            FRMF_CHANGED_2;
+         occ->LinkTo(scene->primary_sector, 0);
+      }else
+         occ->LinkTo(this, 0);
+      occ->Update();
+      unknown_22c = occ;
+      occ->unknown_5e4 = (unsigned int)this;
+   }
+   UpdateV();
+}
+
+//----------------------------
+
+// LS3DF 0x1004fcc0
+bool I3D_sector::CheckPoint(const S_vector &pos){
+   if(!(frm_flags & FRMF_HR_BOUND_VALID_W))
+      UpdateHRBoundVolW();
+   const I3D_bbox &bbox = hr_bound_w.bbox;
+   if(!bbox.IsValid())
+      return false;
+   if(bbox.min.x > pos.x || bbox.max.x < pos.x || bbox.min.y > pos.y || bbox.max.y < pos.y ||
+      bbox.min.z > pos.z || bbox.max.z < pos.z)
+      return false;
+                              //inside of all planes of the convex hull
+   int num = num_ch_planes;
+   const S_plane *pl = ch_planes;
+   while(num--){
+      if(pl->normal.z * pos.z + pl->normal.y * pos.y + pl->normal.x * pos.x + pl->d < -1e-8f)
+         return false;
+      pl++;
+   }
+   return true;
 }
 
 //----------------------------
@@ -265,6 +400,20 @@ unsigned int I3D_sector::GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const{
 
 //----------------------------
 
+// LS3DF 0x10050180
+void I3D_sector::AddSound(I3D_sound *sp){
+   if(sound_list.exist(sp))
+      return;
+   sound_list.push_back(sp);
+   if(!sp->sound_sectors.exist(this))
+      sp->sound_sectors.push_back(this);
+                              //meaning not known: switch the sound on again
+   if(sp->frm_flags & FRMF_ON)
+      sp->SetOn(true);
+}
+
+//----------------------------
+
 // LS3DF 0x100502f0
 LS3D_RESULT I3D_sector::DeleteSound(I3D_sound *sp){
    if(!sound_list.exist(sp))
@@ -276,6 +425,58 @@ LS3D_RESULT I3D_sector::DeleteSound(I3D_sound *sp){
          sp->SetOn(false);
    }
    sound_list.fast_pop(sp);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10050430
+LS3D_RESULT I3D_sector::Duplicate(I3D_frame *const src){
+   if(!src)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+   const I3D_sector *sct = (const I3D_sector*)src;
+   if(sct->sct_flags & SCTF_READY){
+                              //"duplicating a ready sector - explain" (Czech)
+      dbgPrintf("!! Duplikace pripraveneho sectoru - vysvetli dlouhy@illusionsoftworks.cz");
+   }else{
+      delete[] bound_verts;
+      bound_verts = NULL;
+      delete[] bound_faces;
+      num_bound_verts = 0;
+      bound_faces = NULL;
+      num_bound_faces = 0;
+
+      num_bound_verts = sct->num_bound_verts;
+      if(num_bound_verts){
+         bound_verts = new S_vector[num_bound_verts];
+         if(!bound_verts){
+            dbgPrintf(" !! Out of memory !!  I3D_sector::DuplicateSector()");
+            num_bound_verts = 0;
+            return I3DERR_OUTOFMEM;
+         }
+         int i;
+         const S_vector *src_verts = sct->bound_verts;
+         S_vector *dst_verts = bound_verts;
+         for(i = num_bound_verts; i--; )
+            *dst_verts++ = *src_verts++;
+         num_bound_faces = sct->num_bound_faces;
+         if(num_bound_faces){
+            bound_faces = new unsigned short[num_bound_faces * 3];
+            if(!bound_faces){
+               dbgPrintf(" !! Out of memory !!  I3D_sector::DuplicateSector() [2]");
+               num_bound_faces = 0;
+               return I3DERR_OUTOFMEM;
+            }
+            const unsigned short *src_faces = sct->bound_faces;
+            unsigned short *dst_faces = bound_faces;
+            for(i = num_bound_faces * 3; i--; )
+               *dst_faces++ = *src_faces++;
+         }
+      }
+   }
+   sct_flags = (sct->sct_flags & 0x140) | SCTF_SOUND_CHANGED;
+   group_bits = sct->group_bits;
    return I3D_OK;
 }
 

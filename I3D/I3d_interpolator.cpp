@@ -51,9 +51,9 @@ void I3D_interpolator::Update(){
                      if(t < *tp)
                         break;
                   }
-                  t0 = tp[-1];
-                  t1 = *tp;
                   p1 = p0 + k;
+                  t1 = *tp;
+                  t0 = tp[-1];
                   p0 = p1 - 1;
                }
                float f = ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0);
@@ -72,13 +72,13 @@ void I3D_interpolator::Update(){
    int num_rot = 0;
    S_quat rot, rot_key;
    tr = tracks;
-   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if(ipol_set->stages[i].is_on && (tr->flags & IPTF_ROT) && !(ipol_set->stages[i].blend <= 0.0f)){
+   for(i = 0; IPOL_NUM_STAGES > i; i++, tr++){
+      if(ipol_set->stages[i].is_on && (tr->flags & IPTF_ROT) && !(0.0f >= ipol_set->stages[i].blend)){
          const S_ipol_stage &st = ipol_set->stages[i];
          int time = st.curr_time;
          t = (unsigned short)(time / 40);
-         unsigned short *times = tr->rot_keys;
          int num = tr->num_rot_keys;
+         unsigned short *times = tr->rot_keys;
          S_quat *q0 = (num & 1) ? (S_quat*)(times + num) : (S_quat*)(times + num + 1);
          const S_quat *val = q0;
          t0 = times[0];
@@ -88,10 +88,7 @@ void I3D_interpolator::Update(){
                val = q0 + last;
             else{
                S_quat *q1;
-               if(last == 1){
-                  t1 = times[1];
-                  q1 = q0 + 1;
-               }else{
+               if(!(last == 1)){
                   int k = 1;
                   unsigned short *tp = times + 1;
                   for(; k < last; k++, tp++){
@@ -102,12 +99,15 @@ void I3D_interpolator::Update(){
                   t1 = *tp;
                   q1 = q0 + k;
                   q0 = q1 - 1;
+               }else{
+                  t1 = times[1];
+                  q1 = 1 + q0;
                }
                rot_key = q0->Slerp(*q1, ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0), false);
                val = &rot_key;
             }
          }
-         if(!num_rot || st.blend >= 1.0f){
+         if(!((!num_rot || st.blend >= 1.0f) == 0)){
             rot = *val;
             num_rot = 1;
          }else{
@@ -124,32 +124,32 @@ void I3D_interpolator::Update(){
       if((tr->flags & IPTF_SCALE) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
          const S_ipol_stage &st = ipol_set->stages[i];
          int time = st.curr_time;
-         t = (unsigned short)(time / 40);
          unsigned short *times = tr->scale_keys;
          int num = tr->num_scale_keys;
-         S_vector *p0 = (num & 1) ? (S_vector*)(times + num) : (S_vector*)(times + num + 1);
-         const S_vector *val = p0;
+         t = (unsigned short)(time / 40);
+         S_vector *p0 = (1 & num) ? (S_vector*)(times + num) : (S_vector*)(num + times + 1);
          t0 = times[0];
+         const S_vector *val = p0;
          if(t0 <= t){
             int last = num - 1;
             if(times[last] <= t)
                val = p0 + last;
             else{
                S_vector *p1;
-               if(last == 1){
-                  t1 = times[1];
-                  p1 = p0 + 1;
-               }else{
+               if(!(last == 1)){
                   int k = 1;
                   unsigned short *tp = times + 1;
                   for(; k < last; k++, tp++){
                      if(t < *tp)
                         break;
                   }
-                  t0 = tp[-1];
-                  t1 = *tp;
                   p1 = p0 + k;
+                  t1 = *tp;
                   p0 = p1 - 1;
+                  t0 = tp[-1];
+               }else{
+                  t1 = times[1];
+                  p1 = 1 + p0;
                }
                float f = ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0);
                key_val = (*p1 - *p0) * f + *p0;
@@ -172,17 +172,17 @@ void I3D_interpolator::Update(){
          if(flags & POSEF_SCALE)
             scale = pose->scale;
          if(flags & POSEF_ROT){
-            if(!num_rot){
-               rot = pose->rot;
-               num_rot = 1;
-            }else{
+            if(!(num_rot == 0)){
                ++num_rot;
                rot = pose->rot * rot;
+            }else{
+               rot = pose->rot;
+               num_rot = 1;
             }
          }else
          if(flags & POSEF_ABS_ROT){
-            rot = pose->rot;
             num_rot = 1;
+            rot = pose->rot;
          }
       }else{
          if(flags & POSEF_POS){
@@ -209,12 +209,12 @@ void I3D_interpolator::Update(){
             }
          }else
          if(flags & POSEF_ABS_ROT){
-            if(!num_rot){
-               rot = pose->rot;
-               num_rot = 1;
-            }else{
+            if(num_rot != 0){
                rot = rot.Slerp(pose->rot, pose_blend, false);
                ++num_rot;
+            }else{
+               rot = pose->rot;
+               num_rot = 1;
             }
          }
       }
@@ -237,9 +237,9 @@ void I3D_interpolator::Update(){
          const S_ipol_stage &st = ipol_set->stages[i];
          if(!st.is_on)
             continue;
-         unsigned short t_new = (unsigned short)(st.new_time / 40);
          unsigned short t_curr = (unsigned short)(st.curr_time / 40);
-         if(t_curr == t_new)
+         unsigned short t_new = (unsigned short)(st.new_time / 40);
+         if(t_new == t_curr)
             continue;
          if(!(tr.flags & IPTF_EVENTS)){
             if(!(frame->frm_flags & IPOL_CB_NOTE))
@@ -256,10 +256,10 @@ void I3D_interpolator::Update(){
             }
          }else
          if(frame->frm_flags & IPOL_CB_EVENT){
-            int num = tr.num_note_keys;
             unsigned short *times = tr.note_keys;
-            unsigned int *events = (unsigned int*)(times + ((num & 1) ? num : num + 1));
-            bool wrap = (st.speed < 0) ? !(t_curr < t_new) : (t_curr < t_new);
+            int num = tr.num_note_keys;
+            unsigned int *events = (unsigned int*)(times + ((num & 1) ? num : 1 + num));
+            bool wrap = (0 > st.speed) ? !(t_curr < t_new) : (t_curr < t_new);
             for(int k = 0; k < num; k++, times++){
                unsigned short key = *times;
                if(!wrap ? (key > t_new && key <= t_curr) : (key > t_new || key <= t_curr))

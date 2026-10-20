@@ -21,15 +21,21 @@ enum PARTICLE_PARAM{
 
 class I3D_sector;
 class I3D_mesh_object;
+class I3D_emitor;
 
                               //one particle (element) of an emitor
 class I3D_part_element_base: public I3D_object{
+   friend class I3D_emitor;
 protected:
    unsigned char unknown_21c[0x280 - 0x21c];
    I3D_sector *sector;        //+0x280
+   I3D_emitor *emitor;        //+0x284, owner (name is a guess)
 
 public:
+// LS3DF 0x10040740 I3D_part_element_base::`scalar deleting destructor'
+   virtual ~I3D_part_element_base();
    virtual void I3DAPI SetSector(I3D_sector *sct);
+   virtual I3D_sector *I3DAPI GetSector();
 };
 
 //----------------------------
@@ -38,7 +44,7 @@ class I3D_emitor: public I3D_frame{
 protected:
    unsigned short emitor_id;  //+0x140, from the driver's counter (name is a guess)
    unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known
-   int unknown_148;
+   I3D_mesh_object *mesh;     //+0x148 (name is a guess)
    C_list<I3D_part_element_base*> elements;  //+0x14c (name is a guess)
    int unknown_15c;
    int unknown_160;
@@ -46,8 +52,8 @@ protected:
    int unknown_168;           //cleared when the frame changed (UpdateV); meaning not known
                               //particle params (+0x16c - +0x1f4), index = PARTICLE_PARAM value in
                               // GetParam; names are guesses (from defaults set in Reset)
-   int out_time;              //+0x16c, param 0
-   int out_time_thresh;       //+0x170, param 1
+   unsigned int out_time;     //+0x16c, param 0
+   unsigned int out_time_thresh;  //+0x170, param 1
    int life_len;              //+0x174, param 2
    int life_len_thresh;       //+0x178, param 3
    float element_scale;       //+0x17c, param 26
@@ -57,8 +63,8 @@ protected:
    float param_7;             //+0x18c
    float param_11;            //+0x190
    float param_12;            //+0x194
-   float param_8;             //+0x198
-   float param_9;             //+0x19c
+   int param_8;               //+0x198
+   int param_9;               //+0x19c
    float param_10;            //+0x1a0
    S_vector params_13;        //+0x1a4, params 13 - 15
    S_vector params_16;        //+0x1b0, params 16 - 18
@@ -68,7 +74,7 @@ protected:
    float rotation_speed_min;  //+0x1c4, param 24
    float rotation_speed_max;  //+0x1c8, param 25
    int param_23;              //+0x1cc
-   bool param_27;             //+0x1d0, params 27 and 28
+   bool param_28;             //+0x1d0, param 28 (GetParam returns it for 27 too)
    S_vector base_dir;         //+0x1d4, param 29
    S_vector dest_dir;         //+0x1e0, param 30
    bool param_31;             //+0x1ec

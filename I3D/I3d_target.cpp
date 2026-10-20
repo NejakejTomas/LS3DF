@@ -96,7 +96,7 @@ void I3D_target::UpdateFrames(){
          S_vector dir;
          dir = pos - (const S_vector&)frm->matrix.m[3];
          dir.Normalize();
-         if(!(frm->frm_flags & FRMF_WMAT_VALID))
+         if(0 == (FRMF_WMAT_VALID & frm->frm_flags))
             frm->UpdateWMatrixProc();
          S_vector curr_dir = (const S_vector&)frm->matrix.m[2];
          curr_dir.Normalize();
@@ -119,7 +119,7 @@ void I3D_target::UpdateFrames(){
                UpdateWMatrixProc();
             m = matrix * m;
             if(target_flags & TGTF_COPY_POS){
-               if(!(frm->frm_flags & FRMF_POS_LOCKED)){
+               if(0 == (FRMF_POS_LOCKED & frm->frm_flags)){
                   (S_vector&)frm->f_matrix.m[3] = (const S_vector&)m.m[3];
                   frm->frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
                   frm->frm_flags |= FRMF_CHANGED_2;

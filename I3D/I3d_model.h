@@ -28,6 +28,8 @@ protected:
 private:
    I3D_model();
 
+//----------------------------
+// Set the names of all owned frames to "<model name>.<name>" (back to their own names for an empty name).
    LS3D_RESULT SetName();     //LS3D: ?SetName@I3D_model@@AAE?AW4LS3D_RESULT@@XZ
 public:
    virtual LS3D_RESULT I3DAPI SetName(const char *name);

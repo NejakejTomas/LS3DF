@@ -240,12 +240,13 @@ class I3D_mesh_object{
    friend class I3D_lit_object;
    friend class I3D_object;
    friend class I3D_billboard;
+   friend class I3D_emitor;
 protected:
    int ref;                   //+0x04
    unsigned int num_lods;     //+0x08
    I3D_mesh_level *lods[MESH_MAX_LODS];   //+0x0c
    I3D_bbox bbox;             //+0x34
-   I3D_bsphere bsphere;       //+0x4c
+   I3D_bsphere bsphere;       //+0x4c, right after bbox: I3D_object::SetMesh copies both as one I3D_bvolume
    int unknown_5c;
    int unknown_60;
    int unknown_64;

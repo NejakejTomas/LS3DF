@@ -74,17 +74,3 @@ unsigned int I3D_lit_object::GetTotalLMMemory(){
 }
 
 //----------------------------
-                              //set the D3D cull mode if it changed; D3DCULL_CCW uses m_CullMode
-// LS3DF 0x10029ef0
-void setNewCullState(D3DCULL cull){
-
-   if(m_CurrCullState != cull){
-      m_CurrCullState = cull;
-      if(cull == D3DCULL_CCW)
-         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, m_CullMode);
-      else
-         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, cull);
-   }
-}
-
-//----------------------------

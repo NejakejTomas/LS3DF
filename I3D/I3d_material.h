@@ -33,6 +33,7 @@ class I3D_material{
    friend class I3D_face_group;  //SetMaterial: ref
    friend class I3D_mesh_level;  //reads mat_flags, alpha (AddFGroup)
    friend class I3D_projector;   //ref (SetMaterial, LoadImage)
+   friend class I3D_driver;      //DrawSprite
 protected:
    int ref;                   //+0x04
    unsigned int mat_flags;    //+0x08
@@ -108,6 +109,7 @@ class I3D_anim_material: public I3D_material{
    int env_loop_start;        //+0x80
    int env_frame_time;        //+0x84
 
+   friend class I3D_driver;   //CreateAnimMaterial
    I3D_anim_material();
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_material *const src);

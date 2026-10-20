@@ -7,6 +7,7 @@
 #define __I3D_ANIMATION_H
 
 #include "LS3D.h"
+#include <stddef.h>
 
                               //flags at the start of one animation's data (names are guesses); the key
                               // tables follow in this order: rot, pos, scl, notes. Each table: word count,
@@ -43,6 +44,11 @@ class I3D_animation_set{
    S_animset_header *header;
 
    I3D_animation_set();       //private in LS3D (??0I3D_animation_set@@AAE@XZ)
+                              //LS3D has it out of line (??1I3D_animation_set@@AAE@XZ); inlined in LS3DF's Release
+   ~I3D_animation_set(){
+      delete header;
+      header = NULL;
+   }
    friend class I3D_driver;
 public:
    virtual int I3DAPI Release();

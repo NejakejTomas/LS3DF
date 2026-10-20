@@ -682,16 +682,6 @@ ShadowVisual::ShadowVisual():
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
 }
 
-//----------------------------
-                              //__asm: same code as Insanity3D's FloatToInt (fld, fistp into the parameter)
-inline int FloatToInt(float f){
-   __asm{
-      fld f
-      fistp f
-   }
-   return *(int*)&f;
-}
-
 // LS3DF 0x10053060
 void ShadowVisual::AddToRenderList(){
    if(!unknown_1ec)

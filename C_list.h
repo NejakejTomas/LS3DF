@@ -96,6 +96,8 @@ public:
       if(--count)
          data[i] = data[count];
    }
+                              //set the number of elements; call reserve first (name is a guess)
+   void set_count(int n){ count = n; }
                               //remove all elements, keep the memory (name not known)
    void reset(){ count = 0; }
    bool exist(const T &t) const{

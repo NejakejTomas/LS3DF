@@ -28,6 +28,8 @@ public:
    virtual LS3D_RESULT I3DAPI SetDopplerFactor(float factor);
    virtual LS3D_RESULT I3DAPI SetRolloffFactor(float factor);
    virtual LS3D_RESULT I3DAPI Update();
+   virtual LS3D_RESULT I3DAPI SetEAXProperty(int index, unsigned int value);
+   virtual LS3D_RESULT I3DAPI SetEAX3Property(unsigned long prop, void *data, unsigned long size);
 };
 
 #endif   //!GHIDRA_TYPES

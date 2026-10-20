@@ -60,6 +60,7 @@ class ISND_driver{
    ~ISND_driver();            //private in LS3D (??1ISND_driver@@AAE@XZ)
 
    friend class ISND_3Dlistener;
+   friend class I3D_scene;    //m_UpdateSoundProperties reads unknown_30
    friend class ISND_sound;
    friend class IShow;
 public:

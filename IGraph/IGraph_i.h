@@ -91,6 +91,189 @@ inline void SetVertexFormat(VERTEX_FORMAT vf){
    }
 }
 
+//----------------------------
+// Render state helpers: inline, so the callers inline them up to VC6's inline budget; the out-of-line copies
+// are at the LS3DF addresses below.
+
+extern unsigned int m_AlphaRefValue;   //IGraph.cpp; alpha reference for ALPHA_STATE 3 (LS3D name)
+extern unsigned int m_HardwareCaps;    //IGraph.cpp
+                              //fog mode render state: table fog if the hardware has it (m_HardwareCaps bit 4)
+#define FOG_MODE_STATE ((m_HardwareCaps&4) ? D3DRS_FOGTABLEMODE : D3DRS_FOGVERTEXMODE)
+
+                              //bits of a float (Insanity3D: IGraph2\Igraph_i.h)
+inline int FloatAsInt(float f){
+   return *(DWORD*)&f;
+}
+
+//----------------------------
+                              //set the color operation of texture stage 0 if it changed
+// LS3DF 0x1000ac30
+inline void setNewColorOp(D3DTEXTUREOP op){
+   if(m_CurrColorOp != op){
+      m_CurrColorOp = op;
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, op);
+   }
+}
+
+//----------------------------
+                              //set the alpha operation of texture stage 0 if it changed
+// LS3DF 0x1000ac60
+inline void setNewAlphaOp(D3DTEXTUREOP op){
+   if(m_CurrAlphaOp != op){
+      m_CurrAlphaOp = op;
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, op);
+   }
+}
+
+//----------------------------
+                              //set D3DRS_CLIPPING if the clip state changed; clipping is on for state 1
+// LS3DF 0x100333d0
+inline void setNewClipState(CLIP_STATE state){
+
+   if(m_CurrClipState != state){
+      m_CurrClipState = state;
+      if(state == (CLIP_STATE)1)
+         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
+      else
+         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, FALSE);
+   }
+}
+
+//----------------------------
+                              //set alpha blending and alpha test if the alpha state changed
+// LS3DF 0x1000aa30
+inline void setNewAlphaState(ALPHA_STATE state){
+
+   if(m_CurrAlphaState != state){
+      m_CurrAlphaState = state;
+      switch(state){
+      case 0:
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+         break;
+      case 1:
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 1);
+         break;
+      case 3:
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
+         break;
+      case 2:
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 0);
+         break;
+      }
+   }
+}
+
+//----------------------------
+                              //set the source and destination blend factors if the blend state changed
+// LS3DF 0x1000ab40
+inline void setNewBlendState(BLEND_STATE state){
+
+   if(m_CurrBlendState != state){
+      m_CurrBlendState = state;
+      switch(state){
+      case 0:
+         m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+         m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+         break;
+      case 1:
+         m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+         m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+         break;
+      case 2:
+         m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
+         m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+         break;
+      case 3:
+         m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+         m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
+         break;
+      case 4:
+         m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+         m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+         break;
+      }
+   }
+}
+
+//----------------------------
+                              //set the D3D cull mode if it changed; D3DCULL_CCW uses m_CullMode
+// LS3DF 0x10029ef0
+inline void setNewCullState(D3DCULL cull){
+
+   if(m_CurrCullState != cull){
+      m_CurrCullState = cull;
+      if(cull == D3DCULL_CCW)
+         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, m_CullMode);
+      else
+         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, cull);
+   }
+}
+
+//----------------------------
+
+                              //FOG_STATE: 0 = off, 1 = on; FOG_TYPE: 0 = linear, 1 = exp, 2 = exp2 (D3D values
+                              // 3, 1, 2; enum value names not known)
+// LS3DF 0x1004e390
+inline void setNewFogState(FOG_STATE state, FOG_TYPE type, float start, float end, unsigned int color){
+   if(m_CurrFogState != state){
+      m_CurrFogState = state;
+      if(state == 1)
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
+      else{
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
+         return;
+      }
+   }else
+   if(!state)
+      return;
+
+   if(m_CurrFogType != type){
+      m_CurrFogType = type;
+      switch(type){
+      case 0:
+         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_LINEAR);
+         break;
+      case 1:
+         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP);
+         break;
+      case 2:
+         m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP2);
+         break;
+      }
+   }
+   switch(m_CurrFogType){
+   case 0:
+      if(!IsAbsMrgZero(m_CurrFogEnd - end)){
+         m_CurrFogEnd = end;
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGEND, FloatAsInt(end));
+      }
+      if(!IsAbsMrgZero(m_CurrFogStart - start)){
+         m_CurrFogStart = start;
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGSTART, FloatAsInt(start));
+      }
+      break;
+   case 1:
+   case 2:
+                              //exp fog: start is the density
+      if(!IsAbsMrgZero(m_CurrFogStart - start)){
+         m_CurrFogStart = start;
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGDENSITY, FloatAsInt(start));
+      }
+      break;
+   }
+   if(m_CurrFogColor != color){
+      m_CurrFogColor = color;
+      m_pD3DDevice8->SetRenderState(D3DRS_FOGCOLOR, color);
+   }
+}
+
 #endif   //!GHIDRA_TYPES
 
 #endif

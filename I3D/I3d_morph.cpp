@@ -196,6 +196,21 @@ float I3D_morph::GetWeight(int region, int level) const{
 
 //----------------------------
 
+// LS3DF 0x10036540
+morph_buildinfo::~morph_buildinfo(){
+   int i;
+   for(i = 0; i < 8; i++){
+      if(unknown_00[i])
+         unknown_00[i]->Release();
+   }
+   for(i = 0; i < 16; i++){
+      if(unknown_20[i])
+         unknown_20[i]->Release();
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10036580
 MorphDef::MorphDef(int num_regions, int num_levels):
    ref(1)

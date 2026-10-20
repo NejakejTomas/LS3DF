@@ -38,6 +38,14 @@ I3D_camera::I3D_camera(){
 
 //----------------------------
 
+// LS3DF 0x1000b270
+I3D_camera::~I3D_camera(){
+   if(scene)
+      scene->current_camera = NULL;
+}
+
+//----------------------------
+
 // LS3DF 0x1000b290
 LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
    LS3D_RESULT ir = I3D_frame::Duplicate(src);
@@ -114,9 +122,9 @@ void I3D_camera::UpdateCameraMatrices(){
    m_proj(2, 2) = scale_z;
    m_proj(2, 3) = 1.0f;
    m_proj(3, 2) = -(scale_z * range_n);
-   m_proj_backdrop = m_proj;
    near_half_x = range_n / ctg;
    near_half_y = range_n / (ctg * aspect_ratio);
+   m_proj_backdrop = m_proj;
    if(scene){
       scale_z = scene->backdrop_range_f / (scene->backdrop_range_f - scene->backdrop_range_n);
       m_proj_backdrop.m[2][2] = scale_z;
@@ -138,6 +146,91 @@ void I3D_camera::UpdateCameraMatrices(){
    ++change_count;
    near_proj_half_x = near_range_n / ctg;
    near_proj_half_y = near_range_n / (ctg * aspect_ratio);
+}
+
+//----------------------------
+
+// LS3DF 0x1000b690
+void I3D_camera::SetFOV(float fov1){
+   if(fov1 < .01f || fov1 >= PI){
+      fov1 = (fov1 < .01f) ? .01f : PI;
+      dbgPrintf("!! Invalid FOV:%f  I3D_camera::SetFOV()  this:0x%x  %s", fov1, this, GetName());
+   }
+   fov = fov1;
+   if(!orthogonal)
+      UpdateCameraMatrices();
+}
+
+//----------------------------
+
+// LS3DF 0x1000b720
+void I3D_camera::SetNearFOV(float fov1){
+   if(fov1 < .01f || fov1 >= PI){
+      fov1 = (fov1 < .01f) ? .01f : PI;
+      dbgPrintf("!! Invalid FOV:%f  I3D_camera::SetNearFOV()  this:0x%x  %s", fov1, this, GetName());
+   }
+   near_fov = fov1;
+   if(!orthogonal)
+      UpdateCameraMatrices();
+}
+
+//----------------------------
+
+// LS3DF 0x1000b7b0
+void I3D_camera::SetRange(float n, float f){
+   if(!(fabs(f - n) < .01f || n < .001 || f < .001)){
+      range_n = n;
+      range_f = f;
+      UpdateCameraMatrices();
+   }else
+      dbgPrintf("!! Invalid range near1:%f  far1:%f I3D_camera::SetRange()  this:0x%x  %s", n, f, this,
+         GetName());
+}
+
+//----------------------------
+
+// LS3DF 0x1000b840
+void I3D_camera::SetNearRange(float n, float f){
+   if(!(fabs(f - n) < .01f || n < .001 || f < .001)){
+      near_range_n = n;
+      near_range_f = f;
+      UpdateCameraMatrices();
+   }else
+      dbgPrintf("!! Invalid range near1:%f  far1:%f I3D_camera::SetNearRange()  this:0x%x  %s", n, f, this,
+         GetName());
+}
+
+//----------------------------
+
+// LS3DF 0x1000b8d0
+void I3D_camera::SetOrthoScale(float scale){
+   if(scale < 1e-6)
+      dbgPrintf("!! Invalid ortho scale: %f  I3D_camera::SetOrthoScale()  this:0x%x  %s", scale, this, GetName());
+   ortho_scale = scale;
+   if(orthogonal)
+      UpdateCameraMatrices();
+}
+
+//----------------------------
+
+// LS3DF 0x1000b930
+void I3D_camera::SetOrthogonal(bool b){
+   orthogonal = b;
+   UpdateCameraMatrices();
+}
+
+//----------------------------
+
+// LS3DF 0x1000b950
+void I3D_camera::SetAspectRatio(float aspect){
+                              //"SetApectRatio" is a typo of the original
+   if(aspect < .01 || aspect > 100.0f){
+      dbgPrintf("!! Invalid aspect:%f   I3D_camera::SetApectRatio()  this:0x%x  %s", aspect, this, GetName());
+      return;
+   }
+   aspect_ratio = aspect;
+   if(!orthogonal)
+      UpdateCameraMatrices();
 }
 
 //----------------------------

@@ -10,6 +10,7 @@
 
 #include <malloc.h>
 #include "I3D\I3d_object.h"
+#include "I3D\I3d_mesh.h"
 
 #ifndef GHIDRA_TYPES
 
@@ -64,6 +65,18 @@ public:
 };
 
 //----------------------------
+                              //data for building morph regions (LS3D name; constructor and destructor only);
+                              // the member types are guesses: objects with Release in vtable slot 0 (in
+                              // LS3D slot 1, after AddRef), as I3D_mesh_level
+struct morph_buildinfo{
+   I3D_mesh_level *unknown_00[8];
+   I3D_mesh_level *unknown_20[16];
+
+   morph_buildinfo();
+   ~morph_buildinfo();
+};
+
+//----------------------------
 
 class morphBase{
 protected:
@@ -73,7 +86,7 @@ protected:
    float *weights;            //0x0c, [m_numRegions][m_numLevels]
    float *norm_weights;       //0x10: written by NormalizeWeights
    MorphDef *m_pMorphDef;     //0x14 (LS3D message: "No m_pMorphDef")
-   void *unknown_18;          //allocated by AddRegion (LS3D)
+   morph_buildinfo *unknown_18;  //allocated by AddRegion (LS3D)
 
    morphBase();
    LS3D_RESULT SetWeightB(int region, int level, float weight);
