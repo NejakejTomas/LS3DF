@@ -1058,7 +1058,8 @@ void I3D_frame::UpdateHRBoundVol(){
       for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
          if(frm->type == FRAME_VOLUME || !(frm->frm_flags & FRMF_ON))
             continue;
-         if(!(frm->frm_flags & FRMF_HR_BOUND_VALID))
+                              //"0 ==" first: closer code than "!(...)" or "(...) == 0" (fuzzer)
+         if(0 == (frm->frm_flags & FRMF_HR_BOUND_VALID))
             frm->UpdateHRBoundVol();
          if(!frm->hr_bound.bbox.IsValid())
             continue;

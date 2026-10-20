@@ -208,9 +208,9 @@ void I3D_land_patch::m_Init(int height_x, int height_y, int world_x, int world_y
    bbox.min = S_vector(0.0f, min_height, 0.0f);
    bbox.max = S_vector((float)LAND_PATCH_SIZE, max_height, (float)LAND_PATCH_SIZE);
    S_vector half_size = (bbox.max - bbox.min) * 0.5f;
+   is_visible = 0;
    bound_volume.bbox = bbox;
    bound_volume.bsphere.pos = bbox.min + half_size;
-   is_visible = 0;
    bound_volume.bsphere.radius = half_size.Magnitude();
    if(!(vis_flags & VISF_0040))
       vis_flags &= ~VISF_40000;

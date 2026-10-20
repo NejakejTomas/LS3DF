@@ -172,8 +172,8 @@ int I3D_morph::NumRegions() const{
 LS3D_RESULT I3D_morph::SetWeight(int region, int level, float weight){
    if(region >= 0 && region < m_numRegions && level >= 0 && level < m_numLevels){
       ++change_count;
-      weights[region * m_numLevels + level] = weight;
       flags |= 1;
+      weights[region * m_numLevels + level] = weight;
       vis_flags &= ~VISF_40000;
       return I3D_OK;
    }

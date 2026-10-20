@@ -130,9 +130,9 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
                               //the order of the ends selects the mode: ends[0] > ends[1] = 8 levels
             if((alpha.ends[0] > alpha.ends[1]) == (alpha.mode == 6)){
                index = alpha.ends[0];
+               swapped = 1;
                alpha.ends[0] = alpha.ends[1];
                alpha.ends[1] = index;
-               swapped = 1;
             }else
                swapped = 0;
             for(k = 0; k < 2; k++)

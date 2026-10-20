@@ -188,11 +188,11 @@ I3D_anim_material::I3D_anim_material(){
    frame_time = 0;
    env_textures.push_back(NULL);
    env_time_accum = 0;
+   env_last_time = driverTickTime;
    mat_flags |= MATF_ANIM;
    env_curr_frame = 0;
    env_loop_start = 0;
    env_frame_time = 0;
-   env_last_time = driverTickTime;
 }
 
 //----------------------------
@@ -355,7 +355,10 @@ void I3D_material::LoadImage(){
       mat_flags |= MATF_TXT_ALPHA;
 
    char name[256];
-   if(mat_flags & MATF_ENV_TEXTURE){
+   if(!(mat_flags & MATF_ENV_TEXTURE)){
+                              //colors and alpha
+      dtaRead(LoadImageHandle, &ambient, 0x28);
+   }else{
                               //colors, alpha and env_alpha
       dtaRead(LoadImageHandle, &ambient, 0x2c);
       int len = 0;
@@ -369,9 +372,6 @@ void I3D_material::LoadImage(){
             dbgPrintf(" !! ERROR creating env. texture %s  result:%s   ?::Open()  %s", name,
                I3DGetResultMessage(ret), ImageFileName);
       }
-   }else{
-                              //colors and alpha
-      dtaRead(LoadImageHandle, &ambient, 0x28);
    }
    int name_len = 0;
    dtaRead(LoadImageHandle, &name_len, 1);
@@ -389,8 +389,8 @@ void I3D_material::LoadImage(){
          dtaRead(LoadImageHandle, alpha_name, alpha_len);
          alpha_name[alpha_len] = 0;
       }else{
-         tex_flags &= ~4;
          alpha_name[0] = 0;
+         tex_flags &= ~4;
       }
    }else
       alpha_name[0] = 0;

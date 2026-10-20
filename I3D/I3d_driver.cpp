@@ -562,35 +562,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
 
    void *vertex_data;
    unsigned int vertex_size;
-   if(!(flags & I3DDRAW_TRANSFORMED)){
-      LVertList.reserve(num_verts);
-      LVertList.set_count(num_verts);
-      LVERTEX *v = LVertList.begin();
-      if(tc){
-         for(unsigned int i = 0; i < num_verts; v++, i++){
-            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
-            const I3D_text_coor &uv = *(const I3D_text_coor*)((const char*)tc + i * stride);
-            v->x = pos.x;
-            v->y = pos.y;
-            v->z = pos.z;
-            v->diffuse = diffuse;
-            v->u = uv.u;
-            v->v = uv.v;
-         }
-      }else{
-         for(unsigned int i = 0; i < num_verts; v++, i++){
-            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
-            v->x = pos.x;
-            v->y = pos.y;
-            v->z = pos.z;
-            v->diffuse = diffuse;
-         }
-         m_pD3DDevice8->SetTexture(0, NULL);
-      }
-      SetVertexFormat(VF_LVERTEX);
-      vertex_data = LVertList.begin();
-      vertex_size = sizeof(LVERTEX);
-   }else{
+   if(flags & I3DDRAW_TRANSFORMED){
       TLVertList.reserve(num_verts);
       TLVertList.set_count(num_verts);
       TLVERTEX *v = TLVertList.begin();
@@ -622,6 +594,34 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
       SetVertexFormat(VF_TLVERTEX);
       vertex_data = TLVertList.begin();
       vertex_size = sizeof(TLVERTEX);
+   }else{
+      LVertList.reserve(num_verts);
+      LVertList.set_count(num_verts);
+      LVERTEX *v = LVertList.begin();
+      if(!tc){
+         for(unsigned int i = 0; i < num_verts; v++, i++){
+            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
+            v->x = pos.x;
+            v->y = pos.y;
+            v->z = pos.z;
+            v->diffuse = diffuse;
+         }
+         m_pD3DDevice8->SetTexture(0, NULL);
+      }else{
+         for(unsigned int i = 0; i < num_verts; v++, i++){
+            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
+            const I3D_text_coor &uv = *(const I3D_text_coor*)((const char*)tc + i * stride);
+            v->x = pos.x;
+            v->y = pos.y;
+            v->z = pos.z;
+            v->diffuse = diffuse;
+            v->u = uv.u;
+            v->v = uv.v;
+         }
+      }
+      SetVertexFormat(VF_LVERTEX);
+      vertex_data = LVertList.begin();
+      vertex_size = sizeof(LVERTEX);
    }
    m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indices / 3, indices,
       D3DFMT_INDEX16, vertex_data, vertex_size);
