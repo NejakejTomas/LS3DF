@@ -128,6 +128,7 @@ class I3D_frame{
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
    friend class I3D_target;   //UpdateFrames changes the frames in the target
    friend class I3D_interpolator;   //Update: flags and callback of the animated frame
+   friend class I3D_model;    //DeleteFrame: owner and ref of the deleted frame
 protected:
    int ref;                   //+0x04
    int unknown_08;

@@ -19,8 +19,13 @@ class ITexture;
 struct IGRAPH_INIT_DESC{
    char unknown_00[0x28];
    unsigned char bpp;         //+0x28, returned by BPP
-   char unknown_29[0x0f];
+   char unknown_29[3];
+   unsigned int flags;        //+0x2c, IGINIT_... (most bits not known)
+   char unknown_30[8];
 };
+
+                              //IGRAPH_INIT_DESC flags; names not known
+#define IGINIT_SHOW_COMPRESSION  0x40   //CompressTexture shows the texture name in the app name
 
                               //copied into a D3DVIEWPORT8 by SetViewPort; member names are guesses
 struct LS3D_VIEWPORT{

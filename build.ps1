@@ -9,12 +9,14 @@
 param(
     [string]$VisualStudio = (Join-Path $PSScriptRoot 'Toolchain\VC6'),     # VC6 root (contains VC98 and Common)
     [string]$VisualStudioSp5 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP5'), # VC6 SP5 without Processor Pack
+    [string]$VisualStudioSp3 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP3'), # VC6 SP3 compiler (only VC98\Bin)
     [string]$DxSdk = (Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
     [switch]$CompileOnly
 )
 $ErrorActionPreference = 'Stop'
 
 $output = Join-Path $PSScriptRoot 'Release'
+$s3tc = "$output\s3tc.lib"
 
 # VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6 + /Gr. /G6 (and no /Z7, /Zi) is confirmed by the
 # S_COMPILE2 record in LS3D (cpu=6, flags=0x201); /Gr (__fastcall by default) by LS3D's mangled names (free and
@@ -28,7 +30,7 @@ $linkFlags += '/FORCE:UNRESOLVED'
 # Same order as the original link line, minus the libraries LS3DF does not use.
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
-    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', 'lib\s3tc.lib', 'dsound.lib',
+    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib',
     'lib\vorbisfile.lib', 'lib\eax.lib', 'lib\eaxguid.lib', 'lib\eaxac3.lib', "$output\strmbase.lib",
     'lib\binkw32.lib', 'winmm.lib', 'lib\rw_data.lib')
 
@@ -68,6 +70,24 @@ if (-not (Test-Path $strmbase)) {
         $env:PATH = $savedPath
     }
 }
+
+# s3tc.lib = S3 texture compression (S3 Inc.), decompiled. It was built apart from the engine: C, with VC6 SP3
+# (LS3DF's Rich header: 2 C objects of build 8447 = our @comp.id with VC6-SP3), /O2.
+$s3tcObjects = @()
+$savedPath = $env:PATH
+$env:PATH = "$VisualStudioSp3\VC98\Bin;$env:PATH"
+try {
+    foreach ($source in @('s3tc\s3_intrf.c', 's3tc\S3_quant.c')) {
+        $object = Join-Path $output ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj')
+        & cl.exe /nologo /MT /W3 /O2 /c "/Fo$object" (Join-Path $PSScriptRoot $source)
+        if ($LASTEXITCODE) { throw "compile failed: $source" }
+        $s3tcObjects += $object
+    }
+} finally {
+    $env:PATH = $savedPath
+}
+& link.exe /lib /nologo "/out:$s3tc" @s3tcObjects
+if ($LASTEXITCODE) { throw 's3tc lib failed' }
 
 $sources = Get-Content (Join-Path $PSScriptRoot 'sources.txt') | Where-Object { $_.Trim() -and -not $_.StartsWith('#') }
 $objects = @()

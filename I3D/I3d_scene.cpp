@@ -7,6 +7,7 @@
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_interpolator.h"
 
                               //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
 struct S_vector4: public S_vector{
@@ -53,6 +54,44 @@ I3D_SCENE_CALLBACK_PROC *I3D_scene::SetCallback(I3D_SCENE_CALLBACK_PROC *const c
 // LS3DF 0x10049160
 LS3D_RESULT I3D_scene::Render(){
    return pI3DDriver->Render(this);
+}
+
+// LS3DF 0x10049180
+LS3D_RESULT I3D_scene::EnumFrames(I3D_ENUMPROC *proc, unsigned int user, unsigned int flags,
+   const char *mask) const{
+   LS3D_RESULT ir = primary_sector->EnumFrames(proc, user, flags, mask);
+   if(ir < I3D_OK)
+      return ir;
+   if(flags&ENUMF_EXTRA_SECTOR_1){
+      ir = extra_sectors[0]->EnumFrames(proc, user, flags, mask);
+      if(ir < I3D_OK)
+         return ir;
+   }
+   if(flags&ENUMF_EXTRA_SECTOR_2){
+      ir = extra_sectors[1]->EnumFrames(proc, user, flags, mask);
+      if(ir < I3D_OK)
+         return ir;
+   }
+   if(flags&ENUMF_EXTRA_SECTOR_3)
+      ir = extra_sectors[2]->EnumFrames(proc, user, flags, mask);
+   return ir;
+}
+
+//----------------------------
+
+// LS3DF 0x10049400
+LS3D_RESULT I3D_scene::DeleteFrame(I3D_frame *const frm){
+   if(frames.fast_pop(frm)){
+      frm->owner = NULL;
+      if(frm->frm_flags&FRMF_TICK){
+         frm->frm_flags &= ~FRMF_TICK;
+         tick_frames.fast_pop(frm);
+      }
+      if(frm->ref > 0)
+         frm->Release();
+      return I3D_OK;
+   }
+   return I3DERR_OBJECTNOTFOUND;
 }
 
 //----------------------------
@@ -137,6 +176,26 @@ float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sct, unsigned int
    if(ret < 0.0f)
       return 0.0f;
    return (ret < 1.0) ? ret : 1.0;
+}
+
+//----------------------------
+
+// LS3DF 0x100499a0
+void I3D_scene::SetActiveCamera(I3D_camera *cam){
+   if(current_camera == cam)
+      return;
+   if(current_camera){
+      current_camera->scene = NULL;
+      current_camera->curr_sector = NULL;
+      current_camera->Release();
+   }
+   current_camera = cam;
+   if(cam){
+      cam->ref++;
+      current_camera->scene = this;
+      const S_matrix &m = current_camera->GetMatrix();
+      current_camera->curr_sector = GetSector(*(const S_vector*)m.m[3], NULL);
+   }
 }
 
 //----------------------------
@@ -281,6 +340,103 @@ void I3D_scene::SetViewProjMatrix(const S_matrix &m){
 
 //----------------------------
 
+// LS3DF 0x1004b1b0
+I3D_animation_set *I3D_scene::GetAnimationSet(unsigned int stage) const{
+   if(stage >= IPOL_NUM_STAGES)
+      return NULL;
+   if(!ipol_set)
+      return NULL;
+   return ipol_set->stages[stage].anim_set;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b210
+LS3D_RESULT I3D_scene::SetAnimBlend(unsigned int stage, float blend){
+   if(stage >= IPOL_NUM_STAGES)
+      return I3DERR_INVALIDPARAMS;
+   I3D_IPolSet *set = ipol_set;
+   if(!set)
+      return I3DERR_OBJECTNOTFOUND;
+   float clamped_blend = blend;
+   if(blend < 0.0f)
+      clamped_blend = 0.0f;
+   else
+   if(blend > 1.0f)
+      clamped_blend = 1.0f;
+   set->stages[stage].blend = clamped_blend;
+   set->changed = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b290
+float I3D_scene::GetAnimBlend(unsigned int stage) const{
+   if(stage >= IPOL_NUM_STAGES)
+      return 0.0f;
+   if(!ipol_set)
+      return 0.0f;
+   return ipol_set->stages[stage].blend;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b2d0
+LS3D_RESULT I3D_scene::SetAnimTime(unsigned int stage, int time){
+   if(stage >= IPOL_NUM_STAGES)
+      return I3DERR_INVALIDPARAMS;
+   I3D_IPolSet *set = ipol_set;
+   if(!set)
+      return I3DERR_OBJECTNOTFOUND;
+   set->stages[stage].curr_time = time;
+   set->stages[stage].new_time = time;
+   set->changed = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b310
+int I3D_scene::GetAnimTime(unsigned int stage) const{
+   if(stage >= IPOL_NUM_STAGES)
+      return 0;
+   if(!ipol_set)
+      return 0;
+   return ipol_set->stages[stage].curr_time;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b340
+bool I3D_scene::AnimIsOn(unsigned int stage) const{
+   if(stage >= IPOL_NUM_STAGES)
+      return false;
+   if(!ipol_set)
+      return false;
+   return ipol_set->stages[stage].is_on;
+}
+
+//----------------------------
+
+// LS3DF 0x1004b370
+int I3D_scene::NumInterpolators() const{
+   if(!ipol_set)
+      return 0;
+   return ipol_set->interpolators.size();
+}
+
+//----------------------------
+
+// LS3DF 0x1004b390
+I3D_interpolator *const *I3D_scene::GetInterpolators() const{
+   if(!ipol_set)
+      return NULL;
+   return ipol_set->interpolators.begin();
+}
+
+//----------------------------
+
                               //not 100%: we copy the matrix returned by RotateZMatrix into another temporary
                               // (rep movs, 0x40 bytes more stack), LS3DF passes it on directly; the rest
                               // differs by register use only
@@ -353,6 +509,22 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
 }
 //----------------------------
 
+// LS3DF 0x1004bbc0
+void I3D_scene::WeatherSystemAddDummy(I3D_dummy *dummy){
+   if(dummy->frm_flags&FRMF_WEATHER_DUMMY)
+      return;
+   for(int i = ws_dummies.size(); i--; ){
+      if(ws_dummies[i].dummy == dummy)
+         return;
+   }
+   DUMMY_STRUCT ds;
+   m_PrepareDummyStruct(&ds, dummy);
+   ws_dummies.push_back(ds);
+   dummy->frm_flags |= FRMF_WEATHER_DUMMY;
+}
+
+//----------------------------
+
 // LS3DF 0x1004bc30
 void I3D_scene::WeatherSystemDelDummy(I3D_dummy *dummy){
    for(int i = ws_dummies.size(); i--; ){
@@ -362,6 +534,20 @@ void I3D_scene::WeatherSystemDelDummy(I3D_dummy *dummy){
       }
    }
    dummy->frm_flags &= ~FRMF_WEATHER_DUMMY;
+}
+
+//----------------------------
+
+// LS3DF 0x1004bcc0
+unsigned int I3D_scene::WeatherSystemGetDummyCnt(){
+   return ws_dummies.size();
+}
+
+//----------------------------
+
+// LS3DF 0x1004bcd0
+DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies(){
+   return ws_dummies.begin();
 }
 
 //----------------------------

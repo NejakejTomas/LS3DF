@@ -7,32 +7,20 @@
 #define __I3D_MODEL_H
 
 #include "I3D\I3d_frame.h"
-#include "I3D\I3d_scene.h"    //I3D_ANIMOPTIONS
 #include "I3D\I3d_interpolator.h"
-
-#define MAX_ANIM_STAGES       8  //SetAnimOptions (name is a guess)
 
 #ifndef GHIDRA_TYPES
 
 class I3D_pose;
 class I3D_pose_set;
 
-                              //one animation stage (0x1c bytes; names are guesses)
-struct S_anim_stage{
-   unsigned char unknown_00[0x10];
-   I3D_ANIMOPTIONS options;   //+0x10
-   unsigned char unknown_14[0x1c - 0x14];
-};
+class I3D_animation_set;
+class I3D_interpolator;
 
 class I3D_model: public I3D_frame{
 protected:
-   unsigned char unknown_140[0x150 - 0x140];
-                              //+0x150: the same pointer is used as animation stages and as the interpolator set
-                              // (real type not known yet); NULL = none
-   union{
-      S_anim_stage *anim_stages; //MAX_ANIM_STAGES entries
-      I3D_IPolSet *ipol_set;
-   };
+   C_list<I3D_frame*> frames; //+0x140, frames owned by the model
+   I3D_IPolSet *ipol_set;     //+0x150, NULL = none
 
    LS3D_RESULT SetName();     //LS3D: ?SetName@I3D_model@@AAE?AW4LS3D_RESULT@@XZ
 public:

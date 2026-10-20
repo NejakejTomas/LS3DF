@@ -34,15 +34,20 @@ struct S_ipol_track{
    unsigned int flags;        //IPTF_...
 };
 
-                              //animation stage of an interpolator set (only the known members)
+class I3D_animation_set;
+
+enum I3D_ANIMOPTIONS{
+};
+
+                              //animation stage of an interpolator set
 struct S_ipol_stage{
-   int unknown_00;
-   bool active;               //+0x04
-   int unknown_08;
+   I3D_animation_set *anim_set;
+   bool is_on;                //+0x04
+   I3D_ANIMOPTIONS options;   //+0x08
    int curr_time;             //+0x0c, milliseconds (40 per key frame)
    int new_time;              //+0x10
    int speed;                 //+0x14, negative = backwards
-   float weight;              //+0x18
+   float blend;               //+0x18
 };
 
 #ifndef GHIDRA_TYPES
@@ -73,6 +78,8 @@ public:
 class I3D_IPolSet{
    int unknown_00;
    friend class I3D_interpolator;
+   friend class I3D_model;    //animation stages and interpolators (SetAnimBlend, NumInterpolators, ...)
+   friend class I3D_scene;    //the same
    bool changed;              //+0x04; set when poses change (name is a guess)
    S_ipol_stage stages[IPOL_NUM_STAGES];   //+0x08
    C_list<I3D_interpolator*> interpolators;   //+0xe8

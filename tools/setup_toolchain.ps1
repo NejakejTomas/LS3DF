@@ -1,6 +1,7 @@
 # Creates the build toolchain in Toolchain\:
 #   VC6      Visual C++ 6.0 Enterprise (CD1) + SP5 + Processor Pack (the engine)
 #   VC6-SP5  the same without the Processor Pack (strmbase.lib)
+#   VC6-SP3  Visual C++ 6.0 (CD1) + SP3 compiler files, only VC98\Bin (s3tc.lib)
 #   DXSDK    DirectX 8.1 SDK: Include, Lib, DirectShow BaseClasses source
 # Downloads the original files from the Internet Archive (if missing) and checks their MD5. Nothing is installed
 # into Windows and no installer is run: files are copied from the ISO and unpacked from the CAB/ZIP archives.
@@ -15,21 +16,25 @@ $toolchain = Join-Path $root 'Toolchain'
 $extracted = Join-Path $toolchain 'extracted'
 $vc6 = Join-Path $toolchain 'VC6'
 $vc6sp5 = Join-Path $toolchain 'VC6-SP5\VC98\Bin'
+$vc6sp3 = Join-Path $toolchain 'VC6-SP3\VC98\Bin'
 $dxsdk = Join-Path $toolchain 'DXSDK'
 
-# 1. Downloads.
+# 1. Downloads. VS6 SP3 comes from a TechNet disc (August 1999): 2 of its 10 parts are enough, part 1 for the
+#    back-end and part 5 for the front-ends (Path = folder inside the item, for files inside the ISO).
 $files = @(
     @{ Item = 'en_vs6_ent'; Name = 'en_vs6_ent_cd1.iso'; Md5 = 'fe437c83c55cc98a58a87c04f8b1a82d' },
     @{ Item = 'vs6sp5'; Name = 'vs6sp5.exe'; Md5 = '971e5b1791ee90e6f397ec7fae520ba9' },
     @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Md5 = '574e04a0bc863e8e1e8e28606da9d12f' },
-    @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' }
+    @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' },
+    @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_1.EXE'; Md5 = 'a56b7e7b06c2c80f0e3423922cc68c42' },
+    @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_5.EXE'; Md5 = '437164f621903a64b2c5f85e2cd3ffd5' }
 )
 foreach ($file in $files) {
     $path = Join-Path $Downloads "$($file.Item)\$($file.Name)"
     if (-not (Test-Path $path)) {
         New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
         Write-Host "Downloading $($file.Name)"
-        Invoke-WebRequest "https://archive.org/download/$($file.Item)/$($file.Name)" -OutFile $path
+        Invoke-WebRequest "https://archive.org/download/$($file.Item)/$($file.Path)$($file.Name)" -OutFile $path
     }
     if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.Md5) {
         throw "MD5 of $path is wrong"
@@ -55,6 +60,9 @@ $longNames = @{ 'ALGRITHM' = 'algorithm'; 'FCTIONAL' = 'functional'; 'STDXCEPT' 
 foreach ($short in $longNames.Keys) {
     Rename-Item "$vc6\VC98\Include\$short" $longNames[$short]
 }
+# The CD tools are the base of VC6-SP3 (SP3 has no cl.exe of its own).
+New-Item -ItemType Directory -Force $vc6sp3 | Out-Null
+Copy-Item "$vc6\VC98\Bin\*" $vc6sp3 -Force
 
 # 3. SP5 and Processor Pack: cut the CAB out of the IExpress installers and unpack it.
 $carve = @"
@@ -96,9 +104,26 @@ New-Item -ItemType Directory -Force "$vc6\VC98\Samples\CPUID" | Out-Null
 foreach ($file in 'main.c', 'cpuid.c', 'cpuid.h') {
     Copy-Item -Force "$extracted\pp\$file" "$vc6\VC98\Samples\CPUID\$file"
 }
-Get-ChildItem -Recurse $vc6, (Split-Path (Split-Path $vc6sp5)) -File | ForEach-Object { $_.IsReadOnly = $false }
+# 7. VC6 SP3 over the CD tools. Part 1 has the back-end c2.dll 12.00.8447 as msvcep.dll (like SP5); part 5 is
+#    cabinet 4 of a spanned set (each part's CAB has the name of the part after it) with c1.dll, c1xx.dll
+#    (12.00.8472), link.exe and cvtres.exe; extrac32 without /A extracts the files that are whole in it.
+New-Item -ItemType Directory -Force "$extracted\sp3", "$extracted\sp3files" | Out-Null
+python -I -c $carve (Join-Path $Downloads 'ms-technet-tnsb9908\VS6SP3_1.EXE') "$extracted\sp3_1.cab"
+expand.exe -F:msvcep.dll "$extracted\sp3_1.cab" "$extracted\sp3" | Out-Null
+python -I -c $carve (Join-Path $Downloads 'ms-technet-tnsb9908\VS6SP3_5.EXE') "$extracted\sp3_5.cab"
+New-Item -ItemType Directory -Force "$extracted\sp3_5" | Out-Null
+expand.exe -F:* "$extracted\sp3_5.cab" "$extracted\sp3_5" | Out-Null
+Copy-Item (Get-ChildItem "$extracted\sp3_5\*.cab").FullName "$extracted\sp3\Vs6sp3_4.cab"
+Start-Process extrac32.exe -ArgumentList '/Y', '/E', '/L', "`"$extracted\sp3files`"", "`"$extracted\sp3\Vs6sp3_4.cab`"" `
+    -Wait -NoNewWindow -RedirectStandardOutput "$extracted\extrac32_sp3.log"
+foreach ($file in 'c1.dll', 'c1xx.dll', 'link.exe', 'cvtres.exe') {
+    Copy-Item -Force "$extracted\sp3files\vc98\bin\$file" "$vc6sp3\$file"
+}
+Copy-Item -Force "$extracted\sp3\msvcep.dll" "$vc6sp3\c2.dll"
+Get-ChildItem -Recurse $vc6, (Split-Path (Split-Path $vc6sp5)), (Split-Path (Split-Path $vc6sp3)) -File |
+    ForEach-Object { $_.IsReadOnly = $false }
 
-# 7. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
+# 8. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
 python -I -c @"
 import os, sys, zipfile
 archive = zipfile.ZipFile(sys.argv[1])

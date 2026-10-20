@@ -14,6 +14,48 @@ I3D_face_group::I3D_face_group(){
 
 //----------------------------
 
+// LS3DF 0x10030580
+void I3D_face_group::SetMaterial(I3D_material *const mat){
+   if(mat == material)
+      return;
+   if(material)
+      material->Release();
+   material = mat;
+   if(mat)
+      ++mat->ref;
+}
+
+//----------------------------
+
+// LS3DF 0x10030690
+I3D_triface *I3D_face_group::GetFaces() const{
+   if(!num_faces)
+      return NULL;
+   unsigned int base_index = faces.base_index;
+   return (I3D_triface*)faces.block->Lock(0, base_index);
+}
+
+//----------------------------
+
+// LS3DF 0x10030780
+void I3D_face_group::UnlockFaces() const{
+   S_index_block *block = faces.block;
+   if(!block->data)
+      return;
+   block->ib->Unlock();
+                              //LS3DF locks and unlocks a written block once more
+   if(!(block->lock_flags&D3DLOCK_READONLY)){
+      block->ib->Lock(0, 0, &block->data, 0);
+      block->ib->Unlock();
+   }
+   block->data = NULL;
+   locked_index_blocks[locked_index_blocks.size() - 1]->locked_index = block->locked_index;
+   locked_index_blocks.fast_remove(block->locked_index);
+   block->locked_index = -1;
+}
+
+//----------------------------
+
 // LS3DF 0x10030800
 LS3D_RESULT I3D_face_group::Duplicate(I3D_face_group *const src){
    I3D_triface *dst_faces = CreateFaces(src->num_faces);
@@ -21,6 +63,50 @@ LS3D_RESULT I3D_face_group::Duplicate(I3D_face_group *const src){
    num_faces = src->num_faces;
    SetMaterial(src->material);
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10030900
+I3D_mesh_level::I3D_mesh_level(){
+   ref = 1;
+   num_vertices = 0;
+   vertices.Clear();
+   num_fgroups = 0;
+   fgroups = NULL;
+   bbox.Invalidate();
+   unknown_38 = 0;
+   level_flags = 0;
+   env_scale = (float)(sqrt(2.0) * 2);
+}
+
+//----------------------------
+
+//not 100%: LS3DF tests the flags in memory (test byte [esp+8], 1) before saving registers and loads them
+// later; same logic. Tried: a separate local (if/else, ?:, default 0), ?: as the Lock argument, a local
+// block pointer, an inline helper taking the flags by reference
+// LS3DF 0x10030e80
+I3D_vertex_mesh *I3D_mesh_level::LockVertices(unsigned int flags){
+   if(!vertices.unknown_4)
+      return NULL;
+   flags = (flags&MESH_LOCK_READONLY) ? (flags | D3DLOCK_READONLY) : 0;
+   return (I3D_vertex_mesh*)vertices.block->Lock(flags, vertices.base_index);
+}
+
+//----------------------------
+
+// LS3DF 0x10030f90
+void I3D_mesh_level::UnlockVertices(){
+   if(!vertices.unknown_4)
+      return;
+   S_vertex_block *block = vertices.block;
+   if(!block->data)
+      return;
+   block->vb->Unlock();
+   block->data = NULL;
+   locked_vertex_blocks[locked_vertex_blocks.size() - 1]->locked_index = block->locked_index;
+   locked_vertex_blocks.fast_remove(block->locked_index);
+   block->locked_index = -1;
 }
 
 //----------------------------
@@ -100,6 +186,37 @@ void I3D_mesh_level::AddFGroup(I3D_face_group *const fg, bool at_end){
 
 //----------------------------
 
+// LS3DF 0x10031320
+I3D_mesh_object::I3D_mesh_object(){
+   ref = 1;
+   num_lods = 0;
+   memset(lods, 0, sizeof(lods));
+   bbox.Invalidate();
+   bsphere.pos = S_vector(0, 0, 0);
+   bsphere.radius = 0;
+   unknown_5c = unknown_60 = 0;
+   unknown_64 = unknown_68 = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x100313a0
+int I3D_mesh_object::Release(){
+   if(--ref)
+      return ref;
+   delete this;
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x100313f0
+I3D_mesh_level *I3D_mesh_object::GetLOD(int index) const{
+   return lods[index];
+}
+
+//----------------------------
+
                               //inline a + b; S_vector::operator+ is not inline, and this order of x87 stores
                               // matches only with an inline function returning a new vector
 static inline S_vector AddVectors(const S_vector &a, const S_vector &b){
@@ -129,6 +246,32 @@ void I3D_mesh_object::UpdateBoundVolume(){
    S_vector half_size = S_vector(bbox.max.x - bbox.min.x, bbox.max.y - bbox.min.y, bbox.max.z - bbox.min.z) * .5f;
    bsphere.pos = AddVectors(bbox.min, half_size);
    bsphere.radius = (float)sqrt(half_size.Square());
+}
+
+//----------------------------
+
+// LS3DF 0x10031550
+LS3D_RESULT I3D_mesh_object::SetLOD(I3D_mesh_level *const level, int index){
+   if(index >= MESH_MAX_LODS){
+      dbgPrintf("!!  Invalid index %d  I3D_mesh_object::SetLOD()", index);
+      return I3DERR_INVALIDPARAMS;
+   }
+   if(lods[index] != level){
+      if(lods[index])
+         lods[index]->Release();
+      lods[index] = level;
+      if(level){
+         ++level->ref;
+         if(num_lods <= index)
+            num_lods = index + 1;
+      }else
+      if(num_lods > index)
+         num_lods = index;
+   }else
+   if(!level)
+      return I3D_OK;
+   UpdateBoundVolume();
+   return I3D_OK;
 }
 
 //----------------------------

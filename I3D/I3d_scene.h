@@ -8,6 +8,7 @@
 
 #include "I3D\I3d_frame.h"
 #include "C_list.h"
+#include "I3D\I3d_interpolator.h"   //I3D_ANIMOPTIONS
 
                               //frm_flags of a frame in the scene's tick list (name is a guess)
 #define FRMF_TICK             0x00400000
@@ -17,6 +18,11 @@
 #define SCTF_KEEP_FRAMES_2    0x00002000
                               //frm_flags of a dummy in the weather system list (name is a guess)
 #define FRMF_WEATHER_DUMMY    0x80000000
+                              //I3D_scene::EnumFrames flags: also enumerate extra_sectors[0..2] (names are
+                              // guesses; Insanity3D has one backdrop sector and ENUMF_NO_BACKDROP instead)
+#define ENUMF_EXTRA_SECTOR_1  0x00040000
+#define ENUMF_EXTRA_SECTOR_2  0x00080000
+#define ENUMF_EXTRA_SECTOR_3  0x00100000
                               //I3D_scene::ws_flags (names not known; GetWeatherSystemParam returns them)
 #define WSF_0001              0x00000001
 #define WSF_0002              0x00000002
@@ -31,6 +37,7 @@ class I3D_sector;
 class I3D_camera;
 class I3D_animation_set;
 class I3D_interpolator;
+class I3D_IPolSet;
 class I3D_dummy;
 class I3D_area;
 class I3D_portal;
@@ -82,8 +89,6 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy);
 
 enum SCN_CALLBACK_MESSAGE{
 };
-enum I3D_ANIMOPTIONS{
-};
 enum COLL_ENUMRET{
 };
 
@@ -99,14 +104,17 @@ class I3D_scene: public I3D_frame{
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
-   unsigned char unknown_158[0x17c - 0x158];
+   unsigned char unknown_158[0x178 - 0x158];
+   I3D_IPolSet *ipol_set;                  //+0x178, animation stages and interpolators; NULL = none
    I3D_camera *current_camera;             //+0x17c, name from Insanity3D
    float viewport_center[2];               //+0x180, names from Insanity3D
    S_matrix m_view_proj;                   //+0x188, view-projection matrix, x and y scaled to the viewport
    unsigned char unknown_1c8[0x208 - 0x1c8];
    float viewport_size_half[2];            //+0x208, y is negative
    I3D_sector *primary_sector;             //+0x210
-   unsigned char unknown_214[0x23c - 0x214];
+   I3D_sector *extra_sectors[3];           //+0x214, enumerated with ENUMF_EXTRA_SECTOR_... (names are guesses)
+   unsigned char unknown_220[0x22c - 0x220];
+   C_list<I3D_frame*> frames;              //+0x22c, frames owned by the scene (AddFrame)
    unsigned int viewport_l, viewport_t, viewport_r, viewport_b;   //+0x23c
    float backdrop_range_n, backdrop_range_f;                     //+0x24c
    int num_portals;                        //+0x254
@@ -150,6 +158,8 @@ public:
 // Make all sectors ready and update all portals.
    void MakeReadySectors();
 
+   virtual LS3D_RESULT I3DAPI EnumFrames(I3D_ENUMPROC *proc, unsigned int user, unsigned int flags,
+      const char *mask) const;
    virtual I3D_SCENE_CALLBACK_PROC *I3DAPI SetCallback(I3D_SCENE_CALLBACK_PROC *const cb, unsigned int user);
    virtual LS3D_RESULT I3DAPI Render();
    virtual I3D_frame *I3DAPI FindFrame(const char *name, unsigned int flags) const;

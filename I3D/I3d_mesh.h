@@ -7,12 +7,17 @@
 #define __I3D_MESH_H
 
 #include <string.h>
+#include <d3d8.h>
 #include "LS3D.h"
+#include "C_list.h"
 #include "I3D\I3d_math.h"
 #include "I3D\I3d_material.h"
 #include "I3D\I3d_frame.h"           //I3D_bbox, I3D_bsphere
 
 #define MESH_MAX_LODS 10
+
+                              //I3D_mesh_level::LockVertices flags (name is a guess)
+#define MESH_LOCK_READONLY 0x00000001
 
                               //I3D_stats_mesh::size written by the GetStats methods
 #define STATS_MESH_LEVEL_SIZE 0x44
@@ -66,14 +71,102 @@ struct I3D_stats_mesh{
 };
 
 //----------------------------
-                              //faces of a face group in the shared index buffer (allocator at 0x101b50f8)
+                              //block of the shared index buffer (names are guesses)
+struct S_index_block{
+   BYTE *data;                //+0x00, locked memory or NULL
+   unsigned int lock_flags;   //+0x04, D3DLOCK_... of the last Lock
+   int unknown_08[2];
+   IDirect3DIndexBuffer8 *ib; //+0x10
+   int unknown_14[10];
+   int locked_index;          //+0x3c, index in locked_index_blocks, -1 = not there
+#ifndef GHIDRA_TYPES
+                              //lock the block (D3DLOCK_... flags) if needed and add it to the locked blocks;
+                              // returns index 'first'
+   inline WORD *Lock(DWORD flags, unsigned int first);
+#endif
+};
+
+//----------------------------
+                              //block of the shared vertex buffer (names are guesses)
+struct S_vertex_block{
+   BYTE *data;                //+0x00, locked memory or NULL
+   unsigned int lock_flags;   //+0x04, D3DLOCK_... of the last Lock
+   int unknown_08[4];
+   unsigned int vertex_size;  //+0x18
+   IDirect3DVertexBuffer8 *vb;//+0x1c
+   int unknown_20[10];
+   int locked_index;          //+0x48, index in locked_vertex_blocks, -1 = not there
+#ifndef GHIDRA_TYPES
+                              //lock the block (D3DLOCK_... flags) if needed and add it to the locked blocks;
+                              // returns vertex 'first'
+   inline BYTE *Lock(DWORD flags, unsigned int first);
+#endif
+};
+
+#ifndef GHIDRA_TYPES
+                              //locked blocks (LS3DF 0x101b50f8, 0x101c5014; defined in another file, names
+                              // are guesses)
+extern C_list<S_index_block*> locked_index_blocks;
+extern C_list<S_vertex_block*> locked_vertex_blocks;
+
+//----------------------------
+
+inline WORD *S_index_block::Lock(DWORD flags, unsigned int first){
+   if(data){
+                              //a read-only lock is locked again only for writing
+      if(!(lock_flags&D3DLOCK_READONLY) || (flags&D3DLOCK_READONLY))
+         return (WORD*)data + first;
+      ib->Unlock();
+   }
+   lock_flags = flags;
+   ib->Lock(0, 0, &data, flags);
+   if(locked_index < 0){
+      locked_index = locked_index_blocks.size();
+      locked_index_blocks.push_back(this);
+   }
+   return (WORD*)data + first;
+}
+
+//----------------------------
+
+inline BYTE *S_vertex_block::Lock(DWORD flags, unsigned int first){
+   if(data){
+                              //a read-only lock is locked again only for writing
+      if(!(lock_flags&D3DLOCK_READONLY) || (flags&D3DLOCK_READONLY))
+         return data + vertex_size * first;
+      vb->Unlock();
+   }
+   lock_flags = flags;
+   vb->Lock(0, 0, &data, flags);
+   if(locked_index < 0){
+      locked_index = locked_vertex_blocks.size();
+      locked_vertex_blocks.push_back(this);
+   }
+   return data + vertex_size * first;
+}
+#endif
+
+//----------------------------
+                              //faces of a face group in the shared index buffer
 struct S_face_buffer{
-   void *block;               //+0x00
+   S_index_block *block;      //+0x00
    int unknown_4;             //+0x04
    unsigned int base_index;   //+0x08
 #ifndef GHIDRA_TYPES
                               //memset: storing the members one by one gives other code
    void Clear(){ memset(this, 0, sizeof(S_face_buffer)); }
+#endif
+};
+
+//----------------------------
+                              //vertices of a mesh level in the shared vertex buffer
+struct S_vertex_buffer{
+   S_vertex_block *block;     //+0x00
+   int unknown_4;             //+0x04, not 0 when vertices are allocated
+   unsigned int base_index;   //+0x08
+#ifndef GHIDRA_TYPES
+                              //memset as S_face_buffer::Clear
+   void Clear(){ memset(this, 0, sizeof(S_vertex_buffer)); }
 #endif
 };
 
@@ -85,6 +178,7 @@ class I3D_mesh_object;
 //----------------------------
 
 class I3D_face_group{
+   friend class I3D_driver;
    friend class I3D_mesh_level;
    friend class I3D_mesh_object;
 protected:
@@ -108,19 +202,21 @@ public:
 //----------------------------
 
 class I3D_mesh_level{
+   friend class I3D_driver;
    friend class I3D_mesh_object;
 protected:
    int ref;                   //+0x04
    unsigned int num_vertices; //+0x08
-   int unknown_0c;
-   int unknown_10;
-   int unknown_14;
+   S_vertex_buffer vertices;  //+0x0c
    unsigned int num_fgroups;  //+0x18
    I3D_face_group *fgroups;   //+0x1c, linked by I3D_face_group::next
    I3D_bbox bbox;             //+0x20
    int unknown_38;
    unsigned int level_flags;  //+0x3c, MLF_...
    float env_scale;           //+0x40, 2*sqrt(2) / env tile (name is a guess)
+
+private:
+   I3D_mesh_level();
 public:
    virtual int I3DAPI Release();
    virtual I3D_vertex_mesh *I3DAPI LockVertices(unsigned int flags);
@@ -140,6 +236,7 @@ public:
 //----------------------------
 
 class I3D_mesh_object{
+   friend class I3D_driver;
    friend class I3D_lit_object;
    friend class I3D_object;
    friend class I3D_billboard;
@@ -151,6 +248,18 @@ protected:
    I3D_bsphere bsphere;       //+0x4c
    int unknown_5c;
    int unknown_60;
+   int unknown_64;
+   int unknown_68;
+
+private:
+   I3D_mesh_object();
+                              //inline in LS3DF (only in Release)
+   ~I3D_mesh_object(){
+      for(unsigned int i = 0; i < num_lods; i++){
+         if(lods[i])
+            lods[i]->Release();
+      }
+   }
 public:
    virtual int I3DAPI Release();
    virtual I3D_mesh_level *I3DAPI GetLOD(int index) const;

@@ -1,6 +1,7 @@
 #include "IGraph\ITexture.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
+#include "s3tc\s3_intrf.h"
 
                               //texture manager; names from LS3D publics
 ITexture *m_RequestRingArray[256];  //LS3DF 0x101c5dc8
@@ -266,6 +267,68 @@ bool ITexture::Draw2D(RECT rc, unsigned int color0, unsigned int color1, unsigne
       return false;
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   return true;
+}
+
+//----------------------------
+
+// LS3DF 0x1007a380
+bool CompressTexture(const char *name, int format, IDirect3DSurface8 *src, IDirect3DSurface8 *dst){
+   float weights[3] = { 0.3086f, 0.6094f, 0.082f };   //luminance weights of R, G, B
+   D3DSURFACE_DESC desc;
+   if(FAILED(src->GetDesc(&desc)))
+      return false;
+   D3DLOCKED_RECT src_rect, dst_rect;
+   if(FAILED(src->LockRect(&src_rect, NULL, D3DLOCK_READONLY)))
+      return false;
+   if(FAILED(dst->LockRect(&dst_rect, NULL, 0)))
+      return false;
+
+   DDSURFACEDESC src_desc, dst_desc;
+   unsigned long type = S3TC_ENCODE_RGB_FULL | S3TC_ENCODE_ALPHA_NONE;
+   src_desc.dwSize = sizeof(DDSURFACEDESC);
+   src_desc.dwFlags = DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_LPSURFACE | DDSD_PIXELFORMAT;
+   src_desc.dwWidth = desc.Width;
+   src_desc.dwHeight = desc.Height;
+   src_desc.lPitch = src_rect.Pitch;
+   src_desc.lpSurface = src_rect.pBits;
+   src_desc.ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
+   switch(format){
+   case CT_FORMAT_A1R5G5B5_OPAQUE:
+      src_desc.ddpfPixelFormat.dwRBitMask = 0x7c00;
+      src_desc.ddpfPixelFormat.dwGBitMask = 0x3e0;
+      src_desc.ddpfPixelFormat.dwBBitMask = 0x1f;
+      src_desc.ddpfPixelFormat.dwRGBAlphaBitMask = 0x8000;
+      src_desc.ddpfPixelFormat.dwFlags = DDPF_RGB | DDPF_ALPHAPIXELS;
+      src_desc.ddpfPixelFormat.dwRGBBitCount = 16;
+      break;
+   case CT_FORMAT_A1R5G5B5:
+      type = S3TC_ENCODE_RGB_ALPHA_COMPARE;
+      src_desc.ddpfPixelFormat.dwRBitMask = 0x7c00;
+      src_desc.ddpfPixelFormat.dwGBitMask = 0x3e0;
+      src_desc.ddpfPixelFormat.dwBBitMask = 0x1f;
+      src_desc.ddpfPixelFormat.dwRGBAlphaBitMask = 0x8000;
+      src_desc.ddpfPixelFormat.dwFlags = DDPF_RGB | DDPF_ALPHAPIXELS;
+      src_desc.ddpfPixelFormat.dwRGBBitCount = 16;
+      break;
+   case CT_FORMAT_A4R4G4B4:
+      type = S3TC_ENCODE_ALPHA_EXPLICIT;
+      src_desc.ddpfPixelFormat.dwRBitMask = 0xf00;
+      src_desc.ddpfPixelFormat.dwGBitMask = 0xf0;
+      src_desc.ddpfPixelFormat.dwBBitMask = 0xf;
+      src_desc.ddpfPixelFormat.dwRGBAlphaBitMask = 0xf000;
+      src_desc.ddpfPixelFormat.dwFlags = DDPF_RGB | DDPF_ALPHAPIXELS;
+      src_desc.ddpfPixelFormat.dwRGBBitCount = 16;
+      break;
+   }
+   dst_desc.dwSize = sizeof(DDSURFACEDESC);
+   if(m_InitDesc.flags&IGINIT_SHOW_COMPRESSION)
+      pGlobalIGraph->SetAppNameDebug("Compressing texture %s [%ix%i]", name, desc.Width, desc.Height);
+   S3TCencode(&src_desc, NULL, &dst_desc, dst_rect.pBits, type, weights);
+   if(m_InitDesc.flags&IGINIT_SHOW_COMPRESSION)
+      pGlobalIGraph->SetAppNameDebug("");
+   src->UnlockRect();
+   dst->UnlockRect();
    return true;
 }
 

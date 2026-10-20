@@ -12,6 +12,8 @@
 
                               //empty enums are not valid C (Ghidra parser)
 enum I3D_SOUNDTYPE{
+   I3DSOUND_NULL = 0,         //name and value are a guess (allowed for sounds that are not 3D)
+   I3DSOUND_AMBIENT = 3,      //name from Insanity3D, value from the SetSoundType warnings
 };
 
 class ISND_3Dsound;
@@ -21,17 +23,34 @@ class I3D_area;
 
                               //snd_flags; names from Insanity3D (other values there), meaning from the code
 #define SNDF_UPDATERANGE   4  //name is a guess; set by SetRange
+#define SNDF_UPDATEVOLUME  8  //names of the following ones are a guess
+#define SNDF_UPDATEOUTVOL  0x10
+#define SNDF_UPDATEFREQ    0x20
 #define SNDF_UPDATECONE    0x40
+#define SNDF_UPDATETYPE    0x100
+
+                              //voice_flags (names are a guess)
+#define SNDVF_LOOP         0x100
+#define SNDVF_3D           0x200 //sound opened as 3D; else it can only be ambient
+
+                              //sound_state values; meaning from the code, names are a guess
+#define SNDSTATE_STOPPED   1
+#define SNDSTATE_3         3  //voice not used: time is counted by pause_time and play_offset
+#define SNDSTATE_4         4  //like SNDSTATE_3, but SetCurrTime also sets the voice time
 
 class I3D_sound: public I3D_frame{
    friend class I3D_sector;   //DeleteSound changes sound_sectors
    friend class I3D_area;     //DeleteSound changes sound_areas
 protected:
    unsigned int snd_flags;    //+0x140, SNDF_* (member names from Insanity3D)
-   unsigned char unknown_144[0x15c - 0x144];
+   unsigned char sound_state; //+0x144, SNDSTATE_*
+   unsigned char unknown_145[0x150 - 0x145];
+   unsigned int start_time;   //+0x150, timeGetTime() at play start minus the start offset
+   unsigned int pause_time;   //+0x154, timeGetTime() at SetCurrTime in SNDSTATE_3/4
+   unsigned int play_offset;  //+0x158, play time set by SetCurrTime
    ISND_3Dsound *voice;       //+0x15c, NULL if no voice
    ISND_source *snd_src;      //+0x160
-   int unknown_164;
+   bool loop;                 //+0x164
    float range_1;             //+0x168, SetRange/GetRange values; meaning not known
    int unknown_16c;
    float range_2;             //+0x170
@@ -39,7 +58,12 @@ protected:
    float range_3;             //+0x17c
    int unknown_180;
    float range_4;             //+0x184
-   unsigned char unknown_188[0x1a0 - 0x188];
+   float out_vol;             //+0x188
+   float volume;              //+0x18c
+   int unknown_190;
+   float frequency;           //+0x194
+   unsigned int voice_flags;  //+0x198, SNDVF_*
+   I3D_SOUNDTYPE sound_type;  //+0x19c
    float cone_in;             //+0x1a0
    float cos_cone_in;         //+0x1a4, cos(cone_in / 2)
    float cone_out;            //+0x1a8

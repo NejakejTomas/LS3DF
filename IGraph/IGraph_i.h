@@ -8,6 +8,7 @@
 #include <d3d8.h>
 #include "LS3D.h"
 #include "C_list.h"
+#include "IGraph\IGraph.h"
 
 #ifndef GHIDRA_TYPES
 class ITexture;
@@ -59,6 +60,7 @@ extern unsigned int m_CurrZCompare;
 extern D3DTEXTUREADDRESS m_CurrAddressU, m_CurrAddressV;
 
                               //IGraph.cpp
+extern IGRAPH_INIT_DESC m_InitDesc;
 extern IDirect3DDevice8 *m_pD3DDevice8;
 extern D3DFORMAT m_TexturePixelFormat, m_DXTTexturePixelFormat;
 extern bool m_SceneBegun;

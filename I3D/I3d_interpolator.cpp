@@ -26,7 +26,7 @@ void I3D_interpolator::Update(){
    S_vector pos, key_val;
    S_ipol_track *tr = tracks;
    for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if((tr->flags & IPTF_POS) && !(ipol_set->stages[i].weight <= 0.0f) && ipol_set->stages[i].active){
+      if((tr->flags & IPTF_POS) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
          const S_ipol_stage &st = ipol_set->stages[i];
          int time = st.curr_time;
          t = (unsigned short)(time / 40);
@@ -61,10 +61,10 @@ void I3D_interpolator::Update(){
                val = &key_val;
             }
          }
-         if(!num_pos || st.weight >= 1.0f)
+         if(!num_pos || st.blend >= 1.0f)
             pos = *val;
          else
-            pos = *val * st.weight + pos * (1.0f - st.weight);
+            pos = *val * st.blend + pos * (1.0f - st.blend);
          ++num_pos;
       }
    }
@@ -73,7 +73,7 @@ void I3D_interpolator::Update(){
    S_quat rot, rot_key;
    tr = tracks;
    for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if(ipol_set->stages[i].active && (tr->flags & IPTF_ROT) && !(ipol_set->stages[i].weight <= 0.0f)){
+      if(ipol_set->stages[i].is_on && (tr->flags & IPTF_ROT) && !(ipol_set->stages[i].blend <= 0.0f)){
          const S_ipol_stage &st = ipol_set->stages[i];
          int time = st.curr_time;
          t = (unsigned short)(time / 40);
@@ -107,11 +107,11 @@ void I3D_interpolator::Update(){
                val = &rot_key;
             }
          }
-         if(!num_rot || st.weight >= 1.0f){
+         if(!num_rot || st.blend >= 1.0f){
             rot = *val;
             num_rot = 1;
          }else{
-            rot = rot.Slerp(*val, st.weight, false);
+            rot = rot.Slerp(*val, st.blend, false);
             ++num_rot;
          }
       }
@@ -121,7 +121,7 @@ void I3D_interpolator::Update(){
    S_vector scale;
    tr = tracks;
    for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if((tr->flags & IPTF_SCALE) && !(ipol_set->stages[i].weight <= 0.0f) && ipol_set->stages[i].active){
+      if((tr->flags & IPTF_SCALE) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
          const S_ipol_stage &st = ipol_set->stages[i];
          int time = st.curr_time;
          t = (unsigned short)(time / 40);
@@ -156,10 +156,10 @@ void I3D_interpolator::Update(){
                val = &key_val;
             }
          }
-         if(!num_scale || st.weight >= 1.0f)
+         if(!num_scale || st.blend >= 1.0f)
             scale = *val;
          else
-            scale = *val * st.weight + scale * (1.0f - st.weight);
+            scale = *val * st.blend + scale * (1.0f - st.blend);
          ++num_scale;
       }
    }
@@ -235,7 +235,7 @@ void I3D_interpolator::Update(){
          if(!(tr.flags & (IPTF_NOTES | IPTF_EVENTS)))
             continue;
          const S_ipol_stage &st = ipol_set->stages[i];
-         if(!st.active)
+         if(!st.is_on)
             continue;
          unsigned short t_new = (unsigned short)(st.new_time / 40);
          unsigned short t_curr = (unsigned short)(st.curr_time / 40);

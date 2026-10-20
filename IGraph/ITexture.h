@@ -19,6 +19,11 @@
                               //ITexture::Create flags; names not known
 #define TEXTCF_DXT            0x200       //use the DXT format (m_DXTTexturePixelFormat) if there is one
 
+                              //CompressTexture source formats; names not known
+#define CT_FORMAT_A1R5G5B5_OPAQUE   1     //alpha bit ignored (DXT1)
+#define CT_FORMAT_A1R5G5B5          2     //DXT1 with 1-bit alpha
+#define CT_FORMAT_A4R4G4B4          3     //DXT3
+
 #ifdef GHIDRA_TYPES
 struct ITexture;              //the C parser knows no class (only a pointer is needed here)
 #else
@@ -95,6 +100,11 @@ public:
 bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
 bool DeleteTextureFromTextureManager(ITexture *tex);
 void CloseTextureManager();
+
+//----------------------------
+                              //compress the 16-bit 'src' into the DXT surface 'dst' (both of the same size);
+                              //'name' is only for the debug output; 'format' = CT_FORMAT_...
+bool CompressTexture(const char *name, int format, IDirect3DSurface8 *src, IDirect3DSurface8 *dst);
 
 #endif   //!GHIDRA_TYPES
 
