@@ -6,16 +6,19 @@
 #
 #   .\build.ps1                  compile + link everything listed in sources.txt
 #   .\build.ps1 -CompileOnly     compile only (no link)
+#   .\build.ps1 -DebugInfo       Debug\LS3DF.dll + LS3DF.pdb for debugging in current Visual Studio; same code,
+#                                but linked differently (not byte-identical)
 param(
     [string]$VisualStudio = (Join-Path $PSScriptRoot 'Toolchain\VC6'),     # VC6 root (contains VC98 and Common)
     [string]$VisualStudioSp5 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP5'), # VC6 SP5 without Processor Pack
     [string]$VisualStudioSp3 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP3'), # VC6 SP3 compiler (only VC98\Bin)
     [string]$DxSdk = (Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
-    [switch]$CompileOnly
+    [switch]$CompileOnly,
+    [switch]$DebugInfo
 )
 $ErrorActionPreference = 'Stop'
 
-$output = Join-Path $PSScriptRoot 'Release'
+$output = Join-Path $PSScriptRoot $(if ($DebugInfo) { 'Debug' } else { 'Release' })
 $s3tc = "$output\s3tc.lib"
 
 # VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6 + /Gr. /G6 (and no /Z7, /Zi) is confirmed by the
@@ -27,6 +30,19 @@ $compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/Gr', '/I', $PS
 $linkFlags = @('/nologo', '/dll', '/machine:I386')
 # Until everything is decompiled: vtables reference methods that don't exist yet. Remove for the final build.
 $linkFlags += '/FORCE:UNRESOLVED'
+$linker = 'link.exe'
+if ($DebugInfo) {
+    # Current Visual Studio can't read VC6's PDB (NB10, PDB 2.0), so the objects (VC6, /Z7: same code as without
+    # it) are linked with the newest installed linker (PDB 7.0). The code layout differs from the normal build.
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $vsPath = & $vswhere -latest -prerelease -products * -property installationPath
+    $linker = Get-ChildItem "$vsPath\VC\Tools\MSVC\*\bin\Hostx64\x86\link.exe" |
+        Sort-Object { [version]$_.Directory.Parent.Parent.Parent.Name } | Select-Object -Last 1
+    if (-not $linker) { throw "no current Visual Studio linker found (needed for -DebugInfo)" }
+    $compileFlags += '/Z7'
+    $linkFlags = @('/nologo', '/dll', '/machine:X86', '/FORCE:UNRESOLVED', '/DEBUG', "/PDB:$output\LS3DF.pdb",
+        '/OPT:REF', '/INCREMENTAL:NO', '/BASE:0x10000000', '/DYNAMICBASE:NO', '/NXCOMPAT:NO', '/SAFESEH:NO')
+}
 # Same order as the original link line, minus the libraries LS3DF does not use.
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
@@ -112,12 +128,15 @@ try {
             $existing += $library
         }
     }
-    & link.exe @linkFlags "/out:$output\LS3DF.dll" @objects @existing
+    & $linker @linkFlags "/out:$output\LS3DF.dll" @objects @existing
     if ($LASTEXITCODE) { throw 'link failed' }
 } finally {
     Pop-Location
 }
 
+if ($DebugInfo) {
+    return                    # not byte-identical anyway: keep the link time
+}
 # VC6 link.exe always writes the current time; set the original one (2003-06-24 13:27:14 UTC).
 python -I (Join-Path $PSScriptRoot 'tools\set_timestamp.py') "$output\LS3DF.dll" 3ef851b2
 if ($LASTEXITCODE) { throw 'set_timestamp failed' }
