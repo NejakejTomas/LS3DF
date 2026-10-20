@@ -88,7 +88,7 @@ private:
 
 //----------------------------
 // Compute the world bound volume (unknown_184) from bound_volume and the world matrix.
-   void I3DAPI UpdateWBoundProc(); //LS3D: ?UpdateWBoundProc@I3D_visual@@AAGXXZ
+   I3D_EXPORT void I3DAPI UpdateWBoundProc(); //LS3D: ?UpdateWBoundProc@I3D_visual@@AAGXXZ
 public:
    virtual void m_AddFGroups();
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT*);

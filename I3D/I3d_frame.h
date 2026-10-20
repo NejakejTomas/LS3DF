@@ -228,15 +228,15 @@ private:
 
 //----------------------------
 // Update the world matrix (parents first) and the world scale.
-   void UpdateWMatrixProc();
+   I3D_EXPORT void UpdateWMatrixProc();
 
 //----------------------------
 // Update hr_bound from the visual's bound volume and the children's boxes (nothing for sectors).
-   void I3DAPI UpdateHRBoundVol();
+   I3D_EXPORT void I3DAPI UpdateHRBoundVol();
 
 //----------------------------
 // Update hr_bound_w: hr_bound in world space.
-   void I3DAPI UpdateHRBoundVolW();
+   I3D_EXPORT void I3DAPI UpdateHRBoundVolW();
 protected:
 //----------------------------
 // Multiply the rotation rows of f_matrix by scale.
