@@ -264,7 +264,7 @@ void FogProcess(unsigned char *fog, float *depth, unsigned int stride, unsigned 
    switch(mode){
    case 0:
       {
-         float range_f = pCurrentCamera->unknown_148 * lp->range_f_scaled;
+         float range_f = pCurrentCamera->range_f * lp->range_f_scaled;
          float range_n = range_f * lp->range_n_scaled;
          float k = 255.0f / (range_f - range_n);
          float tmp;
@@ -325,7 +325,7 @@ void FogProcess(unsigned char *fog, float *depth, unsigned int stride, unsigned 
       break;
    case 1:
       {
-         float range_f = pCurrentCamera->unknown_148 * lp->range_f_scaled;
+         float range_f = pCurrentCamera->range_f * lp->range_f_scaled;
          float range_n = range_f * lp->range_n_scaled;
          float k = 255.0f / (range_f - range_n);
          float tmp;

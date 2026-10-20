@@ -1,11 +1,60 @@
 #include "I3D\I3d_shadow.h"
 #include "I3D\I3d_light.h"
 #include "I3D\I3d_sector.h"
+#include <string.h>
+#include <math.h>
 
 #define I3DLIGHTMODE_SHADOW   0x00000008  //light casts shadows (guess)
 #define SHADOW_MIN_INTENSITY  (1.0f / 256.0f)  //weaker shadows are not drawn
 
 C_list<I3D_shadow*> globalShadowList;  //LS3DF 0x101b4f4c
+
+//----------------------------
+
+                              //not 100%: LS3DF stores shadow_lock, unknown_200 and color after
+                              // light_matrix.Identity(); there our build moves them further down
+// LS3DF 0x10050950
+I3D_shadow::I3D_shadow(){
+   texture_size_x = texture_size_y = 64;
+   type = FRAME_SHADOW;
+   orthogonal = true;
+   shadow_def = NULL;
+   unknown_188 = 0;
+   sector = NULL;
+   vertices = NULL;
+   world_vertices = NULL;
+   proj_vertices = NULL;
+   num_vertices = 0;
+   unknown_158 = 0;
+   unknown_15c = 0;
+   follow_list = NULL;
+   num_follow = 0;
+   unknown_160 = 0;
+   range = 8.0f;
+   reverse_factor = .5f;
+   shadow_lock = (I3D_LOCK)0;
+   unknown_200 = 100.0f;
+   color.x = 0.0f;
+   color.y = 0.0f;
+   color.z = 0.0f;
+   light_matrix.Identity();
+   intensity = 1.0f;
+   max_texture_distance = 1.0f;
+   shadow_flags = 0;
+   follow_change_count = -1;
+   light_change_count = -1;
+   light_dir = S_vector(0.0f, 0.0f, 1.0f);
+
+   ShadowVisual *vis = new ShadowVisual;
+   shadow_visual = vis;
+   if(!vis){
+      dbgPrintf("!! Out of memory  I3D_shadow constructor");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return;
+   }
+   vis->shadow = this;
+   globalShadowList.push_back(this);
+}
 
 //----------------------------
 
@@ -356,16 +405,16 @@ bool I3D_shadow::UpdateShadowBox(){
          if(fabs(delta) > max_texture_distance)
             proj_bbox.min.z = (delta > 0.0f ? max_texture_distance : -max_texture_distance) + pos_z;
                               //set up the camera looking along the light at the box
-         shadow_camera->SetDir(light_dir, 0.0f);
-         shadow_camera->SetScale(S_vector((proj_bbox.max.x - proj_bbox.min.x) * .5f,
+         shadow_visual->SetDir(light_dir, 0.0f);
+         shadow_visual->SetScale(S_vector((proj_bbox.max.x - proj_bbox.min.x) * .5f,
             (proj_bbox.max.y - proj_bbox.min.y) * .5f, range));
          S_vector center((proj_bbox.max.x + proj_bbox.min.x) * .5f, (proj_bbox.min.y + proj_bbox.max.y) * .5f,
             proj_bbox.min.z);
          S_matrix m;
          m.SetDir3(light_dir, S_vector(0.0f, 1.0f, 0.0f));
          center = center.RotateByMatrix(m);
-         shadow_camera->SetPos(center);
-         shadow_camera->UpdateV();
+         shadow_visual->SetPos(center);
+         shadow_visual->UpdateV();
          return (shadow_flags & SHDF_NO_SHADOW) ? false : true;
       }
       frm = frm->parent;
@@ -382,6 +431,41 @@ ShadowDef::~ShadowDef() throw(){
    S_shadow_mesh *mesh = meshes.begin();
    for(int i = meshes.size(); i; i--, mesh++)
       delete[] mesh->name;
+}
+
+                              //unknown_258 of new shadow visuals (name not known)
+static S_vector shadow_visual_vector(0.0f, 0.0f, 0.0f);
+
+// LS3DF 0x10052ce0
+ShadowVisual::ShadowVisual():
+   unknown_1e4(0),
+   unknown_1e8(0),
+   unknown_1ec(0),
+   unknown_1f0(0),
+   unknown_1f4(0),
+   unknown_1f8(0),
+   unknown_1fc(0)
+{
+   unknown_1d4 = 0x444853;    //'SHD'
+   unknown_258 = shadow_visual_vector;
+   render_fg[0].unknown_00 = (int)this;
+   render_fg[0].unknown_08[0] = 1;
+   render_fg[1].unknown_00 = (int)this;
+   render_fg[1].unknown_08[0] = 1;
+   render_fg[0].unknown_08[2] = 0;
+   render_fg[0].sector = NULL;
+   render_fg[0].unknown_18 = 0;
+   render_fg[1].unknown_08[2] = 0;
+   render_fg[1].sector = NULL;
+   render_fg[1].unknown_18 = 0;
+   shadow = NULL;
+   unknown_264 = 0;
+   unknown_268 = 0;
+   memset(unknown_200, 0, sizeof(unknown_200));
+   bound_volume.bbox = I3D_bbox(S_vector(-1.0f, -1.0f, 0.0f), S_vector(1.0f, 1.0f, 1.0f));
+                              //half size of the box is (1, 1, .5)
+   bound_volume.bsphere.radius = (float)sqrt(1.0 * 1.0 + 1.0 * 1.0 + .5 * .5);
+   bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
 }
 
 //----------------------------

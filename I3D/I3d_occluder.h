@@ -14,13 +14,33 @@ class I3D_scene;
 class I3D_occluder: public I3D_frame{
    friend void __fastcall UOL_EnumProc(I3D_frame *frm);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn);
-   unsigned char unknown_140[0x154 - 0x140];
+   friend class I3D_driver;
+   unsigned int unknown_140;  //+0x140, meaning of the unknown members not known
+   unsigned int unknown_144;
+   unsigned int unknown_148;
+   unsigned int unknown_14c;
+   unsigned int unknown_150;
    I3D_occluder *ring_next;   //+0x154, ring of the scene's occluders
    I3D_occluder *ring_prev;   //+0x158
-   unsigned char unknown_15c[0x5c8 - 0x15c];
+   unsigned int unknown_15c;
+   unsigned int unknown_160;
+   unsigned int unknown_164;
+   unsigned int unknown_168;
+   unsigned char unknown_16c[0x39c - 0x16c];
+   unsigned int unknown_39c;
+   unsigned char unknown_3a0[0x5b0 - 0x3a0];
+   unsigned int unknown_5b0;
+   unsigned char unknown_5b4[0x5c4 - 0x5b4];
+   unsigned int unknown_5c4;
    I3D_scene *scene;          //+0x5c8, scene whose ring the occluder is in
-   unsigned char unknown_5cc[0x5e0 - 0x5cc];
+   S_vector unknown_5cc;      //+0x5cc
+   unsigned int unknown_5d8;
+   unsigned int unknown_5dc;
    I3D_occluder *next_in_sector; //+0x5e0, list of the sector's occluders (I3D_sector::first_occluder)
+   unsigned int unknown_5e4;
+   unsigned int unknown_5e8;
+
+   I3D_occluder();
 public:
 //----------------------------
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).

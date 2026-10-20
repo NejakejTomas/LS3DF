@@ -20,6 +20,9 @@ class I3D_target: public I3D_frame{
    C_list<I3D_frame*> frames; //+0x140, frames in the target (name is a guess)
    unsigned int target_flags; //+0x150, SetTargetFlags
 
+   friend class I3D_driver;
+   I3D_target();
+
 public:
 //----------------------------
 // Find the target whose list contains frm; NULL = none.

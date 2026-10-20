@@ -5,7 +5,22 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_scene.h"
+#include "I3D\I3d_light.h"
+#include "I3D\I3d_camera.h"
+#include "I3D\I3d_sound.h"
+#include "I3D\I3d_dummy.h"
+#include "I3D\I3d_user.h"
+#include "I3D\I3d_model.h"
+#include "I3D\I3d_joint.h"
+#include "I3D\I3d_volume.h"
+#include "I3D\I3d_occluder.h"
+#include "I3D\I3d_area.h"
+#include "I3D\I3d_target.h"
+#include "I3D\I3d_shadow.h"
+#include "I3D\I3d_landscape.h"
+#include "I3D\I3d_particle.h"
 #include "IGraph\IGraph.h"
+#include "ISnd\IS_driver.h"
 
                               //names from LS3D publics
 int driverTickTime;           //LS3DF 0x100bffc4
@@ -395,6 +410,52 @@ void I3D_driver::DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, 
 // LS3DF 0x10019180
 I3D_triface *I3D_driver::CreateTrifaceArray(int num_faces){
    return new I3D_triface[num_faces];
+}
+
+//----------------------------
+
+// LS3DF 0x100193e0
+I3D_frame *I3D_driver::CreateFrame(I3D_FRAME_TYPE type){
+   I3D_frame *frm;
+   switch(type){
+   case FRAME_LIGHT: frm = new I3D_light; break;
+   case FRAME_CAMERA: frm = new I3D_camera; break;
+   case FRAME_SOUND:
+      frm = new I3D_sound;
+      if(frm)
+         unknown_list_38.push_back(frm);
+      break;
+   case FRAME_SECTOR: frm = new I3D_sector; break;
+   case FRAME_DUMMY: frm = new I3D_dummy; break;
+   case FRAME_USER: frm = new I3D_user; break;
+   case FRAME_MODEL: frm = new I3D_model; break;
+   case FRAME_JOINT: frm = new I3D_joint; break;
+   case FRAME_VOLUME: frm = new I3D_volume; break;
+   case FRAME_OCCLUDER: frm = new I3D_occluder; break;
+   case FRAME_SCENE:
+      {
+                              //LS3DF doesn't check the allocation here
+         I3D_scene *scene = new I3D_scene;
+         const LS3D_VIEWPORT *vp = pGlobalIGraph->GetViewPort();
+         scene->SetViewport(vp->x, vp->y, vp->size_x - vp->x, vp->size_y - vp->y);
+         if(pISndDriver && pISndDriver->IsInit())
+            pISndDriver->CreateListener(&scene->listener);
+         scenes.push_back(scene);
+         frm = scene;
+      }
+      break;
+   case FRAME_AREA: frm = new I3D_area; break;
+   case FRAME_TARGET: frm = new I3D_target; break;
+   case FRAME_SHADOW: frm = new I3D_shadow; break;
+   case FRAME_LANDSCAPE: frm = new I3D_landscape; break;
+   case FRAME_EMITOR: frm = new I3D_emitor; break;
+   default:
+      dbgPrintf("!! invalid frame type %d   I3D_driver::CreateFrame()", type);
+      return NULL;
+   }
+   if(!frm)
+      ReportError(I3DERR_OUTOFMEM, 3);
+   return frm;
 }
 
 //----------------------------

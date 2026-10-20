@@ -42,7 +42,8 @@ public:
 class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_frame;    //UpdateChildren
 protected:
-   unsigned char unknown_144[0x1ac - 0x144];
+   S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
+   I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)
    I3D_bvolume bound_volume;  //+0x1ac, SetBoundVolume (name is a guess)
    int unknown_1d4;
    unsigned int vis_flags;    //+0x1d8
@@ -64,6 +65,8 @@ public:
    void SetBoundVolume(const I3D_bvolume &bvol);
 
 protected:
+   I3D_visual();
+
    virtual ~I3D_visual();     //LS3D: ??_GI3D_visual@@MAEPAXI@Z
 private:
    virtual void UpdateV();

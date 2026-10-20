@@ -75,7 +75,12 @@ protected:
    S_sector_sound_properties sound_props; //+0x168
    unsigned int sct_flags;    //+0x1d0 (name is a guess; I3D_scene tests 0x200, 0x1000, 0x2000)
    unsigned int group_bits;   //+0x1d4
-   unsigned char unknown_1d8[0x1f0 - 0x1d8];
+   int unknown_1d8;
+   int unknown_1dc;
+   int unknown_1e0;
+   int unknown_1e4;
+   int unknown_1e8;
+   int unknown_1ec;
    I3D_light *fog_light;      //+0x1f0, current fog light, NULL = none
    C_list<I3D_portal*> portals;  //+0x1f4, portals of the sector (name is a guess)
    C_list<I3D_portal*> connected_portals; //+0x204, portals of other sectors leading into this one
@@ -87,6 +92,10 @@ protected:
    I3D_sector *prev_sector;   //+0x224, ring of the scene's sectors with next_sector
    I3D_occluder *first_occluder; //+0x228
    I3D_frame *unknown_22c;    //linked to the scene's primary sector by AddToRemoveFromSceneRing
+   int unknown_230;           //not set by the constructor
+
+private:
+   I3D_sector();
 
 public:
 //----------------------------

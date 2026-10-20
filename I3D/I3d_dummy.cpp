@@ -2,6 +2,15 @@
 
 //----------------------------
 
+// LS3DF 0x1001a1e0
+I3D_dummy::I3D_dummy(){
+   type = FRAME_DUMMY;
+   bbox.Invalidate();
+   dmy_flags = 0;
+}
+
+//----------------------------
+
 // LS3DF 0x1001a2e0
 LS3D_RESULT I3D_dummy::Duplicate(I3D_frame *const src){
    if(!src)

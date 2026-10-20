@@ -1,6 +1,6 @@
 // Camera frame (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_camera.obj.
-// Minimal stand-in: only what the decompiled methods use. Member names are not known; the vtable order is
-// not done yet.
+// Minimal stand-in: only what the decompiled methods use. Most member names are not known; the vtable
+// order is not done yet.
 
 #ifndef __I3D_CAMERA_H
 #define __I3D_CAMERA_H
@@ -18,33 +18,48 @@ class I3D_camera: public I3D_frame{
    friend class I3D_mirror;   //TestVisibility reads the FOV and the view matrix
    friend class I3D_scene;    //TransformPoints reads unknown_1e4
    friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
-                              //+0x140, copied by Duplicate (probably FOV, ranges, ...)
-   float unknown_140, unknown_144, unknown_148, unknown_14c, unknown_150, unknown_154, unknown_158;
-   bool unknown_15c;          //copied by Duplicate (probably orthogonal)
-   float unknown_160;
+                              //projection params (names close to LS3D's Set... methods; Insanity3D: fov_a,
+                              // ncp, fcp, ortho_scale)
+   float fov;                 //+0x140, field of view angle (SetFOV)
+   float range_n, range_f;    //+0x144, near and far clipping planes (SetRange)
+   float near_fov;            //+0x14c, FOV of the near projection (SetNearFOV)
+   float near_range_n, near_range_f;   //+0x150, clipping planes of the near projection (SetNearRange)
+   float aspect_ratio;        //+0x158 (SetAspectRatio)
+   bool orthogonal;           //+0x15c (SetOrthogonal)
+   float ortho_scale;         //+0x160 (SetOrthoScale)
    S_matrix unknown_164;      //set to identity by Duplicate
-   S_matrix unknown_1a4;
-   S_matrix unknown_1e4;      //copy of unknown_1a4
+   S_matrix m_proj;           //+0x1a4, projection matrix (name from Insanity3D)
+   S_matrix unknown_1e4;      //copy of m_proj
    S_matrix unknown_224;      //set to identity by Duplicate
    S_matrix unknown_264;      //set to identity by Duplicate
    S_matrix unknown_2a4;      //set to identity by Duplicate
-   S_matrix unknown_2e4;
-   S_matrix unknown_324;      //copy of unknown_2e4
-   S_matrix unknown_364;
-   unsigned char unknown_3a4[0x3e4 - 0x3a4];
-   int unknown_3e4;
-   int unknown_3e8;
-   unsigned char unknown_3ec[0x3f4 - 0x3ec];
+   S_matrix m_proj_backdrop;  //+0x2e4, m_proj with the scene's backdrop range (name is a guess)
+   S_matrix unknown_324;      //copy of m_proj_backdrop
+   S_matrix m_proj_near;      //+0x364, projection with near_fov and near range (name is a guess)
+   S_matrix unknown_3a4;      //copy of m_proj_near
+                              //half size of the near clipping plane of m_proj and m_proj_near
+                              // (names are guesses)
+   float near_half_x, near_half_y;           //+0x3e4
+   float near_proj_half_x, near_proj_half_y; //+0x3ec
    I3D_scene *scene;          //+0x3f4, scene of the camera; cleared by Duplicate (name is a guess)
    I3D_sector *curr_sector;   //+0x3f8, sector the camera is in (name from Insanity3D); cleared by Duplicate
    int unknown_3fc;           //cleared by Duplicate
    int unknown_400;           //cleared by Duplicate
+   unsigned char unknown_404[0x4f4 - 0x404];
+
+   friend class I3D_driver;
+   I3D_camera();
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 
 //----------------------------
 // Find the sector the camera is in.
    void UpdateSector();
+
+//----------------------------
+// Rebuild the projection matrices from the projection params. Not in LS3D (inlined there into the
+// constructor and SetFOV); name from Insanity3D's UpdateCameraMatrices.
+   void UpdateCameraMatrices();
 };
 
                               //camera of the scene being rendered (LS3D name)

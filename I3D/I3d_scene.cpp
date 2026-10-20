@@ -36,6 +36,85 @@ inline int FloatAsInt(float f){
    return *(DWORD*)&f;
 }
 
+                              //scene statics (names are guesses)
+static int num_scenes;        //LS3DF 0x101b4f10, scenes that exist
+static ITexture *snow_texture;   //LS3DF 0x101b4f18, "Snow.tga", made by the first scene
+static S_sector_sound_properties default_sound_props;   //LS3DF 0x101b4e78
+
+//----------------------------
+
+// LS3DF 0x10048ab0
+I3D_scene::I3D_scene():
+   tick_frames(32),
+   unknown_list_158(32),
+   unknown_list_168(32),
+   frames(32),
+   unknown_list_288(32),
+   ws_elements(1),
+   ws_dummies(1)
+{
+   type = FRAME_SCENE;
+   ipol_set = NULL;
+   scn_callback_user = 0;
+   scn_callback = NULL;
+   unknown_220 = S_vector(0.0f, .5f, .4f);
+   backdrop_range_n = 1.0f;
+   backdrop_range_f = 10000.0f;
+   current_camera = NULL;
+   num_portals = 0;
+   portal_ring = NULL;
+   unknown_25c = 0;
+   num_sectors = 0;
+   first_sector = NULL;
+   unknown_268 = 0;
+   num_occluders = 0;
+   occluder_ring = NULL;
+   unknown_274 = false;
+   occl_lists_dirty = false;
+   num_areas = 0;
+   area_ring = NULL;
+   areas_changed = false;
+   listener = NULL;
+   frm_flags |= FRMF_POS_LOCKED;
+                              //box of the special sectors
+   static const I3D_bbox sector_bbox(S_vector(-10000.0f, -10000.0f, -10000.0f),
+      S_vector(10000.0f, 10000.0f, 10000.0f));
+                              //special sectors (not checked for NULL)
+   primary_sector = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
+   primary_sector->I3D_frame::SetName("Primary sector");
+   primary_sector->scene = this;
+   primary_sector->sct_flags |= SCTF_NO_SUGGEST;
+   primary_sector->frm_flags |= FRMF_POS_LOCKED;
+   primary_sector->SetHRBBox(sector_bbox);
+
+   extra_sectors[0] = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
+   extra_sectors[0]->I3D_frame::SetName("Backdrop sector");
+   extra_sectors[0]->scene = this;
+   extra_sectors[0]->sct_flags |= SCTF_KEEP_FRAMES;
+   extra_sectors[0]->frm_flags |= FRMF_POS_LOCKED;
+   extra_sectors[0]->SetHRBBox(sector_bbox);
+
+   extra_sectors[1] = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
+   extra_sectors[1]->I3D_frame::SetName("Omni sector");
+   extra_sectors[1]->scene = this;
+   extra_sectors[1]->sct_flags |= SCTF_KEEP_FRAMES_2;
+   extra_sectors[1]->frm_flags |= FRMF_POS_LOCKED;
+
+   extra_sectors[2] = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
+   extra_sectors[2]->I3D_frame::SetName("Near sector");
+   extra_sectors[2]->scene = this;
+   extra_sectors[2]->sct_flags |= SCTF_NEAR;
+   extra_sectors[2]->frm_flags |= FRMF_POS_LOCKED;
+
+   SetRect((RECT*)&viewport_l, 0, 0, pGlobalIGraph->Scrn_sx(), pGlobalIGraph->Scrn_sy());
+   ++num_scenes;
+   ws_flags = 0;
+   WeatherSystemReset();
+   if(!snow_texture)
+      pGlobalIGraph->CreateITexture("Snow.tga", NULL, 2, &snow_texture);
+   default_sound_props.SetupDefaults();
+}
+
 //----------------------------
 
 // LS3DF 0x10049120
@@ -464,7 +543,7 @@ void I3D_scene::WeatherSystemReset(){
    ws_color_2 = 0x606060;
    ws_dir_2 = ws_dir;
    ws_matrix.SetDir(ws_dir_2);
-   ws_unknown_2a4 = 0;
+   ws_elements.reset();
    ws_length = (float)sqrt(ws_param_9 * ws_param_9 + ws_param_8 * ws_param_8);
 }
 

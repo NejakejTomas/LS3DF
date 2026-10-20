@@ -2,6 +2,18 @@
 
 //----------------------------
 
+// LS3DF 0x10059490
+I3D_target::I3D_target():
+   frames(32)
+{
+   type = FRAME_TARGET;
+   I3D_target *target = this;
+   globalTargetList.push_back(target);
+   target_flags = TGTF_LOOK_AT;
+}
+
+//----------------------------
+
 // LS3DF 0x10059680
 LS3D_RESULT I3D_target::Duplicate(I3D_frame *const src){
    if(!src || src == this)

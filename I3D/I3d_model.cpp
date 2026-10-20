@@ -2,6 +2,17 @@
 
 //----------------------------
 
+// LS3DF 0x10033410
+I3D_model::I3D_model():
+   frames(32)
+{
+   unknown_154 = 0;
+   ipol_set = NULL;
+   type = FRAME_MODEL;
+}
+
+//----------------------------
+
 // LS3DF 0x10033720
 LS3D_RESULT I3D_model::DeleteFrame(I3D_frame *frm){
    if(frames.fast_pop(frm)){

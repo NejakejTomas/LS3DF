@@ -17,10 +17,16 @@ class I3D_pose_set;
 class I3D_animation_set;
 class I3D_interpolator;
 
+                              //size 0x158 (operator new in I3D_driver::CreateFrame)
 class I3D_model: public I3D_frame{
+   friend class I3D_driver;   //CreateFrame
 protected:
    C_list<I3D_frame*> frames; //+0x140, frames owned by the model
    I3D_IPolSet *ipol_set;     //+0x150, NULL = none
+   int unknown_154;           //meaning not known; set to 0 by the constructor
+
+private:
+   I3D_model();
 
    LS3D_RESULT SetName();     //LS3D: ?SetName@I3D_model@@AAE?AW4LS3D_RESULT@@XZ
 public:

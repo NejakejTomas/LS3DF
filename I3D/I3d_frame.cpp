@@ -12,9 +12,6 @@ extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
 extern int LoadImageHandle;
 extern LS3D_RESULT ImageErrFlg;
 
-                              //report an error to the user callback; severity >= 3 exits the
-                              // program (LS3DF 0x1006bce0, not in LS3D; name is a guess)
-void ReportError(LS3D_RESULT err, int severity, const char *text = NULL);
 
                               //fast-find tree helpers (names from LS3D publics)
 int OFFD_NumFrames;           //LS3DF 0x100c002c
@@ -30,12 +27,98 @@ bool updating_targets;        //LS3DF 0x100c0048
 
 //----------------------------
 
+                              //not 100%: store order differs (LS3DF keeps the source order of the
+                              // stores, we move the zero stores into the copy of scale)
+// LS3DF 0x1001a7f0
+I3D_frame::I3D_frame(){
+   ref = 1;
+   type = FRAME_NULL;
+   parent = NULL;
+   first_child = NULL;
+   unknown_128 = 0;
+   next_sibling = NULL;
+   num_children = 0;
+   f_matrix.Identity();
+   matrix.Identity();
+   change_count = 0;
+   scale = S_vector(1.0f, 1.0f, 1.0f);
+   rot.v.z = 0.0f;
+   rot.v.y = 0.0f;
+   rot.v.x = 0.0f;
+   rot.s = 1.0f;
+   unknown_114 = 1.0f;
+   owner = NULL;
+   callback = NULL;
+   unknown_08 = 0;
+   name = NULL;
+   orig_name = NULL;
+   property = NULL;
+   hr_bound.bbox.Invalidate();
+   hr_bound.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
+   hr_bound.bsphere.radius = 0.0f;
+   hr_bound_w.bbox.Invalidate();
+   hr_bound_w.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
+   hr_bound_w.bsphere.radius = 0.0f;
+   frm_flags = FRMF_ON | FRMF_0004 | FRMF_0008 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_CHANGED_2;
+   unknown_130 = 0;
+   ff_left = NULL;
+   ff_right = NULL;
+   unknown_13c = -1;
+}
+
+//----------------------------
+
 // LS3DF 0x1001aae0
 int I3D_frame::Release(){
    if(--ref > 0)
       return ref;
    delete this;
    return 0;
+}
+
+//----------------------------
+
+// Set the rotation from a direction and a roll angle.
+                              //not 100%: stack slots of the temporaries differ (same code otherwise)
+// LS3DF 0x1001ab50
+void I3D_frame::SetDir(const S_vector &dir, float roll){
+   float pitch = 0.0f, yaw = 0.0f;
+   if(fabs(dir.x) > 1e-5f){
+      if(fabs(dir.y) > 1e-5f){
+         float f = dir.y / dir.Magnitude();
+         if(fabs(f) < 1.0f)
+            pitch = (float)asin(f);
+         else
+            pitch = f > 0.0f ? PI*.5f : -PI*.5f;
+      }
+      if(fabs(dir.z) >= 1e-5f){
+         yaw = (float)atan(-dir.x / dir.z);
+         if(dir.z < 0.0f)
+            yaw += PI;
+      }else
+      if(dir.x > 0.0f)
+         yaw = -PI*.5f;
+      else
+      if(dir.x < 0.0f)
+         yaw = PI*.5f;
+   }else{
+      if(fabs(dir.y) > 1e-5f){
+         float f = dir.y / dir.Magnitude();
+         if(fabs(f) < 1.0f)
+            pitch = (float)asin(f);
+         else
+            pitch = f > 0.0f ? PI*.5f : -PI*.5f;
+      }
+      if(dir.z < 0.0f)
+         yaw = PI;
+   }
+   S_quat q_pitch, q_yaw, q_roll;
+   q_pitch.Make(S_vector(1.0f, 0.0f, 0.0f), pitch);
+   q_yaw.Make(S_vector(0.0f, 1.0f, 0.0f), yaw);
+   q_roll.Make(S_vector(0.0f, 0.0f, 1.0f), roll);
+   rot = q_roll * q_pitch * q_yaw;
+   frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+   frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
 }
 
 //----------------------------

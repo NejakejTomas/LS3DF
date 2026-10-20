@@ -57,6 +57,7 @@ public:
 
 class I3D_shadow: public I3D_frame{
    friend class ShadowVisual;
+   friend class I3D_driver;   //CreateFrame
 protected:
    bool orthogonal;           //+0x140
    ShadowDef *shadow_def;     //+0x144
@@ -64,7 +65,8 @@ protected:
    S_vector *world_vertices;  //+0x14c
    S_vector2 *proj_vertices;  //+0x150, world_vertices projected by light_matrix
    int num_vertices;          //+0x154
-   unsigned char unknown_158[0x160 - 0x158];
+   int unknown_158;
+   int unknown_15c;
    int unknown_160;
    I3D_bbox proj_bbox;        //+0x164, box of the projected vertices (max.z not used)
    S_vector color;            //+0x17c, each component 0 - 1
@@ -72,7 +74,7 @@ protected:
    I3D_sector *sector;        //+0x18c, first sector parent
    S_shadow_follow *follow_list; //+0x190, frames with FRMF_SHADOW_FOLLOW
    int num_follow;            //+0x194
-   I3D_frame *shadow_camera;  //+0x198, looks along light_dir (type and name are guesses)
+   I3D_frame *shadow_visual;  //+0x198, the ShadowVisual; looks along light_dir (name is a guess)
    int texture_size_x;        //+0x19c, guess (SetTextureSize)
    int texture_size_y;        //+0x1a0, guess
    float range;               //+0x1a4
@@ -86,6 +88,9 @@ protected:
    unsigned int shadow_flags; //+0x208, SHDF_*, cleared when the shadow changes
    int light_change_count;    //+0x20c, sector's plus own change count, -1 when the shadow changes
    float reverse_factor;      //+0x210, 0 - 1
+
+private:
+   I3D_shadow();
 
 public:
    static void DeleteFromAnyShadow(I3D_frame *frm);
@@ -120,17 +125,25 @@ public:
 
                               //visual drawing a shadow (only what is used so far)
 class ShadowVisual: public I3D_visual{
+   friend class I3D_shadow;   //constructor sets shadow
 protected:
-   unsigned char unknown_1dc[0x1e0 - 0x1dc];
+   int unknown_1dc;
    I3D_shadow *shadow;        //+0x1e0
-   unsigned char unknown_1e4[0x1ec - 0x1e4];
+   int unknown_1e4;
+   int unknown_1e8;
    int unknown_1ec;           //nothing is rendered when 0
-   unsigned char unknown_1f0[0x1f8 - 0x1f0];
+   int unknown_1f0;
+   int unknown_1f4;
    int unknown_1f8;           //render_fg[0] is added when not 0
    int unknown_1fc;           //render_fg[1] is added when not 0
-   unsigned char unknown_200[0x218 - 0x200];
+   int unknown_200[6];
    RENDER_FG_HELP_STRUCT render_fg[2];  //+0x218
+   S_vector unknown_258;
+   int unknown_264;
+   int unknown_268;
 public:
+   ShadowVisual();
+
 //----------------------------
 // Add render_fg to the render list.
    void AddToRenderList();

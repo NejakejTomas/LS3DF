@@ -40,6 +40,10 @@ class I3D_land_patch: public I3D_visual{
    TRI_TREE_NODE base_right;  //+0x608
    int is_visible;            //+0x61c
 
+protected:
+   I3D_land_patch();
+   ~I3D_land_patch();
+
 public:
 //----------------------------
 // Set up the patch at height map position (height_x, height_y) and world position (world_x, world_y); also
@@ -88,6 +92,9 @@ class I3D_landscape: public I3D_frame{
                               //+0x140
    I3D_land_patch patches[LAND_NUM_PATCHES_PER_SIDE][LAND_NUM_PATCHES_PER_SIDE];
    unsigned char *height_map; //+0x62140, LAND_MAP_SIZE heights per row
+
+   friend class I3D_driver;
+   I3D_landscape();
 
    static int m_NextTriNode;
    static TRI_TREE_NODE m_TriPool[LAND_POOL_SIZE];

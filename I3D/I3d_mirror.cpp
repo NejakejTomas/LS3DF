@@ -43,7 +43,7 @@ void I3D_mirror::TestVisibility(){
    S_vector cam_dir = S_vector(dir).RotateByMatrix(pCurrentCamera->unknown_164);
    if(cam_dir.z > 0.0f){
                               //facing away from the camera
-      if(cam_dir.z / cam_dir.Magnitude() > cos(pCurrentCamera->unknown_140 * .5f)){
+      if(cam_dir.z / cam_dir.Magnitude() > cos(pCurrentCamera->fov * .5f)){
          mirror_flags &= ~(MIRF_VISIBLE | MIRF_DRAW);
          return;
       }

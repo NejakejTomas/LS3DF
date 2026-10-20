@@ -78,6 +78,8 @@ enum I3DENUMRET{
 struct I3D_bbox{
    S_vector min, max;
 #ifndef GHIDRA_TYPES
+   I3D_bbox(){}
+   I3D_bbox(const S_vector &n, const S_vector &x){ min = n; max = x; }
                               //expand min to positive infinity and max to negative infinity
    inline void Invalidate(){
       min.x = min.y = min.z = 1e+16f;
@@ -102,6 +104,10 @@ struct I3D_bvolume{
 };
 
 #ifndef GHIDRA_TYPES
+
+                              //report an error to the user callback; severity >= 3 exits the
+                              // program (LS3DF 0x1006bce0, not in LS3D; name is a guess)
+void ReportError(LS3D_RESULT err, int severity, const char *text = NULL);
 
 class I3D_frame;
 
@@ -141,7 +147,7 @@ protected:
    S_quat rot;                //+0x9c, rotation
    unsigned int frm_flags;    //+0xac
    I3D_bvolume hr_bound;      //+0xb0, bounding volume of the hierarchy (SetHRBBox)
-   unsigned char unknown_d8[0x100 - 0xd8];
+   I3D_bvolume hr_bound_w;    //+0xd8, guess: hierarchy bounding volume in world space
    char *name;                //+0x100, NULL = no name
    const char *orig_name;     //+0x104, points into name: name without the model prefix (LS3D SetModelName)
    I3D_FRAME_CALLBACK_PROC *callback;  //+0x108
@@ -159,6 +165,9 @@ protected:
    I3D_frame *ff_left;        //+0x134, fast-find tree of the frames (names are guesses)
    I3D_frame *ff_right;       //+0x138
    int unknown_13c;
+
+protected:
+   I3D_frame();
 
 private:
    void RemoveFromFFTree();

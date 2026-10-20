@@ -4,8 +4,40 @@
 
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
+                              //initial value of I3D_occluder::unknown_5cc (name not known)
+static S_vector occl_init_vector(0.0f, 0.0f, 0.0f);   //LS3DF 0x101b43b0
 static I3D_sector *uol_sector;   //LS3DF 0x101b43bc
 static I3D_occluder *uol_last;   //LS3DF 0x101b43c8
+
+//----------------------------
+
+// LS3DF 0x1003a430
+I3D_occluder::I3D_occluder(){
+   frm_flags |= FRMF_08000000;
+   unknown_39c = 0;
+   unknown_5b0 = 0;
+   unknown_5c4 = 0;
+   ring_prev = NULL;
+   ring_next = NULL;
+   unknown_140 = 0;
+   unknown_144 = 0;
+   next_in_sector = NULL;
+   unknown_5e4 = 0;
+   unknown_168 = 0;
+   unknown_14c = 0;
+   unknown_148 = 0;
+   unknown_150 = 0;
+   unknown_160 = 0;
+   unknown_15c = 0;
+   unknown_164 = 0;
+   scene = NULL;
+   frm_flags |= 0x00100000;   //meaning not known
+   type = FRAME_OCCLUDER;
+   unknown_5cc = occl_init_vector;
+   unknown_5d8 = 0;
+   unknown_5dc = 0;
+   unknown_5e8 = 0;
+}
 
 //----------------------------
 

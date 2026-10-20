@@ -88,6 +88,38 @@ void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &p0, c
 }
 
 //----------------------------
+
+// LS3DF 0x1004ed30
+I3D_sector::I3D_sector():
+   lights(32),
+   sound_list(32),
+   portals(32),
+   connected_portals(32)
+{
+   type = FRAME_SECTOR;
+   scene = NULL;
+   unknown_1d8 = 0;
+   unknown_1dc = unknown_1e0 = 0;
+   unknown_1e4 = 0;
+   sct_flags = 0x801;         //meaning not known
+   unknown_218 = 0;
+   unknown_21c = 0;
+   sct_change_count = 0;
+   fog_light = NULL;
+   num_fog_lights = 0;
+   next_sector = prev_sector = NULL;
+   first_occluder = NULL;
+   unknown_22c = NULL;
+   frm_flags |= 0x80000;      //meaning not known
+   unknown_1e8 = 0;
+   unknown_1ec = 0;
+   sound_props.SetupDefaults();
+   frm_flags |= FRMF_08000000;
+   group_bits = 0;
+   ++sectorVersion;
+}
+
+//----------------------------
 // LS3DF 0x1004f230
 LS3D_RESULT I3D_sector::SetName(const char *name){
    if(!name)

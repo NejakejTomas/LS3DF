@@ -16,6 +16,7 @@
 #define SCTF_NO_SUGGEST       0x00000200  //GetSector does not try a suggested sector with this flag
 #define SCTF_KEEP_FRAMES      0x00001000  //SetFrameSectorPos does not move frames out of the sector
 #define SCTF_KEEP_FRAMES_2    0x00002000
+#define SCTF_NEAR             0x00004000  //set on the scene's "Near sector"
                               //frm_flags of a dummy in the weather system list (name is a guess)
 #define FRMF_WEATHER_DUMMY    0x80000000
                               //I3D_scene::EnumFrames flags: also enumerate extra_sectors[0..2] (names are
@@ -42,6 +43,7 @@ class I3D_dummy;
 class I3D_area;
 class I3D_portal;
 class I3D_occluder;
+class ISND_3Dlistener;
 struct S_vector4;
 
                               //GetWeatherSystemParam index (LS3D type name; value names not known)
@@ -96,6 +98,7 @@ typedef unsigned int I3DAPI I3D_SCENE_CALLBACK_PROC(SCN_CALLBACK_MESSAGE, unsign
 
 class I3D_scene: public I3D_frame{
    friend class I3D_area;
+   friend class I3D_camera;   //UpdateCameraMatrices reads the backdrop range
    friend class I3D_sector;
    friend class I3D_portal;
    friend class I3D_occluder;
@@ -104,7 +107,8 @@ class I3D_scene: public I3D_frame{
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
-   unsigned char unknown_158[0x178 - 0x158];
+   C_list<void*> unknown_list_158;         //element type not known
+   C_list<void*> unknown_list_168;         //element type not known
    I3D_IPolSet *ipol_set;                  //+0x178, animation stages and interpolators; NULL = none
    I3D_camera *current_camera;             //+0x17c, name from Insanity3D
    float viewport_center[2];               //+0x180, names from Insanity3D
@@ -113,7 +117,7 @@ class I3D_scene: public I3D_frame{
    float viewport_size_half[2];            //+0x208, y is negative
    I3D_sector *primary_sector;             //+0x210
    I3D_sector *extra_sectors[3];           //+0x214, enumerated with ENUMF_EXTRA_SECTOR_... (names are guesses)
-   unsigned char unknown_220[0x22c - 0x220];
+   S_vector unknown_220;                   //(0, .5, .4) after construction; meaning not known
    C_list<I3D_frame*> frames;              //+0x22c, frames owned by the scene (AddFrame)
    unsigned int viewport_l, viewport_t, viewport_r, viewport_b;   //+0x23c
    float backdrop_range_n, backdrop_range_f;                     //+0x24c
@@ -130,12 +134,11 @@ class I3D_scene: public I3D_frame{
    int num_areas;                          //+0x278 (names are guesses)
    I3D_area *area_ring;                    //+0x27c
    bool areas_changed;                     //+0x280
-   unsigned char unknown_281[0x298 - 0x281];
+   ISND_3Dlistener *listener;              //+0x284, made by I3D_driver::CreateFrame (name is a guess)
+   C_list<void*> unknown_list_288;        //element type not known
                               //weather system (member names are guesses; set by WeatherSystemReset)
    unsigned int ws_flags;                  //+0x298, WSF_...
-   unsigned char unknown_29c[0x2a4 - 0x29c];
-   int ws_unknown_2a4;                     //+0x2a4
-   int unknown_2a8;
+   C_list<WE_STRUCT> ws_elements;          //+0x29c
    float ws_param_5;                       //+0x2ac, WS_PARAM_5 / 1000
    float ws_param_6;                       //+0x2b0
    float ws_param_7;                       //+0x2b4, WS_PARAM_7 / 2
@@ -151,6 +154,8 @@ class I3D_scene: public I3D_frame{
    float ws_length;                        //+0x328, length of (ws_param_8, ws_param_9)
    C_list<DUMMY_STRUCT> ws_dummies;        //+0x32c
 
+   friend class I3D_driver;   //CreateFrame
+   I3D_scene();
 public:
    void SetViewProjMatrix(const S_matrix &m);
 

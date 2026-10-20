@@ -12,12 +12,17 @@
 
 #ifndef GHIDRA_TYPES
 
+                              //size 0x19c (operator new in I3D_driver::CreateFrame)
 class I3D_dummy: public I3D_frame{
+   friend class I3D_driver;   //CreateFrame
    friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, I3D_dummy*);
 protected:
    I3D_bbox bbox;             //+0x140 (name from Insanity3D)
    S_matrix inv_matrix;       //+0x158, inverse of the world matrix (GetWorldMatrixInv)
    unsigned int dmy_flags;    //+0x198
+
+private:
+   I3D_dummy();
 
 public:
 //----------------------------

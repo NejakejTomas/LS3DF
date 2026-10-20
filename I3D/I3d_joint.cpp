@@ -7,6 +7,20 @@ extern int LoadImageHandle;
 
 //----------------------------
 
+// LS3DF 0x1001ed30
+I3D_joint::I3D_joint(){
+   type = FRAME_JOINT;
+                              //default box: 1 cm cube (guess)
+   box_matrix.Identity();
+   box_matrix(0, 0) = box_matrix(1, 1) = box_matrix(2, 2) = .01f;
+   box_world_matrix = box_matrix;
+   jnt_flags = 0;
+   unknown_180 = 0;
+   smesh = NULL;
+}
+
+//----------------------------
+
 // LS3DF 0x1001ee30
 void I3D_joint::UpdateV(){
    if(!(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)))

@@ -4,6 +4,26 @@
 
 //----------------------------
 
+// LS3DF 0x100051a0
+I3D_area::I3D_area():
+   sounds(32)
+{
+   ring_prev = ring_next = NULL;
+   unknown_140 = 0;
+   unknown_144 = 0;
+   unknown_148 = 0;
+   num_planes = 0;
+   unknown_150 = 0;
+   planes = NULL;
+   scene = NULL;
+   type = FRAME_AREA;
+   frm_flags |= 0x40000;      //meaning not known
+   unknown_164 = 0;
+   switch_fade_time = 500;
+}
+
+//----------------------------
+
 // LS3DF 0x10005250
 void I3D_area::SetSwitchFadeTime(unsigned int time){
    switch_fade_time = (time > 1) ? time : 1;

@@ -22,7 +22,9 @@ enum I3D_LIGHTTYPE{
 
 class I3D_sector;
 
+                              //size 0x1f0 (operator new in I3D_driver::CreateFrame)
 class I3D_light: public I3D_frame{
+   friend class I3D_driver;   //CreateFrame
    friend class I3D_sector;   //DeleteLight reads ltype and light_sectors
    friend class I3D_scene;    //GetLightness
    friend class I3D_shadow;   //UpdateShadowBox
@@ -49,6 +51,8 @@ protected:
    float range_delta;         //+0x1d4, range_f_scaled - range_n_scaled
    float range_f_scaled_2;    //+0x1d8, range_f_scaled squared
    float spot_radius;         //+0x1dc, spot lights only (name is a guess)
+   S_vector spot_pos;         //+0x1e0, world pos + world z axis * spot_radius_scaled (names are guesses)
+   float spot_radius_scaled;  //+0x1ec, spot_radius * unknown_114
 
                               //types 5, 6, 7 are kept in other sector lists (SetLightType) and use ranges in
                               // percent (SetRange); Insanity3D calls this IsFogType (there with other values)
@@ -59,6 +63,8 @@ protected:
          spot_radius = range_f / (2.0f * sin((PI - cone_out * .5f) * .5f));
    }
 
+private:
+   I3D_light();
 public:
                               //sum of the scaled color components (name is a guess; I3D_shadow::UpdateShadowBox)
    float GetPower() const{ return scaled_color.x + scaled_color.y + scaled_color.z; }

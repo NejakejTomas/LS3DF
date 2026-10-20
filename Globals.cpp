@@ -144,3 +144,21 @@ int __cdecl dbgPrintf1(const char *fmt, ...){
    fclose(f);
    return ret;
 }
+
+//----------------------------
+                              //error callback, called by ReportError (LS3DF 0x101c55f0; name is a guess,
+                              // nothing in LS3DF sets it)
+void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);
+
+//----------------------------
+                              //report an error to the error callback; severity > 2 ends the process
+                              // (not in LS3D, name is a guess)
+void ReportError(LS3D_RESULT err, int severity, const char *text = NULL);
+
+// LS3DF 0x1006bce0
+void ReportError(LS3D_RESULT err, int severity, const char *text){
+   if(error_callback)
+      error_callback(err, severity, text ? text : "");
+   if(severity >= 3)
+      exit(-1);
+}

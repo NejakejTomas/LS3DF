@@ -44,7 +44,8 @@ class I3D_sound: public I3D_frame{
 protected:
    unsigned int snd_flags;    //+0x140, SNDF_* (member names from Insanity3D)
    unsigned char sound_state; //+0x144, SNDSTATE_*
-   unsigned char unknown_145[0x150 - 0x145];
+   int unknown_148;           //+0x148, meaning of the unknown members not known
+   int unknown_14c;
    unsigned int start_time;   //+0x150, timeGetTime() at play start minus the start offset
    unsigned int pause_time;   //+0x154, timeGetTime() at SetCurrTime in SNDSTATE_3/4
    unsigned int play_offset;  //+0x158, play time set by SetCurrTime
@@ -52,15 +53,16 @@ protected:
    ISND_source *snd_src;      //+0x160
    bool loop;                 //+0x164
    float range_1;             //+0x168, SetRange/GetRange values; meaning not known
-   int unknown_16c;
+   float unknown_16c;
    float range_2;             //+0x170
-   unsigned char unknown_174[0x17c - 0x174];
+   float unknown_174;
+   float unknown_178;
    float range_3;             //+0x17c
    int unknown_180;
    float range_4;             //+0x184
    float out_vol;             //+0x188
    float volume;              //+0x18c
-   int unknown_190;
+   float unknown_190;
    float frequency;           //+0x194
    unsigned int voice_flags;  //+0x198, SNDVF_*
    I3D_SOUNDTYPE sound_type;  //+0x19c
@@ -68,9 +70,17 @@ protected:
    float cos_cone_in;         //+0x1a4, cos(cone_in / 2)
    float cone_out;            //+0x1a8
    float cos_cone_out;        //+0x1ac, cos(cone_out / 2)
-   unsigned char unknown_1b0[0x1cc - 0x1b0];
+   int unknown_1b0;
+   float unknown_1b4;
+   int unknown_1b8;
+   int unknown_1bc;
+   S_vector unknown_1c0;      //+0x1c0
    C_list<I3D_sector*> sound_sectors;  //+0x1cc, sectors the sound is in (name from Insanity3D)
    C_list<I3D_area*> sound_areas;      //+0x1dc, areas the sound is in (name is a guess)
+
+private:
+   friend class I3D_driver;
+   I3D_sound();
 
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

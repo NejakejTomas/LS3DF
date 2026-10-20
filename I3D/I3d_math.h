@@ -182,6 +182,7 @@ struct S_matrix{
 #ifndef GHIDRA_TYPES
    S_matrix &Make(const S_matrix&, const S_matrix&);
    S_matrix &Make4X4(const S_matrix&, const S_matrix&);
+   inline float &operator()(int y, int x){ return m[y][x]; }
 
    I3D_EXPORT void I3DAPI Identity();
    I3D_EXPORT bool I3DAPI Inverse(const S_matrix&);

@@ -2,6 +2,7 @@
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_driver.h"
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaClose@4)
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
@@ -30,6 +31,20 @@ static int num_land_verts;
 static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
                               //render frame counter (render code; LS3DF 0x100afc24; name is a guess)
 extern unsigned int RenderNumber;
+
+//----------------------------
+
+// LS3DF 0x1001ef70
+I3D_land_patch::I3D_land_patch(){
+                              //visual type "LNDP" (no I3D_VISUAL_TYPE value for it)
+   unknown_1d4 = 0x50444e4c;
+}
+
+//----------------------------
+
+// LS3DF 0x1001efc0
+I3D_land_patch::~I3D_land_patch(){
+}
 
 //----------------------------
 
@@ -241,6 +256,17 @@ void I3D_land_patch::m_ComputeVariance(){
       1);
 
    variance_dirty = false;
+}
+
+//----------------------------
+
+// LS3DF 0x1001fbb0
+I3D_landscape::I3D_landscape(){
+   type = FRAME_LANDSCAPE;
+                              //register in the driver's landscape list
+   C_list<void*> &landscapes = pI3DDriver->unknown_list_18;
+   if(!landscapes.exist(this))
+      landscapes.push_back(this);
 }
 
 //----------------------------

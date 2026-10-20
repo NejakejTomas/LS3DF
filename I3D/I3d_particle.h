@@ -36,11 +36,48 @@ public:
 
 class I3D_emitor: public I3D_frame{
 protected:
-   unsigned char unknown_140[0x14c - 0x140];
+   unsigned short emitor_id;  //+0x140, from the driver's counter (name is a guess)
+   unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known
+   int unknown_148;
    C_list<I3D_part_element_base*> elements;  //+0x14c (name is a guess)
-   unsigned char unknown_15c[0x168 - 0x15c];
+   int unknown_15c;
+   int unknown_160;
+   int unknown_164;
    int unknown_168;           //cleared when the frame changed (UpdateV); meaning not known
+                              //particle params (+0x16c - +0x1f4), index = PARTICLE_PARAM value in
+                              // GetParam; names are guesses (from defaults set in Reset)
+   int out_time;              //+0x16c, param 0
+   int out_time_thresh;       //+0x170, param 1
+   int life_len;              //+0x174, param 2
+   int life_len_thresh;       //+0x178, param 3
+   float element_scale;       //+0x17c, param 26
+   float scale_grow_min;      //+0x180, param 4
+   float scale_grow_max;      //+0x184, param 5
+   float param_6;             //+0x188
+   float param_7;             //+0x18c
+   float param_11;            //+0x190
+   float param_12;            //+0x194
+   float param_8;             //+0x198
+   float param_9;             //+0x19c
+   float param_10;            //+0x1a0
+   S_vector params_13;        //+0x1a4, params 13 - 15
+   S_vector params_16;        //+0x1b0, params 16 - 18
+   int param_20;              //+0x1bc
+   bool param_21;             //+0x1c0
+   bool param_22;             //+0x1c1
+   float rotation_speed_min;  //+0x1c4, param 24
+   float rotation_speed_max;  //+0x1c8, param 25
+   int param_23;              //+0x1cc
+   bool param_27;             //+0x1d0, params 27 and 28
+   S_vector base_dir;         //+0x1d4, param 29
+   S_vector dest_dir;         //+0x1e0, param 30
+   bool param_31;             //+0x1ec
+   int param_32;              //+0x1f0
+   int param_33;              //+0x1f4
 
+private:
+   friend class I3D_driver;   //CreateFrame
+   I3D_emitor();
 public:
    virtual void I3DAPI Tick(int time);
    virtual void I3DAPI SetOn(bool on);

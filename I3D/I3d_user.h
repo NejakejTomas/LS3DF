@@ -9,10 +9,14 @@
 
 #ifndef GHIDRA_TYPES
 
+                              //size 0x144 (operator new in I3D_driver::CreateFrame)
 class I3D_user: public I3D_frame{
+   friend class I3D_driver;   //CreateFrame
 protected:
    unsigned int add_data;     //+0x140, user data (name from Insanity3D)
 
+private:
+   I3D_user();
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:

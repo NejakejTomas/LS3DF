@@ -13,7 +13,9 @@ class I3D_scene;
 class I3D_sound;
 
 class I3D_area: public I3D_frame{
-   unsigned char unknown_140[0x14c - 0x140];
+   int unknown_140;           //+0x140
+   int unknown_144;
+   int unknown_148;
    int num_planes;            //+0x14c
    int unknown_150;
    I3D_area *ring_prev;       //+0x154, ring of the scene's areas (names are guesses)
@@ -24,6 +26,8 @@ class I3D_area: public I3D_frame{
    C_list<I3D_sound*> sounds; //+0x168
    unsigned int switch_fade_time;   //+0x178, at least 1
 
+   friend class I3D_driver;   //CreateFrame
+   I3D_area();
 public:
 //----------------------------
 // Remove the area from the ring of its current scene, then put it into the ring of scn (if not NULL).

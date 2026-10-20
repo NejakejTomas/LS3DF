@@ -4,6 +4,49 @@
 
 //----------------------------
 
+// LS3DF 0x10057650
+I3D_sound::I3D_sound():
+   sound_sectors(32),
+   sound_areas(32)
+{
+   type = FRAME_SOUND;
+   snd_flags = 0x208f;        //SNDF_* (most names not known)
+   volume = 1.0f;
+   unknown_190 = 1.0f;
+   frequency = 1.0f;
+   range_1 = 1.0f;
+   unknown_16c = 1.0f;
+   range_2 = 10.0f;
+   unknown_174 = 10.0f;
+   range_3 = 1.0f;
+   unknown_1c0 = S_vector(0.0f, 0.0f, 0.0f);
+   unknown_14c = 0;
+   pause_time = 0;
+   start_time = 0;
+   play_offset = 0;
+   voice = NULL;
+   snd_src = NULL;
+   loop = false;
+   out_vol = 0.0f;
+   voice_flags = 0;
+   unknown_180 = 0;
+   range_4 = 0.0f;
+   sound_type = I3DSOUND_NULL;
+   unknown_1b0 = 0;
+   unknown_1b8 = 0;
+   unknown_1bc = 0;
+   unknown_148 = 0;
+   sound_state = SNDSTATE_STOPPED;
+   unknown_178 = 100.0f;
+   cone_in = PI / 3.0f;
+   cone_out = PI * .5f;
+   unknown_1b4 = -1.0f;
+   cos_cone_in = (float)cos((PI / 3.0f) * .5);
+   cos_cone_out = (float)cos((PI * .5f) * .5);
+}
+
+//----------------------------
+
 // LS3DF 0x10057c40
 bool I3D_sound::IsPlaying(bool ask_voice) const{
    if(!voice)
