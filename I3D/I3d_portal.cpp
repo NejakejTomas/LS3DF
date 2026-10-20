@@ -176,12 +176,7 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
                prt1 = prt1->ring_prev;
                continue;
             }
-            if(prt1->sector == prt->sector){
-               prt->prt_flags |= PRTF_IN_PORTAL;
-               prt1->prt_flags |= PRTF_IN_PORTAL;
-               prt1 = prt1->ring_prev;
-               dbgPrintf("!! Portal in portal (sector \"%s\")", prt->sector->GetName());
-            }else{
+            if(prt1->sector != prt->sector){
                prt->connect_portal = prt1;
                prt1->connect_portal = prt;
                prt->connect_sector = prt1->sector;
@@ -190,6 +185,11 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
                prt1->sector->connected_portals.push_back(prt);
                               //done
                prt1 = scn->portal_ring;
+            }else{
+               prt->prt_flags |= PRTF_IN_PORTAL;
+               prt1->prt_flags |= PRTF_IN_PORTAL;
+               prt1 = prt1->ring_prev;
+               dbgPrintf("!! Portal in portal (sector \"%s\")", prt->sector->GetName());
             }
          }
       }

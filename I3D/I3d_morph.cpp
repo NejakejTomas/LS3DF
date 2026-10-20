@@ -38,8 +38,6 @@ float morphBase::GetWeightB(int region, int level) const{
 
 //----------------------------
 
-                              //not 100%: LS3DF keeps the row pointer and m_numLevels in registers for both
-                              // loops (other register use, the second loop copies the pointer)
 // LS3DF 0x100344b0
 void morphBase::NormalizeWeights(){
    int base = 0;
@@ -57,10 +55,10 @@ void morphBase::NormalizeWeights(){
             *nw++ = 0.0f;
       }else{
          float k = 1.0f / sum;
-         w = weights + base;
          float *nw = norm_weights + base;
-         for(i = m_numLevels; i--; )
-            *nw++ = *w++ * k;
+         w = weights + base;
+         for(i = m_numLevels; i--; nw++)
+            *nw = *w++ * k;
       }
       base += m_numLevels;
    }

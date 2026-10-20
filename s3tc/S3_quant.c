@@ -297,9 +297,8 @@ void CodeRGBBlock(struct S_rgb_block *block){
 //----------------------------
                               //main axis of the points: eigenvector of the largest eigenvalue of their
                               // covariance, found by squaring the matrix (power iteration)
-//not 100%: 11 bytes; in the first loop LS3DF multiplies x*z and y*z with the other operand loaded first.
-// The operand order in the source doesn't change it (tried: swapped operands, a point pointer, a = a + b*c,
-// x/y/z locals, other /O and /G flags)
+//not 100%: one dec eax at another place. The parentheses in the cov[0][2] line load the operands of
+// x*z and y*z in LS3DF's order; without them (or with +=) the other operand comes first
 // LS3DF 0x10082a20
 static void PrincipalAxis(int num_points, double (*points)[3], double *axis){
 
@@ -310,7 +309,7 @@ static void PrincipalAxis(int num_points, double (*points)[3], double *axis){
    for(i = 0; i < num_points; i++){
       cov[0][0] += points[i][0]*points[i][0];
       cov[0][1] += points[i][1]*points[i][0];
-      cov[0][2] += points[i][0]*points[i][2];
+      cov[0][2] = cov[0][2] + (points[i][0]*points[i][2]);
       cov[1][1] += points[i][1]*points[i][1];
       cov[1][2] += points[i][1]*points[i][2];
       cov[2][2] += points[i][2]*points[i][2];
