@@ -2,12 +2,21 @@
 #include <stddef.h>
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_pose.h"
+#include "I3D\I3d_animation.h"
 
 //----------------------------
 
 // LS3DF 0x1001d2f0
 void I3D_interpolator::SetPoseBlend(float blend){
    pose_blend = blend;
+}
+
+//----------------------------
+
+// LS3DF 0x1001d300
+LS3D_RESULT I3D_interpolator::Disable(int stage){
+   tracks[stage].flags = 0;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -269,6 +278,113 @@ void I3D_interpolator::Update(){
       }
    }
 }
+
+//----------------------------
+
+// LS3DF 0x1001e230
+void I3D_interpolator::SetPose(I3D_pose *const new_pose){
+   if(new_pose == pose)
+      return;
+   ipol_set->changed = true;
+   if(!new_pose){
+      pose->Release();
+      pose = NULL;
+      return;
+   }
+   if(pose)
+      pose->Release();
+   pose = new_pose;
+   ++new_pose->ref;
+}
+
+//----------------------------
+
+// LS3DF 0x1001e2e0
+void I3D_IPolSet::Clear(){
+   I3D_interpolator **ips = &interpolators[0];
+   for(int i = interpolators.size(); i--; ips++)
+      delete *ips;
+   interpolators.reset();
+   for(i = 0; i < IPOL_NUM_STAGES; i++){
+      if(stages[i].anim_set)
+         stages[i].anim_set->Release();
+   }
+   memset(stages, 0, sizeof(stages));
+}
+
+//----------------------------
+
+                              //not a function of its own in LS3DF (inline in both Ticks)
+inline void I3D_IPolSet::UpdateStages(){
+   if(!changed)
+      return;
+   changed = false;
+   I3D_interpolator **ips = &interpolators[0];
+   for(int i = interpolators.size(); i--; ips++)
+      (*ips)->Update();
+   S_ipol_stage *st;
+   int stage;
+   for(stage = 0, st = stages; stage < IPOL_NUM_STAGES; stage++, st++){
+      if(!st->is_on)
+         continue;
+      st->new_time = st->curr_time;
+      if(st->curr_time >= 0 && st->curr_time < st->anim_set->GetEndTime())
+         continue;
+                              //end of the animation: tell the first frame that wants it
+      I3D_interpolator **ip = &interpolators[0];
+      for(int num = interpolators.size(); num--; ip++){
+         I3D_frame *frm = (*ip)->frame;
+         if(frm && (frm->frm_flags & IPOL_CB_ANIM_FINISH)){
+            frm->callback(frm, (LS3D_CALLBACK_MESSAGE)IPOL_CB_ANIM_FINISH, stage, 0);
+            break;
+         }
+      }
+      switch(st->options){
+      case I3DANIMOP_LOOP:
+         if(st->curr_time < 0)
+            st->curr_time += st->anim_set->GetEndTime();
+         else
+            st->curr_time -= st->anim_set->GetEndTime();
+         break;
+      default:
+         st->is_on = false;
+      }
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1001e360
+void I3D_IPolSet::Tick(const int *const time_deltas){
+   int i;
+   for(i = 0; i < IPOL_NUM_STAGES; i++){
+      if(time_deltas[i]){
+         changed = true;
+         if(stages[i].is_on){
+            stages[i].curr_time += time_deltas[i];
+            stages[i].speed = time_deltas[i];
+         }
+      }
+   }
+   UpdateStages();
+}
+
+//----------------------------
+
+// LS3DF 0x1001e470
+void I3D_IPolSet::Tick(int time_delta){
+   if(time_delta){
+      changed = true;
+      for(int i = 0; i < IPOL_NUM_STAGES; i++){
+         if(stages[i].is_on){
+            stages[i].curr_time += time_delta;
+            stages[i].speed = time_delta;
+         }
+      }
+   }
+   UpdateStages();
+}
+
 //----------------------------
 
 // LS3DF 0x1001e8c0

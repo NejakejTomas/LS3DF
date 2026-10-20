@@ -8,7 +8,7 @@ LightMap::LightMap():
    unknown_list_04(10),
    unknown_list_18(64)
 {
-   unknown_00 = 0;
+   texture = NULL;
    unknown_14 = 0;
 }
 

@@ -16,16 +16,43 @@
 #ifndef GHIDRA_TYPES
 
 class I3D_scene;
+struct I3D_triface;
 
 class I3D_mirror: public I3D_visual{
    friend class I3D_scene;    //DeleteMirror clears scene
+   friend class I3D_driver;   //CreateFrame
+   friend void __fastcall FindVisualsR(I3D_frame*);
    int unknown_1dc;
    I3D_scene *scene;          //+0x1e0, scene whose mirror list has the mirror (name is a guess)
-   unsigned char unknown_1e4[0x288 - 0x1e4];
+                              //+0x1e4, mirrored copies of the visuals; each copy's unknown_08 is
+                              // its source visual (with a reference); names are guesses
+   C_list<I3D_visual*> copies;
+                              //+0x1f4, bounding sphere of the view box in world space (ProcessMirror)
+   I3D_bsphere view_bsphere;
+   float unknown_204;         //square of view_bsphere.radius
+   S_matrix inv_view_matrix;  //+0x208, inverse of the view box in world space
+   S_matrix mirror_matrix;    //+0x248, reflects world space by the mirror plane
    unsigned int mirror_flags; //+0x288
-   S_matrix view_matrix;      //+0x28c, set by SetViewBox
+                              //+0x28c, set by SetViewBox; view_matrix .. num_faces are loaded as one block
+   S_matrix view_matrix;
    S_vector color;            //+0x2cc
    float draw_dist;           //+0x2d8, distance up to which the mirror is drawn (name is a guess)
+   int num_vertices;          //+0x2dc
+   int num_faces;             //+0x2e0
+   S_vector *vertices;        //+0x2e4, mirror geometry (local space)
+   I3D_triface *faces;        //+0x2e8
+
+   I3D_mirror();
+
+//----------------------------
+// Release all copies and their source visuals; the list is not cleared.
+   void ReleaseCopies(){
+      I3D_visual **copy = copies.begin();
+      for(int i = copies.size(); i; i--, copy++){
+         ((I3D_frame*)(*copy)->unknown_08)->Release();
+         (*copy)->Release();
+      }
+   }
 public:
 //----------------------------
 // Set MIRF_VISIBLE and MIRF_DRAW for the current camera.
@@ -38,7 +65,27 @@ public:
 //----------------------------
 // Set the view box: 'matrix' scaled by half the size of 'bbox'; its center is transformed by 'matrix'.
    virtual void I3DAPI SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix);
+
+//----------------------------
+// Release the copies whose source visual is not used or not linked anymore.
+   virtual void I3DAPI Tick(int time);
+
+//----------------------------
+// Copy the frame and, from a mirror, its view box, geometry, color and draw distance.
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+private:
+//----------------------------
+// Remove the mirror from its scene, free the geometry and release the copies.
+   virtual ~I3D_mirror();     //LS3D: ??_EI3D_mirror@@EAEPAXI@Z
+
+//----------------------------
+// Read the frame, the bound volume, the view box and the geometry from the image file.
+   virtual void LoadImage();
 };
+
+//----------------------------
+// Add the visuals under frm whose bound box is inside the current mirror's view box (recursive).
+void FindVisualsR(I3D_frame *frm);
 
 #endif   //!GHIDRA_TYPES
 

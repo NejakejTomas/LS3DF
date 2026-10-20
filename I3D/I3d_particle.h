@@ -41,6 +41,7 @@ public:
 //----------------------------
 
 class I3D_emitor: public I3D_frame{
+   friend class I3D_lit_object;  //Duplicate takes the mesh
 protected:
    unsigned short emitor_id;  //+0x140, from the driver's counter (name is a guess)
    unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known
@@ -83,6 +84,7 @@ protected:
 
 private:
    friend class I3D_driver;   //CreateFrame
+   friend class I3D_billboard;   //Duplicate takes the mesh
    I3D_emitor();
 public:
    virtual void I3DAPI Tick(int time);

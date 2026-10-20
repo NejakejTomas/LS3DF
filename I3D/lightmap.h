@@ -9,12 +9,13 @@
 
                               //rectangle of lightmap pixels (only the known fields)
 struct RECTANGLE_INFO{
-   short size_x, size_y;
-   int unknown_04;
+   short size_x, size_y;      //size of 'data'
+   short lm_size_x, lm_size_y;   //+0x04, size in the lightmap texture
    int unknown_08;
-   int unknown_0c;
-   int unknown_10;
+   float u;                   //+0x0c, position in the lightmap texture; u >= 2 (u - 2 used): stored rotated
+   float v;                   //+0x10
    unsigned char *data;       //+0x14, RGB pixels
+   int unknown_18;            //size 0x1c from I3D_lit_object::UpdateLMFromRectInfos
 };
 
                               //rectangle in a texture block's list, sorted by area (LS3D type names; member names
@@ -52,8 +53,11 @@ struct TEXBL_STRUCT{
    TEXBL_STRUCT(): offsets(10){}
 };
 
+class ITexture;
+
 class LightMap{
-   int unknown_00;
+   friend class I3D_lit_object;  //UpdateLMFromRectInfos uses the texture
+   ITexture *texture;         //lightmap texture (name is a guess)
    C_list<void*> unknown_list_04;
    int unknown_14;
    C_list<void*> unknown_list_18;

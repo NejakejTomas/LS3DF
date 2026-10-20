@@ -1,8 +1,40 @@
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_billboard.h"
 #include "I3D\I3d_mesh.h"
+#include "I3D\I3d_particle.h"
+#include "I3D\I3d_material.h"
+#include "I3D\I3d_driver.h"
 
-                              //IGraph.cpp; alpha reference for ALPHA_STATE 3 (LS3D name)
+                              //rw_data.dll (LS3D: _dtaRead@12); return value not used here
+extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
+                              //LoadImage state (LS3D names; defined with the image code)
+extern int LoadImageHandle;
+extern LS3D_RESULT ImageErrFlg;
+extern const char *const ImageFileName;
+extern int LoadMaterialu;     //number of loaded materials
+extern I3D_material *LoadMaterialy[];  //loaded materials; material IDs start at 1
+
+                              //bounding box of a loaded lens flare (half size) and its sphere radius
+#define LENSFLARE_BOX_SIZE    .05f
+#define LENSFLARE_SPHERE_RADIUS .01f
+
+//----------------------------
+
+// LS3DF 0x10005db0
+I3D_billboard::I3D_billboard():
+   unknown_220(0),
+   unknown_264(0)
+{
+   unknown_1d4 = I3D_VISUAL_BILLBOARD;
+   unknown_21c = 2;
+}
+
+//----------------------------
+
+                              //the same empty function is I3D_lensflare::SetSpace (folded by the linker)
+// LS3DF 0x10005e30
+void I3D_billboard::SetSpace(bool){
+}
 
 //----------------------------
 
@@ -30,4 +62,112 @@ void I3D_billboard::UpdateBoundProc(){
    }else
                               //the mesh's box and sphere follow each other
       bound_volume = *(const I3D_bvolume*)&mo->bbox;
+}
+
+//----------------------------
+
+// LS3DF 0x10005f40
+void I3D_billboard::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
+   I3D_object::SetMesh(new_mesh, keep_lods);
+   UpdateBoundProc();
+}
+
+//----------------------------
+
+// LS3DF 0x10005f60
+LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+                              //a visual has the same members up to the object part
+   I3D_billboard *vis = (I3D_billboard*)src;
+   if(vis->type != FRAME_VISUAL){
+      if(vis->type == FRAME_EMITOR)
+         SetMesh(((I3D_emitor*)src)->mesh, true);
+      return I3D_OK;
+   }
+   vis_flags = vis->vis_flags & VISF_DUPLICATE_MASK;
+   bound_volume = vis->bound_volume;
+   if(vis->vis_flags & VISF_0040){
+      if(!(vis->vis_flags & VISF_40000))
+         vis->UpdateWBoundProc();
+      unknown_184 = vis->unknown_184;
+   }else
+      vis_flags &= ~VISF_40000;
+
+   switch(vis->unknown_1d4){
+   case I3D_VISUAL_BILLBOARD:
+      unknown_21c = vis->unknown_21c;
+      unknown_220 = vis->unknown_220;
+      break;
+   case I3D_VISUAL_LIT_OBJECT:
+   case I3D_VISUAL_MORPH:
+   case I3D_VISUAL_SINGLEMESH:
+   case I3D_VISUAL_SINGLEMORPH:
+   case I3D_VISUAL_LENSF:
+   case I3D_VISUAL_OBJECT:
+      break;
+   default:
+      return I3DERR_GENERIC;
+   }
+   SetMesh(vis->mesh, false);
+   return I3D_OK;
+}
+
+//----------------------------
+
+                              //the members are set in the body, not in the initializer list (LS3DF's store
+                              // order and its unused temporary vectors on the stack come from that)
+// LS3DF 0x10009520
+I3D_lensflare::I3D_lensflare():
+   elements(16)
+{
+   unknown_1d4 = I3D_VISUAL_LENSF;
+   unknown_224 = 0;
+   unknown_228 = 150;
+   unknown_22c = 0;
+   unknown_230 = 0;
+   unknown_234 = 0;
+   unknown_238 = 1.0f;
+   unknown_248 = S_vector(1.0f, 1.0f, 1.0f);
+   unknown_220 = 1.0f;
+   unknown_21c = 1.0f;
+   unknown_23c = S_vector(1.0f, 1.0f, 1.0f);
+   unknown_254 = 15.0f;
+   unknown_258 = 8.0f;
+   unknown_26c = 0;
+   unknown_270 = 0;
+   unknown_274 = 300.0f;
+   unknown_278 = 1.0f;
+}
+
+//----------------------------
+
+// LS3DF 0x1000ac90
+void I3D_lensflare::LoadImage(){
+   I3D_frame::LoadImage();
+   int num_elements = 0;
+   dtaRead(LoadImageHandle, &num_elements, 1);
+   if(!num_elements)
+      return;
+   while(num_elements--){
+      S_lensflare_element element;
+      dtaRead(LoadImageHandle, &element.unknown_00, sizeof(element.unknown_00));
+                              //the material ID is 2 bytes in the file
+      int mat_id = 0;
+      dtaRead(LoadImageHandle, &mat_id, 2);
+      if(mat_id > LoadMaterialu){
+         dbgPrintf("!! Invalid material ID:%d  materialu:%d  I3D_lensflare::LoadImage() %s",
+            mat_id, LoadMaterialu, ImageFileName);
+         ImageErrFlg = I3DERR_FILECORRUPTED;
+         element.material = NULL;
+      }else{
+         element.material = LoadMaterialy[mat_id - 1];
+         ++element.material->ref;
+      }
+      elements.push_back(element);
+   }
+   bound_volume.bsphere.radius = LENSFLARE_SPHERE_RADIUS;
+   bound_volume.bbox.min = S_vector(-LENSFLARE_BOX_SIZE, -LENSFLARE_BOX_SIZE, -LENSFLARE_BOX_SIZE);
+   bound_volume.bbox.max = S_vector(LENSFLARE_BOX_SIZE, LENSFLARE_BOX_SIZE, LENSFLARE_BOX_SIZE);
 }

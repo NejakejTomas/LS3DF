@@ -1,12 +1,54 @@
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_mirror.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_pose.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\I3d_mesh.h"
+#include "I3D\I3d_driver.h"
+#include <string.h>
 
 extern unsigned int RenderNumber;   //render.cpp
 extern float FOVDistCorrection;  //LS3D name; set by the render code
 extern int renderState[];        //I3d_driver.cpp (public in LS3D: ?renderState@@3PAHA)
+                              //from rw_data.dll and the loader (not decompiled yet)
+extern "C" int __stdcall dtaRead(int handle, void *buf, int len);
+extern int LoadImageHandle;
                               //render state index (name from Insanity3D, value from LS3DF)
 #define RS_DRAWMIRRORS        59
+                              //default distance up to which a mirror is drawn
+#define MIRROR_DRAW_DIST      100.0f
+
+//----------------------------
+
+// LS3DF 0x10031820
+I3D_mirror::I3D_mirror():
+   copies(32)
+{
+   unknown_1d4 = I3D_VISUAL_MIRROR;
+   scene = NULL;
+   view_bsphere.radius = 0.0f;
+   draw_dist = MIRROR_DRAW_DIST;
+   view_matrix.Identity();
+   num_vertices = 0;
+   num_faces = 0;
+   vertices = NULL;
+   faces = NULL;
+   mirror_flags = 0;
+   color.x = 0.0f;
+   color.y = 0.0f;
+   color.z = 0.0f;
+}
+
+//----------------------------
+
+// LS3DF 0x10031910
+I3D_mirror::~I3D_mirror(){
+   if(scene)
+      scene->DeleteMirror(this);
+   delete[] vertices;
+   delete[] faces;
+   ReleaseCopies();
+}
 
 //----------------------------
 
@@ -25,6 +67,59 @@ void I3D_mirror::SetColor(const S_vector &c){
       color.z = 0.0f;
    else if(color.z > 1.0f)
       color.z = 1.0f;
+}
+
+//----------------------------
+
+// LS3DF 0x10031ab0
+LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   ReleaseCopies();
+   delete[] vertices;
+   vertices = NULL;
+   num_vertices = 0;
+   delete[] faces;
+   faces = NULL;
+   num_faces = 0;
+   I3D_frame::Duplicate(src);
+   const I3D_mirror *src_mirror = (I3D_mirror*)src;
+   if(src_mirror->type != FRAME_VISUAL)
+      return I3D_OK;
+   if(src_mirror->unknown_1d4 != I3D_VISUAL_MIRROR)
+      return I3D_OK;
+   view_matrix = src_mirror->view_matrix;
+   mirror_flags &= ~MIRF_0004;
+   mirror_flags |= MIRF_0001;
+   vertices = new S_vector[src_mirror->num_vertices];
+   num_vertices = src_mirror->num_vertices;
+   memcpy(vertices, src_mirror->vertices, num_vertices * sizeof(S_vector));
+   faces = new I3D_triface[src_mirror->num_faces];
+   num_faces = src_mirror->num_faces;
+   memcpy(faces, src_mirror->faces, num_faces * sizeof(I3D_triface));
+   bound_volume = src_mirror->bound_volume;
+   vis_flags &= ~VISF_40000;
+   vis_flags |= VISF_20000;
+   draw_dist = src_mirror->draw_dist;
+   color = src_mirror->color;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100320f0
+void I3D_mirror::Tick(int time){
+                              //release the copies whose source is not used or not linked anymore
+   I3D_visual **copy = copies.begin();
+   for(int i = copies.size(); i--; ){
+      I3D_frame *src = (I3D_frame*)(*copy)->unknown_08;
+      if(src->ref < 2 || !src->parent){
+         src->Release();
+         (*copy)->Release();
+         copies.fast_pop(*copy);
+      }else
+         copy++;
+   }
 }
 
 //----------------------------
@@ -60,6 +155,59 @@ void I3D_mirror::TestVisibility(){
 
 //----------------------------
 
+                              //mirror and result list of FindVisualsR (names are guesses)
+static I3D_mirror *find_mirror;
+static C_list<I3D_visual*> found_visuals;
+
+                              //FindVisualsR: a box corner is on the inner side of a view box side
+#define CLIP_IN_MAX_X         0x01
+#define CLIP_IN_MIN_X         0x02
+#define CLIP_IN_MAX_Y         0x04
+#define CLIP_IN_MIN_Y         0x08
+#define CLIP_IN_MAX_Z         0x10
+#define CLIP_IN_MIN_Z         0x20
+#define CLIP_IN_ALL           0x3f
+
+// LS3DF 0x10032500
+void FindVisualsR(I3D_frame *frm){
+   if(!(frm->frm_flags & (FRMF_ON | FRMF_TICK_LIST)))
+      return;
+   if(!(frm->frm_flags & FRMF_HR_BOUND_VALID_W))
+      frm->UpdateHRBoundVolW();
+                              //test the bounding spheres first
+   const I3D_bsphere &bsphere = frm->hr_bound_w.bsphere;
+   S_vector dir = bsphere.pos - find_mirror->view_bsphere.pos;
+   float radius = find_mirror->view_bsphere.radius + bsphere.radius;
+   if(dir.Square() > radius * radius)
+      return;
+   if(frm->type == FRAME_VISUAL){
+      I3D_visual *vis = (I3D_visual*)frm;
+      if(!(vis->vis_flags & (VISF_MIRROR_COPY | VISF_0020)) && (vis->vis_flags & VISF_0800)){
+         if(!(vis->vis_flags & VISF_20000))
+            vis->UpdateBoundProc();
+                              //clip the box corners by the view box (-1 .. 1 on each axis);
+                              // the visual is used when no side has all corners outside
+         const S_vector *corners = BBoxVertices(vis->bound_volume.bbox);
+         S_matrix to_view = vis->GetMatrix() * find_mirror->inv_view_matrix;
+         unsigned int inside = 0;
+         for(int i = 8; i--; corners++){
+            S_vector corner = *corners * to_view;
+            if(corner.x < 1.0f) inside |= CLIP_IN_MAX_X;
+            if(corner.x > -1.0f) inside |= CLIP_IN_MIN_X;
+            if(corner.y < 1.0f) inside |= CLIP_IN_MAX_Y;
+            if(corner.y > -1.0f) inside |= CLIP_IN_MIN_Y;
+            if(corner.z < 1.0f) inside |= CLIP_IN_MAX_Z;
+            if(corner.z > -1.0f) inside |= CLIP_IN_MIN_Z;
+         }
+         if(inside == CLIP_IN_ALL)
+            found_visuals.push_back(vis);
+      }
+   }
+   for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
+      FindVisualsR(child);
+}
+
+//----------------------------
                               //not 100%: in the first coordinate of the box center LS3DF loads max.x first,
                               // we load min.x first (4 bytes)
 // LS3DF 0x100331b0
@@ -79,3 +227,19 @@ void I3D_mirror::SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix){
 }
 
 //----------------------------
+
+// LS3DF 0x100332e0
+void I3D_mirror::LoadImage(){
+   I3D_frame::LoadImage();
+   dtaRead(LoadImageHandle, &bound_volume, sizeof(bound_volume));
+   vis_flags &= ~VISF_40000;
+   vis_flags |= VISF_20000;
+                              //view_matrix, color, draw_dist, num_vertices, num_faces
+   dtaRead(LoadImageHandle, &view_matrix, (char*)&vertices - (char*)&view_matrix);
+   mirror_flags &= ~MIRF_0004;
+   mirror_flags |= MIRF_0001;
+   vertices = new S_vector[num_vertices];
+   dtaRead(LoadImageHandle, vertices, num_vertices * sizeof(S_vector));
+   faces = new I3D_triface[num_faces];
+   dtaRead(LoadImageHandle, faces, num_faces * sizeof(I3D_triface));
+}

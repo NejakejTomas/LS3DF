@@ -33,6 +33,7 @@ class I3D_material{
    friend class I3D_face_group;  //SetMaterial: ref
    friend class I3D_mesh_level;  //reads mat_flags, alpha (AddFGroup)
    friend class I3D_projector;   //ref (SetMaterial, LoadImage)
+   friend class I3D_lensflare;   //LoadImage: ref
    friend class I3D_driver;      //DrawSprite
 protected:
    int ref;                   //+0x04

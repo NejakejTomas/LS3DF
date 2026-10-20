@@ -1,5 +1,5 @@
 // Areas (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_area.obj.
-// Only partly known: just the decompiled methods, vtable order not done yet.
+// Virtual methods in LS3DF vtable order (0x1009b460).
 
 #ifndef __I3D_AREA_H
 #define __I3D_AREA_H
@@ -13,14 +13,14 @@ class I3D_scene;
 class I3D_sound;
 
 class I3D_area: public I3D_frame{
-   int unknown_140;           //+0x140
-   int unknown_144;
-   int unknown_148;
-   int num_planes;            //+0x14c
-   int unknown_150;
+   unsigned int num_verts;    //+0x140
+   S_vector *verts;           //+0x144, local space
+   S_vector *world_verts;     //+0x148, made by UpdateV
+   unsigned int num_planes;   //+0x14c, one plane per face
+   unsigned short *faces;     //+0x150, 3 vertex indices per face
    I3D_area *ring_prev;       //+0x154, ring of the scene's areas (names are guesses)
    I3D_area *ring_next;       //+0x158
-   S_plane *planes;           //+0x15c, normals point out of the area
+   S_plane *planes;           //+0x15c, world space, normals point out of the area
    I3D_scene *scene;          //+0x160, scene whose ring has the area, NULL = none
    int unknown_164;           //set to -1 when the sounds change
    C_list<I3D_sound*> sounds; //+0x168
@@ -28,20 +28,49 @@ class I3D_area: public I3D_frame{
 
    friend class I3D_driver;   //CreateFrame
    I3D_area();
+
+//----------------------------
+// Not supported for areas: only print a warning.
+   virtual void SaveImage();
+   virtual void LoadImage();
 public:
 //----------------------------
 // Remove the area from the ring of its current scene, then put it into the ring of scn (if not NULL).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
 
 //----------------------------
-// Check if the point is inside the area (behind all planes).
-   virtual bool I3DAPI CheckPoint(const S_vector &pos);
+// Link to frm; the area moves to the ring of frm's scene.
+   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
+
+//----------------------------
+// Copy the frame and, from an area, its geometry.
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+
+//----------------------------
+// Make the world vertices and the face planes.
+   virtual void UpdateV();
+
+//----------------------------
+// Set the geometry. vert_stride = distance of the vertices in bytes.
+   virtual LS3D_RESULT I3DAPI Build(const S_vector *src_verts, unsigned int src_num_verts,
+      const unsigned short *src_faces, unsigned int num_faces, unsigned int vert_stride);
+
+//----------------------------
+// Add a sound to the area (and the area to the sound), if not there yet.
+   virtual void I3DAPI AddSound(I3D_sound *sp);
 
 //----------------------------
    virtual LS3D_RESULT I3DAPI DeleteSound(I3D_sound *sp);
 
 //----------------------------
+// Check if the point is inside the area (behind all planes).
+   virtual bool I3DAPI CheckPoint(const S_vector &pos);
+
+//----------------------------
    virtual void I3DAPI SetSwitchFadeTime(unsigned int time);
+
+//----------------------------
+   virtual unsigned int I3DAPI GetSwitchFadeTime();
 };
 
 #endif   //!GHIDRA_TYPES

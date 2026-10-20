@@ -1,10 +1,12 @@
-// Billboards (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_billboard.obj.
-// Base I3D_object (mesh at +0x1e0). Only the decompiled methods are declared; the vtable order is not done yet.
+// Billboards and lens flares (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_billboard.obj
+// (it has both classes). Base I3D_object (mesh at +0x1e0). Only the decompiled methods are declared.
+// Member layout from the constructors 0x10005db0 and 0x10009520; member names are not known.
 
 #ifndef __I3D_BILLBOARD_H
 #define __I3D_BILLBOARD_H
 
 #include "I3D\I3d_object.h"
+#include "C_list.h"
 
                               //vis_flags; name not known
 #define VISF_20000            0x00020000
@@ -12,11 +14,66 @@
 #ifndef GHIDRA_TYPES
 
 class I3D_billboard: public I3D_object{
+   friend class I3D_driver;   //CreateVisual
+   int unknown_21c;           //set to 2 by the constructor
+   int unknown_220;
+   S_matrix unknown_224;      //type is a guess (64 bytes, not set by the constructor)
+   int unknown_264;
+
+   I3D_billboard();
+public:
+//----------------------------
+// Does nothing for billboards.
+   virtual void I3DAPI SetSpace(bool);
+
+//----------------------------
+// Set the mesh, then update the bounding volume.
+   virtual void I3DAPI SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods);
+
+//----------------------------
+// Copy the frame, the visual's flags and bound volumes, and the mesh of a visual (or of an emitor).
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
 //----------------------------
 // Make the bounding box a cube from the smallest to the largest coordinate of the mesh's box (the
 // billboard turns), with the mesh's sphere.
    virtual void I3DAPI UpdateBoundProc();
+};
+
+//----------------------------
+
+class I3D_material;
+
+                              //one flare of a lens flare (member names are guesses)
+struct S_lensflare_element{
+   int unknown_00;            //4 bytes from the image file
+   I3D_material *material;
+};
+
+//----------------------------
+
+class I3D_lensflare: public I3D_object{
+   friend class I3D_driver;   //CreateVisual
+   float unknown_21c;         //set to 1.0 by the constructor
+   float unknown_220;         //1.0
+   int unknown_224;
+   int unknown_228;           //150
+   int unknown_22c, unknown_230, unknown_234;
+   float unknown_238;         //1.0
+   S_vector unknown_23c;      //(1, 1, 1)
+   S_vector unknown_248;      //(1, 1, 1)
+   float unknown_254;         //15.0
+   float unknown_258;         //8.0
+   C_list<S_lensflare_element> elements;          //+0x25c
+   int unknown_26c, unknown_270;
+   float unknown_274;         //300.0
+   float unknown_278;         //1.0
+
+   I3D_lensflare();
+private:
+//----------------------------
+// Read the frame and the flares (material IDs) from the image file; set a small bounding box.
+   virtual void LoadImage();
 };
 
 #endif   //!GHIDRA_TYPES

@@ -67,6 +67,7 @@ class I3D_sector: public I3D_frame{
    friend void __fastcall UOL_EnumProc(I3D_frame*);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
    friend class I3D_portal;   //UpdatePortal reads scene
+   friend class I3D_area;     //LinkTo reads scene
    friend class I3D_shadow;   //UpdateShadowBox reads the lights
    friend void __fastcall UpdatePortalInterconnection(class I3D_scene*);
 protected:

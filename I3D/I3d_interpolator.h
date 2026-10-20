@@ -8,6 +8,7 @@
 #include "LS3D.h"
 #include "C_list.h"
 #include "I3D\I3d_math.h"
+#include "I3D\I3d_pose.h"
 
 #define IPOL_NUM_STAGES       8     //animation stages of an interpolator set
 
@@ -22,6 +23,7 @@
                               // the frame needs the same bits in frm_flags)
 #define IPOL_CB_NOTE          0x0200
 #define IPOL_CB_EVENT         0x1000
+#define IPOL_CB_ANIM_FINISH   0x0800   //sent by I3D_IPolSet::Tick when a stage reaches its end
 
                               //keys of one animation stage: each key list is the key frames (unsigned short),
                               // then the values (S_vector, S_quat, unsigned short note, unsigned int event)
@@ -31,12 +33,14 @@ struct S_ipol_track{
    unsigned short *scale_keys;
    unsigned short *note_keys;
    unsigned short num_pos_keys, num_rot_keys, num_scale_keys, num_note_keys;
-   unsigned int flags;        //IPTF_...
+   unsigned short flags;      //IPTF_...
+   unsigned short unknown_1a;
 };
 
 class I3D_animation_set;
 
 enum I3D_ANIMOPTIONS{
+   I3DANIMOP_LOOP = 2,        //name from Insanity3D; value from I3D_IPolSet::Tick
 };
 
                               //animation stage of an interpolator set
@@ -65,10 +69,22 @@ class I3D_interpolator{
    I3D_IPolSet *ipol_set;     //+0xf0, its set (stages)
 
 //----------------------------
+// Release the pose (called by I3D_IPolSet::Clear).
+   ~I3D_interpolator(){
+      if(pose)
+         pose->Release();
+   }
+
+//----------------------------
 // Animate the frame: blend the keys of all stages and the pose, then send the passed notes.
    void Update();
 public:
-   virtual LS3D_RESULT I3DAPI Disable(int);
+//----------------------------
+// Switch off the keys of one stage.
+   virtual LS3D_RESULT I3DAPI Disable(int stage);
+
+//----------------------------
+// Set the pose (NULL = none); marks the set changed.
    virtual void I3DAPI SetPose(I3D_pose *const);
    virtual void I3DAPI SetPoseBlend(float blend);
 };
@@ -83,7 +99,25 @@ class I3D_IPolSet{
    bool changed;              //+0x04; set when poses change (name is a guess)
    S_ipol_stage stages[IPOL_NUM_STAGES];   //+0x08
    C_list<I3D_interpolator*> interpolators;   //+0xe8
+
+//----------------------------
+// Update the interpolators if the set changed, then handle stages at their end (Tick).
+   void UpdateStages();       //name is a guess
 public:
+//----------------------------
+// Delete all interpolators, release the animations and clear the stages.
+   void Clear();
+
+//----------------------------
+// Move the time of each running stage by its own delta (milliseconds), then update the frames.
+   void Tick(const int *const time_deltas);
+
+//----------------------------
+// Move the time of all running stages, then update the frames; send IPOL_CB_ANIM_FINISH at the end
+// of a stage and loop it or stop it.
+   void Tick(int time_delta);
+
+//----------------------------
                               //set blend of all interpolators
    void SetPoseBlend(float blend);
 

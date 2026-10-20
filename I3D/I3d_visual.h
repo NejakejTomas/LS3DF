@@ -18,6 +18,9 @@
 #define VISF_SHADOW_2         0x00000400  //shadow mode 2
 #define VISF_PROJECTOR_1      0x00002000  //projector mode 1 or 2
 #define VISF_PROJECTOR_2      0x00004000  //projector mode 2
+#define VISF_0020             0x00000020  //meaning not known; FindVisualsR skips such visuals
+#define VISF_MIRROR_COPY      0x00010000  //a mirrored copy made by I3D_mirror::ProcessMirror (name is a guess)
+#define VISF_DUPLICATE_MASK   0x0002ffd0  //flags copied by Duplicate (name is a guess)
 
                               //meaning of the modes not known
 enum SHADOW_MODE{
@@ -48,6 +51,9 @@ public:
 class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_frame;    //UpdateChildren
    friend class I3D_emitor;   //Duplicate reads unknown_1d4
+   friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source
+   friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateBoundProc
+   friend class I3D_billboard;   //Duplicate calls UpdateWBoundProc of the source
 protected:
    S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)

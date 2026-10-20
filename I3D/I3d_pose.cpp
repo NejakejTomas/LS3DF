@@ -127,6 +127,13 @@ I3D_pose_set::I3D_pose_set():
 
 //----------------------------
 
+// LS3DF 0x10045bc0
+I3D_pose_set::~I3D_pose_set(){
+   ReleasePoses();
+}
+
+//----------------------------
+
 // LS3DF 0x10045c80
 const char *I3D_pose_set::GetPoseLink(int index) const{
    if(index < poses.size()){
@@ -135,4 +142,23 @@ const char *I3D_pose_set::GetPoseLink(int index) const{
          return link;
    }
    return "";
+}
+
+//----------------------------
+
+// LS3DF 0x10045cb0
+void I3D_pose_set::AddPose(I3D_pose *pose, const char *link){
+   pose->SetName(link);
+   poses.push_back(pose);
+   ++pose->ref;
+}
+
+//----------------------------
+
+// LS3DF 0x10045d80
+LS3D_RESULT I3D_pose_set::DeletePose(I3D_pose *pose){
+   if(!poses.fast_pop(pose))
+      return I3DERR_OBJECTNOTFOUND;
+   pose->Release();
+   return I3D_OK;
 }

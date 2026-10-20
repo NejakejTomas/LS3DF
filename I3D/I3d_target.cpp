@@ -1,4 +1,7 @@
 #include "I3D\I3d_target.h"
+                              //declares operator delete throw(): ~I3D_target then has no exception frame, as in
+                              // LS3DF (the original file must have got <new> through another header)
+#include <new>
 
 //----------------------------
 
@@ -10,6 +13,17 @@ I3D_target::I3D_target():
    I3D_target *target = this;
    globalTargetList.push_back(target);
    target_flags = TGTF_LOOK_AT;
+}
+
+//----------------------------
+
+// LS3DF 0x100595b0
+I3D_target::~I3D_target(){
+   I3D_frame **frms = frames.begin();
+   for(int i = frames.size(); i; i--, frms++)
+      (*frms)->frm_flags &= ~FRMF_TARGET;
+   I3D_target *target = this;
+   globalTargetList.fast_pop(target);
 }
 
 //----------------------------
@@ -32,6 +46,42 @@ LS3D_RESULT I3D_target::Duplicate(I3D_frame *const src){
 void I3D_target::SetTargetFlags(unsigned int flags){
    target_flags = flags;
    UpdateFrames();
+}
+
+//----------------------------
+
+// LS3DF 0x100596f0
+void I3D_target::AddToTarget(I3D_frame *frm){
+   if(frm == this)
+      return;
+   if(frm->frm_flags & FRMF_TARGET){
+                              //remove it from its old target
+      I3D_target **targets = &globalTargetList[0];
+      for(int i = globalTargetList.size(); i--; targets++){
+         I3D_frame **frms = &(*targets)->frames[0];
+         for(int j = (*targets)->frames.size(); j--; frms++){
+            if(*frms == frm){
+               (*targets)->DeleteFromTarget(*frms);
+               goto removed;
+            }
+         }
+      }
+   }
+removed:
+   frames.push_back(frm);
+   frm->frm_flags |= FRMF_TARGET;
+}
+
+//----------------------------
+
+// LS3DF 0x100597f0
+LS3D_RESULT I3D_target::DeleteFromTarget(I3D_frame *frm){
+   if(frames.fast_pop(frm)){
+      if(frm)
+         frm->frm_flags &= ~FRMF_TARGET;
+      return I3D_OK;
+   }
+   return I3DERR_OBJECTNOTFOUND;
 }
 
 //----------------------------

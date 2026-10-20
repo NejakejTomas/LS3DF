@@ -158,8 +158,12 @@ class I3D_frame{
    friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, class I3D_dummy*);
    friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
+   friend class I3D_area;     //LinkTo, Duplicate: owner, parent and type of other frames
    friend class I3D_target;   //UpdateFrames changes the frames in the target
+   friend class I3D_mirror;   //Tick: ref and parent of the copied visuals
+   friend void __fastcall FindVisualsR(I3D_frame*);
    friend class I3D_interpolator;   //Update: flags and callback of the animated frame
+   friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
    friend class I3D_model;    //DeleteFrame: owner and ref of the deleted frame
    friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
 protected:

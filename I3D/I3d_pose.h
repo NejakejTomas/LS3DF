@@ -9,6 +9,7 @@
 
 #include "LS3D.h"
 #include "C_list.h"
+#include <string.h>
 
 #ifndef GHIDRA_TYPES
 
@@ -36,6 +37,11 @@ class I3D_pose{
    friend class I3D_driver;
    friend class I3D_pose_set;
    friend class I3D_interpolator; //Update reads the pose
+
+//----------------------------
+// Set the link name (a copy of new_name, NULL = none).
+// Not inline in LS3D (?SetName@I3D_pose@@QAEXPBD@Z); LS3DF inlines it into I3D_pose_set::AddPose.
+   inline void SetName(const char *new_name);
 public:
    virtual int I3DAPI Release();
    virtual void I3DAPI Clear();
@@ -58,12 +64,38 @@ class I3D_pose_set{
    I3D_pose_set();            //private in LS3D (??0I3D_pose_set@@AAE@XZ)
    ~I3D_pose_set();           //private in LS3D (??1I3D_pose_set@@AAE@XZ)
    friend class I3D_driver;
+
+//----------------------------
+// Release all poses. Not inline in LS3D (?ReleasePoses@I3D_pose_set@@AAEXXZ); LS3DF inlines it.
+   inline void ReleasePoses();
 public:
    virtual int I3DAPI Release();
    virtual void I3DAPI AddPose(I3D_pose*, const char*);
    virtual LS3D_RESULT I3DAPI DeletePose(I3D_pose*);
    virtual const char *I3DAPI GetPoseLink(int index) const;
 };
+
+//----------------------------
+
+inline void I3D_pose::SetName(const char *new_name){
+   delete[] name;
+   if(!new_name)
+      return;
+   name = new char[strlen(new_name) + 1];
+   if(!name){
+      dbgPrintf("!! Out of memory  I3D_pose::SetName()");
+      return;
+   }
+   strcpy(name, new_name);
+}
+
+//----------------------------
+
+inline void I3D_pose_set::ReleasePoses(){
+   I3D_pose **pose = poses.begin();
+   for(int i = poses.size(); i--; pose++)
+      (*pose)->Release();
+}
 
 #endif   //!GHIDRA_TYPES
 

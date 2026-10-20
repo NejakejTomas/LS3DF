@@ -71,6 +71,7 @@ class ITexture{
    friend class IGraph;
    friend class I3D_material;    //reads flags
    friend class I3D_driver;      //reads size_x, size_y (m_CreateShadowTexture)
+   friend class I3D_lit_object;  //reads size_x, size_y (UpdateLMFromRectInfos)
    friend bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
    friend bool DeleteTextureFromTextureManager(ITexture *tex);
    friend void CloseTextureManager();
