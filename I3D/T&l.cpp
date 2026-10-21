@@ -86,6 +86,9 @@ void TransformProcess(POS_NORM *dst, LS3DVERTEX *src, int num, const S_matrix &m
 
 //----------------------------
                               //1.0 for the __asm code of this file (in .data, not a compiler constant)
+                              //LS3D name; 255 when the device has no D3DTOP_MODULATE2X (IGraph::Init)
+                              // (LS3DF 0x100a9474, 0x100a9478: not known yet)
+float Float128 = 128.0f;      //LS3DF 0x100a9470
 static float tl_one = 1.0f;   //LS3DF 0x100a947c
 
 //----------------------------

@@ -38,6 +38,7 @@ public:
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
+// LS3DF 0x10059590 I3D_target::`scalar deleting destructor'
    virtual ~I3D_target();     //LS3D: ??_EI3D_target@@EAEPAXI@Z
    virtual void UpdateV();
    virtual void SaveImage();

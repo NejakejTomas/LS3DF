@@ -64,6 +64,7 @@ extern "C" I3D_EXPORT const char *__cdecl I3DGetResultMessage(LS3D_RESULT r);
 extern "C" I3D_EXPORT int __cdecl dbgPrintf(const char *fmt, ...);
 extern "C" I3D_EXPORT int __cdecl dbgPrintf1(const char *fmt, ...);   //dbgPrintf without the new line
 extern "C" I3D_EXPORT bool __cdecl TEV(const char *title, int version);
+void dbgPrintGuid(const void *guid);   //write a GUID into the log
 extern bool dbg_log_disabled;    //Globals.cpp; true = dbgPrintf writes nothing (name is a guess)
 
 #endif   //!GHIDRA_TYPES

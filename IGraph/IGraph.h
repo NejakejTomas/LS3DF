@@ -15,17 +15,37 @@ class IShow;
 class ITexture;
 #endif
 
-                              //size 0x38 (Init copies it into m_InitDesc); member names not known
+                              //size 0x38 (Init copies it into m_InitDesc); member names are guesses
 struct IGRAPH_INIT_DESC{
-   char unknown_00[0x28];
-   unsigned char bpp;         //+0x28, returned by BPP
-   char unknown_29[3];
-   unsigned int flags;        //+0x2c, IGINIT_... (most bits not known)
-   char unknown_30[8];
+   HINSTANCE hinstance;       //of the application, for the window class
+   unsigned int adapter;      //D3D adapter number
+   int pos_x, pos_y;          //window position (windowed mode)
+   unsigned int size_x, size_y;  //client size of the window, or the screen mode
+   RECT child_rect;           //child window (IGINIT_CHILD_WINDOW): left, top, width, height
+   unsigned char bpp;         //+0x28, 16 or 32; returned by BPP
+   unsigned char refresh_rate;   //+0x29, refresh rate of the screen mode (0 = default)
+   char unknown_2a[2];
+   unsigned int flags;        //+0x2c, IGINIT_...
+   HMENU menu;                //+0x30, menu of the main window (IGINIT_MENU), or NULL to load it from the DLL
+   int unknown_34;
 };
 
-                              //IGRAPH_INIT_DESC flags; names not known
-#define IGINIT_SHOW_COMPRESSION  0x40   //CompressTexture shows the texture name in the app name
+                              //IGRAPH_INIT_DESC flags; names are guesses
+#define IGINIT_FULLSCREEN     2           //full screen (else a window)
+#define IGINIT_TRIPLEBUFFER   4           //two back buffers (full screen)
+#define IGINIT_MENU           8           //the window has a menu
+#define IGINIT_HW_TRANSFORM   0x10        //use hardware T&L if the device has it
+#define IGINIT_VERBOSE        0x40        //more output to the log (display modes, FSAA, texture compression)
+#define IGINIT_CHILD_WINDOW   0x80        //render into a child window (child_rect)
+#define IGINIT_VSYNC          0x100       //wait for the vertical retrace (full screen)
+#define IGINIT_LOCKABLE_ZBUFFER  0x400    //use D3DFMT_D16_LOCKABLE
+#define IGINIT_REF_DEVICE     0x800       //reference rasterizer
+#define IGINIT_FSAA_2         0x1000      //2 samples full scene antialiasing
+#define IGINIT_FSAA_4         0x2000      //4 samples full scene antialiasing
+#define IGINIT_MULTIPASS      0x4000      //multipass rendering (set by Init for weak devices)
+#define IGINIT_UNKNOWN_8000   0x8000      //Init sets m_ProblemFlags 2
+#define IGINIT_DXT_TEXTURES   0x80000     //managed textures use the DXT format, if there is one
+#define IGINIT_TEXTURE_MANAGER   0x100000 //textures are loaded by the texture manager
 
                               //copied into a D3DVIEWPORT8 by SetViewPort; member names are guesses
 struct LS3D_VIEWPORT{

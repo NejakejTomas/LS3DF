@@ -223,6 +223,16 @@ LS3D_RESULT I3D_sector::DeleteLight(I3D_light *lp){
 
 //----------------------------
 
+// LS3DF 0x1004f6d0
+void I3D_sector::UpdateV(){
+   UpdateCHPlanesW();
+   I3D_portal **portal = portals.begin();
+   for(int i = portals.end() - portal; i--; portal++)
+      (*portal)->UpdatePortal();
+}
+
+//----------------------------
+
                               //not 100%: LS3DF calls S_vector::GetNormal out of line (inline budget) and so
                               // allocates registers and stack differently; same logic
 // LS3DF 0x1004f710

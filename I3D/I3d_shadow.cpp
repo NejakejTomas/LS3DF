@@ -215,6 +215,14 @@ void I3D_shadow::SetTo(I3D_frame *const frm){
 }
 
 //----------------------------
+
+// LS3DF 0x100513d0
+LS3D_RESULT I3D_shadow::LinkTo(I3D_frame *frm, unsigned int flags){
+   SetTo(frm);
+   return I3D_frame::LinkTo(frm, flags);
+}
+
+//----------------------------
 // LS3DF 0x10051400
 void I3D_shadow::SetShadowLock(I3D_LOCK lock){
    shadow_lock = lock;

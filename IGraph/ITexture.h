@@ -38,9 +38,12 @@ struct MANAGED_TEXTURE{
    unsigned int last_use;     //m_TotalFrameCounter when IsAvailable was called
 };
 
+                              //texture of one size class, made by CreateAllManagedTextures
 struct CREATED_TEXTURE{
-   ITexture *texture;
-   char unknown_04[0x28];
+   ITexture *texture;         //managed texture that uses it, or NULL
+   IDirect3DTexture8 *d3d_texture;
+   IDirect3DSurface8 *surface;   //level 0 of d3d_texture
+   D3DSURFACE_DESC desc;      //of surface
 };
 
 #ifndef GHIDRA_TYPES
@@ -75,6 +78,7 @@ class ITexture{
    friend bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
    friend bool DeleteTextureFromTextureManager(ITexture *tex);
    friend void CloseTextureManager();
+   friend void ReleaseAllManagedTextures();
 public:
                               //not virtual in LS3DF (LS3D had it in the vtable); the materials inline it
    int AddRef(){ return ++ref; }
@@ -101,6 +105,19 @@ public:
 bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
 bool DeleteTextureFromTextureManager(ITexture *tex);
 void CloseTextureManager();
+
+//----------------------------
+                              //thread of the texture manager: loads the requested textures
+DWORD WINAPI TextureManagerProc(void *param);
+
+//----------------------------
+                              //release all textures made by CreateAllManagedTextures
+void ReleaseAllManagedTextures();
+
+//----------------------------
+                              //(re)create the textures of all size classes in video memory, up to
+                              // m_MaxAllocatedVRAM bytes each; 'flags' = IGINIT_...
+void CreateAllManagedTextures(unsigned int flags);
 
 //----------------------------
                               //compress the 16-bit 'src' into the DXT surface 'dst' (both of the same size);

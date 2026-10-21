@@ -28,31 +28,50 @@ void I3D_face_group::SetMaterial(I3D_material *const mat){
 
 //----------------------------
 
+// LS3DF 0x100305b0
+void I3D_face_group::SetFaces(I3D_triface *const new_faces, int num){
+   if(!new_faces){
+      cIBMan.m_Free(faces);
+      faces.Clear();
+      num_faces = 0;
+      return;
+   }
+   I3D_triface *dst = CreateFaces(num);
+   memcpy(dst, new_faces, num * sizeof(I3D_triface));
+   num_faces = num;
+}
+
+//----------------------------
+
+// LS3DF 0x10030610
+I3D_triface *I3D_face_group::CreateFaces(int num){
+   cIBMan.m_Free(faces);
+   faces.Clear();
+   if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, num * 3, faces)){
+      num_faces = 0;
+      dbgPrintf("!! Out of memory  I3D_face_group::CreateFaces(%d)", num);
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return NULL;
+   }
+   num_faces = num;
+   return GetFaces();
+}
+
+//----------------------------
+
 // LS3DF 0x10030690
 I3D_triface *I3D_face_group::GetFaces() const{
    if(!num_faces)
       return NULL;
    unsigned int base_index = faces.base_index;
-   return (I3D_triface*)faces.block->Lock(0, base_index);
+   return (I3D_triface*)faces.ibuffer->m_Lock(base_index, 0);
 }
 
 //----------------------------
 
 // LS3DF 0x10030780
 void I3D_face_group::UnlockFaces() const{
-   S_index_block *block = faces.block;
-   if(!block->data)
-      return;
-   block->ib->Unlock();
-                              //LS3DF locks and unlocks a written block once more
-   if(!(block->lock_flags&D3DLOCK_READONLY)){
-      block->ib->Lock(0, 0, &block->data, 0);
-      block->ib->Unlock();
-   }
-   block->data = NULL;
-   locked_index_blocks[locked_index_blocks.size() - 1]->locked_index = block->locked_index;
-   locked_index_blocks.fast_remove(block->locked_index);
-   block->locked_index = -1;
+   faces.ibuffer->m_Unlock();
 }
 
 //----------------------------
@@ -111,6 +130,16 @@ I3D_mesh_level::I3D_mesh_level(){
 
 //----------------------------
 
+// LS3DF 0x100309b0
+int I3D_mesh_level::Release(){
+   if(--ref)
+      return ref;
+   delete this;
+   return 0;
+}
+
+//----------------------------
+
                               //LS3DF leaves the vertices locked
                               //not 100%: LS3DF keeps the counter in esi (this is not needed after the
                               // copies), we keep this in esi and the counter in edi
@@ -137,31 +166,111 @@ void I3D_mesh_level::UpdateBBox(){
 
 //----------------------------
 
+// LS3DF 0x10030b40
+LS3D_RESULT I3D_mesh_level::SetVertexMesh(I3D_vertex_mesh *const verts, int num){
+   cVBMan.m_Free(vertices);
+   vertices.Clear();
+   if(!verts){
+      num_vertices = 0;
+      bbox.Invalidate();
+      return I3D_OK;
+   }
+   if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING, sizeof(I3D_vertex_mesh),
+      num, vertices, VF_TRANS, false)){
+      num_vertices = 0;
+      bbox.Invalidate();
+      dbgPrintf("!! Out of memory    I3D_mesh_level::SetVertexMesh()");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return I3DERR_OUTOFMEM;
+   }
+   memcpy(vertices.vbuf->m_Lock(vertices.base_index, 0), verts, num * sizeof(I3D_vertex_mesh));
+   num_vertices = num;
+   UpdateBBox();
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10030d00
+I3D_vertex_mesh *I3D_mesh_level::CreateVertexMesh(int num){
+   cVBMan.m_Free(vertices);
+   vertices.Clear();
+   if(!num){
+      num_vertices = 0;
+      bbox.Invalidate();
+      return NULL;
+   }
+   if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING, sizeof(I3D_vertex_mesh),
+      num, vertices, VF_TRANS, false)){
+      num_vertices = 0;
+      bbox.Invalidate();
+      dbgPrintf("!! Out of memory  I3D_mesh_level::CreateVertexMesh()");
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return NULL;
+   }
+   num_vertices = num;
+   return (I3D_vertex_mesh*)vertices.vbuf->m_Lock(vertices.base_index, 0);
+}
+
+//----------------------------
+
 //not 100%: LS3DF tests the flags in memory (test byte [esp+8], 1) before saving registers and loads them
 // later; same logic. Tried: a separate local (if/else, ?:, default 0), ?: as the Lock argument, a local
 // block pointer, an inline helper taking the flags by reference
 // LS3DF 0x10030e80
 I3D_vertex_mesh *I3D_mesh_level::LockVertices(unsigned int flags){
-   if(!vertices.unknown_4)
+   if(!vertices.vb)
       return NULL;
    flags = (flags&MESH_LOCK_READONLY) ? (flags | D3DLOCK_READONLY) : 0;
-   return (I3D_vertex_mesh*)vertices.block->Lock(flags, vertices.base_index);
+   return (I3D_vertex_mesh*)vertices.vbuf->m_Lock(vertices.base_index, flags);
 }
 
 //----------------------------
 
 // LS3DF 0x10030f90
 void I3D_mesh_level::UnlockVertices(){
-   if(!vertices.unknown_4)
+   if(!vertices.vb)
       return;
-   S_vertex_block *block = vertices.block;
-   if(!block->data)
-      return;
-   block->vb->Unlock();
-   block->data = NULL;
-   locked_vertex_blocks[locked_vertex_blocks.size() - 1]->locked_index = block->locked_index;
-   locked_vertex_blocks.fast_remove(block->locked_index);
-   block->locked_index = -1;
+   vertices.vbuf->m_Unlock();
+}
+
+//----------------------------
+
+//not 100%: LS3DF inlines the I3D_face_group constructor (which is also a normal function, called by
+// I3D_driver::CreateFaceGroup; as in I3d_frame.cpp, maybe /Ob2), we call it
+// LS3DF 0x10031000
+LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *const src){
+   if(src == this)
+      return I3D_OK;
+                              //LS3DF doesn't clear fgroups and num_fgroups when src is set
+   delete fgroups;
+   cVBMan.m_Free(vertices);
+   vertices.Clear();
+   if(!src){
+      fgroups = NULL;
+      num_vertices = 0;
+      num_fgroups = 0;
+      bbox.Invalidate();
+      unknown_38 = 0;
+      return I3D_OK;
+   }
+   level_flags = src->level_flags;
+   env_scale = src->env_scale;
+   unknown_38 = src->unknown_38;
+   LS3D_RESULT ir = SetVertexMesh(src->LockVertices(0), src->num_vertices);
+   if(I3D_FAIL(ir))
+      return ir;
+   for(I3D_face_group *fg = src->fgroups; fg; fg = fg->next){
+      I3D_face_group *new_fg = new I3D_face_group;
+      ir = new_fg->Duplicate(fg);
+      if(I3D_FAIL(ir)){
+         delete new_fg;
+         return ir;
+      }
+      AddFGroup(new_fg, true);
+   }
+   bbox = src->bbox;
+   return I3D_OK;
 }
 
 //----------------------------

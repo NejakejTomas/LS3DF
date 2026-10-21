@@ -207,6 +207,30 @@ int __cdecl dbgPrintf1(const char *fmt, ...){
 
 //----------------------------
 
+// LS3DF 0x1006ba70
+void dbgPrintGuid(const void *guid){
+   if(dbg_log_disabled || !guid)
+      return;
+   if(!log_name[0]){
+      char dir[248];
+      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      if(dir[0]=='"')
+         strcat(log_name, dir+1);
+      else
+         strcat(log_name, dir);
+      strcat(log_name, "log.txt");
+   }
+   FILE *f = fopen(log_name, "at");
+   if(f){
+      const GUID &g = *(const GUID*)guid;
+      fprintf(f, "                GUID: %08X-%04X-%04X-%02X%02X%02X%02X%02X%02X%02X%02X\n", g.Data1, g.Data2, g.Data3,
+         g.Data4[0], g.Data4[1], g.Data4[2], g.Data4[3], g.Data4[4], g.Data4[5], g.Data4[6], g.Data4[7]);
+      fclose(f);
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1006bc00
 S_vector *BBoxVertices(const I3D_bbox &bbox){
    static S_vector verts[8];

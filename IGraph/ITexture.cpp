@@ -6,10 +6,17 @@
                               //texture manager; names from LS3D publics
 ITexture *m_RequestRingArray[256];  //LS3DF 0x101c5dc8
 C_list<CREATED_TEXTURE> m_CreatedTextureList[3];  //LS3DF 0x101c61c8
+                              //system memory copy of each size class (LS3DF 0x101c6208; not in LS3D, name is
+                              // a guess)
+CREATED_TEXTURE m_SysMemTexture[3];
 C_list<MANAGED_TEXTURE*> m_ManagedTextureList(0x400);  //LS3DF 0x101c628c
 int m_CurrentRingStart;            //LS3DF 0x101c629c
 int m_CurrentRingEnd;              //LS3DF 0x101c62a0
 int m_CurrentRingCnt;              //LS3DF 0x101c62a4
+int m_CurrentAllocatedVRAM[3];     //LS3DF 0x101c62a8, bytes in m_CreatedTextureList[i]
+                              //per size class: bytes to allocate, texture size
+int m_MaxAllocatedVRAM[3] = { 0x100000, 0x100000, 0x100000 };  //LS3DF 0x100aae58
+int m_TextureLevelSize[3] = { 256, 128, 64 };  //LS3DF 0x100aae64
 
                               //drawn by Preload to get the texture into video memory
 static TLVERTEX preload_vertex = { 0.0f, 0.0f, 0.0f, 1.0f, 0, 0, 0.0f, 0.0f };
@@ -322,14 +329,82 @@ bool CompressTexture(const char *name, int format, IDirect3DSurface8 *src, IDire
       break;
    }
    dst_desc.dwSize = sizeof(DDSURFACEDESC);
-   if(m_InitDesc.flags&IGINIT_SHOW_COMPRESSION)
+   if(m_InitDesc.flags&IGINIT_VERBOSE)
       pGlobalIGraph->SetAppNameDebug("Compressing texture %s [%ix%i]", name, desc.Width, desc.Height);
    S3TCencode(&src_desc, NULL, &dst_desc, dst_rect.pBits, type, weights);
-   if(m_InitDesc.flags&IGINIT_SHOW_COMPRESSION)
+   if(m_InitDesc.flags&IGINIT_VERBOSE)
       pGlobalIGraph->SetAppNameDebug("");
    src->UnlockRect();
    dst->UnlockRect();
    return true;
+}
+
+//----------------------------
+
+// LS3DF 0x1007a610
+void ReleaseAllManagedTextures(){
+   EnterCriticalSection(&m_TextureManagerCriticalSection);
+   int i;
+   for(i = 0; i < 3; i++){
+      C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
+      for(int j = l.size(); j--; ){
+         ITexture *tex = l[j].texture;
+         if(tex){
+            tex->flags &= ~TEXTF_CREATED;
+            l[j].texture = NULL;
+         }
+      }
+   }
+   LeaveCriticalSection(&m_TextureManagerCriticalSection);
+   for(i = 0; i < 3; i++){
+      CREATED_TEXTURE &sys = m_SysMemTexture[i];
+      if(sys.surface){
+         sys.surface->Release();
+         sys.surface = NULL;
+      }
+      if(sys.d3d_texture){
+         sys.d3d_texture->Release();
+         sys.d3d_texture = NULL;
+      }
+      C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
+      for(int j = l.size(); j--; ){
+         l[j].surface->Release();
+         l[j].d3d_texture->Release();
+      }
+      l.clear();
+      m_CurrentAllocatedVRAM[i] = 0;
+   }
+}
+
+//----------------------------
+
+//not 100%: the list pointer in ebx points to m_CreatedTextureList[i].grow (LS3DF: .reserved), so the member
+// offsets differ (73 bytes)
+// LS3DF 0x1007a710
+void CreateAllManagedTextures(unsigned int flags){
+   ReleaseAllManagedTextures();
+   D3DFORMAT format = ((flags&IGINIT_DXT_TEXTURES) && m_DXTTexturePixelFormat) ? m_DXTTexturePixelFormat :
+      m_TexturePixelFormat;
+   for(int i = 0; i < 3; i++){
+      CREATED_TEXTURE &sys = m_SysMemTexture[i];
+      C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
+      l.set_grow(0x400);
+      m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
+         &sys.d3d_texture);
+      sys.d3d_texture->GetSurfaceLevel(0, &sys.surface);
+      sys.surface->GetDesc(&sys.desc);
+      sys.texture = NULL;
+      while(m_MaxAllocatedVRAM[i] > m_CurrentAllocatedVRAM[i]){
+         CREATED_TEXTURE *ct = l.push_back();
+         m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format,
+            D3DPOOL_DEFAULT, &ct->d3d_texture);
+         ct->d3d_texture->GetSurfaceLevel(0, &ct->surface);
+         ct->surface->GetDesc(&ct->desc);
+         ct->texture = NULL;
+         m_CurrentAllocatedVRAM[i] += ct->desc.Size;
+      }
+   }
+   m_ManagedTextureList.reserve(0x1000);
 }
 
 //----------------------------

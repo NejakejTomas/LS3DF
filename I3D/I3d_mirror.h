@@ -76,6 +76,7 @@ public:
 private:
 //----------------------------
 // Remove the mirror from its scene, free the geometry and release the copies.
+// LS3DF 0x100318f0 I3D_mirror::`scalar deleting destructor'
    virtual ~I3D_mirror();     //LS3D: ??_EI3D_mirror@@EAEPAXI@Z
 
 //----------------------------

@@ -13,6 +13,8 @@
 #include "I3D\I3d_math.h"
 #include "I3D\I3d_material.h"
 #include "I3D\I3d_frame.h"           //I3D_bbox, I3D_bsphere
+#include "I3D\IBManager.h"
+#include "I3D\VBManager.h"
 
 #define MESH_MAX_LODS 10
 
@@ -70,106 +72,6 @@ struct I3D_stats_mesh{
    unsigned int face_bytes;   //+0x10
 };
 
-//----------------------------
-                              //block of the shared index buffer (names are guesses)
-struct S_index_block{
-   BYTE *data;                //+0x00, locked memory or NULL
-   unsigned int lock_flags;   //+0x04, D3DLOCK_... of the last Lock
-   int unknown_08[2];
-   IDirect3DIndexBuffer8 *ib; //+0x10
-   int unknown_14[10];
-   int locked_index;          //+0x3c, index in locked_index_blocks, -1 = not there
-#ifndef GHIDRA_TYPES
-                              //lock the block (D3DLOCK_... flags) if needed and add it to the locked blocks;
-                              // returns index 'first'
-   inline WORD *Lock(DWORD flags, unsigned int first);
-#endif
-};
-
-//----------------------------
-                              //block of the shared vertex buffer (names are guesses)
-struct S_vertex_block{
-   BYTE *data;                //+0x00, locked memory or NULL
-   unsigned int lock_flags;   //+0x04, D3DLOCK_... of the last Lock
-   int unknown_08[4];
-   unsigned int vertex_size;  //+0x18
-   IDirect3DVertexBuffer8 *vb;//+0x1c
-   int unknown_20[10];
-   int locked_index;          //+0x48, index in locked_vertex_blocks, -1 = not there
-#ifndef GHIDRA_TYPES
-                              //lock the block (D3DLOCK_... flags) if needed and add it to the locked blocks;
-                              // returns vertex 'first'
-   inline BYTE *Lock(DWORD flags, unsigned int first);
-#endif
-};
-
-#ifndef GHIDRA_TYPES
-                              //locked blocks (LS3DF 0x101b50f8, 0x101c5014; defined in another file, names
-                              // are guesses)
-extern C_list<S_index_block*> locked_index_blocks;
-extern C_list<S_vertex_block*> locked_vertex_blocks;
-
-//----------------------------
-
-inline WORD *S_index_block::Lock(DWORD flags, unsigned int first){
-   if(data){
-                              //a read-only lock is locked again only for writing
-      if(!(lock_flags&D3DLOCK_READONLY) || (flags&D3DLOCK_READONLY))
-         return (WORD*)data + first;
-      ib->Unlock();
-   }
-   lock_flags = flags;
-   ib->Lock(0, 0, &data, flags);
-   if(locked_index < 0){
-      locked_index = locked_index_blocks.size();
-      locked_index_blocks.push_back(this);
-   }
-   return (WORD*)data + first;
-}
-
-//----------------------------
-
-inline BYTE *S_vertex_block::Lock(DWORD flags, unsigned int first){
-   if(data){
-                              //a read-only lock is locked again only for writing
-      if(!(lock_flags&D3DLOCK_READONLY) || (flags&D3DLOCK_READONLY))
-         return data + vertex_size * first;
-      vb->Unlock();
-   }
-   lock_flags = flags;
-   vb->Lock(0, 0, &data, flags);
-   if(locked_index < 0){
-      locked_index = locked_vertex_blocks.size();
-      locked_vertex_blocks.push_back(this);
-   }
-   return data + vertex_size * first;
-}
-#endif
-
-//----------------------------
-                              //faces of a face group in the shared index buffer
-struct S_face_buffer{
-   S_index_block *block;      //+0x00
-   int unknown_4;             //+0x04
-   unsigned int base_index;   //+0x08
-#ifndef GHIDRA_TYPES
-                              //memset: storing the members one by one gives other code
-   void Clear(){ memset(this, 0, sizeof(S_face_buffer)); }
-#endif
-};
-
-//----------------------------
-                              //vertices of a mesh level in the shared vertex buffer
-struct S_vertex_buffer{
-   S_vertex_block *block;     //+0x00
-   int unknown_4;             //+0x04, not 0 when vertices are allocated
-   unsigned int base_index;   //+0x08
-#ifndef GHIDRA_TYPES
-                              //memset as S_face_buffer::Clear
-   void Clear(){ memset(this, 0, sizeof(S_vertex_buffer)); }
-#endif
-};
-
 #ifndef GHIDRA_TYPES
 
 class I3D_mesh_level;
@@ -185,10 +87,19 @@ protected:
    I3D_material *material;    //+0x04
    unsigned int num_faces;    //+0x08
    I3D_face_group *next;      //+0x0c, next group of the mesh level
-   S_face_buffer faces;       //+0x10
+   COMPLETE_IB_STRUCT faces;  //+0x10
 
 private:
    I3D_face_group();
+                              //also deletes the following groups; inline in LS3DF (in the scalar deleting
+                              // destructor and in the callers)
+// LS3DF 0x10030960 I3D_face_group::`scalar deleting destructor'
+   ~I3D_face_group(){
+      if(material)
+         material->Release();
+      cIBMan.m_Free(faces);
+      delete next;
+   }
 public:
 //----------------------------
 // Material of the faces.
@@ -212,7 +123,7 @@ class I3D_mesh_level{
 protected:
    int ref;                   //+0x04
    unsigned int num_vertices; //+0x08
-   S_vertex_buffer vertices;  //+0x0c
+   COMPLETE_VB_STRUCT vertices;  //+0x0c
    unsigned int num_fgroups;  //+0x18
    I3D_face_group *fgroups;   //+0x1c, linked by I3D_face_group::next
    I3D_bbox bbox;             //+0x20
@@ -222,6 +133,15 @@ protected:
 
 private:
    I3D_mesh_level();
+                              //inline in LS3DF (only in Release)
+   ~I3D_mesh_level(){
+      delete fgroups;
+                              //LS3DF frees only the memory of the buffer here (no destructor), as LS3D does
+      if(!num_vertices && vertices.vbuf)
+         operator delete(vertices.vbuf);
+      else
+         cVBMan.m_Free(vertices);
+   }
 public:
    virtual int I3DAPI Release();
    virtual I3D_vertex_mesh *I3DAPI LockVertices(unsigned int flags);

@@ -42,6 +42,7 @@ class I3D_land_patch: public I3D_visual{
 
 protected:
    I3D_land_patch();
+// LS3DF 0x1001efa0 I3D_land_patch::`scalar deleting destructor'
    ~I3D_land_patch();
 
 public:

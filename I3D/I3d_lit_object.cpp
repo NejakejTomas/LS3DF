@@ -166,7 +166,7 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
    S_lit_lod *lit_lod = levels[level].lods[lod];
    if(!lit_lod)
       return (unsigned int)-1;
-   lit_lod->index_block->Lock(0, 0);
+   lit_lod->index_buffer->m_Lock(0, 0);
    return 0;
 }
 

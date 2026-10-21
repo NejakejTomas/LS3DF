@@ -1,6 +1,7 @@
 #include "I3D\I3d_particle.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_mesh.h"
+#include "IGraph\IGraph_i.h"         //FloatAsInt
 
 //----------------------------
 
@@ -50,7 +51,6 @@ void I3D_emitor::SetMesh(I3D_mesh_object *const new_mesh){
                               //float parameters are passed as their bits
 inline float IntAsFloat(unsigned int i){ return *(float*)&i; }
 inline bool IntAsBool(unsigned int i){ return *(bool*)&i; }
-inline unsigned int FloatAsInt(float f){ return *(unsigned int*)&f; }
 inline unsigned int BoolAsInt(bool b){ unsigned int i; *(bool*)&i = b; return i & 0xff; }
 
 //----------------------------

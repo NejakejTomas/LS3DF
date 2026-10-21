@@ -134,6 +134,21 @@ I3D_pose_set::~I3D_pose_set(){
 
 //----------------------------
 
+// LS3DF 0x10045c40
+int I3D_pose_set::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount:0x%x    I3D_pose_set", this);
+      return 0;
+   }
+   if(!ref){
+      delete this;
+      return 0;
+   }
+   return ref;
+}
+
+//----------------------------
+
 // LS3DF 0x10045c80
 const char *I3D_pose_set::GetPoseLink(int index) const{
    if(index < poses.size()){

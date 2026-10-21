@@ -129,6 +129,8 @@ public:
    float GetUnknown200() const{ return unknown_200; }
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+                              //cast the shadow onto frm, then link to it
+   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
 private:
    virtual ~I3D_shadow();     //LS3D: ??_GI3D_shadow@@EAEPAXI@Z
    virtual void UpdateV();

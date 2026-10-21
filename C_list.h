@@ -16,6 +16,7 @@ class C_list{
    int count;
    int grow;
 public:
+// LS3DF 0x1007b040
    C_list(): data(NULL), reserved(0), count(0), grow(2){}
    C_list(int grow_size): data(NULL), reserved(0), count(0), grow(grow_size){}
 // LS3DF 0x1005fc90
@@ -31,7 +32,7 @@ public:
       count = 0;
       reserved = 0;
    }
-// LS3DF 0x1004e6e0 0x1001a170
+// LS3DF 0x1004e6e0 0x1001a170 0x1005bb20
    void reserve(int n){
       if(n < count)
          n = count;
@@ -98,6 +99,8 @@ public:
    }
                               //set the number of elements; call reserve first (name is a guess)
    void set_count(int n){ count = n; }
+                              //set the grow step (name is a guess)
+   void set_grow(int n){ grow = n; }
                               //remove all elements, keep the memory (name not known)
    void reset(){ count = 0; }
    bool exist(const T &t) const{

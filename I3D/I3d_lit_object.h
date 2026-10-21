@@ -29,7 +29,7 @@ struct S_lit_lod{
    LightMap *lightmap;        //+0x58
    int unknown_5c;
    int unknown_60;
-   S_index_block *index_block;   //+0x64 (name is a guess)
+   C_IBuffer *index_buffer;   //+0x64 (name is a guess)
    unsigned char unknown_68[0x70 - 0x68];
    unsigned int lm_memory;    //+0x70, size of the lightmap data
 };

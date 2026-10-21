@@ -190,6 +190,9 @@ extern I3D_frame *pFFLastUp_; //parent of FindFrameFast_'s result in the tree
 extern I3D_frame **OFFD_pFrameList;
 extern int OFFD_ListUsed;
 
+extern I3D_stats_volume volumeStats;  //I3d_driver.cpp; cleared by IGraph::Init
+extern int renderState[NUM_RENDERSTATES];  //I3d_driver.cpp; value of each I3D_RENDERSTATE
+
 #endif   //!GHIDRA_TYPES
 
 #endif

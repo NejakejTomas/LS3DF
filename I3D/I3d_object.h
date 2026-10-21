@@ -74,7 +74,9 @@ public:
    virtual void I3DAPI UpdateVertices(int lod_index);
    virtual void I3DAPI SetLightness(float);
    virtual void I3DAPI SetTransparency(float);
-   virtual void unknown_88();
+                              //the levels of detail must be lit again (as SetLightness does); not in LS3D, name
+                              // is a guess
+   virtual void I3DAPI ResetLodLighting();
    virtual void unknown_8c();
 };
 

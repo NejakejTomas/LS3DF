@@ -50,6 +50,7 @@ class I3D_camera: public I3D_frame{
    friend class I3D_driver;
    I3D_camera();
 
+// LS3DF 0x1000b250 I3D_camera::`scalar deleting destructor'
    ~I3D_camera();
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

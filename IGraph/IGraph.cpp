@@ -10,9 +10,15 @@
 #include "IGraph\IGraph_i.h"
 #include "C_string.h"
 #include "IGraph\ITexture.h"
+#include "I3D\I3d_driver.h"
+#include "I3D\VBManager.h"
+#include "I3D\IBManager.h"
+#include "cpuid.h"
+#include <dxerr8.h>
 
                               //names from LS3D publics
-unsigned int m_AlphaRefValue = 32;     //LS3DF 0x100a9948 (0x100a994c: not known yet)
+unsigned int m_AlphaRefValue = 32;     //LS3DF 0x100a9948
+D3DDEVTYPE m_D3DDevType = D3DDEVTYPE_HAL; //LS3DF 0x100a994c
 unsigned int m_CurrZCompare = 1;       //LS3DF 0x100a9950
 unsigned int m_TotalFrameCounter = 1;  //LS3DF 0x100a9954
 
@@ -77,18 +83,6 @@ CLIP_STATE m_CurrClipState;        //LS3DF 0x101c5934
 ALPHA_STATE m_CurrAlphaState;      //LS3DF 0x101c5704
                               //vertex and index buffers shared by DrawIndexedPrimitiveList (LS3D names;
                               // member names are guesses)
-struct COMPLETE_VB_STRUCT{
-   unsigned int unknown_00;
-   IDirect3DVertexBuffer8 *vb;
-   unsigned int base_index;   //first vertex of the buffer
-};
-
-struct COMPLETE_IB_STRUCT{
-   unsigned int unknown_00;
-   IDirect3DIndexBuffer8 *ib;
-   unsigned int base_index;   //first index of the buffer
-};
-
 HWND m_ChildHWnd;                  //LS3DF 0x101c5408
 IDirect3D8 *m_pD3D8;               //LS3DF 0x101c547c
 unsigned int m_MaxTextureWidth;    //LS3DF 0x101c593c
@@ -111,6 +105,27 @@ D3DTEXTUREOP m_CurrColorOp2;       //LS3DF 0x101c5964
 int m_CurrZBias;                   //LS3DF 0x101c52fc
 D3DTEXTUREADDRESS m_CurrAddressU;  //LS3DF 0x101c5980
 D3DTEXTUREADDRESS m_CurrAddressV;  //LS3DF 0x101c5984
+C_list<D3DDISPLAYMODE> m_AdapterModeList;   //LS3DF 0x101c599c, sorted, without refresh rates
+C_list<D3DFORMAT> m_AdapterFormatList;      //LS3DF 0x101c594c, formats of m_AdapterModeList
+unsigned int m_ProblemFlags;       //LS3DF 0x101c5970, known problems of the device (bits not known)
+D3DTEXTUREOP m_Modulate2X;         //LS3DF 0x101c5400, D3DTOP_MODULATE if the device has no MODULATE2X
+D3DFORMAT m_Alpha1TexturePixelFormat;    //LS3DF 0x101c5460
+D3DFORMAT m_AlphaTexturePixelFormat;     //LS3DF 0x101c5464
+D3DFORMAT m_TrueColorTexturePixelFormat; //LS3DF 0x101c52f4, 0 = none
+D3DFORMAT m_DXTAlphaTexturePixelFormat;  //LS3DF 0x101c5700, 0 = none
+bool m_TextureManagerThreadCanRun; //LS3DF 0x101c59ce
+HANDLE m_hTextureManager;          //LS3DF 0x101c59d0
+DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
+
+                              //window procedure of the main window
+LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+
+                              //log a failed D3D call with the line of the original source (__LINE__, set by
+                              // #line before each use) and return I3DERR_GENERIC
+#define CHECK_D3D(hr) if(FAILED(hr)){\
+   dbgPrintf("!! Error detected: %s, File: %s, Line: %i !!", DXGetErrorString8(hr), __FILE__, __LINE__);\
+   return I3DERR_GENERIC;\
+}
 
 
 //----------------------------
@@ -300,10 +315,650 @@ void IGraph::EndScene(){
 
 //----------------------------
 
+// LS3DF 0x1006e1a0
+LS3D_RESULT ResetDevice(bool reset){
+   if(m_RenderPropsStateBlock)
+      m_pD3DDevice8->DeleteStateBlock(m_RenderPropsStateBlock);
+                              //buffers in video memory are lost by Reset
+   cVBMan.m_FreeAllVRAMVBuffers();
+   cIBMan.m_FreeAllVRAMIBuffers();
+   if(m_InitDesc.flags&IGINIT_TEXTURE_MANAGER)
+      ReleaseAllManagedTextures();
+   HRESULT hr;
+   if(reset){
+      hr = m_pD3DDevice8->Reset(&m_D3DPresentParams);
+#line 1644
+      CHECK_D3D(hr);
+      if((m_HardwareCaps&1) && !m_GlobalComplVBStr.vb){
+         if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18,
+            15000, m_GlobalComplVBStr, VF_LVERTEX, false))
+            dbgPrintf("Error creating Global Vertex Buffer !");
+         if(!cIBMan.m_Alloc(D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 45000, m_GlobalComplIBStr))
+            dbgPrintf("Error creating Global Index Buffer !");
+      }
+                              //set all engine render states again
+      if(m_pD3DDevice8){
+         for(int i = 0; i < NUM_RENDERSTATES; i++){
+            int value = renderState[i];
+            renderState[i] = -1;
+            pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
+         }
+      }
+   }
+                              //vertex shaders: transformed, lit and lit with 2 texture coordinates
+   DWORD trans_decl[] = {
+      D3DVSD_STREAM(0),
+      D3DVSD_REG(D3DVSDE_POSITION, D3DVSDT_FLOAT3),
+      D3DVSD_END()
+   };
+   hr = m_pD3DDevice8->CreateVertexShader(trans_decl, NULL, &m_TransVS, D3DUSAGE_SOFTWAREPROCESSING);
+#line 1688
+   CHECK_D3D(hr);
+   DWORD lvertex_decl[] = {
+      D3DVSD_STREAM(0),
+      D3DVSD_REG(D3DVSDE_POSITION, D3DVSDT_FLOAT3),
+      D3DVSD_REG(D3DVSDE_DIFFUSE, D3DVSDT_D3DCOLOR),
+      D3DVSD_REG(D3DVSDE_TEXCOORD0, D3DVSDT_FLOAT2),
+      D3DVSD_END()
+   };
+   hr = m_pD3DDevice8->CreateVertexShader(lvertex_decl, NULL, &m_LVertexVS, (m_HardwareCaps&1) ? 0 :
+      D3DUSAGE_SOFTWAREPROCESSING);
+#line 1697
+   CHECK_D3D(hr);
+   DWORD lvertex2_decl[] = {
+      D3DVSD_STREAM(0),
+      D3DVSD_REG(D3DVSDE_POSITION, D3DVSDT_FLOAT3),
+      D3DVSD_REG(D3DVSDE_DIFFUSE, D3DVSDT_D3DCOLOR),
+      D3DVSD_REG(D3DVSDE_TEXCOORD0, D3DVSDT_FLOAT2),
+      D3DVSD_REG(D3DVSDE_TEXCOORD1, D3DVSDT_FLOAT2),
+      D3DVSD_END()
+   };
+   hr = m_pD3DDevice8->CreateVertexShader(lvertex2_decl, NULL, &m_LVertex2VS, (m_HardwareCaps&1) ? 0 :
+      D3DUSAGE_SOFTWAREPROCESSING);
+#line 1707
+   CHECK_D3D(hr);
+                              //default render states, kept in m_RenderPropsStateBlock (IGraph::ResetRenderProps)
+   m_pD3DDevice8->BeginStateBlock();
+   m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, 0xff00ffff);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+   m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
+   m_pD3DDevice8->SetRenderState(D3DRS_FOGEND, FloatAsInt(300.0f));
+   m_pD3DDevice8->SetRenderState(D3DRS_FOGSTART, FloatAsInt(0.0f));
+   m_pD3DDevice8->SetRenderState(D3DRS_FOGCOLOR, 0xffffffff);
+   m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_LINEAR);
+   m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
+   m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+   m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+   m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+   m_pD3DDevice8->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+   m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+   m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZBIAS, 0);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetRenderState(D3DRS_LIGHTING, FALSE);
+   m_pD3DDevice8->SetRenderState(D3DRS_NORMALIZENORMALS, FALSE);
+   m_pD3DDevice8->SetRenderState(D3DRS_SPECULARENABLE, FALSE);
+   m_pD3DDevice8->SetRenderState(D3DRS_COLORVERTEX, TRUE);
+   m_pD3DDevice8->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_GOURAUD);
+   m_pD3DDevice8->SetRenderState(D3DRS_STENCILENABLE, FALSE);
+   m_pD3DDevice8->SetVertexShader(m_LVertexVS);
+   m_pD3DDevice8->EndStateBlock(&m_RenderPropsStateBlock);
+   m_SceneBegun = false;
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x1006e740
 LS3D_RESULT IGraph::SetViewPort(LS3D_VIEWPORT *vp){
    m_D3DViewPort8 = *(D3DVIEWPORT8*)vp;
    return SUCCEEDED(m_pD3DDevice8->SetViewport(&m_D3DViewPort8)) ? I3D_OK : I3DERR_GENERIC;
+}
+
+//----------------------------
+                              //check that depth_format works with the adapter and back buffer formats (name
+                              // and code as in Insanity3D)
+static inline BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format){
+   HRESULT hr = m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format, D3DUSAGE_DEPTHSTENCIL,
+      D3DRTYPE_SURFACE, depth_format);
+   if(FAILED(hr))
+      return false;
+   hr = m_pD3D8->CheckDepthStencilMatch(m_InitDesc.adapter, m_D3DDevType, adapter_format, back_buffer_format,
+      depth_format);
+   return SUCCEEDED(hr);
+}
+
+//----------------------------
+                              //qsort order of display modes: width, height, then format (higher first)
+static int __cdecl CompareDisplayModes(const void *p1, const void *p2);
+
+//----------------------------
+
+//not 100%: the window width (windowed mode) is spilled to the shared stack slot of 'caption'; LS3DF has it
+// in its own slot (14 bytes)
+// LS3DF 0x1006e790
+LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
+                              //dpnhpast.dll comes with DirectX 8.1
+   HMODULE lib = LoadLibrary("dpnhpast.dll");
+   if(!lib){
+      dbgPrintf("ERROR! DirectX version is lower 8.1 !");
+      return I3DERR_UNSUPPORTED;
+   }
+   FreeLibrary(lib);
+   if(!desc)
+      return I3DERR_INVALIDPARAMS;
+   m_InitDesc = *desc;
+   Close();
+   memset(&volumeStats, 0, sizeof(volumeStats));
+
+   WNDCLASSEX wc;
+   wc.cbSize = sizeof(wc);
+   wc.style = CS_CLASSDC;
+   wc.lpfnWndProc = MsgProc;
+   wc.cbClsExtra = 0;
+   wc.cbWndExtra = 0;
+   wc.hInstance = m_InitDesc.hinstance;
+   wc.hIcon = NULL;
+   wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+   wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+   wc.lpszMenuName = NULL;
+   wc.lpszClassName = "LS3D";
+   wc.hIconSm = NULL;
+   if(!RegisterClassEx(&wc)){
+      dbgPrintf("IGraph::Init() - Error register window class !!");
+      return I3DERR_GENERIC;
+   }
+   if(m_InitDesc.flags&IGINIT_FULLSCREEN){
+      m_InitDesc.flags &= ~IGINIT_CHILD_WINDOW;
+      SetRect(&m_InitDesc.child_rect, 0, 0, 0, 0);
+      m_InitDesc.pos_x = 0;
+      m_InitDesc.pos_y = 0;
+      m_InitDesc.flags &= ~IGINIT_MENU;
+      m_InitDesc.menu = NULL;
+      m_MainHWnd = CreateWindowEx(WS_EX_TOPMOST, "LS3D", "LS3D engine", WS_VISIBLE, m_InitDesc.pos_x, m_InitDesc.pos_y,
+         m_InitDesc.size_x, m_InitDesc.size_y, GetDesktopWindow(), m_InitDesc.menu, wc.hInstance, NULL);
+      if(!m_MainHWnd)
+         return I3DERR_GENERIC;
+      UpdateWindow(m_MainHWnd);
+   }else{
+                              //window size from the client size
+      int frame_x = GetSystemMetrics(SM_CXFIXEDFRAME);
+      int frame_y = GetSystemMetrics(SM_CYFIXEDFRAME);
+      int caption = GetSystemMetrics(SM_CYCAPTION);
+      int menu = 0;
+      if(m_InitDesc.flags&IGINIT_MENU){
+         if(!m_InitDesc.menu){
+            HMODULE module = GetModuleHandle("LS3D.DLL");
+            m_InitDesc.menu = LoadMenu(module, MAKEINTRESOURCE(123));
+         }
+         menu = GetSystemMetrics(SM_CYMENU);
+      }
+      int x = m_InitDesc.pos_x - frame_x;
+      int y = m_InitDesc.pos_y - menu - caption - frame_y;
+      int size_x = m_InitDesc.size_x + frame_x * 2;
+      int size_y = m_InitDesc.size_y + frame_y * 2 + menu + caption;
+      m_MainHWnd = CreateWindowEx(0, "LS3D", "LS3D engine", WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU |
+         WS_MINIMIZEBOX, x, y, size_x, size_y, GetDesktopWindow(), m_InitDesc.menu, wc.hInstance, NULL);
+      if(!m_MainHWnd){
+         dbgPrintf("IGraph::Init() - Error create m_MainHWnd !!");
+         return I3DERR_GENERIC;
+      }
+      UpdateWindow(m_MainHWnd);
+      if(m_InitDesc.flags&IGINIT_CHILD_WINDOW){
+         m_ChildHWnd = CreateWindowEx(0, "LS3D", "LS3D engine", WS_CHILD | WS_VISIBLE, m_InitDesc.child_rect.left,
+            m_InitDesc.child_rect.top, m_InitDesc.child_rect.right, m_InitDesc.child_rect.bottom, m_MainHWnd, NULL,
+            wc.hInstance, NULL);
+         if(!m_ChildHWnd){
+            dbgPrintf("IGraph::Init() - Error create m_ChildHWnd !!");
+            return I3DERR_GENERIC;
+         }
+         UpdateWindow(m_ChildHWnd);
+      }
+   }
+   SetFocus(m_MainHWnd);
+   m_pD3D8 = Direct3DCreate8(D3D_SDK_VERSION);
+   if(!m_pD3D8){
+      dbgPrintf("IGraph::Init() - Error create D3D8 object !!");
+      return I3DERR_GENERIC;
+   }
+                              //all display modes (without refresh rates) and their formats
+   D3DDISPLAYMODE mode;
+   int i;
+   for(i = m_pD3D8->GetAdapterModeCount(m_InitDesc.adapter); i--; ){
+      m_pD3D8->EnumAdapterModes(m_InitDesc.adapter, i, &mode);
+      bool found = false;
+      for(int j = m_AdapterModeList.size(); j--; ){
+         const D3DDISPLAYMODE &m = m_AdapterModeList[j];
+         if(mode.Width == m.Width && mode.Height == m.Height && mode.Format == m.Format){
+            found = true;
+            break;
+         }
+      }
+      if(!found){
+         mode.RefreshRate = 0;
+         m_AdapterModeList.push_back(mode);
+      }
+      found = false;
+      for(j = m_AdapterFormatList.size(); j--; ){
+         if(mode.Format == m_AdapterFormatList[j]){
+            found = true;
+            break;
+         }
+      }
+      if(!found)
+         m_AdapterFormatList.push_back(mode.Format);
+   }
+   qsort(m_AdapterModeList.begin(), m_AdapterModeList.size(), sizeof(D3DDISPLAYMODE), CompareDisplayModes);
+
+   _p_info cpu_info;
+   memset(&cpu_info, 0, sizeof(cpu_info));
+   _cpuid(&cpu_info);
+   OSVERSIONINFOEX os_info;
+   memset(&os_info, 0, sizeof(os_info));
+   os_info.dwOSVersionInfoSize = sizeof(os_info);
+   GetVersionEx((OSVERSIONINFO*)&os_info);
+   char os_name[52];
+   strcpy(os_name, "Windows ??");
+   switch(os_info.dwMajorVersion){
+   case 5:
+      switch(os_info.dwMinorVersion){
+      case 1: strcpy(os_name, "Windows XP"); break;
+      case 0: strcpy(os_name, "Windows 2000"); break;
+      }
+      break;
+   case 4:
+      if(os_info.dwMinorVersion)
+         strcpy(os_name, "Windows 9x/ME");
+      else
+         strcpy(os_name, "Windows NT 4.0");
+      break;
+   case 3:
+      switch(os_info.dwMinorVersion){
+      case 1: strcpy(os_name, "Windows 3.1"); break;
+      case 0: strcpy(os_name, "Windows NT 3.0"); break;
+      }
+      break;
+   }
+   dbgPrintf("\nDetected OS: %s ver. %i.%i.%i %s", os_name, os_info.dwMajorVersion, os_info.dwMinorVersion,
+      LOWORD(os_info.dwBuildNumber), os_info.szCSDVersion);
+   dbgPrintf("Detected CPU: %s, %s %iMHz, family:%i, model:%i, stepping:%i", cpu_info.v_name, cpu_info.model_name,
+      GetCpuSpeed(), cpu_info.family, cpu_info.model, cpu_info.stepping);
+   dbgPrintf("This DLL uses standard x87 math");
+   if(m_InitDesc.flags&IGINIT_VERBOSE){
+      dbgPrintf("All usable display modes:");
+      for(i = m_AdapterModeList.size(); i--; ){
+         D3DDISPLAYMODE m = m_AdapterModeList[i];
+         dbgPrintf("   Width: %4i, Height: %4i, Format: %s", m.Width, m.Height, GetFormatName(m.Format));
+      }
+      dbgPrintf("");
+   }
+   HRESULT hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
+#line 2137
+   CHECK_D3D(hr);
+   D3DADAPTER_IDENTIFIER8 id;
+   hr = m_pD3D8->GetAdapterIdentifier(m_InitDesc.adapter, D3DENUM_NO_WHQL_LEVEL, &id);
+#line 2141
+   CHECK_D3D(hr);
+   dbgPrintf("Current display mode: %ix%i, %iHz, format: %s \n", mode.Width, mode.Height, mode.RefreshRate,
+      GetFormatName(mode.Format));
+   dbgPrintf("Using adapter number: %i", m_InitDesc.adapter);
+   dbgPrintf("              Driver: %s", id.Driver);
+   dbgPrintf("         Description: %s", id.Description);
+   dbgPrintf("      Driver version: %d.%02d.%02d.%04d", HIWORD(id.DriverVersion.HighPart),
+      LOWORD(id.DriverVersion.HighPart), HIWORD(id.DriverVersion.LowPart), LOWORD(id.DriverVersion.LowPart));
+   dbgPrintf("           Vendor ID: %lX", id.VendorId);
+   dbgPrintf("           Device ID: %lX", id.DeviceId);
+   dbgPrintf("           SubSys ID: %lX", id.SubSysId);
+   dbgPrintf("            Revision: %lX", id.Revision);
+   dbgPrintGuid(&id.DeviceIdentifier);
+   dbgPrintf("");
+   D3DCAPS8 caps;
+   hr = m_pD3D8->GetDeviceCaps(m_InitDesc.adapter, m_D3DDevType, &caps);
+#line 2167
+   CHECK_D3D(hr);
+                              //known problems of some devices
+   if(m_InitDesc.flags&IGINIT_UNKNOWN_8000)
+      m_ProblemFlags |= 2;
+   if(caps.MaxSimultaneousTextures < 2){
+      m_ProblemFlags |= 0xe;
+      m_InitDesc.flags |= IGINIT_MULTIPASS;
+   }
+   if(caps.MaxTextureWidth == 256){
+      m_ProblemFlags |= 0xc;
+      m_InitDesc.flags |= IGINIT_MULTIPASS;
+   }
+   if(id.VendorId == 0x121a){ //3dfx
+      if(id.DeviceId == 9)
+         m_ProblemFlags |= 8;
+   }else
+   if(id.VendorId == 0x5333){ //S3
+      if(id.DeviceId == 0x8a22 || id.DeviceId == 0x8c10){
+         m_ProblemFlags |= 0x3c;
+         m_InitDesc.flags |= IGINIT_MULTIPASS;
+      }
+   }else
+   if(id.VendorId == 0x102b){ //Matrox
+      if(id.DeviceId == 0x521 || id.DeviceId == 0x520 || id.DeviceId == 0x1000 || id.DeviceId == 0x1001 ||
+         id.DeviceId == 0x51f || id.DeviceId == 0x51b || id.DeviceId == 0x51a || id.DeviceId == 0x519){
+         m_ProblemFlags |= 0x8e;
+         m_InitDesc.flags |= IGINIT_MULTIPASS;
+      }
+      if(id.DeviceId == 0x2527)
+         m_ProblemFlags |= 2;
+   }else
+   if(id.VendorId == 0x1002)  //ATI
+      m_ProblemFlags |= 0x102;
+   if((m_InitDesc.flags&IGINIT_HW_TRANSFORM) && (caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT)){
+      m_HardwareCaps |= 1;
+      dbgPrintf("Using HARDWARE T&L.");
+   }
+   if(m_InitDesc.flags&IGINIT_MULTIPASS)
+      dbgPrintf("Using MULTIPASS rendering.");
+   else{
+      m_HardwareCaps |= 0x80;
+      dbgPrintf("Using SINGLEPASS rendering.");
+   }
+   if(!(m_HardwareCaps&0x80) && (m_HardwareCaps&1)){
+      dbgPrintf("\nWARNING ! HARDWARE TRANSFORMATIONS and MULTIPASS cannot be set simultaneously !!! "
+         "Forcing software transformations !\n");
+      m_HardwareCaps &= ~1;
+   }
+   if((caps.TextureOpCaps&D3DTEXOPCAPS_MODULATE2X) && !(m_ProblemFlags&4))
+      m_Modulate2X = D3DTOP_MODULATE2X;
+   else{
+      m_Modulate2X = D3DTOP_MODULATE;
+      Float128 = 255.0f;
+   }
+   if(!(caps.TextureOpCaps&D3DTEXOPCAPS_BLENDCURRENTALPHA))
+      m_ProblemFlags |= 0x20;
+   if(!(caps.TextureOpCaps&D3DTEXOPCAPS_BLENDFACTORALPHA))
+      m_ProblemFlags |= 0x10;
+   if(!(caps.TextureOpCaps&D3DTEXOPCAPS_ADD))
+      m_ProblemFlags |= 0x40;
+   m_MaxTextureWidth = caps.MaxTextureWidth;
+   m_MaxTextureHeight = caps.MaxTextureHeight;
+
+   memset(&m_D3DPresentParams, 0, sizeof(m_D3DPresentParams));
+   if(!(m_InitDesc.flags&IGINIT_FULLSCREEN)){
+      m_D3DPresentParams.Windowed = TRUE;
+      m_D3DPresentParams.BackBufferFormat = mode.Format;
+      if(mode.Format == D3DFMT_R5G6B5 || mode.Format == D3DFMT_X1R5G5B5 || mode.Format == D3DFMT_A1R5G5B5)
+         m_InitDesc.bpp = 16;
+      if(mode.Format == D3DFMT_R8G8B8 || mode.Format == D3DFMT_X8R8G8B8 || mode.Format == D3DFMT_A8R8G8B8)
+         m_InitDesc.bpp = 32;
+      if(m_InitDesc.flags&IGINIT_CHILD_WINDOW)
+         m_D3DPresentParams.hDeviceWindow = m_ChildHWnd;
+      else
+         m_D3DPresentParams.hDeviceWindow = m_MainHWnd;
+   }else{
+      m_D3DPresentParams.FullScreen_RefreshRateInHz = m_InitDesc.refresh_rate;
+      m_D3DPresentParams.FullScreen_PresentationInterval = (m_InitDesc.flags&IGINIT_VSYNC) ?
+         D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
+      m_D3DPresentParams.BackBufferWidth = m_InitDesc.size_x;
+      m_D3DPresentParams.BackBufferHeight = m_InitDesc.size_y;
+      m_D3DPresentParams.BackBufferCount = (m_InitDesc.flags&IGINIT_TRIPLEBUFFER) ? 2 : 1;
+                              //a screen mode of the wanted size and bit depth
+      for(i = m_AdapterModeList.size(); i--; ){
+         const D3DDISPLAYMODE &m = m_AdapterModeList[i];
+         if(m.Width == m_InitDesc.size_x && m.Height == m_InitDesc.size_y &&
+            ((m_InitDesc.bpp == 16 && (m.Format == D3DFMT_R5G6B5 || m.Format == D3DFMT_X1R5G5B5 ||
+            m.Format == D3DFMT_A1R5G5B5)) ||
+            (m_InitDesc.bpp == 32 && (m.Format == D3DFMT_R8G8B8 || m.Format == D3DFMT_X8R8G8B8 ||
+            m.Format == D3DFMT_A8R8G8B8)))){
+            m_D3DPresentParams.BackBufferFormat = m_AdapterModeList[i].Format;
+            break;
+         }
+      }
+      if(!m_D3DPresentParams.BackBufferFormat){
+         dbgPrintf("IGraph::Init() - Error. Useful BackBuffer format not found !!");
+         return I3DERR_GENERIC;
+      }
+   }
+                              //depth buffer format, the best one first
+   m_D3DPresentParams.EnableAutoDepthStencil = TRUE;
+   D3DFORMAT depth_formats_16[4] = { D3DFMT_D15S1, D3DFMT_D16, D3DFMT_D24X8, D3DFMT_D32 };
+   D3DFORMAT depth_formats_32[4] = { D3DFMT_D24X4S4, D3DFMT_D24S8, D3DFMT_D24X8, D3DFMT_D32 };
+   D3DFORMAT *depth_formats = (m_InitDesc.bpp == 16) ? depth_formats_16 : depth_formats_32;
+   for(i = 4; i--; ){
+      if(IsDepthFormatOk(depth_formats[i], m_D3DPresentParams.BackBufferFormat,
+         m_D3DPresentParams.BackBufferFormat)){
+         m_D3DPresentParams.AutoDepthStencilFormat = depth_formats[i];
+         break;
+      }
+   }
+   if(m_InitDesc.flags&IGINIT_LOCKABLE_ZBUFFER)
+      m_D3DPresentParams.AutoDepthStencilFormat = D3DFMT_D16_LOCKABLE;
+   else{
+      if(!m_D3DPresentParams.AutoDepthStencilFormat){
+         dbgPrintf("IGraph::Init() - Error. Useful Z-Buffer format not found !!");
+         return I3DERR_GENERIC;
+      }
+                              //formats with stencil bits
+      if(m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D15S1 ||
+         m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D24X4S4 ||
+         m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D24S8)
+         m_HardwareCaps |= 0x10;
+   }
+                              //full scene antialiasing
+   D3DMULTISAMPLE_TYPE multisample = D3DMULTISAMPLE_NONE;
+   D3DSWAPEFFECT swap_effect = D3DSWAPEFFECT_FLIP;
+   if(m_InitDesc.flags&(IGINIT_FSAA_2 | IGINIT_FSAA_4)){
+      if(m_InitDesc.flags&IGINIT_FSAA_2){
+         if(m_InitDesc.flags&IGINIT_VERBOSE)
+            dbgPrintf("Trying to use 2 samples Full Scene AntiAliasing ...");
+         multisample = D3DMULTISAMPLE_2_SAMPLES;
+      }else{
+         if(m_InitDesc.flags&IGINIT_VERBOSE)
+            dbgPrintf("Trying to use 4 samples Full Scene AntiAliasing ...");
+         multisample = D3DMULTISAMPLE_4_SAMPLES;
+      }
+      if(SUCCEEDED(m_pD3D8->CheckDeviceMultiSampleType(m_InitDesc.adapter, D3DDEVTYPE_HAL,
+         m_D3DPresentParams.BackBufferFormat, m_D3DPresentParams.Windowed, multisample))){
+         if(m_InitDesc.flags&IGINIT_VERBOSE)
+            dbgPrintf("OK... FSAA enabled.\n");
+         swap_effect = D3DSWAPEFFECT_DISCARD;
+      }else{
+         if(m_InitDesc.flags&IGINIT_VERBOSE)
+            dbgPrintf("ERROR... cannot use FSAA with current backbuffer format !\n");
+         m_InitDesc.flags &= ~(IGINIT_FSAA_2 | IGINIT_FSAA_4);
+         multisample = D3DMULTISAMPLE_NONE;
+      }
+   }
+   m_D3DPresentParams.MultiSampleType = multisample;
+   m_D3DPresentParams.SwapEffect = swap_effect;
+   if(m_D3DPresentParams.Windowed){
+      int size_x = (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.right : m_InitDesc.size_x;
+      int size_y = (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.bottom : m_InitDesc.size_y;
+      dbgPrintf("Trying to create device with WINDOWED mode: %ix%i, %iHz, BackFormat: %s, DepthFormat: %s", size_x,
+         size_y, mode.RefreshRate, GetFormatName(m_D3DPresentParams.BackBufferFormat),
+         GetFormatName(m_D3DPresentParams.AutoDepthStencilFormat));
+   }else{
+      dbgPrintf("Trying to create device with FULLSCREEN mode: %ix%i, %iHz, BackFormat: %s, DepthFormat: %s",
+         m_D3DPresentParams.BackBufferWidth, m_D3DPresentParams.BackBufferHeight,
+         m_D3DPresentParams.FullScreen_RefreshRateInHz, GetFormatName(m_D3DPresentParams.BackBufferFormat),
+         GetFormatName(m_D3DPresentParams.AutoDepthStencilFormat));
+   }
+   if(m_InitDesc.flags&IGINIT_REF_DEVICE){
+      dbgPrintf("\nIGraph::Init() - Warning. SLOW REFERENCE RASTERIZER used !!\n");
+      m_D3DDevType = D3DDEVTYPE_REF;
+   }
+   hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_D3DDevType, m_MainHWnd, ((m_HardwareCaps&1) ?
+      D3DCREATE_MIXED_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING) | D3DCREATE_MULTITHREADED,
+      &m_D3DPresentParams, &m_pD3DDevice8);
+#line 2547
+   CHECK_D3D(hr);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+   m_pD3DDevice8->SetRenderState(D3DRS_DITHERENABLE, TRUE);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+   if(m_InitDesc.flags&(IGINIT_FSAA_2 | IGINIT_FSAA_4))
+      m_pD3DDevice8->SetRenderState(D3DRS_MULTISAMPLEANTIALIAS, TRUE);
+   if(!(m_HardwareCaps&1))
+      m_pD3DDevice8->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, TRUE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPMAPLODBIAS, FloatAsInt(0.0f));
+   m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
+   ResetDevice(false);
+   hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
+#line 2583
+   CHECK_D3D(hr);
+   m_D3DViewPort8.X = 0;
+   m_D3DViewPort8.Y = 0;
+   m_D3DViewPort8.Width = Scrn_sx();
+   m_D3DViewPort8.Height = Scrn_sy();
+   m_D3DViewPort8.MinZ = 0.0f;
+   m_D3DViewPort8.MaxZ = 1.0f;
+                              //texture formats
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_R5G6B5)))
+      m_TexturePixelFormat = D3DFMT_R5G6B5;
+   else
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_X1R5G5B5)))
+      m_TexturePixelFormat = D3DFMT_X1R5G5B5;
+   else
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_A1R5G5B5)))
+      m_TexturePixelFormat = D3DFMT_A1R5G5B5;
+   else
+      dbgPrintf("IGraph::Init() - Error. Useful 16bit texture format not found !!");
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_R5G6B5)))
+      m_TexturePixelFormat = D3DFMT_R5G6B5;
+   else
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_X1R5G5B5)))
+      m_TexturePixelFormat = D3DFMT_X1R5G5B5;
+   else
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_A1R5G5B5)))
+      m_TexturePixelFormat = D3DFMT_A1R5G5B5;
+   else{
+      dbgPrintf("IGraph::Init() - Error. Useful 16bit texture format not found !!");
+      return I3DERR_BADTEXTUREFORMAT;
+   }
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_A1R5G5B5)))
+      m_Alpha1TexturePixelFormat = D3DFMT_A1R5G5B5;
+   else{
+      dbgPrintf("IGraph::Init() - Error. Useful 1bit Alpha texture format not found !!");
+      return I3DERR_BADTEXTUREFORMAT;
+   }
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_A4R4G4B4)))
+      m_AlphaTexturePixelFormat = D3DFMT_A4R4G4B4;
+   else
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_A8R8G8B8)))
+      m_AlphaTexturePixelFormat = D3DFMT_A8R8G8B8;
+   else{
+      dbgPrintf("IGraph::Init() - Error. Useful Alpha texture format not found !!");
+      return I3DERR_BADTEXTUREFORMAT;
+   }
+   if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+      D3DFMT_A8R8G8B8)))
+      m_TrueColorTexturePixelFormat = D3DFMT_A8R8G8B8;
+   if(!(m_ProblemFlags&8)){
+      if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+         D3DFMT_DXT1))){
+         m_HardwareCaps |= 8;
+         m_DXTTexturePixelFormat = D3DFMT_DXT1;
+      }
+      if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
+         D3DFMT_DXT3))){
+         m_HardwareCaps |= 8;
+         m_DXTAlphaTexturePixelFormat = D3DFMT_DXT3;
+      }
+   }
+   dbgPrintf("\nMaximum available texture memory ( AGP + VRAM ): %i MB",
+      m_pD3DDevice8->GetAvailableTextureMem() >> 20);
+   dbgPrintf("\nUsing texture formats:");
+   dbgPrintf("   16bit textures: %s", GetFormatName(m_TexturePixelFormat));
+   dbgPrintf("   1bit Alpha textures: %s", GetFormatName(m_Alpha1TexturePixelFormat));
+   dbgPrintf("   Alpha textures: %s", GetFormatName(m_AlphaTexturePixelFormat));
+                              //(D3DFORMAT)-1: not available
+   dbgPrintf("   TrueColor textures: %s", GetFormatName((m_TrueColorTexturePixelFormat > 0) ?
+      m_TrueColorTexturePixelFormat : (D3DFORMAT)-1));
+   dbgPrintf("   DXT1 textures: %s", GetFormatName((m_DXTTexturePixelFormat > 0) ?
+      m_DXTTexturePixelFormat : (D3DFORMAT)-1));
+   dbgPrintf("   DXT3 textures: %s", GetFormatName((m_DXTAlphaTexturePixelFormat > 0) ?
+      m_DXTAlphaTexturePixelFormat : (D3DFORMAT)-1));
+   dbgPrintf("\n");
+   hr = DirectInput8Create(m_InitDesc.hinstance, DIRECTINPUT_VERSION, IID_IDirectInput8, (void**)&m_pDI8, NULL);
+#line 2708
+   CHECK_D3D(hr);
+   m_LeftHandedMouse = (GetSystemMetrics(SM_SWAPBUTTON) != 0);
+   ResetRenderProps();
+   if(m_HardwareCaps&1){
+      if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18, 15000,
+         m_GlobalComplVBStr, VF_LVERTEX, false))
+         dbgPrintf("Error creating Global Vertex Buffer !");
+      if(!cIBMan.m_Alloc(D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 45000, m_GlobalComplIBStr))
+         dbgPrintf("Error creating Global Index Buffer !");
+   }
+   if(caps.Caps2&D3DCAPS2_FULLSCREENGAMMA){
+      m_HardwareCaps |= 0x20;
+      LS3DGAMMARAMP ramp;
+      GetGammaRamp(&ramp);
+                              //8-bit ramp only if no value is above 0xff
+      m_HardwareCaps |= 0x40;
+      for(i = 256; i--; ){
+         if(ramp.red[i] > 0xff || ramp.green[i] > 0xff || ramp.blue[i] > 0xff)
+            m_HardwareCaps &= ~0x40;
+      }
+   }
+   if(m_InitDesc.flags&IGINIT_TEXTURE_MANAGER){
+      CreateAllManagedTextures(m_InitDesc.flags);
+      m_TextureManagerThreadCanRun = true;
+      m_hTextureManager = CreateThread(NULL, 0, TextureManagerProc, NULL, 0, &m_TextureManagerThreadID);
+      SetThreadPriority(m_hTextureManager, THREAD_PRIORITY_NORMAL);
+   }
+   Clear(0, 1.0f, 3);
+   Present();
+   Clear(0, 1.0f, 3);
+   Present();
+   m_InitIsOK = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1006fdc0
+static int __cdecl CompareDisplayModes(const void *p1, const void *p2){
+   const D3DDISPLAYMODE &m1 = *(const D3DDISPLAYMODE*)p1;
+   const D3DDISPLAYMODE &m2 = *(const D3DDISPLAYMODE*)p2;
+   if(m1.Width < m2.Width)
+      return -1;
+   if(m1.Width > m2.Width)
+      return 1;
+   if(m1.Height < m2.Height)
+      return -1;
+   if(m1.Height > m2.Height)
+      return 1;
+   if(m1.Format > m2.Format)
+      return -1;
+   return (m1.Format < m2.Format);
 }
 
 //----------------------------

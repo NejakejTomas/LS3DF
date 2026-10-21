@@ -158,6 +158,26 @@ LS3D_RESULT I3D_model::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
+// LS3DF 0x10034010
+void I3D_model::Tick(int time){
+   if(ipol_set && ipol_set->interpolators.size()){
+      ipol_set->Tick(time);
+      Update();
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x10034040
+void I3D_model::Tick(const int *const times){
+   if(ipol_set){
+      ipol_set->Tick(times);
+      Update();
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10034070
 void I3D_model::ResetAllPoses(){
    if(ipol_set)

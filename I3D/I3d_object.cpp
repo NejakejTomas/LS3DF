@@ -140,3 +140,17 @@ void I3D_object::SetTransparency(float new_transparency){
          lods[i]->unknown_2d = true;
    }
 }
+
+//----------------------------
+
+// LS3DF 0x10037e60
+void I3D_object::ResetLodLighting(){
+   if(!mesh)
+      return;
+   for(int i = mesh->num_lods; i--; ){
+      if(lods[i]){
+         lods[i]->unknown_04 = -1;
+         lods[i]->unknown_0c = -1;
+      }
+   }
+}

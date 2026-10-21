@@ -80,6 +80,7 @@ public:
 protected:
    I3D_visual();
 
+// LS3DF 0x1005a350 I3D_visual::`scalar deleting destructor'
    virtual ~I3D_visual();     //LS3D: ??_GI3D_visual@@MAEPAXI@Z
 private:
    virtual void UpdateV();

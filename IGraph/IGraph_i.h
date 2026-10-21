@@ -97,6 +97,11 @@ inline void SetVertexFormat(VERTEX_FORMAT vf){
 
 extern unsigned int m_AlphaRefValue;   //IGraph.cpp; alpha reference for ALPHA_STATE 3 (LS3D name)
 extern unsigned int m_HardwareCaps;    //IGraph.cpp
+extern float Float128;        //T&l.cpp
+
+                              //IGraph.cpp; free the video memory buffers, reset the device (reset = true) and
+                              // create the vertex shaders and the default render state block again
+LS3D_RESULT ResetDevice(bool reset);
                               //fog mode render state: table fog if the hardware has it (m_HardwareCaps bit 4)
 #define FOG_MODE_STATE ((m_HardwareCaps&4) ? D3DRS_FOGTABLEMODE : D3DRS_FOGVERTEXMODE)
 
