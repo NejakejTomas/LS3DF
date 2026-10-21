@@ -146,8 +146,11 @@ public:
    virtual int I3DAPI BPP();
    virtual D3DFORMAT I3DAPI GetD3DFormat();
    virtual const char *I3DAPI GetFormatName(D3DFORMAT format) const;
+                              //size and bits per pixel of a .bmp or .tga file; 'flags' bit 1: return I3D_OK and
+                              // do nothing (meaning not known); 'file_handle' (if not NULL) gets the open file,
+                              // at its start (else the file is closed)
    virtual LS3D_RESULT I3DAPI GetImageInfo(const char *name, unsigned short &sx, unsigned short &sy,
-      unsigned char &bpp, unsigned int, int *);
+      unsigned char &bpp, unsigned int flags, int *file_handle);
    virtual bool I3DAPI SaveShot(const char *name, RECT *rc, unsigned int);
    virtual LS3D_RESULT I3DAPI KeyboardInit(unsigned int flags);
    virtual bool I3DAPI IsKeyboardInit();

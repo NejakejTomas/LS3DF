@@ -1,7 +1,8 @@
 // Reference-counted string (LS3DF.dll, game 1.2). Names from LS3D's mangled names (C_string, C_string::C_str_base);
 // the file name is a guess. The small methods are inline (LS3DF's ~ITexture inlines ~C_string); VC6 emits their
-// not-inlined copies in the object that uses them first (LS3D/LS3DF: inside IGraph's code). operator=, operator+
-// and operator[] are called, not inlined, from other files, so they are defined in IGraph.cpp, where their code is.
+// not-inlined copies in the object that uses them first (LS3D/LS3DF: inside IGraph's code). operator= (const char*)
+// and operator[] are inlined in IGraph::CreateITexture and called elsewhere. operator+ is never inlined, so it is
+// defined in IGraph.cpp, where its code is.
 
 #ifndef __C_STRING_H
 #define __C_STRING_H
@@ -17,7 +18,7 @@ class C_string{
       int size;                  //length without the terminating 0
       char str[1];
 
-      static void *operator new(size_t, int len){ return ::operator new(sizeof(int) * 2 + len + 1); }
+      static void *operator new(size_t, size_t len){ return ::operator new(sizeof(int) * 2 + len + 1); }
       static void operator delete(void *p, size_t){ ::operator delete(p); }
 //----------------------------
 // LS3DF 0x1006fe20
@@ -71,12 +72,45 @@ public:
       base = s.base;
       return *this;
    }
+//----------------------------
+// LS3DF 0x1006ff00
+   C_string &operator =(const char *s){
+      C_str_base *new_base;
+      if(s){
+         int len = strlen(s);
+         new_base = new(len) C_str_base(s, len);
+      }else
+         new_base = NULL;
+      if(base)
+         base->Release();
+      base = new_base;
+      return *this;
+   }
+                              //no copy in LS3DF (always inlined)
+   C_string &operator +=(const char *s){
+      if(!base)
+         return operator =(s);
+      int len = strlen(s);
+      C_str_base *new_base = new(base->size + len) C_str_base(base->str, s, base->size, len);
+      base->Release();
+      base = new_base;
+      return *this;
+   }
                               //empty string: the address of the NULL base pointer (a zero dword)
    operator const char*() const{ return base ? base->str : (const char*)&base; }
-                              //not inline: LS3DF's ITexture::Close calls it; defined in IGraph.cpp
-   C_string &operator =(const char *s);
+   unsigned int Size() const{ return base ? base->size : 0; }
+                              //not inline: called from other files; defined in IGraph.cpp
    C_string operator +(const char *s) const;
-   char &operator [](int i);
+//----------------------------
+// LS3DF 0x10070100
+   char &operator [](int i){
+      if(base->ref != 1){
+         C_str_base *new_base = new(base->size) C_str_base(base->str, base->size);
+         base->Release();
+         base = new_base;
+      }
+      return base->str[i];
+   }
 };
 
 #endif   //!GHIDRA_TYPES

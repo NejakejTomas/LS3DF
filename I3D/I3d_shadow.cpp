@@ -624,7 +624,8 @@ bool I3D_shadow::UpdateShadowBox(){
 
 //----------------------------
 
-#define SHADOW_TEXTURE_FLAGS  0xc004 //ITexture::Create flags of the shadow texture (meaning not known)
+                              //ITexture::Create flags of the shadow texture
+#define SHADOW_TEXTURE_FLAGS  (ITC_EMPTY | ITC_FILL | ITC_USE_ALPHA)
 
 // LS3DF 0x100529c0
 bool I3D_shadow::UpdateShadowTexture(){

@@ -63,6 +63,9 @@ extern D3DTEXTUREADDRESS m_CurrAddressU, m_CurrAddressV;
 extern IGRAPH_INIT_DESC m_InitDesc;
 extern IDirect3DDevice8 *m_pD3DDevice8;
 extern D3DFORMAT m_TexturePixelFormat, m_DXTTexturePixelFormat;
+extern D3DFORMAT m_Alpha1TexturePixelFormat, m_AlphaTexturePixelFormat, m_TrueColorTexturePixelFormat,
+   m_DXTAlphaTexturePixelFormat;
+extern unsigned int m_MaxTextureWidth, m_MaxTextureHeight;
 extern bool m_SceneBegun;
 extern VERTEX_FORMAT m_CurrVertexFormat;
 extern unsigned long m_TransVS, m_LVertexVS, m_LVertex2VS;

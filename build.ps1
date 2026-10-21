@@ -48,8 +48,8 @@ if ($DebugInfo) {
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
     'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib',
-    'lib\vorbisfile.lib', 'lib\eax.lib', 'lib\eaxguid.lib', 'lib\eaxac3.lib', "$output\strmbase.lib",
-    'lib\binkw32.lib', 'winmm.lib', 'lib\rw_data.lib')
+    "$output\imports\vorbisfile.lib", 'lib\eax.lib', 'lib\eaxguid.lib', 'lib\eaxac3.lib', "$output\strmbase.lib",
+    "$output\imports\binkw32.lib", 'winmm.lib', "$output\imports\rw_data.lib")
 
 $env:PATH = "$VisualStudio\VC98\Bin;$VisualStudio\Common\MSDev98\Bin;$env:PATH"
 $env:INCLUDE = "$DxSdk\Include;$VisualStudio\VC98\Include"
@@ -105,6 +105,22 @@ try {
 }
 & link.exe /lib /nologo "/out:$s3tc" @s3tcObjects
 if ($LASTEXITCODE) { throw 's3tc lib failed' }
+
+# Import libraries of the third-party DLLs, made from their export lists in lib\ with VC6 lib (LS3DF's Rich header
+# shows that the original rw_data.lib and vorbisfile.lib came from it). The hint of an import is the index of its
+# name in the sorted export list, so the lists keep all exports. rw_data and binkw32 export decorated names
+# (_dtaOpen@8), which a .def file can't express: they come from an object file with /EXPORT directives.
+$imports = Join-Path $output 'imports'
+New-Item -ItemType Directory -Force $imports | Out-Null
+foreach ($name in @('rw_data', 'binkw32')) {
+    $object = "$imports\$name.obj"
+    & cl.exe /nologo /Zl /c "/Fo$object" (Join-Path $PSScriptRoot "lib\$name.c")
+    if ($LASTEXITCODE) { throw "compile failed: lib\$name.c" }
+    & link.exe /lib /nologo /def "/name:$name.dll" "/out:$imports\$name.lib" $object
+    if ($LASTEXITCODE) { throw "$name.lib failed" }
+}
+& link.exe /lib /nologo /machine:IX86 "/def:$PSScriptRoot\lib\vorbisfile.def" "/out:$imports\vorbisfile.lib"
+if ($LASTEXITCODE) { throw 'vorbisfile.lib failed' }
 
 $sources = Get-Content (Join-Path $PSScriptRoot 'sources.txt') | Where-Object { $_.Trim() -and -not $_.StartsWith('#') }
 $objects = @()

@@ -19,6 +19,13 @@
 #include "cpuid.h"
 #include "ISnd\IS_driver.h"
 #include <dxerr8.h>
+#include <string.h>
+
+                              //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaSeek@12, _dtaClose@4)
+extern "C" int __stdcall dtaOpen(const char *name, int mode);
+extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
+extern "C" int __stdcall dtaSeek(int handle, int pos, int mode);
+extern "C" int __stdcall dtaClose(int handle);
 
                               //names from LS3D publics
 unsigned int m_AlphaRefValue = 32;     //LS3DF 0x100a9948
@@ -211,6 +218,70 @@ ITexture *IGraph::CreateITexture(){
    if(m_TextureUID >= 0x7fff)
       m_TextureUID = 0;
    return tex;
+}
+
+//----------------------------
+                              //full name of the file 'name': 'name' itself if it has a folder and exists, else
+                              // the first folder of 'list' (from the end) that has the file; the folder found
+                              // last is tried first; empty if the file is not found
+C_string m_SearchFullNameInList(C_list<char*> *list, const char *name);
+
+//----------------------------
+
+// LS3DF 0x1006c2c0
+LS3D_RESULT IGraph::CreateITexture(char *name, char *alpha_name, unsigned int flags, ITexture **tex){
+   *tex = NULL;
+   if(alpha_name && *alpha_name)
+      flags |= ITC_USE_ALPHA;
+   if(!(flags&(ITC_MEM_IMAGE|ITC_NOT_SHARED))){
+      if(!name || !*name)
+         return I3DERR_INVALIDPARAMS;
+                              //share a texture made with the same names and flags
+      for(int i = m_CachedTextureList.size(); i; ){
+         ITexture *cached = m_CachedTextureList[--i];
+         if(cached->create_flags != flags)
+            continue;
+         if(_strcmpi(cached->title, name))
+            continue;
+         if((flags&ITC_USE_ALPHA) && _strcmpi(cached->alpha_title, alpha_name))
+            continue;
+         cached->AddRef();
+         *tex = cached;
+         return I3D_OK;
+      }
+   }
+   ITexture *new_tex = CreateITexture();
+   if(!new_tex)
+      return I3DERR_OUTOFMEM;
+                              //files not found are looked for in "Maps\"
+   C_string full_name;
+   if(name && !(flags&ITC_MEM_IMAGE)){
+      full_name = m_SearchFullNameInList(&m_MapsList, name);
+      if(!full_name.Size()){
+         full_name = "Maps\\";
+         full_name += name;
+      }
+   }
+   C_string full_alpha_name;
+   if(alpha_name && strlen(alpha_name)){
+      full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
+      if(!full_alpha_name.Size()){
+         full_alpha_name = "Maps\\";
+         full_alpha_name += alpha_name;
+      }
+   }
+   const char *alpha_file = NULL;
+   if((flags&ITC_USE_ALPHA) && full_alpha_name.Size())
+      alpha_file = &full_alpha_name[0];
+   const char *file = (flags&ITC_MEM_IMAGE) ? name : &full_name[0];
+   LS3D_RESULT ir = new_tex->Create(file, alpha_file, flags, 0, 0, 0);
+   if(I3D_FAIL(ir)){
+      new_tex->Release();
+      *tex = NULL;
+      return ir;
+   }
+   *tex = new_tex;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -1315,21 +1386,6 @@ static int __cdecl CompareDisplayModes(const void *p1, const void *p2){
 
 //----------------------------
 
-// LS3DF 0x1006ff00
-C_string &C_string::operator =(const char *s){
-   C_str_base *new_base = NULL;
-   if(s){
-      int len = strlen(s);
-      new_base = new(len) C_str_base(s, len);
-   }
-   if(base)
-      base->Release();
-   base = new_base;
-   return *this;
-}
-
-//----------------------------
-
 // LS3DF 0x1006ff80
 C_string C_string::operator +(const char *s) const{
    if(!base)
@@ -1338,18 +1394,6 @@ C_string C_string::operator +(const char *s) const{
    C_string ret;
    ret.base = new(base->size + len) C_str_base(base->str, s, base->size, len);
    return ret;
-}
-
-//----------------------------
-
-// LS3DF 0x10070100
-char &C_string::operator [](int i){
-   if(base->ref != 1){
-      C_str_base *new_base = new(base->size) C_str_base(base->str, base->size);
-      base->Release();
-      base = new_base;
-   }
-   return base->str[i];
 }
 
 //----------------------------
@@ -1456,6 +1500,74 @@ int IGraph::Scrn_sy(){
 // LS3DF 0x10070520
 int IGraph::BPP(){
    return m_InitDesc.bpp;
+}
+
+//----------------------------
+
+// LS3DF 0x10070540
+LS3D_RESULT IGraph::GetImageInfo(const char *name, unsigned short &sx, unsigned short &sy, unsigned char &bpp,
+   unsigned int flags, int *file_handle){
+
+   if(flags&1)
+      return I3D_OK;
+                              //the type is given by the first letter of the extension
+   const char *ext = strrchr(name, '.');
+   if(!ext)
+      return I3DERR_BADTEXTURE;
+   E_IMAGE_TYPE type;
+   if(ext[1] == 'b' || ext[1] == 'B')
+      type = IMAGE_BMP;
+   else
+   if(ext[1] == 't' || ext[1] == 'T')
+      type = IMAGE_TGA;
+   else
+      return I3DERR_BADTEXTUREFORMAT;
+   int h = dtaOpen(name, 0);
+   if(h == -1)
+      return I3DERR_NOFILE;
+   switch(type){
+   case IMAGE_BMP:
+      {
+         BITMAPFILEHEADER bf;
+         if(dtaRead(h, &bf, sizeof(bf)) <= 0){
+            dtaClose(h);
+            return I3DERR_FILESYSTEM;
+         }
+         BITMAPINFOHEADER bi;
+         if(dtaRead(h, &bi, sizeof(bi)) <= 0){
+            dtaClose(h);
+            return I3DERR_FILESYSTEM;
+         }
+         sx = (unsigned short)bi.biWidth;
+         sy = (unsigned short)bi.biHeight;
+         bpp = (unsigned char)bi.biBitCount;
+      }
+      break;
+   case IMAGE_TGA:
+      {
+         S_tga_header tga;
+         if(dtaRead(h, &tga, sizeof(tga)) <= 0){
+            dtaClose(h);
+            return I3DERR_FILESYSTEM;
+         }
+         sx = tga.width;
+         sy = tga.height;
+         bpp = tga.bpp;
+      }
+      break;
+   default:
+      dbgPrintf("IGraph::GetImageInfo() - Unsupported file format %s !", name);
+      dtaClose(h);
+      return I3DERR_BADTEXTUREFORMAT;
+   }
+                              //give the open file to the caller (LoadImage reads it from the start)
+   if(file_handle){
+      *file_handle = h;
+      dtaSeek(h, 0, 0);
+      return I3D_OK;
+   }
+   dtaClose(h);
+   return I3D_OK;
 }
 
 //----------------------------
@@ -1724,6 +1836,47 @@ unsigned int IGraph::GetTimer(unsigned int min, unsigned int max){
    if(max > 0 && time > max)
       time = max;
    return time;
+}
+
+//----------------------------
+
+// LS3DF 0x10072150
+C_string m_SearchFullNameInList(C_list<char*> *list, const char *name){
+   static char last_dir[256]; //LS3DF 0x101c59d8, folder of the file found last
+   static bool last_dir_valid;   //LS3DF 0x101c5ad8
+   char path[256];
+   WIN32_FIND_DATA find_data;
+   HANDLE find;
+   if(strchr(name, '\\')){
+      find = FindFirstFile(name, &find_data);
+      if(find != INVALID_HANDLE_VALUE){
+         FindClose(find);
+         return C_string(name);
+      }
+   }
+   if(last_dir_valid){
+      strcpy(path, last_dir);
+      strcat(path, name);
+      find = FindFirstFile(path, &find_data);
+      if(find != INVALID_HANDLE_VALUE){
+         FindClose(find);
+         return C_string(path);
+      }
+   }
+   for(int i = list->size(); i--; ){
+      const char *dir = (*list)[i];
+      strcpy(path, dir);
+      strcat(path, name);
+      find = FindFirstFile(path, &find_data);
+      if(find != INVALID_HANDLE_VALUE){
+         FindClose(find);
+         strcpy(last_dir, dir);
+         last_dir_valid = true;
+         return C_string(path);
+      }
+   }
+   last_dir_valid = false;
+   return C_string();
 }
 
 //----------------------------

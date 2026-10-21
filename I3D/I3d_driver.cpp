@@ -624,8 +624,8 @@ I3D_material *I3D_driver::m_GetSysIconFromRes(int id){
       return NULL;
    }
    ITexture *tex = pGlobalIGraph->CreateITexture();
-                              //the name is the bitmap in memory; flags 0x9 not known
-   tex->Create((const char*)bitmap, NULL, TEXTCF_DXT | 0x9, 0, 0, 0);
+                              //the name is the bitmap in memory
+   tex->Create((const char*)bitmap, NULL, ITC_MEM_IMAGE | ITC_COLORKEY | ITC_DXT, 0, 0, 0);
    mat->SetTexture(tex);
    tex->Release();
    mat->mat_flags |= MATF_TXT_ALPHA;
