@@ -624,6 +624,43 @@ void IGraph::Present(){
 
 //----------------------------
 
+// LS3DF 0x1006d640
+LS3D_RESULT IGraph::DrawPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_primitives, void *verts,
+   LS3D_STREAM_TYPE stream_type){
+
+   if(!num_primitives)
+      return I3D_OK;
+   D3DPRIMITIVETYPE d3d_type;
+   switch(type){
+   case PT_LINELIST: d3d_type = D3DPT_LINELIST; break;
+   case PT_LINESTRIP: d3d_type = D3DPT_LINESTRIP; break;
+   case PT_TRIANGLELIST: d3d_type = D3DPT_TRIANGLELIST; break;
+   case PT_TRIANGLESTRIP: d3d_type = D3DPT_TRIANGLESTRIP; break;
+   case PT_TRIANGLEFAN: d3d_type = D3DPT_TRIANGLEFAN; break;
+   case PT_POINTLIST:
+   case PT_UNKNOWN_6:
+      d3d_type = D3DPT_POINTLIST;
+      break;
+   default: return I3DERR_INVALIDPARAMS;
+   }
+   unsigned int stride;
+   switch(stream_type){
+   case ST_LVERTEX:
+      SetVertexFormat(VF_LVERTEX);
+      stride = sizeof(LVERTEX);
+      break;
+   case ST_TLVERTEX:
+      SetVertexFormat(VF_TLVERTEX);
+      stride = sizeof(TLVERTEX);
+      break;
+   default: return I3DERR_INVALIDPARAMS;
+   }
+   HRESULT hr = m_pD3DDevice8->DrawPrimitiveUP(d3d_type, num_primitives, verts, stride);
+   return SUCCEEDED(hr) ? I3D_OK : I3DERR_GENERIC;
+}
+
+//----------------------------
+
 // LS3DF 0x1006da60
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
    switch(msg){
@@ -1839,6 +1876,33 @@ __int64 IGraph::ReadKeys(){
          keys |= (__int64)1 << i;
    }
    return keys;
+}
+
+//----------------------------
+
+// LS3DF 0x10071af0
+bool IGraph::KeyShift(){
+   if((m_KeyboardData[DIK_LSHIFT]&0x80) || (m_KeyboardData[DIK_RSHIFT]&0x80))
+      return true;
+   return false;
+}
+
+//----------------------------
+
+// LS3DF 0x10071b10
+bool IGraph::KeyCtrl(){
+   if((m_KeyboardData[DIK_LCONTROL]&0x80) || (m_KeyboardData[DIK_RCONTROL]&0x80))
+      return true;
+   return false;
+}
+
+//----------------------------
+
+// LS3DF 0x10071b30
+bool IGraph::KeyAlt(){
+   if((m_KeyboardData[DIK_LMENU]&0x80) || (m_KeyboardData[DIK_RMENU]&0x80))
+      return true;
+   return false;
 }
 
 //----------------------------

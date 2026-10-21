@@ -166,6 +166,9 @@ class I3D_frame{
    friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
    friend class I3D_model;    //DeleteFrame: owner and ref of the deleted frame
    friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
+                              //links the loaded frames to the root, sets the root's flags
+   friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
+   friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //marks the frames of loaded targets
 protected:
    int ref;                   //+0x04
    int unknown_08;

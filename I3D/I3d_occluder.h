@@ -16,17 +16,19 @@ class I3D_occluder: public I3D_frame{
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn);
    friend class I3D_driver;
    friend class I3D_sector;   //MakeReady sets unknown_5e4
-   unsigned int unknown_140;  //+0x140, meaning of the unknown members not known
-   unsigned int unknown_144;
-   unsigned int unknown_148;
-   unsigned int unknown_14c;
-   unsigned int unknown_150;
+                              //mesh of the occluder (names are guesses; LoadImage)
+   unsigned int num_vertices; //+0x140
+   unsigned int num_faces;    //+0x144
+   S_vector *vertices;        //+0x148
+   S_vector *world_vertices;  //+0x14c, as many as vertices (not filled by LoadImage)
+   unsigned short *faces;     //+0x150, 3 vertex indices per face
    I3D_occluder *ring_next;   //+0x154, ring of the scene's occluders
    I3D_occluder *ring_prev;   //+0x158
-   unsigned int unknown_15c;
-   unsigned int unknown_160;
-   unsigned int unknown_164;
-   unsigned int unknown_168;
+                              //made by Build() (names are guesses)
+   unsigned short *neighbour_faces; //+0x15c, [num_faces * 3]: face on the other side of each face side
+   unsigned char *neighbour_sides;  //+0x160, [num_faces * 3]: that face's side
+   S_plane *face_planes;      //+0x164, [num_faces] (type is a guess: 16 bytes each, not set by Build)
+   unsigned short *unknown_168;  //[num_faces], cleared by Build
    unsigned char unknown_16c[0x39c - 0x16c];
    unsigned int unknown_39c;
    unsigned char unknown_3a0[0x5b0 - 0x3a0];
@@ -35,13 +37,21 @@ class I3D_occluder: public I3D_frame{
    unsigned int unknown_5c4;
    I3D_scene *scene;          //+0x5c8, scene whose ring the occluder is in
    S_vector unknown_5cc;      //+0x5cc
-   unsigned int unknown_5d8;
+   float unknown_5d8;         //set to 1.0 by Build()
    unsigned int unknown_5dc;
    I3D_occluder *next_in_sector; //+0x5e0, list of the sector's occluders (I3D_sector::first_occluder)
    unsigned int unknown_5e4;
    unsigned int unknown_5e8;
 
    I3D_occluder();
+
+//----------------------------
+// Find the neighbour face of each face side (sides with the same two vertices); clear unknown_168.
+   LS3D_RESULT Build();
+
+//----------------------------
+// Read the frame and the occluder mesh, then Build().
+   virtual void LoadImage();
 public:
 //----------------------------
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).

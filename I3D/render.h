@@ -91,4 +91,13 @@ struct ADD_FG_HELP_STRUCT{
 
 extern ADD_FG_HELP_STRUCT AddFGHlpStruct;   //LS3DF 0x101c4c60, not defined yet
 
+#ifndef GHIDRA_TYPES
+#include "C_list.h"
+
+class I3D_area;
+extern C_list<I3D_area*> CurrentActiveAreaList;   //areas the camera is in
+extern I3D_sector *pPrevLastCameraSector;
+extern I3D_sector *pLastCameraSector;
+#endif
+
 #endif

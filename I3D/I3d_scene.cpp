@@ -12,6 +12,11 @@
 #include "I3D\I3d_mirror.h"
 #include "ISnd\IS_driver.h"
 #include "ISnd\IS_3Dlistener.h"
+#include "IGraph\ITexture.h"
+#include "I3D\Load.h"
+#include "I3D\render.h"
+#include "I3D\VBManager.h"
+#include "I3D\IBManager.h"
 
                               //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
 struct S_vector4: public S_vector{
@@ -452,6 +457,70 @@ LS3D_RESULT I3D_scene::SetFrameSectorPos(I3D_frame *frm, const S_vector &pos){
    if(prnt == sct)
       return I3D_OK;
    return frm->LinkTo(sct, 1);
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF has MakeReadySectors inlined (as LS3D); this file compiled
+                              // with /Ob2 matches (other functions of the file stay the same)
+// LS3DF 0x1004a300
+LS3D_RESULT I3D_scene::Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context){
+   Close();
+   if(!fname)
+      return I3D_OK;
+   LS3D_RESULT ret = LoadHierarchy(fname, flags, cb, context, primary_sector);
+   if(current_camera)
+      current_camera->Update();
+   MakeReadySectors();
+   return ret;
+}
+
+//----------------------------
+
+// LS3DF 0x1004a390
+void I3D_scene::Close(){
+   CloseTextureManager();
+   primary_sector->unknown_130 = 0;
+   extra_sectors[0]->unknown_130 = 0;
+   extra_sectors[1]->unknown_130 = 0;
+   extra_sectors[2]->unknown_130 = 0;
+   CurrentActiveAreaList.clear();
+                              //each DeleteSound removes the first sound from the list
+   for(int i = primary_sector->sound_list.size(); i; i--)
+      primary_sector->DeleteSound(primary_sector->sound_list[0]);
+   for(i = unknown_list_288.size(); i--; )
+      unknown_list_288[i]->Release();
+   unknown_list_288.clear();
+   pI3DDriver->unknown_list_28.clear();
+   tick_frames.clear();
+   delete ipol_set;
+   ipol_set = NULL;
+                              //release the owned frames
+   I3D_frame **frm = frames.begin();
+   for(i = frames.size(); i; i--, frm++){
+      (*frm)->owner = NULL;
+      (*frm)->Release();
+   }
+   frames.reset();
+   if(current_camera)
+      current_camera->curr_sector = NULL;
+   pCurrentCamera = NULL;
+   primary_sector->fog_light = NULL;
+   extra_sectors[0]->fog_light = NULL;
+   pLastCameraSector = NULL;
+   pPrevLastCameraSector = NULL;
+   primary_sector->sct_flags |= SCTF_SOUND_CHANGED;
+   primary_sector->unknown_1e8 = 0;
+   primary_sector->unknown_1ec = 0;
+   primary_sector->sound_props.SetupDefaults();
+   m_pD3DDevice8->ResourceManagerDiscardBytes(0);
+   cVBMan.m_FreeAllUnusedVBuffers();
+   cIBMan.m_FreeAllUnusedIBuffers();
+                              //the shadows stay, without the scene
+   I3D_shadow **shd = shadows.begin();
+   for(i = shadows.size(); i; i--)
+      (*shd++)->scene = NULL;
+   shadows.reset();
 }
 
 //----------------------------

@@ -120,6 +120,7 @@ public:
 class I3D_mesh_level{
    friend class I3D_driver;
    friend class I3D_mesh_object;
+   friend I3D_mesh_object *LoadMeshImage();
 protected:
    int ref;                   //+0x04
    unsigned int num_vertices; //+0x08
@@ -166,6 +167,8 @@ class I3D_mesh_object{
    friend class I3D_object;
    friend class I3D_billboard;
    friend class I3D_emitor;
+   friend class I3D_singlemesh;  //LoadImage: num_lods
+   friend I3D_mesh_object *LoadMeshImage();
 protected:
    int ref;                   //+0x04
    unsigned int num_lods;     //+0x08

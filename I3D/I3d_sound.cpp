@@ -1,6 +1,8 @@
 #include "I3D\I3d_sound.h"
 #include "ISnd\IS_3Dsound.h"
 #include "ISnd\IS_source.h"
+#include "ISnd\IS_driver.h"
+#include <string.h>
 
 //----------------------------
 
@@ -43,6 +45,77 @@ I3D_sound::I3D_sound():
    unknown_1b4 = -1.0f;
    cos_cone_in = (float)cos((PI / 3.0f) * .5);
    cos_cone_out = (float)cos((PI * .5f) * .5);
+}
+
+//----------------------------
+
+// LS3DF 0x10057940
+LS3D_RESULT I3D_sound::Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC*, void*){
+   if(!pISndDriver->IsInit())
+      return I3DERR_NOTINITIALIZED;
+   if(!fname)
+      return I3DERR_NOFILE;
+   flags |= ISND_3DBUFFER;
+   if(voice){
+                              //the same file is open already
+      if(!strcmp(fname, snd_src->GetFileName()))
+         return I3D_OK;
+      if(snd_src)
+         snd_src->Release();
+      if(voice)
+         voice->Release();
+      voice = NULL;
+      snd_src = NULL;
+   }
+                              //share a source of the same file
+   for(int i = pISndDriver->sources.size(); i; ){
+      ISND_source *src = pISndDriver->sources[--i];
+      if(!_strcmpi(fname, src->GetFileName())){
+         snd_src = src;
+         ++src->ref;
+         break;
+      }
+   }
+   if(!snd_src){
+      ISND_source *src = NULL;
+      if(I3D_FAIL(pISndDriver->CreateSource(&src)))
+         return I3DERR_GENERIC;
+      if(flags & ISND_PRELOAD)
+         flags |= ISND_FREQUENCY;
+      if(I3D_FAIL(src->Open(fname, flags))){
+         src->Release();
+         return I3DERR_GENERIC;
+      }
+      pISndDriver->sources.push_back(src);
+      snd_src = src;
+   }
+   voice_flags = snd_src->open_flags;
+   if(I3D_FAIL(pISndDriver->Create3DSound(&voice)))
+      return I3DERR_GENERIC;
+   if(I3D_FAIL(voice->Open(snd_src, voice_flags)))
+      return I3DERR_GENERIC;
+   if(voice_flags & SNDVF_3D){
+      voice->SetDistances(1e9f, 1e9f);
+      SetCone(PI / 3.0f, PI * .5f);
+   }else
+   if(sound_type != I3DSOUND_NULL && sound_type != I3DSOUND_AMBIENT){
+                              //a sound that is not 3D can only be ambient
+      S_wave_format wf;
+      snd_src->GetFormat(&wf);
+      if(wf.num_channels > 1)
+         dbgPrintf("WARNING ! I3D_sound::Open() - STEREO sound[%s] can be ambient only. Forcing to ambient type!",
+            snd_src->GetFileName());
+      else
+         dbgPrintf("WARNING ! I3D_sound::Open() - Sound[%s], which isn't 3D, can be ambient only. "
+            "Forcing to ambient type!",
+            snd_src ? snd_src->GetFileName() : "???");
+      SetSoundType(I3DSOUND_AMBIENT);
+   }
+   if(frm_flags & FRMF_ON)
+      SetOn(true);
+   SetCurrTime(0);
+   snd_flags = SNDF_OPEN;
+   return I3D_OK;
 }
 
 //----------------------------

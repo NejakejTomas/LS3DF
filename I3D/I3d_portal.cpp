@@ -8,6 +8,25 @@ extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
                               //LoadImage state (LS3D name; defined with the image code)
 extern int LoadImageHandle;
 
+int portalVersion;            //LS3DF 0x101b4f28, incremented for each new portal (LS3D name)
+
+//----------------------------
+
+// LS3DF 0x10041800
+I3D_portal::I3D_portal(){
+   num_vertices = 0;
+   sector = NULL;
+   connect_sector = NULL;
+   unknown_108 = false;
+   scene = NULL;
+   ring_next = NULL;
+   ring_prev = NULL;
+   connect_portal = NULL;
+   unknown_0c = 0;
+   prt_flags = PRTF_ON;
+   ++portalVersion;
+}
+
 //----------------------------
 
 // LS3DF 0x10041890

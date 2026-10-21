@@ -18,6 +18,10 @@ public:
    virtual float I3DAPI GetWeight(int region, int level) const;
 private:
    virtual void I3DAPI UpdateBoundProc();
+public:
+//----------------------------
+// Read the single mesh and the morph data; take the morph data's bounding volume.
+   virtual void LoadImage();
 };
 
 #endif   //!GHIDRA_TYPES

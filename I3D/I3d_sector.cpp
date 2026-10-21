@@ -7,6 +7,7 @@
 #include "I3D\I3d_occluder.h"
 #include "I3D\I3d_model.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\Load.h"
 #include <string.h>
 #include <math.h>
 
@@ -488,6 +489,46 @@ LS3D_RESULT I3D_sector::Duplicate(I3D_frame *const src){
    sct_flags = (sct->sct_flags & 0x140) | SCTF_SOUND_CHANGED;
    group_bits = sct->group_bits;
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100505c0
+void I3D_sector::LoadImage(){
+   I3D_frame::LoadImage();
+                              //sct_flags, group_bits and the sizes of the bounding mesh
+   dtaRead(LoadImageHandle, &sct_flags, (char*)&bound_verts - (char*)&sct_flags);
+   bound_verts = new S_vector[num_bound_verts];
+   bound_faces = new unsigned short[num_bound_faces * 3];
+   if(!bound_verts || !bound_faces){
+      delete[] bound_verts;
+      bound_verts = NULL;
+      delete[] bound_faces;
+      bound_faces = NULL;
+      dbgPrintf("!! Out of memory  I3D_sector::LoadImage() %s  %s", GetName(), ImageFileName);
+      ImageErrFlg = I3DERR_OUTOFMEM;
+      return;
+   }
+   dtaRead(LoadImageHandle, bound_verts, num_bound_verts * sizeof(S_vector));
+   dtaRead(LoadImageHandle, bound_faces, num_bound_faces * 3 * sizeof(unsigned short));
+   I3D_bbox bbox;
+   dtaRead(LoadImageHandle, &bbox, sizeof(bbox));
+   SetHRBBox(bbox);
+                              //portals
+   int num_portals = 0;
+   dtaRead(LoadImageHandle, &num_portals, 1);
+   portals.reserve(num_portals);
+   while(num_portals--){
+      I3D_portal *prt = new I3D_portal;
+      if(!prt){
+         dbgPrintf("!! Out of memory  I3D_sector::LoadImage() %s  %s", GetName(), ImageFileName);
+         ImageErrFlg = I3DERR_OUTOFMEM;
+         return;
+      }
+      prt->sector = this;
+      prt->LoadImage();
+      portals.push_back(prt);
+   }
 }
 
 //----------------------------

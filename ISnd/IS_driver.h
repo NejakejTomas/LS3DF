@@ -41,8 +41,11 @@ struct S_eaxac3_functions{
                               // sounds (by priority), not DirectSound's voice management
 #define ISNDF_EAX3               0x00200000 //EAX 3 is available
 
-                              //ISND_sound::Play flags (name from Insanity3D)
+                              //open and play flags (names and values from Insanity3D; I3D_sound::Open uses them)
+#define ISND_PRELOAD             0x00000008  //load into a system memory buffer
+#define ISND_FREQUENCY           0x00000010  //frequency adjustable
 #define ISND_LOOP                0x00000100
+#define ISND_3DBUFFER            0x00000200  //buffer with 3D capabilities
 
 extern bool ISndIsInit;       //true between Init and Close (LS3D name)
 
@@ -111,6 +114,7 @@ class ISND_driver{
    friend class ISND_3Dlistener;
    friend class I3D_scene;    //m_UpdateSoundProperties reads flags
    friend class ISND_sound;
+   friend class I3D_sound;    //Open shares the sources
    friend class IShow;
    friend void UpdateSoundManagement();
 public:

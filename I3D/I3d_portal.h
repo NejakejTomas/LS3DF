@@ -20,9 +20,11 @@ class I3D_sector;
 class I3D_portal{
    friend class I3D_scene;    //MakeReadySectors walks the portal ring
    friend void __fastcall UpdatePortalInterconnection(I3D_scene*);
+   friend class I3D_sector;   //LoadImage creates the sector's portals
    int num_vertices;          //+0x04
    unsigned int prt_flags;    //+0x08; LoadImage reads it and the 0x1c + num_vertices * 12 bytes after it
-   unsigned char unknown_0c[0x24 - 0x0c];
+   int unknown_0c;
+   unsigned char unknown_10[0x24 - 0x10];
    S_vector vertices[PORTAL_MAX_VERTICES];   //+0x24, in the space of the sector
    S_vector world_vertices[PORTAL_MAX_VERTICES];   //+0x84 (UpdatePortal)
    S_plane plane;             //+0xe4, plane of world_vertices
@@ -31,11 +33,14 @@ class I3D_portal{
    I3D_portal *connect_portal;//+0xfc, portal we are connected to (name from Insanity3D)
    I3D_portal *ring_next;     //+0x100, ring of the scene's portals
    I3D_portal *ring_prev;     //+0x104
-   int unknown_108;
+   bool unknown_108;
    I3D_scene *scene;          //+0x10c, scene whose ring the portal is in
    S_vector center;           //+0x110, center of the bounding box of world_vertices
    float radius;              //+0x11c, half the box diagonal
+                              //size 0x150 (operator new in I3D_sector::LoadImage)
+   unsigned char unknown_120[0x150 - 0x120];
 
+   I3D_portal();
 public:
 //----------------------------
 // Move the portal from its scene's portal ring into the ring of 'scn' (NULL = only remove it).

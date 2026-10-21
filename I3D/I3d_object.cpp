@@ -2,6 +2,7 @@
 #include "I3D\I3d_object.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\Load.h"
 
 //----------------------------
 
@@ -153,4 +154,15 @@ void I3D_object::ResetLodLighting(){
          lods[i]->unknown_0c = -1;
       }
    }
+}
+
+//----------------------------
+
+// LS3DF 0x1003a400
+void I3D_object::LoadImage(){
+   I3D_frame::LoadImage();
+   I3D_mesh_object *mo = LoadMeshImage();
+   SetMesh(mo, false);
+   if(mo)
+      mo->Release();
 }

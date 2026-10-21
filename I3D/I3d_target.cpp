@@ -1,4 +1,5 @@
 #include "I3D\I3d_target.h"
+#include "I3D\Load.h"
                               //declares operator delete throw(): ~I3D_target then has no exception frame, as in
                               // LS3DF (the original file must have got <new> through another header)
 #include <new>
@@ -196,5 +197,26 @@ void I3D_target::UpdateFrames(){
             frm->frm_flags |= FRMF_0004 | FRMF_0010 | FRMF_CHANGED_2;
          }
       }
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x10059f10
+void I3D_target::LoadImage(){
+   I3D_frame::LoadImage();
+   dtaRead(LoadImageHandle, &target_flags, 2);
+   int num_frames = 0;
+   dtaRead(LoadImageHandle, &num_frames, 1);
+   if(!num_frames)
+      return;
+                              //LoadImage (load4ds.cpp) turns the frame IDs into frames
+   LoadTargetList.push_back(this);
+   frames.reserve(num_frames);
+   while(num_frames--){
+      int frame_id = 0;
+      dtaRead(LoadImageHandle, &frame_id, 2);
+      if(frame_id)
+         frames.push_back((I3D_frame*)frame_id);
    }
 }

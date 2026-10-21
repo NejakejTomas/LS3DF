@@ -15,8 +15,8 @@
 
 class I3D_billboard: public I3D_object{
    friend class I3D_driver;   //CreateVisual
-   int unknown_21c;           //set to 2 by the constructor
-   int unknown_220;
+   unsigned int unknown_21c;  //set to 2 by the constructor; 0 .. 2
+   int unknown_220;           //0 .. 3
    S_matrix unknown_224;      //type is a guess (64 bytes, not set by the constructor)
    int unknown_264;
 
@@ -38,6 +38,10 @@ private:
 // Make the bounding box a cube from the smallest to the largest coordinate of the mesh's box (the
 // billboard turns), with the mesh's sphere.
    virtual void I3DAPI UpdateBoundProc();
+
+//----------------------------
+// Read the object, then the billboard's two modes (invalid values are reset).
+   virtual void LoadImage();
 };
 
 //----------------------------

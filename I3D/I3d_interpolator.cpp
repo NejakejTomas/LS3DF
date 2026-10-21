@@ -299,6 +299,13 @@ void I3D_interpolator::SetPose(I3D_pose *const new_pose){
 
 //----------------------------
 
+// LS3DF 0x1001e280
+I3D_IPolSet::~I3D_IPolSet(){
+   Clear();
+}
+
+//----------------------------
+
 // LS3DF 0x1001e2e0
 void I3D_IPolSet::Clear(){
    I3D_interpolator **ips = &interpolators[0];

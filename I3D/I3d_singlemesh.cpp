@@ -1,5 +1,7 @@
 #include <memory.h>
 #include "I3D\I3d_singlemesh.h"
+#include "I3D\I3d_mesh.h"
+#include "I3D\Load.h"
 
 //----------------------------
 
@@ -52,4 +54,76 @@ I3D_joint *I3D_singlemesh::GetVertexJoint(int vertex, int lod_index){
       }
    }
    return NULL;
+}
+
+//----------------------------
+
+// LS3DF 0x10056860
+void I3D_singlemesh::LoadImage(){
+   I3D_object::LoadImage();
+   if(!mesh)
+      return;
+   for(unsigned int i = 0; i < mesh->num_lods; i++){
+      SMeshLod **lp = (SMeshLod**)&lods[i];
+      int num_joints = 0;
+      dtaRead(LoadImageHandle, &num_joints, 1);
+      if(!num_joints){
+         delete *lp;
+         *lp = NULL;
+         continue;
+      }
+      SMeshLod *sl;
+      if(*lp)
+         sl = *lp;
+      else{
+         sl = new SMeshLod;
+         if(!sl)
+            goto out_of_memory;
+         *lp = sl;
+      }
+                              //the joint data: a new one, or the old one without its joints
+      S_smesh_joints *jd = sl->joint_data;
+      if(jd){
+         delete[] jd->joints;
+         jd->joints = NULL;
+      }else{
+         jd = new S_smesh_joints;
+         if(!jd)
+            goto out_of_memory;
+         sl->joint_data = jd;
+      }
+      dtaRead(LoadImageHandle, &jd->unknown_0c, sizeof(jd->unknown_0c) + sizeof(jd->bbox));
+      jd->num_joints = num_joints;
+      S_smesh_joint *jnt = new S_smesh_joint[num_joints];
+      if(!jnt)
+         goto out_of_memory;
+      jd->joints = jnt;
+      while(num_joints--){
+         dtaRead(LoadImageHandle, jnt, offsetof(S_smesh_joint, weights));
+         if(jnt->num_verts_2){
+            jnt->weights = new float[jnt->num_verts_2];
+            if(!jnt->weights){
+               dbgPrintf("!! Out of memory I3D_singlemesh::LoadImage() m_vertNum:%d", jnt->num_verts_2);
+               ImageErrFlg = I3DERR_OUTOFMEM;
+               return;
+            }
+            dtaRead(LoadImageHandle, jnt->weights, jnt->num_verts_2 * sizeof(float));
+         }else
+            jnt->weights = NULL;
+         jnt++;
+      }
+   }
+   return;
+out_of_memory:
+   ImageErrFlg = I3DERR_OUTOFMEM;
+   ReportError(I3DERR_OUTOFMEM, 3, NULL);
+}
+
+//----------------------------
+
+// LS3DF 0x10056af0
+SMeshLod::~SMeshLod(){
+   if(joint_data)
+      joint_data->Release();
+   cVBMan.m_Free(vertices);
 }

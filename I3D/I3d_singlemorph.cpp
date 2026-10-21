@@ -1,4 +1,5 @@
 #include "I3D\I3d_singlemorph.h"
+#include "I3D\Load.h"
 
 //----------------------------
 
@@ -47,6 +48,21 @@ float I3D_singlemorph::GetWeight(int region, int level) const{
 // LS3DF 0x10057580
 void I3D_singlemorph::UpdateBoundProc(){
    I3D_singlemesh::UpdateBoundProc();
+}
+
+//----------------------------
+
+// LS3DF 0x100575d0
+void I3D_singlemorph::LoadImage(){
+   flags &= ~MORPHF_0004;
+   I3D_singlemesh::LoadImage();
+   if(ImageErrFlg)
+      return;
+   LoadImageB();
+   if(m_pMorphDef)
+      bound_volume = m_pMorphDef->bound_volume;
+   if(!(vis_flags & VISF_0040))
+      vis_flags &= ~VISF_40000;
 }
 
 //----------------------------

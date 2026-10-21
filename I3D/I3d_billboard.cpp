@@ -10,7 +10,7 @@ extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
                               //LoadImage state (LS3D names; defined with the image code)
 extern int LoadImageHandle;
 extern LS3D_RESULT ImageErrFlg;
-extern const char *const ImageFileName;
+extern const char *ImageFileName;
 extern int LoadMaterialu;     //number of loaded materials
 extern I3D_material *LoadMaterialy[];  //loaded materials; material IDs start at 1
 
@@ -112,6 +112,21 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
    }
    SetMesh(vis->mesh, false);
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100094d0
+void I3D_billboard::LoadImage(){
+   I3D_object::LoadImage();
+                              //the mode is 4 bytes, the axis 1 byte in the file
+   dtaRead(LoadImageHandle, &unknown_21c, 5);
+   if(unknown_21c > 2){
+      unknown_21c = 0;
+      unknown_220 = 2;
+   }
+   if(unknown_220 > 3)
+      unknown_220 = 1;
 }
 
 //----------------------------

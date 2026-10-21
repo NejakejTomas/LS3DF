@@ -50,6 +50,8 @@ class I3D_animation_set{
       header = NULL;
    }
    friend class I3D_driver;
+                              //sets unknown_08 of the loaded animation
+   friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, class I3D_frame*);
 public:
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb_proc,

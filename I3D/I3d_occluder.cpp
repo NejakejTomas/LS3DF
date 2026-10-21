@@ -1,6 +1,22 @@
+#include <string.h>
 #include "I3D\I3d_occluder.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_sector.h"
+#include "I3D\Load.h"
+#include "XSBTree.h"
+
+                              //one side of a face, sorted by its two vertices (LS3D type name; member names
+                              // are guesses)
+struct TRISIDE2{
+   unsigned int key;          //vertex indices of the side: the smaller one in the high word
+   unsigned short face;
+   unsigned short side;       //0 .. 2
+};
+
+                              //key of the face side from v0 to v1
+inline unsigned int SideKey(unsigned short v0, unsigned short v1){
+   return v0 < v1 ? (v0 << 16) | v1 : (v1 << 16) | v0;
+}
 
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
@@ -19,17 +35,17 @@ I3D_occluder::I3D_occluder(){
    unknown_5c4 = 0;
    ring_prev = NULL;
    ring_next = NULL;
-   unknown_140 = 0;
-   unknown_144 = 0;
+   num_vertices = 0;
+   num_faces = 0;
    next_in_sector = NULL;
    unknown_5e4 = 0;
-   unknown_168 = 0;
-   unknown_14c = 0;
-   unknown_148 = 0;
-   unknown_150 = 0;
-   unknown_160 = 0;
-   unknown_15c = 0;
-   unknown_164 = 0;
+   unknown_168 = NULL;
+   world_vertices = NULL;
+   vertices = NULL;
+   faces = NULL;
+   neighbour_sides = NULL;
+   neighbour_faces = NULL;
+   face_planes = NULL;
    scene = NULL;
    frm_flags |= 0x00100000;   //meaning not known
    type = FRAME_OCCLUDER;
@@ -73,6 +89,47 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *scn){
       scene->unknown_274 = true;
       scene->occl_lists_dirty = true;
    }
+}
+
+//----------------------------
+
+                              //not 100%: other stack layout (LS3DF's frame is 8 bytes bigger) and register use
+// LS3DF 0x1003ad90
+LS3D_RESULT I3D_occluder::Build(){
+   XSBTree<TRISIDE2> sides(num_faces * 3);
+   neighbour_faces = new unsigned short[num_faces * 3];
+   neighbour_sides = new unsigned char[num_faces * 3];
+   face_planes = new S_plane[num_faces];
+   unknown_168 = new unsigned short[num_faces];
+   if(!sides.IsValid() || !neighbour_faces || !neighbour_sides || !face_planes || !unknown_168){
+      dbgPrintf("!! Out of memory !!    i3d_occluder::Build [3]");
+      return I3DERR_OUTOFMEM;
+   }
+                              //sort the sides of all faces: sides with the same vertices end in one ring
+   const unsigned short *f = faces;
+   for(unsigned int i = 0; i < num_faces; i++, f += 3){
+      TRISIDE2 ts;
+      ts.face = i;
+      ts.side = 0;
+      ts.key = SideKey(f[0], f[1]);
+      sides.Add(ts);
+      ts.side = 1;
+      ts.key = SideKey(f[1], f[2]);
+      sides.Add(ts);
+      ts.side = 2;
+      ts.key = SideKey(f[2], f[0]);
+      sides.Add(ts);
+   }
+                              //the neighbour of a side is the next side in its ring (itself if none)
+   XSBTree<TRISIDE2>::_NODE *node = sides.Begin();
+   for(int num = sides.Size(); num; num--, node++){
+      int index = node->data.face * 3 + node->data.side;
+      neighbour_faces[index] = node->next->data.face;
+      neighbour_sides[index] = (unsigned char)node->next->data.side;
+   }
+   memset(unknown_168, 0, num_faces * sizeof(unsigned short));
+   unknown_5d8 = 1.0f;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -139,3 +196,32 @@ void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
 }
 
 #undef UPDATE_SECTOR_OCCLUDERS
+
+//----------------------------
+
+// LS3DF 0x1003c9b0
+void I3D_occluder::LoadImage(){
+   I3D_frame::LoadImage();
+   dtaRead(LoadImageHandle, &num_vertices, sizeof(num_vertices) + sizeof(num_faces));
+   vertices = new S_vector[num_vertices];
+   world_vertices = new S_vector[num_vertices];
+   faces = new unsigned short[num_faces * 3];
+   if(!vertices || !faces || !world_vertices){
+      delete[] vertices;
+      vertices = NULL;
+      num_vertices = 0;
+      delete[] world_vertices;
+      world_vertices = NULL;
+      delete[] faces;
+      faces = NULL;
+      num_faces = 0;
+      dbgPrintf("!! Out of memory  I3D_occluder::LoadImage() %s  %s", GetName(), ImageFileName);
+      ImageErrFlg = I3DERR_OUTOFMEM;
+      return;
+   }
+   dtaRead(LoadImageHandle, vertices, num_vertices * sizeof(S_vector));
+   dtaRead(LoadImageHandle, faces, num_faces * 3 * sizeof(unsigned short));
+   LS3D_RESULT ret = Build();
+   if(ret)
+      ImageErrFlg = ret;
+}

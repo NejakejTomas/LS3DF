@@ -5,6 +5,7 @@
 #define __I3D_SINGLEMESH_H
 
 #include "I3D\I3d_object.h"
+#include "I3D\VBManager.h"
 
 #ifndef GHIDRA_TYPES
 
@@ -13,27 +14,63 @@
 struct S_smesh_joint{
    unsigned char unknown_00[0x40];
    int num_verts;             //+0x40, vertices of this joint (names are guesses)
-   int num_verts_2;           //+0x44, more vertices of this joint, after num_verts
+   int num_verts_2;           //+0x44, more vertices of this joint, after num_verts (LS3D message: m_vertNum)
    int unknown_48;
    I3D_bbox bbox;             //+0x4c, returned by I3D_singlemesh::GetJointBBox
-   int unknown_64;
+   float *weights;            //+0x64, [num_verts_2] (type and name are guesses)
 };
 
 //----------------------------
-                              //joint data of a single mesh level; member names are not known
+                              //joint data of a single mesh level, shared (LS3D: SMeshDef, from its RefCount
+                              // message); member names are not known
 struct S_smesh_joints{
-   int unknown_00;
+   int ref;
    int num_joints;            //+0x04
    S_smesh_joint *joints;     //+0x08
    int unknown_0c;
    I3D_bbox bbox;             //+0x10, bounding box of the whole mesh
+
+   S_smesh_joints():
+      ref(1),
+      num_joints(0),
+      joints(NULL),
+      unknown_0c(0)
+   {
+      bbox.Invalidate();
+   }
+                              //decrease the reference count; delete the data at 0
+   void Release(){
+      if(--ref < 0)
+         return;
+      if(!ref){
+         S_smesh_joint *jnt = joints;
+         if(num_joints){
+            for(int i = num_joints; i; i--, jnt++)
+               delete[] jnt->weights;
+         }
+         delete[] joints;
+         delete this;
+      }
+   }
 };
 
 //----------------------------
-                              //level of detail of a single mesh (stand-in: only what GetJointBBox uses)
+                              //level of detail of a single mesh (stand-in: only what GetJointBBox and
+                              // LoadImage use)
 class SMeshLod: public lod{
 public:
    S_smesh_joints *joint_data;   //+0x30
+   COMPLETE_VB_STRUCT vertices;  //+0x34 (name is a guess)
+   int unknown_40;            //set to -2000 by the constructor
+
+                              //out of line in LS3D (??0SMeshLod@@QAE@XZ), inlined in LS3DF
+   SMeshLod(){
+      joint_data = NULL;
+      vertices.Clear();
+      unknown_40 = -2000;
+   }
+// LS3DF 0x10056ad0 SMeshLod::`scalar deleting destructor'
+   virtual ~SMeshLod();
 };
 
 //----------------------------
@@ -49,6 +86,10 @@ protected:
    int unknown_228;           //set to -400 by the constructor
 
    virtual void I3DAPI UpdateBoundProc();   //LS3D: ?UpdateBoundProc@I3D_singlemesh@@MAGXXZ
+
+//----------------------------
+// Read the object, then the joint data of each level of detail.
+   virtual void LoadImage();
 
 //----------------------------
 // Mark the skinned vertices as changed (name is a guess).

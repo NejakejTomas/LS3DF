@@ -28,6 +28,7 @@ class I3D_area;
 #define SNDF_UPDATEFREQ    0x20
 #define SNDF_UPDATECONE    0x40
 #define SNDF_UPDATETYPE    0x100
+#define SNDF_OPEN          0x21ff   //set by Open: all SNDF_UPDATE* and more (meaning of the rest not known)
 
                               //voice_flags (names are a guess)
 #define SNDVF_LOOP         0x100

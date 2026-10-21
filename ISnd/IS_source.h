@@ -25,7 +25,8 @@ struct S_wave_format{
 
 class ISND_source{
    int ref;                   //+0x04
-   int unknown_08;
+   unsigned int open_flags;   //+0x08, flags of the open sound (I3D_sound::Open uses them for the voice; name
+                              // is a guess)
    C_string file_name;        //+0x0c (LS3D: GetFileName)
    S_wave_format wf;          //+0x10
    IDirectSoundBuffer8 *lpDSB8;  //+0x20 (name from Insanity3D)
@@ -37,6 +38,7 @@ class ISND_source{
    ISND_source();
 
    friend class ISND_sound;
+   friend class I3D_sound;    //Open shares sources (ref, open_flags)
 public:
 //----------------------------
 // Name of the open file. Defined in I3d_sound.cpp (as in LS3D).

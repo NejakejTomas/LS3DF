@@ -105,6 +105,10 @@ class I3D_IPolSet{
    void UpdateStages();       //name is a guess
 public:
 //----------------------------
+// Clear the set (Clear).
+   ~I3D_IPolSet();
+
+//----------------------------
 // Delete all interpolators, release the animations and clear the stages.
    void Clear();
 

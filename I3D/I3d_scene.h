@@ -98,6 +98,13 @@ enum COLL_ENUMRET{
 
 typedef unsigned int I3DAPI I3D_SCENE_CALLBACK_PROC(SCN_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
+                              //element of I3D_scene::unknown_list_288 (class not known; only Release, vtable
+                              // slot 0, is used)
+class C_scene_unknown_288{
+public:
+   virtual int I3DAPI Release();
+};
+
 class I3D_scene: public I3D_frame{
    friend class I3D_area;
    friend class I3D_camera;   //UpdateCameraMatrices reads the backdrop range
@@ -137,7 +144,7 @@ class I3D_scene: public I3D_frame{
    I3D_area *area_ring;                    //+0x27c
    bool areas_changed;                     //+0x280
    ISND_3Dlistener *listener;              //+0x284, made by I3D_driver::CreateFrame (name is a guess)
-   C_list<void*> unknown_list_288;        //element type not known
+   C_list<C_scene_unknown_288*> unknown_list_288;   //released by Close
                               //weather system (member names are guesses; set by WeatherSystemReset)
    unsigned int ws_flags;                  //+0x298, WSF_...
    C_list<WE_STRUCT> ws_elements;          //+0x29c
@@ -218,9 +225,16 @@ public:
    virtual I3D_sector *I3DAPI GetSector(const S_vector &pos, I3D_sector **sectors, int num_sectors) const;
    virtual void I3DAPI SetBackdropRange(float range_n, float range_f);
    virtual LS3D_RESULT I3DAPI SetFrameSectorPos(I3D_frame *frm, const S_vector &pos);
-                              //slots 48..50 (LS3D: Open, Close, TestColGeo1): not declared yet
-   virtual void Unknown48();
-   virtual void Unknown49();
+//----------------------------
+// Close the scene, then load the hierarchy from the file (LoadHierarchy) into the primary sector and make
+// the sectors ready. NULL name = only close.
+   virtual LS3D_RESULT I3DAPI Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context);
+
+//----------------------------
+// Release all frames owned by the scene, the animations and the sounds of the primary sector; reset the
+// sectors and the camera.
+   virtual void I3DAPI Close();
+                              //slot 50 (LS3D: TestColGeo1): not declared yet
    virtual void Unknown50();
    virtual I3D_frame *I3DAPI TestColGeo(const S_vector &from, const S_vector &dir, unsigned int flags,
       float *dist, S_vector *normal, COLL_ENUMRET (I3DAPI *cb)(const S_vector&, float, I3D_frame*, void*),

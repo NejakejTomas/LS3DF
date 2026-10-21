@@ -2,6 +2,7 @@
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_mesh.h"
 #include "IGraph\IGraph_i.h"         //FloatAsInt
+#include "I3D\Load.h"
 
 I3D_particle_element_render *pPERender;   //LS3DF 0x101b43d8
 
@@ -370,6 +371,17 @@ void I3D_emitor::SetOnElements(bool on){
    I3D_part_element_base **elems = &elements[0];
    for(int i = elements.size(); i--; elems++)
       (*elems)->SetOn(on);
+}
+
+//----------------------------
+
+// LS3DF 0x1003f9f0
+void I3D_emitor::LoadImage(){
+   I3D_frame::LoadImage();
+   I3D_mesh_object *mo = LoadMeshImage();
+   SetMesh(mo);
+   if(mo)
+      mo->Release();
 }
 
 //----------------------------

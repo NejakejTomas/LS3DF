@@ -1,11 +1,10 @@
 #include "I3d_morph.h"
+#include "I3D\Load.h"
 #include <stddef.h>
 #include <string.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12)
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
-extern int LoadImageHandle;    //LS3D names; file being read by the LoadImage methods
-extern LS3D_RESULT ImageErrFlg; //error of the last LoadImage
 
 //----------------------------
 
@@ -146,7 +145,7 @@ void morphBase::LoadImageB(){
          *w++ = 0.0f;
    }
    flags |= 2;
-   dtaRead(LoadImageHandle, &m_pMorphDef->bbox, 0x28);
+   dtaRead(LoadImageHandle, &m_pMorphDef->bound_volume, sizeof(m_pMorphDef->bound_volume));
 }
 
 #undef LOAD_IMAGE_OUT_OF_MEMORY
@@ -231,9 +230,22 @@ MorphDef::MorphDef(int num_regions, int num_levels):
    }
    this->num_regions = num_regions;
    this->num_levels = num_levels;
-   bbox.Invalidate();
-   unknown_28 = S_vector(0, 0, 0);
-   unknown_34 = 0;
+   bound_volume.bbox.Invalidate();
+   bound_volume.bsphere.pos = S_vector(0, 0, 0);
+   bound_volume.bsphere.radius = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10036750
+void I3D_morph::LoadImage(){
+   flags &= ~MORPHF_0004;
+   I3D_object::LoadImage();
+   LoadImageB();
+   if(m_pMorphDef)
+      bound_volume = m_pMorphDef->bound_volume;
+   if(!(vis_flags & VISF_0040))
+      vis_flags &= ~VISF_40000;
 }
 
 //----------------------------

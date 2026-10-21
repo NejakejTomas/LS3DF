@@ -21,6 +21,7 @@ class I3D_target: public I3D_frame{
    unsigned int target_flags; //+0x150, SetTargetFlags
 
    friend class I3D_driver;
+   friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //turns the frame IDs in frames into frames
    I3D_target();
 
 public:

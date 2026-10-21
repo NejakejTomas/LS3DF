@@ -54,6 +54,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source
    friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateBoundProc
    friend class I3D_billboard;   //Duplicate calls UpdateWBoundProc of the source
+   friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //reads vis_flags
 protected:
    S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)

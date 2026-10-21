@@ -14,6 +14,9 @@
 
 #ifndef GHIDRA_TYPES
 
+                              //morphBase::flags: set by the constructor, cleared by LoadImage (meaning not known)
+#define MORPHF_0004           0x0004
+
                               //one morphed region of one level (LS3D name); member names are not known
 struct morph_region{
    int unknown_00;
@@ -37,9 +40,9 @@ class MorphDef{
    int num_levels;            //+0x04
    morph_region *regions;     //+0x08, [num_regions * num_levels]
    int ref;                   //+0x0c
-   I3D_bbox bbox;             //+0x10 (LS3D SetBBox)
-   S_vector unknown_28;
-   int unknown_34;
+   I3D_bvolume bound_volume;  //+0x10, bounding volume of the morphed mesh (LS3D SetBBox sets the box)
+   friend class I3D_morph;    //LoadImage takes the bounding volume
+   friend class I3D_singlemorph;
 public:
    MorphDef(int num_regions, int num_levels);
                               //out of line in LS3D (??1MorphDef@@QAE@XZ), inlined in LS3DF
@@ -110,6 +113,10 @@ public:
    virtual int I3DAPI NumRegions() const;
    virtual LS3D_RESULT I3DAPI SetWeight(int region, int level, float weight);
    virtual float I3DAPI GetWeight(int region, int level) const;
+protected:
+//----------------------------
+// Read the object and the morph data; take the morph data's bounding volume.
+   virtual void LoadImage();
 };
 
 #endif   //!GHIDRA_TYPES

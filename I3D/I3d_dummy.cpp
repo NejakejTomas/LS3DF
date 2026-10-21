@@ -1,4 +1,5 @@
 #include "I3D\I3d_dummy.h"
+#include "I3D\Load.h"
 
 //----------------------------
 
@@ -27,6 +28,14 @@ LS3D_RESULT I3D_dummy::Duplicate(I3D_frame *const src){
 void I3D_dummy::UpdateV(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
       dmy_flags &= ~DMYF_INV_MATRIX_VALID;
+}
+
+//----------------------------
+
+// LS3DF 0x1001a6a0
+void I3D_dummy::LoadImage(){
+   I3D_frame::LoadImage();
+   dtaRead(LoadImageHandle, &bbox, sizeof(bbox));
 }
 
 //----------------------------

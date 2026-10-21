@@ -70,6 +70,8 @@ class I3D_sector: public I3D_frame{
    friend class I3D_area;     //LinkTo reads scene
    friend class I3D_shadow;   //UpdateShadowBox reads the lights
    friend void __fastcall UpdatePortalInterconnection(class I3D_scene*);
+                              //adds the loaded frames to the scene
+   friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
 protected:
    int sct_change_count;      //+0x140, incremented when a light in the sector or the group bits change
                               // (name is a guess)

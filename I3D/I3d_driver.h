@@ -118,6 +118,7 @@ class I3D_driver{
    friend class I3D_landscape;   //constructor adds itself to unknown_list_18
    friend class I3D_emitor;   //constructor reads unknown_58
    friend class BreBre;       //creates and deletes it (Globals.cpp)
+   friend class I3D_scene;    //Close clears unknown_list_28
    int unknown_04;
    C_list<void*> unknown_list_08;
    C_list<void*> unknown_list_18;

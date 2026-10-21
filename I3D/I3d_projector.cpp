@@ -5,7 +5,7 @@ extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
                               //LoadImage state (LS3D names; defined with the image code)
 extern int LoadImageHandle;
 extern LS3D_RESULT ImageErrFlg;
-extern const char *const ImageFileName;
+extern const char *ImageFileName;
 extern int LoadMaterialu;     //number of loaded materials
 extern I3D_material *LoadMaterialy[];  //loaded materials; material IDs start at 1
 

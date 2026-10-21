@@ -35,6 +35,7 @@ class I3D_material{
    friend class I3D_projector;   //ref (SetMaterial, LoadImage)
    friend class I3D_lensflare;   //LoadImage: ref
    friend class I3D_driver;      //DrawSprite
+   friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //sets mat_flags
 protected:
    int ref;                   //+0x04
    unsigned int mat_flags;    //+0x08
@@ -117,6 +118,10 @@ class I3D_anim_material: public I3D_material{
    friend class I3D_driver;   //CreateAnimMaterial
    I3D_anim_material();
 public:
+//----------------------------
+// Read the material and the textures of all frames from LoadImageHandle.
+   void LoadImage();
+
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_material *const src);
    virtual void I3DAPI UpdateTexture();
    virtual void I3DAPI UpdateEnvTexture();

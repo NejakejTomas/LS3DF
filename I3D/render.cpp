@@ -5,6 +5,14 @@
 #include "I3D\render.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_particle.h"
+#include "I3D\I3d_camera.h"
+
+                              //areas the camera is in (LS3D name; dynamic initializer LS3DF 0x10061cd0)
+C_list<I3D_area*> CurrentActiveAreaList(32);   //LS3DF 0x101c4ce4
+I3D_camera *pCurrentCamera;   //LS3DF 0x101c4cf8
+                              //sectors of the camera (LS3D names)
+I3D_sector *pPrevLastCameraSector;  //LS3DF 0x101c4cfc
+I3D_sector *pLastCameraSector;      //LS3DF 0x101c4d00
 
                               //render frame counter (written by the render code at LS3DF 0x10062030; place in
                               // the data section not checked)

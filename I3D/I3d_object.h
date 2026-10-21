@@ -41,6 +41,7 @@ class I3D_mesh_object;
 
 class I3D_object: public I3D_visual{
    friend class I3D_emitor;   //Duplicate takes the mesh
+   friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
 protected:
    int unknown_1dc;
    I3D_mesh_object *mesh;     //+0x1e0
@@ -52,6 +53,10 @@ protected:
 
    I3D_object();
    virtual ~I3D_object();     //LS3D: ??_GI3D_object@@MAEPAXI@Z; LS3DF 0x10036840, not decompiled yet
+
+//----------------------------
+// Read the frame and the mesh (LoadMeshImage).
+   virtual void LoadImage();
                               //delete all levels of detail
    inline void DeleteLods(){
       for(int i = 0; i < I3D_OBJECT_NUM_LODS; i++)
