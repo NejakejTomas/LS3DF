@@ -36,6 +36,14 @@ struct S_eaxac3_functions{
    long (*ResumeStream)(int stream);         //+0x3c
 };
 
+                              //ISND_driver::flags (Init flags; names and meanings are guesses)
+#define ISNDF_SOUND_MANAGEMENT   0x00100000 //the engine shares the claimed 3D hardware channels between the
+                              // sounds (by priority), not DirectSound's voice management
+#define ISNDF_EAX3               0x00200000 //EAX 3 is available
+
+                              //ISND_sound::Play flags (name from Insanity3D)
+#define ISND_LOOP                0x00000100
+
 extern bool ISndIsInit;       //true between Init and Close (LS3D name)
 
 #ifndef GHIDRA_TYPES
@@ -44,6 +52,37 @@ class ISND_source;
 class ISND_sound;
 class ISND_3Dsound;
 class ISND_3Dlistener;
+
+                              //sound management (ISNDF_SOUND_MANAGEMENT); names are guesses
+                              //sound playing in a claimed channel
+struct S_snd_playing{
+   ISND_sound *snd;
+   IDirectSoundBuffer8 *lpDSB8;
+   unsigned int priority;     //from ISND_sound::Play
+   unsigned int loop;         //ISND_LOOP or 0
+   DWORD start_time;          //timeGetTime() at the sound's time 0
+};
+
+                              //sound which has no channel: it got none in Play, or it was stopped to free its
+                              // channel for a sound with a higher priority
+struct S_snd_waiting{
+   ISND_sound *snd;
+   IDirectSoundBuffer8 *lpDSB8;
+   unsigned int priority;     //from ISND_sound::Play
+   DWORD play_pos;            //play cursor when added (IDirectSoundBuffer::GetCurrentPosition, in bytes)
+   DWORD wait_time;           //timeGetTime() when added
+   unsigned int loop;         //ISND_LOOP or 0
+};
+
+extern int snd_num_channels;  //3D hardware channels claimed by Init; 0 = no sound management
+extern C_list<S_snd_playing> snd_playing;
+extern C_list<S_snd_waiting> snd_waiting;
+
+//----------------------------
+// Sound management, called by IGraph::Present every frame: free the channels of sounds that ended, drop
+// waiting sounds that would have ended, and play the waiting sound with the highest priority if a channel is
+// free. The name is a guess.
+void UpdateSoundManagement();
 
 class ISND_driver{
    int unknown_04;
@@ -57,8 +96,8 @@ class ISND_driver{
    int unknown_24;
    IDirectSoundBuffer *lpDSP; //+0x28, primary buffer (name from Insanity3D)
    IDirectSound3DListener8 *ds_listener8;  //+0x2c, used by ISND_3Dlistener::Update
-   int unknown_30;
-   float volume;              //+0x34, global volume (name from Insanity3D)
+   unsigned int flags;        //+0x30, Init flags ISNDF_... (name is a guess)
+   float volume;             //+0x34, global volume (name from Insanity3D)
    unsigned int unknown_38;   //max. frequency from DSCAPS (set by Init)
    unsigned int unknown_3c;   //min. frequency from DSCAPS (set by Init)
    C_list<ISND_source*> sources; //+0x40, created sources; Close lists the unreleased ones (name is a guess)
@@ -70,9 +109,10 @@ class ISND_driver{
 
    friend class BreBre;       //creates and deletes it (Globals.cpp)
    friend class ISND_3Dlistener;
-   friend class I3D_scene;    //m_UpdateSoundProperties reads unknown_30
+   friend class I3D_scene;    //m_UpdateSoundProperties reads flags
    friend class ISND_sound;
    friend class IShow;
+   friend void UpdateSoundManagement();
 public:
    virtual LS3D_RESULT I3DAPI Init(void *hwnd, int mix_frequency, int num_channels, int bits_per_second,
       unsigned int flags);

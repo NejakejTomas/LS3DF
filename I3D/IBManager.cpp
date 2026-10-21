@@ -52,7 +52,7 @@ C_IBuffer::~C_IBuffer(){
    }
    if(m_pIB)
       m_pIB->Release();
-   pI3DDriver->Unknown40();
+   pI3DDriver->m_RecomputeUsedVRAM();
 }
 
 //----------------------------
@@ -91,7 +91,7 @@ bool C_IBuffer::m_Init(unsigned int usage, unsigned int size){
       }
    }
    m_FreeBlocks.insert(new IBBlock(0, m_Size));
-   pI3DDriver->Unknown40();
+   pI3DDriver->m_RecomputeUsedVRAM();
    m_pIB->Lock(0, 0, &m_pData, (m_Usage&D3DUSAGE_DYNAMIC) ? D3DLOCK_DISCARD : 0);
 
    C_list<C_IBuffer*> &locked = cIBMan.m_LockedIBuffers;

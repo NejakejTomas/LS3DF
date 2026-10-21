@@ -8,7 +8,10 @@
 #define __I3D_PARTICLE_H
 
 #include "I3D\I3d_frame.h"
+#include "I3D\I3d_visual.h"
 #include "I3D\I3d_object.h"
+#include "I3D\VBManager.h"
+#include "I3D\IBManager.h"
 #include "C_list.h"
 
 #ifndef GHIDRA_TYPES
@@ -22,6 +25,35 @@ enum PARTICLE_PARAM{
 class I3D_sector;
 class I3D_mesh_object;
 class I3D_emitor;
+
+                              //renders the particle elements (LS3D name); one instance, pPERender
+                              // LS3DF vtables: I3D_frame part 0x1009c4c8, I3D_void_interface part 0x1009c4b8
+class I3D_particle_element_render: public I3D_visual{
+   int unknown_1dc;
+                              //buffers; names are guesses
+   COMPLETE_VB_STRUCT vertices_1e0;
+   COMPLETE_IB_STRUCT faces_1ec;
+   COMPLETE_VB_STRUCT vertices_1f8;
+   COMPLETE_IB_STRUCT faces_204;
+public:
+   I3D_particle_element_render(){
+      vertices_1e0.Clear();
+      faces_1ec.Clear();
+      vertices_1f8.Clear();
+      faces_204.Clear();
+   }
+// LS3DF 0x1003cc80 I3D_particle_element_render::`scalar deleting destructor'
+   virtual ~I3D_particle_element_render();
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT*);
+};
+
+extern I3D_particle_element_render *pPERender;
+
+                              //create pPERender (render.cpp: I3D_driver::initRender)
+LS3D_RESULT InitParticle();
+                              //release pPERender
+void CloseParticle();
 
                               //one particle (element) of an emitor
 class I3D_part_element_base: public I3D_object{

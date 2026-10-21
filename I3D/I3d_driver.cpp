@@ -38,6 +38,23 @@ C_list<LVERTEX> LVertList(5); //LS3DF 0x100afb74, vertices for DrawLines, DrawTr
                               //values set by SetState (name from LS3D's Ghidra database)
 int renderState[NUM_RENDERSTATES];   //LS3DF 0x100bfca0
 
+                              //LS3D publics; set by Init and SetState (place in the data section not checked)
+float RSIconSize;             //LS3DF 0x100afb70
+float RsNonOrthoTessellation; //LS3DF 0x100af928
+
+int projector_rs54;           //LS3DF 0x100bfc70
+int shadow_rs55;              //LS3DF 0x100afba8
+
+                              //D3DRS_ZENABLE value with RS_USEZB on (LS3D public)
+unsigned int ZBufferEnable = D3DZB_TRUE;  //LS3DF 0x100a69d8
+
+                              //materials of the debug icons (LS3D publics); LS3DF creates none, Close
+                              // releases them
+C_list<I3D_material*> IconMaterialList(0x20);   //LS3DF 0x100bffb0
+
+                              //material with the font texture for DrawText, DrawText2D (name is a guess)
+static I3D_material *font_material;  //LS3DF 0x100c000c
+
 //----------------------------
 
 // LS3DF 0x10015620
@@ -76,6 +93,87 @@ int I3D_driver::GetTickTime() const{
 
 //----------------------------
 
+// LS3DF 0x10015760
+LS3D_RESULT I3D_driver::Init(unsigned int flags){
+   unknown_04 = flags;
+   driverTickTime = 0;
+   memset(renderState, 0, sizeof(renderState));
+                              //default render states (names of the indices not known)
+   renderState[5] = 1;
+   renderState[6] = 1;
+   renderState[3] = 1;
+   renderState[13] = 1;
+   renderState[18] = 1;
+   renderState[32] = 1;
+   renderState[26] = 1;
+   renderState[2] = 2;
+   renderState[0] = 1;
+   renderState[1] = 1;
+   renderState[7] = 1;
+   renderState[34] = 1;
+   renderState[35] = 1;
+   renderState[40] = 1;
+   renderState[16] = 1;
+   renderState[38] = -1;
+   renderState[20] = FloatAsInt(1.0f);
+   renderState[39] = 1;
+   if(!(m_ProblemFlags&0x80))
+      renderState[19] = 1;
+                              //with this flag SetState divides renderState[54] and [55] by 4 (rounded up)
+   unsigned int div_by_4 = m_ProblemFlags&0x100;
+   renderState[62] = FloatAsInt(1.0f);
+   projector_rs54 = div_by_4 ? 2 : 8;
+   renderState[60] = FloatAsInt(.001f);
+   renderState[25] = 1;
+   renderState[43] = 1;
+   renderState[45] = 1;
+   renderState[48] = 1;
+   renderState[49] = 1;
+   renderState[50] = 100;
+   RSIconSize = 1.0f;
+   renderState[51] = 1;
+   renderState[53] = 50;
+   RsNonOrthoTessellation = .02f;
+   renderState[54] = 8;
+   renderState[59] = 1;
+   renderState[55] = 3;
+   renderState[61] = FloatAsInt(.001f);
+   shadow_rs55 = div_by_4 ? 1 : 3;
+
+   Close();
+   I3DIsInit = true;
+   initRender();
+   pFFRoot = NULL;
+   pFFLastUp_ = NULL;
+   font_material = m_GetSysIconFromRes(125);
+   if(!(m_InitDesc.flags&IGINIT_VERBOSE))
+      dbg_log_disabled = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10015930
+LS3D_RESULT I3D_driver::Close(){
+   closeRender();
+   I3D_material **mats = IconMaterialList.begin();
+   for(int i = IconMaterialList.size(); i; i--, mats++){
+      if(*mats){
+         (*mats)->Release();
+         *mats = NULL;
+      }
+   }
+   IconMaterialList.clear();
+   if(font_material){
+      font_material->Release();
+      font_material = NULL;
+   }
+   I3DIsInit = false;
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x100159b0
 LS3D_RESULT I3D_driver::GetStats(I3DSTATSINDEX index, void *data){
    if(data){
@@ -94,6 +192,102 @@ LS3D_RESULT I3D_driver::GetStats(I3DSTATSINDEX index, void *data){
       }
    }
    return I3DERR_INVALIDPARAMS;
+}
+
+//----------------------------
+
+// LS3DF 0x10015a20
+LS3D_RESULT I3D_driver::SetState(I3D_RENDERSTATE state, int value){
+   if(state >= NUM_RENDERSTATES){
+      dbgPrintf("!! Invalid parameter  state:%u  I3D_driver::SetState()", state);
+      return I3DERR_INVALIDPARAMS;
+   }
+   switch(state){
+   case RS_LINEARFILTER:
+      if(!value){
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MINFILTER, D3DTEXF_POINT);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+      }else{
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+      }
+      break;
+   case RS_MIPMAP:
+      switch(value){
+      case 0:
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+         break;
+      case 1:
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+         break;
+      case 2:
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+         break;
+      }
+      break;
+   case RS_USEZB:
+      m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, value ? ZBufferEnable : D3DZB_FALSE);
+      break;
+   case RS_USEWB:
+      ZBufferEnable = value ? D3DZB_USEW : D3DZB_TRUE;
+      if(renderState[RS_USEZB])
+         m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, ZBufferEnable);
+      break;
+   case RS_DITHER:
+      m_pD3DDevice8->SetRenderState(D3DRS_DITHERENABLE, value);
+      break;
+   case RS_MIPMAP_LODBIAS:
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPMAPLODBIAS, value);
+      m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MIPMAPLODBIAS, value);
+      break;
+   case RS_WIREFRAME:
+      if(!value)
+         m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+      else
+         m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+      break;
+   case RS_UNKNOWN_18:
+      if(value)
+         RecomputeAllGeometry = true;
+      break;
+   case RS_UNKNOWN_19:
+      if(value && (m_ProblemFlags&0x80))
+         return I3D_OK;
+      break;
+   case RS_LOD_SCALE:
+                              //empty check (LS3D prints an error for a negative value); it gives the case
+                              // its own jump table entry, as in LS3DF
+      if(*(float*)&value < 0.0f){
+      }
+      break;
+   case RS_ICON_SIZE:
+      RSIconSize = (float)value * .01f;
+      break;
+   case RS_NONORTHO_TESSELLATION:
+      RsNonOrthoTessellation = 1.0f / (float)value;
+      break;
+   case RS_SHADOW_55:
+      shadow_rs55 = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
+      break;
+   case RS_PROJECTOR_54:
+      projector_rs54 = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
+      break;
+   case RS_FREE_VRAM_VB:
+      if(value == 666){
+         cVBMan.m_FreeAllVRAMVBuffers();
+         return I3D_OK;
+      }
+      break;
+   }
+   renderState[state] = value;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -409,6 +603,34 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
    tex->Unlock();
    tex->UpdateToVRAM(NULL);
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10016600
+I3D_material *I3D_driver::m_GetSysIconFromRes(int id){
+   HMODULE hmod = GetModuleHandle("LS3DF.dll");
+                              //not MAKEINTRESOURCE: LS3DF doesn't cut the id to 16 bits
+   HRSRC hrsrc = FindResource(hmod, (const char*)id, RT_BITMAP);
+   HGLOBAL hres = LoadResource(hmod, hrsrc);
+   if(!hres){
+      dbgPrintf("ERROR LOADING RESOURCES !!!!");
+      return NULL;
+   }
+   void *bitmap = LockResource(hres);
+   I3D_material *mat = CreateMaterial();
+   if(!mat){
+      FreeResource(hres);
+      return NULL;
+   }
+   ITexture *tex = pGlobalIGraph->CreateITexture();
+                              //the name is the bitmap in memory; flags 0x9 not known
+   tex->Create((const char*)bitmap, NULL, TEXTCF_DXT | 0x9, 0, 0, 0);
+   mat->SetTexture(tex);
+   tex->Release();
+   mat->mat_flags |= MATF_TXT_ALPHA;
+   FreeResource(hres);
+   return mat;
 }
 
 //----------------------------
@@ -762,6 +984,16 @@ void I3D_driver::DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, 
    sphere_matrix = sphere_matrix * matrix;
    pGlobalIGraph->SetWorldMatrix(sphere_matrix);
    DrawLines(sphere_verts, NUM_SPHERE_VERTS, sphere_indices, NUM_SPHERE_INDICES, color, 0x0c, flags >> 8);
+}
+
+//----------------------------
+
+// LS3DF 0x10019090
+I3D_material *I3D_driver::CreateMaterial(){
+   I3D_material *mat = new I3D_material;
+   if(!mat)
+      ReportError(I3DERR_OUTOFMEM, 3);
+   return mat;
 }
 
 //----------------------------
@@ -1128,4 +1360,11 @@ void I3D_driver::DeleteFromAllShadows(I3D_frame *frm){
 // LS3DF 0x1001a0f0
 void I3D_driver::DeleteFromAllTargets(I3D_frame *frm){
    I3D_target::DeleteFromAnyTarget(frm);
+}
+
+//----------------------------
+
+                              //the linker shares this empty function with other vtables
+// LS3DF 0x10087ec0
+void I3D_driver::m_RecomputeUsedVRAM(){
 }

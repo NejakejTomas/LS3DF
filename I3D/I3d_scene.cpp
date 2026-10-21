@@ -534,9 +534,6 @@ void I3D_scene::SetViewProjMatrix(const S_matrix &m){
 
 //----------------------------
 
-                              //ISND_driver::unknown_30 flag (guess: EAX 3 is available)
-#define ISNDF_EAX3            0x00200000
-
                               //EAX 3.0 listener properties (layout and names of Creative's EAX 3.0 SDK
                               // EAXLISTENERPROPERTIES; the SDK header is not available)
 struct S_eax3_listener_properties{
@@ -589,7 +586,7 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, f
    else
       ssp.MakeBlend(prev_sct->sound_props, sct_props, blend, true);
 
-   if(pISndDriver->unknown_30 & ISNDF_EAX3){
+   if(pISndDriver->flags & ISNDF_EAX3){
                               //update at most every 100 ms, unless the sector's properties are used fully
       static DWORD last_time = timeGetTime();
       DWORD time = timeGetTime();

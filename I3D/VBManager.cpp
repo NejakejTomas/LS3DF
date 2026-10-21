@@ -61,7 +61,7 @@ C_VBuffer::~C_VBuffer(){
    if(m_VB)
       m_VB->Release();
    if(pI3DDriver)
-      pI3DDriver->Unknown40();
+      pI3DDriver->m_RecomputeUsedVRAM();
 }
 
 //----------------------------
@@ -107,7 +107,7 @@ bool C_VBuffer::m_Init(unsigned int fvf, unsigned int usage, unsigned int stride
          }
       }
    }
-   pI3DDriver->Unknown40();
+   pI3DDriver->m_RecomputeUsedVRAM();
    m_FreeBlocks.insert(new VBBlock(0, m_NumVertices));
                               //D3DUSAGE_DYNAMIC (0x200) becomes D3DLOCK_DISCARD (0x2000)
    m_VB->Lock(0, 0, (BYTE**)&m_LockedData, (m_Usage & D3DUSAGE_DYNAMIC) << 4);

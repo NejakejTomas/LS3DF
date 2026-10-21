@@ -27,9 +27,15 @@ protected:
    IDirectSoundBuffer8 *lpDSB8;  //+0x08 (name from Insanity3D)
    ISND_source *source;       //+0x0c
    unsigned int snd_flags;    //+0x10 (name from Insanity3D)
-   float unknown_14;          //set to 1.0 by the constructor
-   float unknown_18;          //set to 1.0 by the constructor
+   float frequency;           //+0x14, playback frequency / frequency of the source, set by SetFrequency
+                              // (name is a guess)
+   float volume;              //+0x18, set by SetVolume (name is a guess)
 public:
+                              //inline getters (not in LS3D; names are guesses): sound management reads the
+                              // members through functions (the values go through the FPU stack)
+   float GetFrequency() const{ return frequency; }
+   float GetVolume() const{ return volume; }
+
    ISND_sound();
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI Open(ISND_source *src, unsigned int flags);

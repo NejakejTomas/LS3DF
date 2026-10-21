@@ -1,7 +1,7 @@
 // I3D driver (LS3DF.dll, game 1.2). The file name is a guess.
 // Virtual methods in LS3DF vtable order (I3D_driver 0x1009b830, 41 entries). Signatures from the LS3D mangled
-// names. LS3DF has one new method at slot 16 and two at slots 39, 40 (not known yet); LS3D's EnumScenes,
-// EnumAnimations, SmoothVisuals, SaveHierarchy and m_RecomputeUsedVRAM are not checked.
+// names. LS3DF has one new method at slot 16 and one at slot 39 (not known yet); LS3D's EnumScenes,
+// EnumAnimations, SmoothVisuals and SaveHierarchy are not checked.
 
 #ifndef __I3D_DRIVER_H
 #define __I3D_DRIVER_H
@@ -52,8 +52,24 @@ struct S_vectorw{
 #define I3DDRAW_NOCULL        0x200
 #define I3DDRAW_CULL_CW       0x400
 
-                              //empty enums are not valid C (Ghidra parser)
+                              //only the values used so far; names from Insanity3D where the meaning is the
+                              // same, others are guesses
 enum I3D_RENDERSTATE{
+   RS_LINEARFILTER = 0,
+   RS_MIPMAP = 2,             //mip filter: 0 = none, 1 = point, 2 = linear
+   RS_USEZB = 3,
+   RS_USEWB = 4,              //w-buffer instead of z-buffer
+   RS_DITHER = 7,
+   RS_MIPMAP_LODBIAS = 8,
+   RS_WIREFRAME = 9,
+   RS_UNKNOWN_18 = 18,        //setting it makes the renderer recompute all geometry
+   RS_UNKNOWN_19 = 19,        //can't be set with m_ProblemFlags 0x80
+   RS_LOD_SCALE = 20,         //float
+   RS_ICON_SIZE = 50,         //in 1/100
+   RS_NONORTHO_TESSELLATION = 53,   //1 / value = RsNonOrthoTessellation
+   RS_PROJECTOR_54 = 54,      //see projector_rs54
+   RS_SHADOW_55 = 55,         //see shadow_rs55
+   RS_FREE_VRAM_VB = 62,      //value 666: free all vertex buffers in video memory
 };
 enum I3DSTATSINDEX{          //names from Insanity3D
    I3DSTATS_VOLUME,
@@ -124,6 +140,13 @@ class I3D_driver{
 
                               //the same with 0xff into pABuffer (256 x 256 bytes)
    void m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, unsigned int num_faces);
+
+                              //render.cpp; create and release the render helpers (particle renderer)
+   LS3D_RESULT initRender();
+   void closeRender();
+
+                              //create a material with the texture from bitmap resource 'id' of LS3DF.dll
+   I3D_material *m_GetSysIconFromRes(int id);
 public:
                               //find a frame by name in the fast-find tree, starting at the first frame
                               // with the name and following the chain of the same names up to 'frm';
@@ -151,10 +174,11 @@ public:
    virtual LS3D_RESULT I3DAPI DrawTriangles(const void *verts, unsigned int num_verts,
       const unsigned short *indices, unsigned int num_indices, const S_vector &color, unsigned int,
       unsigned int, I3D_text_coor *);
+                              //LS3DF 0x10017580, not in LS3D: draws a filled 2D circle (name not known)
+   virtual void I3DAPI Unknown13();
    virtual void I3DAPI DrawText(const S_vector &pos, const char *text, unsigned char, float);
    virtual void I3DAPI DrawText2D(int x, int y, const char *text, unsigned char, float);
    virtual void I3DAPI DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char, float);
-   virtual void I3DAPI Unknown16();
    virtual void I3DAPI DrawBox(const I3D_bbox &bbox, const S_vector *, const S_vector *, unsigned short);
    virtual void I3DAPI DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, const S_vector &color,
       unsigned short);
@@ -181,7 +205,9 @@ public:
    virtual void I3DAPI DeleteFromAllShadows(I3D_frame *frm);
    virtual void I3DAPI DeleteFromAllTargets(I3D_frame *frm);
    virtual void I3DAPI Unknown39();
-   virtual void I3DAPI Unknown40();   //LS3DF 0x10087ec0: empty, ret 4 (only this)
+                              //called after video memory is allocated or freed (textures, vertex and
+                              // index buffers); LS3D sums the used video memory here, LS3DF's is empty
+   virtual void I3DAPI m_RecomputeUsedVRAM();
 };
 
                               //fast-find tree of all frames, sorted by name (names from LS3D publics)
@@ -193,6 +219,11 @@ extern int OFFD_ListUsed;
 extern I3D_stats_volume volumeStats;  //I3d_driver.cpp; cleared by IGraph::Init
 extern int renderState[NUM_RENDERSTATES];  //I3d_driver.cpp; value of each I3D_RENDERSTATE
 extern bool I3DIsInit;        //I3d_driver.cpp
+                              //I3d_driver.cpp; renderState[54] and [55] as used by the projectors and the
+                              // shadows: divided by 4 (rounded up) with m_ProblemFlags 0x100 (names are guesses)
+extern int projector_rs54;
+extern int shadow_rs55;
+extern bool RecomputeAllGeometry;   //render.cpp; set by SetState(RS_UNKNOWN_18), cleared by Render
 
 #endif   //!GHIDRA_TYPES
 

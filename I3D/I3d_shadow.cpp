@@ -639,7 +639,7 @@ bool I3D_shadow::UpdateShadowTexture(){
          shadow_flags |= SHDF_NO_SHADOW;
          return false;
       }
-      pI3DDriver->Unknown40();
+      pI3DDriver->m_RecomputeUsedVRAM();
    }
    pI3DDriver->m_CreateShadowTexture(proj_vertices, num_vertices, faces, num_faces, shadow_texture, proj_bbox);
    shadow_flags |= SHDF_TEXTURE_VALID | SHDF_0001;

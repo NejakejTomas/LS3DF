@@ -3,10 +3,14 @@
 
 #include "IGraph\IGraph_i.h"
 #include "I3D\render.h"
+#include "I3D\I3d_driver.h"
+#include "I3D\I3d_particle.h"
 
                               //render frame counter (written by the render code at LS3DF 0x10062030; place in
                               // the data section not checked)
 unsigned int RenderNumber;    //LS3DF 0x100afc24
+
+bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in the data section not checked)
 
                               //element of ADD_PRTE_HELP_STRUCT::elements (LS3D name; size 8, members not known)
 struct RENDER_PRTE_HELP_STRUCT{
@@ -40,6 +44,22 @@ ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT(){
 ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT(){
    buffer.Free();
    elements.Free();
+}
+
+//----------------------------
+
+// LS3DF 0x10062010
+LS3D_RESULT I3D_driver::initRender(){
+   CloseParticle();
+   InitParticle();
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10062020
+void I3D_driver::closeRender(){
+   CloseParticle();
 }
 
 //----------------------------

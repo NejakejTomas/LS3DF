@@ -69,6 +69,7 @@ extern unsigned long m_TransVS, m_LVertexVS, m_LVertex2VS;
 extern unsigned int m_TotalFrameCounter;
 extern CRITICAL_SECTION m_TextureManagerCriticalSection;
 extern C_list<ITexture*> m_UncachedTextureList, m_CachedTextureList;
+extern unsigned int m_ProblemFlags;
 
 //----------------------------
 // LS3DF 0x1000ae50

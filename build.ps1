@@ -136,6 +136,13 @@ try {
 }
 
 if ($DebugInfo) {
+    # Missing functions (/FORCE:UNRESOLVED) get the image base address, so a call runs the DOS header: "MZ" =
+    # dec ebp; pop edx. Bytes 2-4 (e_cblp, e_cp; the loader ignores them) become push edx; inc ebp; int3: the
+    # debugger stops there with the stack and ebp as at the call (return address at [esp]).
+    $dll = "$output\LS3DF.dll"
+    $bytes = [IO.File]::ReadAllBytes($dll)
+    $bytes[2] = 0x52; $bytes[3] = 0x45; $bytes[4] = 0xCC
+    [IO.File]::WriteAllBytes($dll, $bytes)
     return                    # not byte-identical anyway: keep the link time
 }
 # VC6 link.exe always writes the current time; set the original one (2003-06-24 13:27:14 UTC).

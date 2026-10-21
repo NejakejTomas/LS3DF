@@ -17,6 +17,7 @@
 #include "I3D\VBManager.h"
 #include "I3D\IBManager.h"
 #include "cpuid.h"
+#include "ISnd\IS_driver.h"
 #include <dxerr8.h>
 
                               //names from LS3D publics
@@ -122,6 +123,11 @@ DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
 C_string m_OldAppName;             //LS3DF 0x101c5484, window title before the sleeping mark was added
 bool m_Sleeping;                   //LS3DF 0x101c59ac, window inactive (IGINIT_SUSPEND_INACTIVE)
 bool m_DisableSleeping;            //LS3DF 0x101c59ad
+                              //FPS counter drawn by Present (names are guesses)
+bool m_ShowFPS;                    //LS3DF 0x101c59cc, switched by UpdateKeyboardData
+unsigned int m_FPSFrameCount;      //LS3DF 0x101c59c4, frames since m_FPSTime
+unsigned int m_FPS;                //LS3DF 0x101c59c8
+DWORD m_FPSTime = timeGetTime();   //LS3DF 0x101c596c, start of the current second
 
                               //window procedure of the main window
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -207,6 +213,13 @@ bool IGraph::SetTexture(ITexture *tex){
       return (m_pD3DDevice8->SetTexture(0, NULL) >= 0) ? true : false;
    IDirect3DTexture8 *d3d_tex = tex->d3d_texture;
    return (m_pD3DDevice8->SetTexture(0, d3d_tex) >= 0) ? true : false;
+}
+
+//----------------------------
+
+// LS3DF 0x1006c800
+void *IGraph::GetMainHWND(){
+   return m_MainHWnd;
 }
 
 //----------------------------
@@ -318,6 +331,49 @@ void IGraph::BeginScene(){
 void IGraph::EndScene(){
    m_SceneBegun = false;
    m_pD3DDevice8->EndScene();
+}
+
+//----------------------------
+
+// LS3DF 0x1006d4c0
+void IGraph::Present(){
+   UpdateSoundManagement();
+   if(m_ShowFPS){
+      ++m_FPSFrameCount;
+      if((int)(timeGetTime() - m_FPSTime) >= 1000){
+         m_FPSTime = timeGetTime();
+         m_FPS = m_FPSFrameCount;
+         m_FPSFrameCount = 0;
+      }
+      m_pD3DDevice8->BeginScene();
+      char buf[52];
+      sprintf(buf, "%i", m_FPS);
+      pI3DDriver->DrawText2D(0, 0, buf, 0, 1.0f);
+      m_pD3DDevice8->EndScene();
+   }
+   if(m_InitDesc.flags&IGINIT_TEXTURE_MANAGER){
+      EnterCriticalSection(&m_TextureManagerCriticalSection);
+      ++m_TotalFrameCounter;
+      LeaveCriticalSection(&m_TextureManagerCriticalSection);
+   }
+   Sleep(0);
+   HRESULT hr = m_pD3DDevice8->Present(NULL, NULL, NULL, NULL);
+   while(hr == D3DERR_DEVICELOST){
+      dbgPrintf("DEVICE LOST - 0");
+                              //wait until the device can be reset
+      do{
+         Sleep(250);
+         ProcessWinMessages();
+         hr = m_pD3DDevice8->TestCooperativeLevel();
+      }while(hr != D3DERR_DEVICENOTRESET);
+      dbgPrintf("DEVICE LOST - 1");
+      if(I3D_FAIL(ResetDevice(true)))
+         hr = D3DERR_DEVICELOST;
+      else
+      if(m_InitDesc.flags&IGINIT_TEXTURE_MANAGER)
+         CreateAllManagedTextures(m_InitDesc.flags);
+      dbgPrintf("DEVICE LOST - 2");
+   }
 }
 
 //----------------------------
@@ -435,6 +491,59 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
       break;
    }
    return DefWindowProc(hwnd, msg, wparam, lparam);
+}
+
+//----------------------------
+
+// LS3DF 0x1006ded0
+const char *IGraph::GetFormatName(D3DFORMAT format) const{
+#define FORMAT_NAME(f) case f: return #f;
+                              //case order as in LS3DF's .data (VC6 writes the strings in reverse order)
+   switch(format){
+   FORMAT_NAME(D3DFMT_UNKNOWN)
+   FORMAT_NAME(D3DFMT_R8G8B8)
+   FORMAT_NAME(D3DFMT_R3G3B2)
+   FORMAT_NAME(D3DFMT_A8R3G3B2)
+   FORMAT_NAME(D3DFMT_X4R4G4B4)
+   FORMAT_NAME(D3DFMT_A8P8)
+   FORMAT_NAME(D3DFMT_A4L4)
+   FORMAT_NAME(D3DFMT_X8L8V8U8)
+   FORMAT_NAME(D3DFMT_A8R8G8B8)
+   FORMAT_NAME(D3DFMT_X8R8G8B8)
+   FORMAT_NAME(D3DFMT_R5G6B5)
+   FORMAT_NAME(D3DFMT_X1R5G5B5)
+   FORMAT_NAME(D3DFMT_A1R5G5B5)
+   FORMAT_NAME(D3DFMT_A4R4G4B4)
+   FORMAT_NAME(D3DFMT_A8)
+   FORMAT_NAME(D3DFMT_P8)
+   FORMAT_NAME(D3DFMT_L8)
+   FORMAT_NAME(D3DFMT_A8L8)
+   FORMAT_NAME(D3DFMT_V8U8)
+   FORMAT_NAME(D3DFMT_L6V5U5)
+   FORMAT_NAME(D3DFMT_Q8W8V8U8)
+   FORMAT_NAME(D3DFMT_W11V11U10)
+   FORMAT_NAME(D3DFMT_D32)
+   FORMAT_NAME(D3DFMT_D15S1)
+   FORMAT_NAME(D3DFMT_D16_LOCKABLE)
+   FORMAT_NAME(D3DFMT_D24X8)
+   FORMAT_NAME(D3DFMT_D24X4S4)
+   FORMAT_NAME(D3DFMT_V16U16)
+   FORMAT_NAME(D3DFMT_D24S8)
+   FORMAT_NAME(D3DFMT_D16)
+   FORMAT_NAME(D3DFMT_VERTEXDATA)
+   FORMAT_NAME(D3DFMT_INDEX16)
+   FORMAT_NAME(D3DFMT_DXT1)
+   FORMAT_NAME(D3DFMT_INDEX32)
+   FORMAT_NAME(D3DFMT_DXT2)
+   FORMAT_NAME(D3DFMT_YUY2)
+   FORMAT_NAME(D3DFMT_DXT3)
+   FORMAT_NAME(D3DFMT_DXT5)
+   FORMAT_NAME(D3DFMT_DXT4)
+   FORMAT_NAME(D3DFMT_UYVY)
+   FORMAT_NAME(D3DFMT_FORCE_DWORD)
+   }
+#undef FORMAT_NAME
+   return "UNSUPPORTED_FORMAT";
 }
 
 //----------------------------
@@ -1227,6 +1336,20 @@ void IGraph::Close(){
       CoUninitialize();
    }
    m_InitIsOK = false;
+}
+
+//----------------------------
+
+// LS3DF 0x100704e0
+int IGraph::Scrn_sx(){
+   return (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.right : m_InitDesc.size_x;
+}
+
+//----------------------------
+
+// LS3DF 0x10070500
+int IGraph::Scrn_sy(){
+   return (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.bottom : m_InitDesc.size_y;
 }
 
 //----------------------------

@@ -3,6 +3,35 @@
 #include "I3D\I3d_mesh.h"
 #include "IGraph\IGraph_i.h"         //FloatAsInt
 
+I3D_particle_element_render *pPERender;   //LS3DF 0x101b43d8
+
+//----------------------------
+
+                              //LS3D logs "Out of memory" and returns I3DERR_OUTOFMEM, LS3DF doesn't check
+// LS3DF 0x1003cbb0
+LS3D_RESULT InitParticle(){
+   pPERender = new I3D_particle_element_render;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1003cc70
+void CloseParticle(){
+   if(pPERender)
+      pPERender->Release();
+}
+
+//----------------------------
+
+// LS3DF 0x1003cca0
+I3D_particle_element_render::~I3D_particle_element_render(){
+   cVBMan.m_Free(vertices_1e0);
+   cIBMan.m_Free(faces_1ec);
+   cVBMan.m_Free(vertices_1f8);
+   cIBMan.m_Free(faces_204);
+}
+
 //----------------------------
 
                               //not 100%: LS3DF zero-extends the counter into ecx, increments it with lea
