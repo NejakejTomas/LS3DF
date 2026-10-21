@@ -1,4 +1,6 @@
 #include "I3D\I3d_projector.h"
+#include "I3D\I3d_driver.h"
+#include <math.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -8,6 +10,46 @@ extern LS3D_RESULT ImageErrFlg;
 extern const char *ImageFileName;
 extern int LoadMaterialu;     //number of loaded materials
 extern I3D_material *LoadMaterialy[];  //loaded materials; material IDs start at 1
+
+                              //LS3DF 0x101b45fc; its dynamic initializer (0x10048040) comes after
+                              // ProcessRecList in LS3DF, so the original defines it there (name is a guess)
+static S_vector projector_zero_vector(0.0f, 0.0f, 0.0f);
+
+//----------------------------
+
+// LS3DF 0x10045e30
+I3D_projector::I3D_projector(){
+   unknown_1d4 = I3D_VISUAL_PROJECTOR;
+   orthogonal = true;
+   texture = NULL;
+   bound_volume.bbox = I3D_bbox(S_vector(-1.0f, -1.0f, 0.0f), S_vector(1.0f, 1.0f, 1.0f));
+   material = NULL;
+   unknown_1e4 = 100.0f;
+   alpha = 1.0f;
+   reverse_factor = .5f;
+   unknown_208 = NULL;
+   unknown_20c = 0;
+   unknown_210 = 0;
+   unknown_214 = NULL;
+   unknown_230 = 0;
+   unknown_234 = 0;
+   unknown_238 = 0;
+   unknown_23c = NULL;
+   projector_lock = (I3D_LOCK)0;
+                              //sphere around the box
+   bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
+   bound_volume.bsphere.radius = (float)sqrt(1.0 + 1.0 + .5 * .5);
+   unknown_240 = projector_zero_vector;
+   color = UnitVector;
+   mode = (PROJECTOR_MODE)0;
+   unknown_24c = -1;
+   unknown_250 = 0;
+   unknown_254 = 0;
+   unknown_258 = 0;
+   unknown_25c = 0;
+                              //both buffers in one memset (two Clear calls give other code)
+   memset(&unknown_218, 0, sizeof(unknown_218) + sizeof(unknown_224));
+}
 
 //----------------------------
 

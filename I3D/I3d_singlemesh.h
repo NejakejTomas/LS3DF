@@ -79,11 +79,14 @@ class I3D_joint;
 
 class I3D_singlemesh: public I3D_object{
    friend class I3D_joint;    //UpdateV marks the mesh as changed
+   friend class I3D_driver;   //CreateVisual
 protected:
    int num_joints;            //+0x21c
    I3D_joint **joints;        //+0x220, [num_joints]
    int unknown_224;           //set to -300 by the constructor; incremented by I3D_singlemorph::SetWeight
    int unknown_228;           //set to -400 by the constructor
+
+   I3D_singlemesh();
 
    virtual void I3DAPI UpdateBoundProc();   //LS3D: ?UpdateBoundProc@I3D_singlemesh@@MAGXXZ
 

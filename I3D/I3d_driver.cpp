@@ -19,6 +19,11 @@
 #include "I3D\I3d_shadow.h"
 #include "I3D\I3d_landscape.h"
 #include "I3D\I3d_particle.h"
+#include "I3D\I3d_lit_object.h"
+#include "I3D\I3d_morph.h"
+#include "I3D\I3d_singlemorph.h"
+#include "I3D\I3d_projector.h"
+#include "I3D\I3d_mirror.h"
 #include "I3D\I3d_pose.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
@@ -984,6 +989,33 @@ void I3D_driver::DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, 
    sphere_matrix = sphere_matrix * matrix;
    pGlobalIGraph->SetWorldMatrix(sphere_matrix);
    DrawLines(sphere_verts, NUM_SPHERE_VERTS, sphere_indices, NUM_SPHERE_INDICES, color, 0x0c, flags >> 8);
+}
+
+//----------------------------
+
+// LS3DF 0x10018d80
+I3D_visual *I3D_driver::CreateVisual(I3D_VISUAL_TYPE type){
+   I3D_visual *vis;
+   switch(type){
+   case I3D_VISUAL_OBJECT: vis = new I3D_object; break;
+   case I3D_VISUAL_LIT_OBJECT: vis = new I3D_lit_object; break;
+   case I3D_VISUAL_BILLBOARD: vis = new I3D_billboard; break;
+   case I3D_VISUAL_SINGLEMESH: vis = new I3D_singlemesh; break;
+   case I3D_VISUAL_LENSF: vis = new I3D_lensflare; break;
+   case I3D_VISUAL_MORPH: vis = new I3D_morph; break;
+   case I3D_VISUAL_SINGLEMORPH: vis = new I3D_singlemorph; break;
+   case I3D_VISUAL_PROJECTOR: vis = new I3D_projector; break;
+   case I3D_VISUAL_PART_BASE: vis = new I3D_part_element_base; break;
+   case I3D_VISUAL_PART_ELEMENT: vis = new I3D_part_element; break;
+   case VISUAL_TYPE_LAND_PATCH: vis = new I3D_land_patch; break;
+   case I3D_VISUAL_MIRROR: vis = new I3D_mirror; break;
+   default:
+      dbgPrintf("!! invalid visual type: %d  %s  I3D_driver::CreateVisual()", type, VisualType2String(type));
+      return NULL;
+   }
+   if(!vis)
+      ReportError(I3DERR_OUTOFMEM, 3);
+   return vis;
 }
 
 //----------------------------

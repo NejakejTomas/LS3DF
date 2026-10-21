@@ -20,7 +20,7 @@ struct I3D_triface;
 
 class I3D_mirror: public I3D_visual{
    friend class I3D_scene;    //DeleteMirror clears scene
-   friend class I3D_driver;   //CreateFrame
+   friend class I3D_driver;   //CreateVisual
    friend void __fastcall FindVisualsR(I3D_frame*);
    int unknown_1dc;
    I3D_scene *scene;          //+0x1e0, scene whose mirror list has the mirror (name is a guess)

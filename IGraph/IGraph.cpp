@@ -2184,3 +2184,192 @@ bool IGraph::GetGammaRamp(LS3DGAMMARAMP *ramp){
    }
    return true;
 }
+
+//----------------------------
+                              //not 100%: code order matches; register roles and stack slots differ, and
+                              // LS3DF doesn't fold (nx + 1) * 4 + 3 into nx * 4 + 7
+// LS3DF 0x100727d0
+bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigned char *src, int dst_sx,
+   int dst_sy, unsigned int dst_pitch, unsigned char **dst, unsigned int bpp, int filter){
+
+   if(bpp != 4 && bpp != 3)
+      dbgPrintf("IGraph::ResizeImage() - ERROR!! Stride must be 3 ( 24bit image ) or 4 ( 32bit image ) !!");
+   if(!*dst){
+      *dst = new unsigned char[dst_sx * dst_sy * bpp];
+      if(!*dst)
+         return false;
+   }
+   unsigned char *dp = *dst;
+   if(filter && src_sx >= dst_sx && src_sy >= dst_sy){
+                              //box filter: average of the source pixels under the destination pixel,
+                              // pixels on the border weighted by their covered part
+      float scale_x = (float)(src_sx - 1) / dst_sx;
+      float scale_y = (float)(src_sy - 1) / dst_sy;
+      for(int y = 0; y < dst_sy; y++){
+         for(int x = 0; x < dst_sx; x++){
+                              //source area: rows y0..y1; iy0..iy1 = rows fully inside, wy0 / wy1 =
+                              // covered parts of rows iy0 - 1 and iy0 + ny
+            float y0 = y * scale_y, y1 = (y + 1) * scale_y;
+            int iy0 = (int)y0 + 1, iy1 = (int)y1;
+                              //sums of the weighted bytes 0..3 of the pixels, sum of the weights
+            float c0 = 0.0f, c1 = 0.0f, c2 = 0.0f, c3 = 0.0f;
+            float weight = 0.0f;
+            float wy0, wy1;
+            if(iy0 > iy1){
+               wy0 = y1 - y0;
+               wy1 = 0.0f;
+            }else{
+               wy0 = iy0 - y0;
+               wy1 = y1 - iy1;
+            }
+            int ny = iy1 - iy0 < 0 ? 0 : iy1 - iy0;
+                              //the same for the columns
+            float x0 = x * scale_x, x1 = (x + 1) * scale_x;
+            int ix0 = (int)x0 + 1, ix1 = (int)x1;
+            float wx0, wx1;
+            if(ix0 > ix1){
+               wx0 = x1 - x0;
+               wx1 = 0.0f;
+            }else{
+               wx0 = ix0 - x0;
+               wx1 = x1 - ix1;
+            }
+            int nx = ix1 - ix0 < 0 ? 0 : ix1 - ix0;
+                              //(byte 3 is read at i * 4, not i * bpp: same, it is read only for bpp 4)
+                              //top row
+            if(wy0 > MRG_ZERO){
+               int ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
+               if(wx0 > MRG_ZERO){
+                  c0 += src[ofs] * wx0 * wy0;
+                  c1 += src[ofs + 1] * wx0 * wy0;
+                  c2 += src[ofs + 2] * wx0 * wy0;
+                  if(bpp == 4)
+                     c3 += src[ofs + 3] * wx0 * wy0;
+                  weight += wx0 * wy0;
+               }
+               if(nx > 0){
+                  for(int i = 1; i <= nx; i++){
+                     c0 += src[ofs + i * bpp] * wy0;
+                     c1 += src[ofs + i * bpp + 1] * wy0;
+                     c2 += src[ofs + i * bpp + 2] * wy0;
+                     if(bpp == 4)
+                        c3 += src[ofs + i * 4 + 3] * wy0;
+                  }
+                  weight += nx * wy0;
+               }
+               if(wx1 > MRG_ZERO){
+                  c0 += src[ofs + (nx + 1) * bpp] * wx1 * wy0;
+                  c1 += src[ofs + (nx + 1) * bpp + 1] * wx1 * wy0;
+                  c2 += src[ofs + (nx + 1) * bpp + 2] * wx1 * wy0;
+                  if(bpp == 4)
+                     c3 += src[ofs + (nx + 1) * 4 + 3] * wx1 * wy0;
+                  weight += wx1 * wy0;
+               }
+            }
+                              //full rows
+            if(ny > 0){
+               if(wx0 > MRG_ZERO){
+                  for(int j = 0; j < ny; j++){
+                     int ofs = (ix0 - 1) * bpp + (iy0 + j) * src_pitch;
+                     c0 += src[ofs] * wx0;
+                     c1 += src[ofs + 1] * wx0;
+                     c2 += src[ofs + 2] * wx0;
+                     if(bpp == 4)
+                        c3 += src[ofs + 3] * wx0;
+                  }
+                  weight += ny * wx0;
+               }
+               if(nx > 0){
+                  for(int j = 0; j < ny; j++){
+                     int row = (iy0 + j) * src_pitch;
+                     for(int i = 0; i < nx; i++){
+                              //bug of the original: 'ofs' already has the column i, the index adds
+                              // it again (reads pixel ix0 + 2 * i)
+                        int ofs = (ix0 + i) * bpp + row;
+                        c0 += src[ofs + i * bpp];
+                        c1 += src[ofs + i * bpp + 1];
+                        c2 += src[ofs + i * bpp + 2];
+                        if(bpp == 4)
+                           c3 += src[ofs + i * 4 + 3];
+                     }
+                  }
+                  weight += nx * ny;
+               }
+               if(wx1 > MRG_ZERO){
+                  for(int j = 0; j < ny; j++){
+                     int ofs = (ix0 + nx) * bpp + (iy0 + j) * src_pitch;
+                     c0 += src[ofs] * wx1;
+                     c1 += src[ofs + 1] * wx1;
+                     c2 += src[ofs + 2] * wx1;
+                     if(bpp == 4)
+                        c3 += src[ofs + 3] * wx1;
+                  }
+                  weight += ny * wx1;
+               }
+            }
+                              //bottom row
+            if(wy1 > MRG_ZERO){
+               int ofs = (ix0 - 1) * bpp + (iy0 + ny) * src_pitch;
+               if(wx0 > MRG_ZERO){
+                  c0 += src[ofs] * wx0 * wy1;
+                  c1 += src[ofs + 1] * wx0 * wy1;
+                  c2 += src[ofs + 2] * wx0 * wy1;
+                  if(bpp == 4)
+                     c3 += src[ofs + 3] * wx0 * wy1;
+                  weight += wx0 * wy1;
+               }
+               if(nx > 0){
+                  for(int i = 1; i <= nx; i++){
+                     c0 += src[ofs + i * bpp] * wy1;
+                     c1 += src[ofs + i * bpp + 1] * wy1;
+                     c2 += src[ofs + i * bpp + 2] * wy1;
+                     if(bpp == 4)
+                        c3 += src[ofs + i * 4 + 3] * wy1;
+                  }
+                  weight += nx * wy1;
+               }
+               if(wx1 > MRG_ZERO){
+                  c0 += src[ofs + (nx + 1) * bpp] * wx1 * wy1;
+                  c1 += src[ofs + (nx + 1) * bpp + 1] * wx1 * wy1;
+                  c2 += src[ofs + (nx + 1) * bpp + 2] * wx1 * wy1;
+                  if(bpp == 4)
+                     c3 += src[ofs + (nx + 1) * 4 + 3] * wx1 * wy1;
+                  weight += wx1 * wy1;
+               }
+            }
+            if(weight <= MRG_ZERO){
+                              //nothing covered: magenta
+               c0 = 255.0f;
+               c1 = 0.0f;
+               c2 = 255.0f;
+               c3 = 255.0f;
+            }else{
+               float k = 1.0f / weight;
+               c0 *= k;
+               c1 *= k;
+               c2 *= k;
+               c3 *= k;
+            }
+            dp[0] = FloatToInt(c0);
+            dp[1] = FloatToInt(c1);
+            dp[2] = FloatToInt(c2);
+            if(bpp == 4)
+               dp[3] = FloatToInt(c3);
+            dp += bpp;
+         }
+         dp += dst_pitch - dst_sx * bpp;
+      }
+   }else{
+                              //nearest pixel
+      float scale_x = (float)src_sx / dst_sx;
+      float scale_y = (float)src_sy / dst_sy;
+      for(int y = 0; y < dst_sy; y++){
+         for(int x = 0; x < dst_sx; x++){
+            memcpy(dp, src + (int)(y * scale_y) * src_pitch + (int)(x * scale_x) * bpp, bpp);
+            dp += bpp;
+         }
+         dp += dst_pitch - dst_sx * bpp;
+      }
+   }
+   return true;
+}

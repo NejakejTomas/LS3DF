@@ -11,6 +11,9 @@
 #ifndef GHIDRA_TYPES
 
 class I3D_singlemorph: public I3D_singlemesh, public morphBase{
+   friend class I3D_driver;   //CreateVisual
+
+   I3D_singlemorph();
 public:
    virtual int I3DAPI NumLevels() const;
    virtual int I3DAPI NumRegions() const;

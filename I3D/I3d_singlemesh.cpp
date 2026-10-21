@@ -2,6 +2,19 @@
 #include "I3D\I3d_singlemesh.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\Load.h"
+#include "I3D\I3d_driver.h"
+
+//----------------------------
+
+// LS3DF 0x10054240
+I3D_singlemesh::I3D_singlemesh():
+   num_joints(0),
+   joints(NULL)
+{
+   unknown_1d4 = I3D_VISUAL_SINGLEMESH;
+   unknown_224 = -300;
+   unknown_228 = -400;
+}
 
 //----------------------------
 

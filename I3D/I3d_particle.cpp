@@ -57,7 +57,7 @@ I3D_emitor::I3D_emitor():
 // LS3DF 0x1003df20
 I3D_emitor::~I3D_emitor(){
                               //the elements live on without their emitor
-   I3D_part_element_base **elems = elements.begin();
+   I3D_part_element **elems = elements.begin();
    for(int i = elements.size(); i; i--)
       (*elems++)->emitor = NULL;
    if(mesh)
@@ -336,7 +336,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
 
 // LS3DF 0x1003f910
 void I3D_emitor::KillElements(){
-   I3D_part_element_base **elems = elements.begin();
+   I3D_part_element **elems = elements.begin();
    for(int i = elements.size(); i; i--, elems++){
       (*elems)->emitor = NULL;
       (*elems)->LinkTo(NULL, 0);
@@ -349,9 +349,9 @@ void I3D_emitor::KillElements(){
 
 // LS3DF 0x1003f960
 void I3D_emitor::TickElements(int time){
-   I3D_part_element_base **elems = &elements[0];
+   I3D_part_element **elems = &elements[0];
    for(int i = elements.size(); i; ){
-      I3D_part_element_base *elem = *elems;
+      I3D_part_element *elem = *elems;
       --i;
       elem->Tick(time);
       if(elem != *elems){
@@ -368,7 +368,7 @@ void I3D_emitor::TickElements(int time){
 
 // LS3DF 0x1003f9b0
 void I3D_emitor::SetOnElements(bool on){
-   I3D_part_element_base **elems = &elements[0];
+   I3D_part_element **elems = &elements[0];
    for(int i = elements.size(); i--; elems++)
       (*elems)->SetOn(on);
 }
@@ -382,6 +382,48 @@ void I3D_emitor::LoadImage(){
    SetMesh(mo);
    if(mo)
       mo->Release();
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF inlines I3D_part_element_base::I3D_part_element_base
+                              // (matches with /Ob2 for this file), we call it
+// LS3DF 0x1003fa20
+I3D_part_element::I3D_part_element(){
+   unknown_1d4 = I3D_VISUAL_PART_ELEMENT;
+   emitor = NULL;
+   unknown_288 = 0;
+   unknown_28c = 0;
+   unknown_290 = 0;
+   unknown_294 = S_vector(0.0f, 0.0f, 0.0f);
+   unknown_2a0 = S_vector(0.0f, 0.0f, 0.0f);
+   unknown_2ac = S_vector(0.0f, 0.0f, 0.0f);
+   unknown_2f4 = S_vector(0.0f, 0.0f, 0.0f);
+   unknown_2b8 = 0;
+   unknown_2c0 = 0;
+   unknown_2c8 = 0;
+   unknown_2cc = 0;
+   unknown_2d8 = 0;
+   unknown_2dc = S_vector(1.0f, 1.0f, 1.0f);
+   unknown_2e8 = S_vector(1.0f, 1.0f, 1.0f);
+   unknown_300 = 0;
+   unknown_304 = 0;
+   unknown_308 = 0;
+   unknown_30c = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x100406c0
+I3D_part_element_base::I3D_part_element_base(){
+   unknown_1d4 = I3D_VISUAL_PART_BASE;
+   unknown_270 = UnitVector;
+   unknown_27c = true;
+   unknown_21c = 0;
+   unknown_220 = 3;
+   sector = NULL;
+   unknown_268 = -1;
+   unknown_26c = 0x101;
 }
 
 //----------------------------

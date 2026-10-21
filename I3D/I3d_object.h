@@ -42,6 +42,7 @@ class I3D_mesh_object;
 class I3D_object: public I3D_visual{
    friend class I3D_emitor;   //Duplicate takes the mesh
    friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
+   friend class I3D_driver;   //CreateVisual
 protected:
    int unknown_1dc;
    I3D_mesh_object *mesh;     //+0x1e0

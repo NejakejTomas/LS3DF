@@ -195,8 +195,10 @@ public:
    virtual unsigned int I3DAPI GetUncachedTextureCnt();
    virtual bool I3DAPI SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int);
    virtual bool I3DAPI GetGammaRamp(LS3DGAMMARAMP *ramp);
-   virtual bool I3DAPI ResizeImage(int, int, unsigned int, unsigned char *, int, int, unsigned int,
-      unsigned char **, unsigned int, int);
+                              //resize a 24-bit or 32-bit image ('bpp' 3 or 4); '*dst' NULL = allocate it
+                              // (new[]); 'filter' and a smaller image: box filter, else nearest pixel
+   virtual bool I3DAPI ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigned char *src,
+      int dst_sx, int dst_sy, unsigned int dst_pitch, unsigned char **dst, unsigned int bpp, int filter);
 private:
    friend class BreBre;       //creates and deletes it (Globals.cpp)
    IGraph();                  //private in LS3D (??0IGraph@@AAE@XZ)

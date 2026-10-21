@@ -928,6 +928,11 @@ LS3D_RESULT I3D_frame::SetProperty(const char *prop){
 }
 
 //----------------------------
+                              //defined here: LS3DF's dynamic initializer (0x1001c780) is between
+                              // SetProperty and UpdateWMatrixProc
+C_list<I3D_target*> UpdateTargetList(32);  //LS3DF 0x100c0034
+
+//----------------------------
 
                               //not 100%: in the inlined UpdateMatrix some fmul operands are loaded in
                               // the other order (94 bytes)
@@ -1038,6 +1043,13 @@ void I3D_frame::DiscardHRBoundVol(){
          break;
       frm->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
    }
+}
+
+//----------------------------
+                              //LS3DF folds it with other empty functions (linker); the code is at
+                              // 0x10088540, among the strmbase functions
+// LS3DF 0x10088540
+void I3D_frame::UpdateV(){
 }
 
 //----------------------------

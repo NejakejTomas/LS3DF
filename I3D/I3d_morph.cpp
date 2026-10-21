@@ -1,5 +1,6 @@
 #include "I3d_morph.h"
 #include "I3D\Load.h"
+#include "I3D\I3d_driver.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -149,6 +150,15 @@ void morphBase::LoadImageB(){
 }
 
 #undef LOAD_IMAGE_OUT_OF_MEMORY
+
+//----------------------------
+
+                              //not 100%: LS3DF inlines morphBase::morphBase (matches with /Ob2 for
+                              // this file), we call it
+// LS3DF 0x10034e30
+I3D_morph::I3D_morph(){
+   unknown_1d4 = I3D_VISUAL_MORPH;
+}
 
 //----------------------------
 

@@ -15,6 +15,7 @@
 
 class I3D_billboard: public I3D_object{
    friend class I3D_driver;   //CreateVisual
+   friend class I3D_part_element_base;   //derived from it in LS3DF (not in LS3D); sets both modes
    unsigned int unknown_21c;  //set to 2 by the constructor; 0 .. 2
    int unknown_220;           //0 .. 3
    S_matrix unknown_224;      //type is a guess (64 bytes, not set by the constructor)

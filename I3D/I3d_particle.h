@@ -1,8 +1,8 @@
 // Particle emitors and their elements (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_particle.obj.
 // I3D_emitor: virtual methods in LS3DF vtable order (0x1009c538, 27 entries): LS3D's order without AddRef and
 // DebugDraw. Signatures from the LS3D mangled names.
-// I3D_part_element_base: only the decompiled methods are declared (the I3D_object stand-in declares no
-// virtual methods, so the slots are not right yet).
+// I3D_part_element_base, I3D_part_element: only the decompiled methods are declared (the vtable slots are not
+// right yet).
 
 #ifndef __I3D_PARTICLE_H
 #define __I3D_PARTICLE_H
@@ -10,6 +10,7 @@
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_visual.h"
 #include "I3D\I3d_object.h"
+#include "I3D\I3d_billboard.h"
 #include "I3D\VBManager.h"
 #include "I3D\IBManager.h"
 #include "C_list.h"
@@ -55,19 +56,57 @@ LS3D_RESULT InitParticle();
                               //release pPERender
 void CloseParticle();
 
-                              //one particle (element) of an emitor
-class I3D_part_element_base: public I3D_object{
-   friend class I3D_emitor;
+                              //base of the particle elements; in LS3DF derived from I3D_billboard (its
+                              // constructor calls the billboard's), in LS3D from I3D_object. Size 0x284
+                              // (operator new in I3D_driver::CreateVisual); member names are not known
+class I3D_part_element_base: public I3D_billboard{
+   friend class I3D_driver;   //CreateVisual
 protected:
-   unsigned char unknown_21c[0x280 - 0x21c];
+   short unknown_268;         //set to -1 by the constructor
+   unsigned int unknown_26c;  //set to 0x101 by the constructor
+   S_vector unknown_270;      //set to UnitVector by the constructor
+   bool unknown_27c;          //set to true by the constructor
    I3D_sector *sector;        //+0x280
-   I3D_emitor *emitor;        //+0x284, owner (name is a guess)
 
+   I3D_part_element_base();
 public:
 // LS3DF 0x10040740 I3D_part_element_base::`scalar deleting destructor'
    virtual ~I3D_part_element_base();
    virtual void I3DAPI SetSector(I3D_sector *sct);
    virtual I3D_sector *I3DAPI GetSector();
+};
+
+//----------------------------
+                              //one particle (element) of an emitor. Size 0x310 (operator new in
+                              // I3D_driver::CreateVisual); member names are not known
+class I3D_part_element: public I3D_part_element_base{
+   friend class I3D_emitor;
+   friend class I3D_driver;   //CreateVisual
+   I3D_emitor *emitor;        //+0x284, owner (name is a guess)
+   int unknown_288;
+   int unknown_28c;
+   int unknown_290;
+   S_vector unknown_294;
+   S_vector unknown_2a0;
+   S_vector unknown_2ac;
+   int unknown_2b8;
+   int unknown_2bc;
+   int unknown_2c0;
+   int unknown_2c4;
+   int unknown_2c8;
+   int unknown_2cc;
+   int unknown_2d0;
+   int unknown_2d4;
+   int unknown_2d8;
+   S_vector unknown_2dc;      //(1, 1, 1)
+   S_vector unknown_2e8;      //(1, 1, 1)
+   S_vector unknown_2f4;
+   int unknown_300;
+   int unknown_304;
+   int unknown_308;
+   int unknown_30c;
+
+   I3D_part_element();
 };
 
 //----------------------------
@@ -78,7 +117,7 @@ protected:
    unsigned short emitor_id;  //+0x140, from the driver's counter (name is a guess)
    unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known
    I3D_mesh_object *mesh;     //+0x148 (name is a guess)
-   C_list<I3D_part_element_base*> elements;  //+0x14c (name is a guess)
+   C_list<I3D_part_element*> elements;  //+0x14c (name is a guess)
    int unknown_15c;
    int unknown_160;
    int unknown_164;

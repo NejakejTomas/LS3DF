@@ -14,6 +14,8 @@
 #define LAND_VARIANCE_DEPTH   9           //depth of the variance tree
 #define LAND_TESS_DEPTH       11          //max. depth of RecursTessellate
 #define LAND_POOL_SIZE        50000       //triangle nodes in the pool
+                              //visual type of I3D_land_patch ("LNDP"); not in I3D_VISUAL_TYPE (name is ours)
+#define VISUAL_TYPE_LAND_PATCH 0x50444e4c
 
                               //node of the binary triangle tree
 struct TRI_TREE_NODE{
@@ -28,6 +30,7 @@ struct TRI_TREE_NODE{
 
 class I3D_land_patch: public I3D_visual{
    friend class I3D_landscape;   //m_Reset links the patches
+   friend class I3D_driver;   //CreateVisual
    int unknown_1dc;
    unsigned char *height_map; //+0x1e0, first height of this patch in the landscape's height map
    int world_x, world_y;      //+0x1e4

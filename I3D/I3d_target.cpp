@@ -4,6 +4,8 @@
                               // LS3DF (the original file must have got <new> through another header)
 #include <new>
 
+C_list<I3D_target*> globalTargetList(32); //LS3DF 0x101b50b8
+
 //----------------------------
 
 // LS3DF 0x10059490

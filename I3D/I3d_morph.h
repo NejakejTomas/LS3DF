@@ -108,6 +108,9 @@ public:
 //----------------------------
 
 class I3D_morph: public I3D_object, public morphBase{
+   friend class I3D_driver;   //CreateVisual
+
+   I3D_morph();
 public:
    virtual int I3DAPI NumLevels() const;
    virtual int I3DAPI NumRegions() const;
