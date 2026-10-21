@@ -35,6 +35,9 @@ struct IGRAPH_INIT_DESC{
 #define IGINIT_TRIPLEBUFFER   4           //two back buffers (full screen)
 #define IGINIT_MENU           8           //the window has a menu
 #define IGINIT_HW_TRANSFORM   0x10        //use hardware T&L if the device has it
+                              //sleep while the window is not active (name is a guess, after Insanity3D's
+                              // IG_SUSPENDINACTIVE)
+#define IGINIT_SUSPEND_INACTIVE  0x20
 #define IGINIT_VERBOSE        0x40        //more output to the log (display modes, FSAA, texture compression)
 #define IGINIT_CHILD_WINDOW   0x80        //render into a child window (child_rect)
 #define IGINIT_VSYNC          0x100       //wait for the vertical retrace (full screen)

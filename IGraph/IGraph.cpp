@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <stdarg.h>
 #include <d3d8.h>
 #define DIRECTINPUT_VERSION 0x0800
@@ -118,6 +119,9 @@ D3DFORMAT m_DXTAlphaTexturePixelFormat;  //LS3DF 0x101c5700, 0 = none
 bool m_TextureManagerThreadCanRun; //LS3DF 0x101c59ce
 HANDLE m_hTextureManager;          //LS3DF 0x101c59d0
 DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
+C_string m_OldAppName;             //LS3DF 0x101c5484, window title before the sleeping mark was added
+bool m_Sleeping;                   //LS3DF 0x101c59ac, window inactive (IGINIT_SUSPEND_INACTIVE)
+bool m_DisableSleeping;            //LS3DF 0x101c59ad
 
                               //window procedure of the main window
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -314,6 +318,123 @@ void IGraph::BeginScene(){
 void IGraph::EndScene(){
    m_SceneBegun = false;
    m_pD3DDevice8->EndScene();
+}
+
+//----------------------------
+
+// LS3DF 0x1006da60
+LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
+   switch(msg){
+   case WM_DESTROY:
+      PostQuitMessage(0);
+      break;
+
+   case WM_CLOSE:
+      pGlobalIGraph->Close();
+      _exit(0);
+
+   case WM_ACTIVATE:
+      if(m_DisableSleeping){
+                              //no sleeping: only wake up
+         if(!m_Sleeping)
+            break;
+         pGlobalIGraph->SetAppName(m_OldAppName);
+         m_Sleeping = false;
+         if(m_pD3DDevice8){
+            for(int i = 0; i < NUM_RENDERSTATES; i++){
+               int value = renderState[i];
+               renderState[i] = -1;
+               pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
+            }
+         }
+         if(m_hTextureManager)
+            ResumeThread(m_hTextureManager);
+      }else{
+         int minimized = HIWORD(wparam);
+         if(m_InitDesc.flags&IGINIT_SUSPEND_INACTIVE){
+            if(minimized){
+                              //minimized: sleep
+               if(m_Sleeping)
+                  break;
+               m_OldAppName = m_AppName;
+               C_string name = m_AppName + " ..zzZZ";
+               pGlobalIGraph->SetAppName(name);
+               m_Sleeping = true;
+               if(m_hTextureManager)
+                  SuspendThread(m_hTextureManager);
+            }else
+            if(m_Sleeping){
+                              //activated: wake up
+               if(LOWORD(wparam) == WA_INACTIVE)
+                  break;
+               pGlobalIGraph->SetAppName(m_OldAppName);
+               m_Sleeping = false;
+               if(m_pD3DDevice8){
+                  for(int i = 0; i < NUM_RENDERSTATES; i++){
+                     int value = renderState[i];
+                     renderState[i] = -1;
+                     pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
+                  }
+               }
+               if(m_hTextureManager)
+                  ResumeThread(m_hTextureManager);
+            }else{
+                              //deactivated: sleep, unless one of our windows got the focus
+               if(LOWORD(wparam) != WA_INACTIVE)
+                  break;
+               HWND foreground = GetForegroundWindow();
+               if(IsChild(m_MainHWnd, foreground) || m_MainHWnd == foreground)
+                  break;
+               m_OldAppName = m_AppName;
+               C_string name = m_AppName + " ..zzZZ";
+               pGlobalIGraph->SetAppName(name);
+               m_Sleeping = true;
+               if(m_hTextureManager)
+                  SuspendThread(m_hTextureManager);
+            }
+         }else
+         if(m_Sleeping){
+                              //without IGINIT_SUSPEND_INACTIVE: wake up
+            pGlobalIGraph->SetAppName(m_OldAppName);
+            m_Sleeping = false;
+            if(m_pD3DDevice8 && I3DIsInit){
+               for(int i = 0; i < NUM_RENDERSTATES; i++){
+                  int value = renderState[i];
+                  renderState[i] = -1;
+                  pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
+               }
+            }
+            if(m_hTextureManager)
+               ResumeThread(m_hTextureManager);
+         }else
+         if(m_pD3DDevice8 && I3DIsInit){
+                              //set all engine render states again
+            for(int i = 0; i < NUM_RENDERSTATES; i++){
+               int value = renderState[i];
+               renderState[i] = -1;
+               pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
+            }
+         }
+      }
+      break;
+
+   case WM_ERASEBKGND:
+      return 0;
+
+   case WM_SYSKEYDOWN:
+   case WM_SYSKEYUP:
+                              //no system menu by F10 or Alt
+      if(wparam == VK_F10 || (lparam&(KF_ALTDOWN << 16)))
+         return 1;
+      break;
+
+   case WM_SYSCOMMAND:
+                              //no screen saver, no monitor power off
+      if((wparam&0xfff0) == SC_SCREENSAVE || (wparam&0xfff0) == SC_MONITORPOWER)
+         return 1;
+      break;
+   }
+   return DefWindowProc(hwnd, msg, wparam, lparam);
 }
 
 //----------------------------

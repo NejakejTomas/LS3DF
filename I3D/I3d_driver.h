@@ -192,6 +192,7 @@ extern int OFFD_ListUsed;
 
 extern I3D_stats_volume volumeStats;  //I3d_driver.cpp; cleared by IGraph::Init
 extern int renderState[NUM_RENDERSTATES];  //I3d_driver.cpp; value of each I3D_RENDERSTATE
+extern bool I3DIsInit;        //I3d_driver.cpp
 
 #endif   //!GHIDRA_TYPES
 
