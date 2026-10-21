@@ -1002,6 +1002,91 @@ char &C_string::operator [](int i){
 
 //----------------------------
 
+// LS3DF 0x100701a0
+void IGraph::Close(){
+   ClipCursor(NULL);
+   if((m_InitDesc.flags&IGINIT_TEXTURE_MANAGER) && m_TextureManagerThreadCanRun){
+      m_TextureManagerThreadCanRun = false;
+      WaitForSingleObject(m_hTextureManager, INFINITE);
+      CloseHandle(m_hTextureManager);
+   }
+   m_LeftHandedMouse = false;
+   if(m_GlobalComplVBStr.vb){
+      cVBMan.m_Free(m_GlobalComplVBStr);
+      m_GlobalComplVBStr.Clear();
+   }
+   if(m_GlobalComplIBStr.ib){
+      cIBMan.m_Free(m_GlobalComplIBStr);
+      m_GlobalComplIBStr.Clear();
+   }
+   cVBMan.m_FreeAllUnusedVBuffers();
+   cIBMan.m_FreeAllUnusedIBuffers();
+   cVBMan.m_FreeAllVBuffers();
+   cIBMan.m_FreeAllIBuffers();
+   ClearMapDirs();
+                              //textures the application did not release
+   if(m_CachedTextureList.size() > 0){
+      dbgPrintf("\nWARNING! Releasing unreleased CACHED textures:");
+      for(int i = m_CachedTextureList.size(); i; ){
+         --i;
+         dbgPrintf("   %s, %s, Refs:%i", &m_CachedTextureList[i]->file_name[0],
+            &m_CachedTextureList[i]->alpha_file_name[0], m_CachedTextureList[i]->ref);
+         while(m_CachedTextureList[i]->Release());
+      }
+      m_CachedTextureList.clear();
+   }
+   if(m_UncachedTextureList.size() > 0){
+      dbgPrintf("\nWARNING! Releasing unreleased UNCACHED textures:");
+      for(int i = m_UncachedTextureList.size(); i; ){
+         --i;
+         dbgPrintf("   %s, %s, Refs:%i", &m_UncachedTextureList[i]->file_name[0],
+            &m_UncachedTextureList[i]->alpha_file_name[0], m_UncachedTextureList[i]->ref);
+         while(m_UncachedTextureList[i]->Release());
+      }
+      m_UncachedTextureList.clear();
+   }
+   m_DXTTexturePixelFormat = D3DFMT_UNKNOWN;
+   m_DXTAlphaTexturePixelFormat = D3DFMT_UNKNOWN;
+   m_TexturePixelFormat = D3DFMT_UNKNOWN;
+   m_AlphaTexturePixelFormat = D3DFMT_UNKNOWN;
+   m_Alpha1TexturePixelFormat = D3DFMT_UNKNOWN;
+   m_TrueColorTexturePixelFormat = D3DFMT_UNKNOWN;
+   m_AdapterModeList.clear();
+   m_AdapterFormatList.clear();
+   KeyboardClose();
+   MouseClose();
+   memset(&m_D3DPresentParams, 0, sizeof(m_D3DPresentParams));
+   memset(&m_D3DViewPort8, 0, sizeof(m_D3DViewPort8));
+   m_HardwareCaps = 0;
+   m_ProblemFlags = 0;
+   m_Modulate2X = D3DTOP_MODULATE;
+   m_MaxTextureWidth = 0;
+   m_MaxTextureHeight = 0;
+   if(m_pDI8){
+      m_pDI8->Release();
+      m_pDI8 = NULL;
+   }
+   if(m_pD3DDevice8){
+      m_pD3DDevice8->DeleteStateBlock(m_RenderPropsStateBlock);
+      m_RenderPropsStateBlock = 0;
+      if(m_InitDesc.flags&IGINIT_TEXTURE_MANAGER){
+         TerminateThread(m_hTextureManager, 0);
+         ReleaseAllManagedTextures();
+      }
+      m_hTextureManager = NULL;
+      m_pD3DDevice8->Release();
+      m_pD3DDevice8 = NULL;
+   }
+   if(m_pD3D8){
+      m_pD3D8->Release();
+      m_pD3D8 = NULL;
+      CoUninitialize();
+   }
+   m_InitIsOK = false;
+}
+
+//----------------------------
+
 // LS3DF 0x10070520
 int IGraph::BPP(){
    return m_InitDesc.bpp;
