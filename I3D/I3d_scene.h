@@ -111,7 +111,14 @@ class I3D_scene: public I3D_frame{
    friend class I3D_sector;
    friend class I3D_portal;
    friend class I3D_occluder;
+   friend class I3D_shadow;   //UpdateVisual links the shadow visual to extra_sectors[1]
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
+   friend void __fastcall ProcessOccluders(I3D_scene*);
+                              //the portal code in I3d_portal.cpp
+   friend void __fastcall ProcessPortals(I3D_scene*);
+   friend void __fastcall ParsePortalsInSector(I3D_sector*, class I3D_portal*);
+   friend void __fastcall CullThruPortal(I3D_frame*, class I3D_portal*, unsigned int);
+   friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
    friend void __fastcall UpdatePortalInterconnection(I3D_scene*);
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
@@ -132,10 +139,10 @@ class I3D_scene: public I3D_frame{
    float backdrop_range_n, backdrop_range_f;                     //+0x24c
    int num_portals;                        //+0x254
    I3D_portal *portal_ring;                //+0x258
-   int unknown_25c;
+   int portal_version;                     //+0x25c, portalVersion when the portals were connected
    int num_sectors;                        //+0x260
    I3D_sector *first_sector;               //+0x264, linked by I3D_sector::next_sector
-   int unknown_268;
+   int sector_version;                     //+0x268, sectorVersion when the sectors were made ready
    int num_occluders;                      //+0x26c
    I3D_occluder *occluder_ring;            //+0x270
    bool unknown_274;
@@ -163,8 +170,16 @@ class I3D_scene: public I3D_frame{
    float ws_length;                        //+0x328, length of (ws_param_8, ws_param_9)
    C_list<DUMMY_STRUCT> ws_dummies;        //+0x32c
 
-   friend class I3D_driver;   //CreateFrame
+   friend class I3D_driver;   //CreateFrame, Render
    I3D_scene();
+
+//----------------------------
+// Move the weather system elements (mock: does nothing).
+   void m_UpdateWeatherSystem();
+
+//----------------------------
+// Draw the weather system elements (mock: does nothing).
+   void m_RenderWeatherSystem();
 
                               //I3D_frame methods that do nothing for a scene
    virtual void I3DAPI SetDir(const S_vector &dir, float roll);

@@ -4,9 +4,12 @@
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_camera.h"
 #include "IGraph\IGraph.h"
 #include <string.h>
 #include <math.h>
+
+extern float FOVDistCorrection;  //LS3D name; render.cpp
 
 #define I3DLIGHTMODE_SHADOW   0x00000008  //light casts shadows (guess)
 #define SHADOW_MIN_INTENSITY  (1.0f / 256.0f)  //weaker shadows are not drawn
@@ -649,6 +652,51 @@ bool I3D_shadow::UpdateShadowTexture(){
 
 //----------------------------
 
+// LS3DF 0x10052a90
+void I3D_shadow::UpdateVisual(){
+   if(!parent){
+      if(scene)
+         scene->DeleteShadow(this);
+      UnlinkVisual();
+      shadow_flags = 0;
+      return;
+   }
+   if(!(frm_flags & FRMF_ON) || !(parent->frm_flags & FRMF_ON)){
+      UnlinkVisual();
+      shadow_flags = 0;
+      return;
+   }
+   if(!shadow_def)
+      return;
+                              //only near the camera
+   float max_dist = FOVDistCorrection * unknown_200;
+   const S_vector &cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+   const S_vector &pos = *(const S_vector*)GetMatrix().m[3];
+   bool visible = false;
+   S_vector dir = pos - cam_pos;
+                              //this order of the sum gives LS3DF's operand order (Square() does not)
+   if(!((dir.x * dir.x + dir.z * dir.z) + dir.y * dir.y > max_dist * max_dist)){
+      if(shadow_lock == 3 && (shadow_flags & SHDF_2000))
+         return;
+      if(!scene){
+         UpdateV();
+         if(!scene)
+            return;
+      }
+      shadow_flags &= ~SHDF_UPDATE_MASK;
+      visible = (UpdateShadowMesh() && UpdateShadowBox() && UpdateShadowTexture());
+   }
+   if(!visible){
+      UnlinkVisual();
+      shadow_flags &= ~SHDF_2000;
+      return;
+   }
+   if(!shadow_visual->parent)
+      shadow_visual->LinkTo(scene->extra_sectors[1], 0);
+}
+
+//----------------------------
+
 // LS3DF 0x10052c70
 ShadowDef::~ShadowDef() throw(){
    S_shadow_mesh *mesh = meshes.begin();
@@ -691,6 +739,12 @@ ShadowVisual::ShadowVisual():
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
 }
 
+                              //shadow visuals to process this frame (LS3DF 0x101b4f3c; filled by
+                              // ShadowVisual::m_AddFGroups, LS3DF 0x10052f80, not decompiled yet)
+static C_list<ShadowVisual*> shadow_visual_list(32);
+
+//----------------------------
+
 // LS3DF 0x10053060
 void ShadowVisual::AddToRenderList(){
    if(!unknown_1ec)
@@ -710,6 +764,23 @@ void ShadowVisual::AddToRenderList(){
       AddFGHlpStruct.fgroups.push_back(render_fg[1]);
       ++AddFGHlpStruct.num_fgroups;
    }
+}
+
+//----------------------------
+
+// LS3DF 0x10053250
+void __fastcall ProcessShadows(){
+   ShadowVisual **vis = shadow_visual_list.begin();
+   for(int i = shadow_visual_list.size(); i; i--, vis++)
+      (*vis)->ProcessShadow();
+   shadow_visual_list.reset();
+}
+
+//----------------------------
+
+                              //mock: does nothing; the real code builds the shadow geometry
+// LS3DF mock 0x10053280
+void ShadowVisual::ProcessShadow(){
 }
 
 //----------------------------

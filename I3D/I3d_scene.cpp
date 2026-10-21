@@ -64,10 +64,10 @@ I3D_scene::I3D_scene():
    current_camera = NULL;
    num_portals = 0;
    portal_ring = NULL;
-   unknown_25c = 0;
+   portal_version = 0;
    num_sectors = 0;
    first_sector = NULL;
-   unknown_268 = 0;
+   sector_version = 0;
    num_occluders = 0;
    occluder_ring = NULL;
    unknown_274 = false;
@@ -481,10 +481,10 @@ LS3D_RESULT I3D_scene::Open(const char *fname, unsigned int flags, LS3D_CALLBACK
 // LS3DF 0x1004a390
 void I3D_scene::Close(){
    CloseTextureManager();
-   primary_sector->unknown_130 = 0;
-   extra_sectors[0]->unknown_130 = 0;
-   extra_sectors[1]->unknown_130 = 0;
-   extra_sectors[2]->unknown_130 = 0;
+   primary_sector->next_visible = NULL;
+   extra_sectors[0]->next_visible = NULL;
+   extra_sectors[1]->next_visible = NULL;
+   extra_sectors[2]->next_visible = NULL;
    CurrentActiveAreaList.clear();
                               //each DeleteSound removes the first sound from the list
    for(int i = primary_sector->sound_list.size(); i; i--)
@@ -902,6 +902,14 @@ DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies(){
 
 //----------------------------
 
+                              //mock: does nothing; the real code sets the weather system parameters and updates
+                              // the elements and the vertex colors
+// LS3DF mock 0x1004bce0
+void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
+}
+
+//----------------------------
+
                               //not 100%: for WS_PARAM_FLAG_0040 LS3DF reads the flags as a byte (movzx), we
                               // read a dword; all code after it is shifted by one byte
 // LS3DF 0x1004c4d0
@@ -930,6 +938,20 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
       return (ws_flags & WSF_0400) >> 9;
    }
    return (unsigned int)-1;
+}
+
+//----------------------------
+
+                              //mock: does nothing; the real code moves the weather elements
+// LS3DF mock 0x1004c660
+void I3D_scene::m_UpdateWeatherSystem(){
+}
+
+//----------------------------
+
+                              //mock: does nothing; the real code draws the weather elements
+// LS3DF mock 0x1004ddd0
+void I3D_scene::m_RenderWeatherSystem(){
 }
 
 //----------------------------

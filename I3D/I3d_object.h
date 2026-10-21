@@ -43,8 +43,8 @@ class I3D_object: public I3D_visual{
    friend class I3D_emitor;   //Duplicate takes the mesh
    friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
    friend class I3D_driver;   //CreateVisual
+   friend class I3D_projector;   //ProcessProjector reads unknown_20c
 protected:
-   int unknown_1dc;
    I3D_mesh_object *mesh;     //+0x1e0
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4
    int unknown_20c;

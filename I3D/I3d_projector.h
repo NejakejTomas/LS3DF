@@ -19,8 +19,8 @@ enum PROJECTOR_MODE{
 
 class I3D_projector: public I3D_visual{
    friend class I3D_driver;   //CreateVisual
+   friend void __fastcall ProcessProjectors();
 protected:
-   unsigned char unknown_1dc[0x1e0 - 0x1dc];
    bool orthogonal;           //+0x1e0
    float unknown_1e4;         //set to 100 by the constructor
    float alpha;               //+0x1e8, not below 0
@@ -36,14 +36,16 @@ protected:
    COMPLETE_VB_STRUCT unknown_218;
    COMPLETE_IB_STRUCT unknown_224;
    int unknown_230;
-   int unknown_234;
-   int unknown_238;
-   void *unknown_23c;         //freed by the destructor
-   S_vector unknown_240;      //set to a static zero vector by the constructor
-   int unknown_24c;           //set to -1 by the constructor
-   int unknown_250;
-   int unknown_254;           //set to 0 when the projector changes
-   int unknown_258;           //set to 0 by UpdateV
+   int unknown_234;           //render_fg[0] is added to the render list when not 0
+   int unknown_238;           //render_fg[1] is added to the render list when not 0
+                              //+0x23c, [2] render list entries of the projections (freed by the destructor;
+                              // name as in ShadowVisual)
+   RENDER_FG_HELP_STRUCT *render_fg;
+   S_vector unknown_240;      //set to a static zero vector by the constructor; sort position of render_fg[1]
+   int last_change_count;     //change_count at the last ProcessProjector (-1 after construction)
+   int last_num_receivers;    //number of receivers found by the last ProcessProjector
+   int last_receivers_sum;    //sum of the change counts of the receivers (0 when the projector changes)
+   I3D_sector *sector;        //+0x258, first sector parent (name is a guess); cleared by UpdateV
    int unknown_25c;           //set to 0 when the projector changes
    float reverse_factor;      //+0x260, 0 - 1
 
@@ -60,9 +62,25 @@ public:
    virtual void I3DAPI SetProjectorLock(I3D_LOCK lock);
    virtual void UpdateV();
 private:
+//----------------------------
+// Project the texture onto the visuals in range (mock: does nothing).
+   void ProcessRecList();
+
+//----------------------------
+// Add render_fg to the render list.
+   void AddToRenderList();
+
+//----------------------------
+// Find the visuals the projector shines on, update the projections if they changed and add them to the render
+// list.
+   void ProcessProjector();
+
                               //read the projector from LoadImageHandle (after the frame data)
    virtual void LoadImage();
 };
+
+                              //project all projectors that were added to the render list this frame, then empty the list
+void __fastcall ProcessProjectors();
 
 #endif   //!GHIDRA_TYPES
 

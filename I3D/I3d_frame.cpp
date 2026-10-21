@@ -68,10 +68,10 @@ I3D_frame::I3D_frame(){
    hr_bound_w.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
    hr_bound_w.bsphere.radius = 0.0f;
    frm_flags = FRMF_ON | FRMF_0004 | FRMF_0008 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_CHANGED_2;
-   unknown_130 = 0;
+   next_visible = NULL;
    ff_left = NULL;
    ff_right = NULL;
-   unknown_13c = -1;
+   last_render = -1;
 }
 
 //----------------------------

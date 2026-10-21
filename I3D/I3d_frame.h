@@ -22,10 +22,12 @@
 #define FRMF_CHANGED          0x00002000  //guess
 #define FRMF_TARGET           0x00004000  //guess; in a target's list (LS3D: I3D_target::DeleteFromAnyTarget)
 #define FRMF_SHADOW_FOLLOW    0x00008000  //guess; in a shadow's follow list (I3D_shadow::DeleteFromAnyShadow)
+#define FRMF_IN_VIEW          0x00010000  //in the view frustum (portal culling; name is a guess)
 #define FRMF_HAS_AREA         0x00040000  //guess: an area is in the subtree (LinkTo)
 #define FRMF_HAS_SECTOR       0x00080000  //guess: a sector is in the subtree (LinkTo)
 #define FRMF_HAS_OCCLUDER     0x00100000  //guess: an occluder is in the subtree (LinkTo)
 #define FRMF_HAS_MASK         (FRMF_HAS_AREA | FRMF_HAS_SECTOR | FRMF_HAS_OCCLUDER)
+#define FRMF_CLIP             0x00200000  //crosses a frustum plane: must be clipped (name is a guess)
 #define FRMF_TICK_LIST        0x00400000  //guess; in the driver's scene tick list
 #define FRMF_08000000         0x08000000  //meaning not known; set by I3D_camera::Duplicate
 #define FRMF_IN_FF_TREE       0x20000000  //in the fast-find tree (AddToFFTree, RemoveFromFFTree)
@@ -157,6 +159,7 @@ class I3D_frame{
    friend void __fastcall OCCL_UpdateOcclLists(class I3D_scene*);
    friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, class I3D_dummy*);
    friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
+   friend class I3D_projector;   //ProcessProjector reads change_count of the receivers
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
    friend class I3D_area;     //LinkTo, Duplicate: owner, parent and type of other frames
    friend class I3D_target;   //UpdateFrames changes the frames in the target
@@ -166,6 +169,14 @@ class I3D_frame{
    friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
    friend class I3D_model;    //DeleteFrame: owner and ref of the deleted frame
    friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
+   friend class I3D_occluder; //UpdateShadow reads the parent's type and flags
+   friend void __fastcall HideFrames(I3D_frame*);   //marks hidden frames as not rendered
+                              //portal culling: flags, bounding volumes, visible frame lists
+   friend void __fastcall ProcessPortals(class I3D_scene*);
+   friend void __fastcall ParsePortalsInSector(class I3D_sector*, class I3D_portal*);
+   friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
+   friend void __fastcall CTP_EnumProc(I3D_frame*);
+   friend bool AddIfInFrustum(I3D_frame*, const S_vector&, float);
                               //links the loaded frames to the root, sets the root's flags
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //marks the frames of loaded targets
@@ -195,10 +206,12 @@ protected:
    I3D_frame *first_child;    //+0x124, children are a linked list
    I3D_frame *prev_sibling;   //+0x128
    I3D_frame *next_sibling;   //+0x12c
-   int unknown_130;
+   I3D_frame *next_visible;   //+0x130, next frame in the visible frame list of a sector (ProcessPortals; name is
+                              // a guess)
    I3D_frame *ff_left;        //+0x134, fast-find tree of the frames (names are guesses)
    I3D_frame *ff_right;       //+0x138
-   int unknown_13c;
+   int last_render;           //+0x13c, RenderNumber of the last frame in which the frame was visible (name is a
+                              // guess)
 
 protected:
    I3D_frame();
@@ -244,6 +257,14 @@ private:
 //----------------------------
 // Update hr_bound_w: hr_bound in world space.
    I3D_EXPORT void I3DAPI UpdateHRBoundVolW();
+
+//----------------------------
+// hr_bound_w, updated first if needed (name is ours).
+   const I3D_bvolume &GetHRBoundVolW(){
+      if(!(frm_flags & FRMF_HR_BOUND_VALID_W))
+         UpdateHRBoundVolW();
+      return hr_bound_w;
+   }
 protected:
 //----------------------------
 // Multiply the rotation rows of f_matrix by scale.

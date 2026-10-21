@@ -66,6 +66,14 @@ public:
 // Read the material from LoadImageHandle and create its textures.
    void LoadImage();
 
+//----------------------------
+// Get the texture; an animated material first sets its current frame (name is a guess).
+   ITexture *GetTexture(){
+      if(mat_flags & MATF_ANIM)
+         UpdateTexture();
+      return texture;
+   }
+
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI SetAmbient(const S_vector &color);
    virtual LS3D_RESULT I3DAPI SetDiffuse(const S_vector &color);

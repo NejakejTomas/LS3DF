@@ -152,7 +152,7 @@ void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *scn){
          prev_sector->next_sector = next_sector;
          next_sector->prev_sector = prev_sector;
       }
-      scene->unknown_25c = 0;
+      scene->portal_version = 0;
       scene = NULL;
    }
    scene = scn;
@@ -169,7 +169,7 @@ void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *scn){
          scn->first_sector->prev_sector = this;
       }
       ++scn->num_sectors;
-      scene->unknown_25c = 0;
+      scene->portal_version = 0;
       if(unknown_22c && unknown_22c->GetParent() == this)
          unknown_22c->LinkTo(scene->primary_sector, 1);
    }
@@ -316,7 +316,7 @@ void I3D_sector::MakeReady(){
          occ->LinkTo(this, 0);
       occ->Update();
       unknown_22c = occ;
-      occ->unknown_5e4 = (unsigned int)this;
+      occ->sector = this;
    }
    UpdateV();
 }

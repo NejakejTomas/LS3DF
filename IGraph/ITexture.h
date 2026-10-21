@@ -117,6 +117,7 @@ class ITexture{
    friend class I3D_material;    //reads flags
    friend class I3D_driver;      //reads size_x, size_y (m_CreateShadowTexture)
    friend class I3D_lit_object;  //reads size_x, size_y (UpdateLMFromRectInfos)
+   friend class I3D_landscape;   //reads d3d_texture (m_Render)
    friend class IShow;           //reads size_x, size_y (m_PrepareVerts)
                               //read format (IShow.cpp)
    friend D3DFORMAT __cdecl CreateRegions(int size_x, int size_y, IShow *show);

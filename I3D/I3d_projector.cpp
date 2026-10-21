@@ -1,5 +1,9 @@
 #include "I3D\I3d_projector.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_object.h"
+#include "I3D\render.h"
+#include "I3D\I3d_sector.h"
+#include "I3D\I3d_camera.h"
 #include <math.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
@@ -34,7 +38,7 @@ I3D_projector::I3D_projector(){
    unknown_230 = 0;
    unknown_234 = 0;
    unknown_238 = 0;
-   unknown_23c = NULL;
+   render_fg = NULL;
    projector_lock = (I3D_LOCK)0;
                               //sphere around the box
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
@@ -42,10 +46,10 @@ I3D_projector::I3D_projector(){
    unknown_240 = projector_zero_vector;
    color = UnitVector;
    mode = (PROJECTOR_MODE)0;
-   unknown_24c = -1;
-   unknown_250 = 0;
-   unknown_254 = 0;
-   unknown_258 = 0;
+   last_change_count = -1;
+   last_num_receivers = 0;
+   last_receivers_sum = 0;
+   sector = 0;
    unknown_25c = 0;
                               //both buffers in one memset (two Clear calls give other code)
    memset(&unknown_218, 0, sizeof(unknown_218) + sizeof(unknown_224));
@@ -83,7 +87,7 @@ void I3D_projector::SetMaterial(I3D_material *const mat){
 void I3D_projector::SetOrthogonal(bool on){
    orthogonal = on;
    unknown_25c = 0;
-   unknown_254 = 0;
+   last_receivers_sum = 0;
 }
 
 //----------------------------
@@ -107,7 +111,7 @@ void I3D_projector::SetColor(const S_vector &c){
    if(color.z > 1.0f)
       color.z = 1.0f;
    unknown_25c = 0;
-   unknown_254 = 0;
+   last_receivers_sum = 0;
 }
 
 //----------------------------
@@ -118,7 +122,7 @@ void I3D_projector::SetAlpha(float a){
    if(a < 0.0f)
       alpha = 0.0f;
    unknown_25c = 0;
-   unknown_254 = 0;
+   last_receivers_sum = 0;
 }
 
 //----------------------------
@@ -132,7 +136,7 @@ void I3D_projector::SetReverseFactor(float factor){
    if(factor > 1.0f)
       reverse_factor = 1.0f;
    unknown_25c = 0;
-   unknown_254 = 0;
+   last_receivers_sum = 0;
 }
 
 //----------------------------
@@ -141,7 +145,7 @@ void I3D_projector::SetReverseFactor(float factor){
 void I3D_projector::SetMode(PROJECTOR_MODE m){
    mode = m;
    unknown_25c = 0;
-   unknown_254 = 0;
+   last_receivers_sum = 0;
 }
 
 //----------------------------
@@ -150,7 +154,7 @@ void I3D_projector::SetMode(PROJECTOR_MODE m){
 void I3D_projector::SetProjectorLock(I3D_LOCK lock){
    projector_lock = lock;
    unknown_25c = 0;
-   unknown_254 = 0;
+   last_receivers_sum = 0;
 }
 
 //----------------------------
@@ -159,12 +163,147 @@ void I3D_projector::SetProjectorLock(I3D_LOCK lock){
 void I3D_projector::UpdateV(){
    if(!(vis_flags & VISF_0040) && (frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))){
       vis_flags &= ~VISF_1C0000;
-      unknown_258 = 0;
+      sector = 0;
    }
 }
 
 //----------------------------
 
+//----------------------------
+
+// LS3DF 0x100464d0
+void I3D_projector::AddToRenderList(){
+   if(unknown_234){
+      render_fg[0].sector = (I3D_sector*)AddFGHlpStruct.unknown_10[1];
+      ITexture *tex;
+      if(texture)
+         tex = texture;
+      else
+         tex = material->GetTexture();
+      render_fg[0].unknown_18 = (int)tex;
+      render_fg[0].sort_key = 0xbfffffff;
+      AddFGHlpStruct.fgroups.push_back(render_fg[0]);
+      ++AddFGHlpStruct.num_fgroups;
+   }
+   if(unknown_238){
+      render_fg[1].sector = (I3D_sector*)AddFGHlpStruct.unknown_10[1];
+      ITexture *tex;
+      if(texture)
+         tex = texture;
+      else
+         tex = material->GetTexture();
+                              //LS3DF sets render_fg[0] here (as ShadowVisual::AddToRenderList)
+      render_fg[0].unknown_18 = (int)tex;
+                              //sorted by the distance from the camera's view plane
+      const S_frustum_planes &fp = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL];
+      float dist = unknown_240.z * fp.normals[0].z + unknown_240.y * fp.normals[0].y +
+         unknown_240.x * fp.normals[0].x + fp.d[0];
+      render_fg[1].sort_key = (FloatToInt(dist * 100.0f) & 0x3fffffff) | 0x80000000;
+      AddFGHlpStruct.fgroups.push_back(render_fg[1]);
+      ++AddFGHlpStruct.num_fgroups;
+   }
+}
+
+                              //projectors to process this frame (LS3DF 0x101b4614; the original adds to it in
+                              // I3D_projector::m_AddFGroups, LS3DF 0x10046780, not decompiled yet)
+static C_list<I3D_projector*> projector_list(32);
+
+//----------------------------
+
+// LS3DF 0x10046930
+void __fastcall ProcessProjectors(){
+   I3D_projector **projector = projector_list.begin();
+   for(int i = projector_list.size(); i; i--, projector++)
+      (*projector)->ProcessProjector();
+   projector_list.reset();
+}
+
+//----------------------------
+
+#define MAX_PROJECTOR_RECEIVERS  0x200
+
+                              //visuals that the current projector shines on (LS3DF 0x101b4630)
+static int num_receivers;     //LS3DF 0x101b4608
+static I3D_visual *receivers[MAX_PROJECTOR_RECEIVERS];
+
+// LS3DF 0x10048060
+void I3D_projector::ProcessProjector(){
+   if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
+      ++change_count;
+   if(projector_lock)
+      unknown_25c |= 1;
+   num_receivers = 0;
+   I3D_visual **receiver = receivers;
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+   const unsigned int sector_group_bits = sector->group_bits;
+                              //find the visuals in the render list that the projector shines on
+   const RENDER_FG_HELP_STRUCT *fg = AddFGHlpStruct.fgroups.data;
+   I3D_visual *vis = NULL;
+   for(int i = AddFGHlpStruct.fgroups.count; i--; fg++){
+                              //the same visual often comes in a row
+      if(vis == (I3D_visual*)fg->unknown_00)
+         continue;
+      vis = (I3D_visual*)fg->unknown_00;
+      if(!vis)
+         continue;
+      switch(vis->unknown_1d4){
+      case I3D_VISUAL_LIT_OBJECT:
+      case I3D_VISUAL_MORPH:
+      case I3D_VISUAL_SINGLEMESH:
+      case I3D_VISUAL_SINGLEMORPH:
+      case I3D_VISUAL_OBJECT:
+         break;
+      default:
+         continue;
+      }
+      if(!(vis->vis_flags & VISF_PROJECTOR_1))
+         continue;
+      if(fg->sector != sector && !(fg->sector->group_bits & sector_group_bits))
+         continue;
+      if(!(vis->vis_flags & VISF_40000))
+         vis->UpdateWBoundProc();
+                              //the world boxes must overlap
+      if(!(vis->unknown_184.bbox.min.x > unknown_184.bbox.max.x) &&
+         !(vis->unknown_184.bbox.min.y > unknown_184.bbox.max.y) &&
+         !(vis->unknown_184.bbox.min.z > unknown_184.bbox.max.z) &&
+         !(vis->unknown_184.bbox.max.x < unknown_184.bbox.min.x) &&
+         !(vis->unknown_184.bbox.max.y < unknown_184.bbox.min.y) &&
+         !(vis->unknown_184.bbox.max.z < unknown_184.bbox.min.z)){
+         *receiver++ = vis;
+         if(++num_receivers >= MAX_PROJECTOR_RECEIVERS){
+            dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);
+            break;
+         }
+      }
+   }
+   if(!num_receivers){
+      unknown_210 = 0;
+      return;
+   }
+                              //the projections must be made again if the receivers changed
+   int receivers_sum = 0;
+   receiver = receivers;
+   for(int j = num_receivers; j--; receiver++){
+      I3D_visual *vis = *receiver;
+      int extra = (vis->vis_flags & VISF_0010) ? 0 : ((I3D_object*)vis)->unknown_20c;
+      receivers_sum += vis->change_count + extra;
+   }
+   if(last_change_count != change_count || num_receivers != last_num_receivers ||
+      receivers_sum != last_receivers_sum){
+      last_change_count = change_count;
+      last_num_receivers = num_receivers;
+      last_receivers_sum = receivers_sum;
+      ProcessRecList();
+      AddToRenderList();
+   }else{
+      if(!unknown_210)
+         return;
+      AddToRenderList();
+   }
+}
+
+//----------------------------
 // LS3DF 0x10048960
 void I3D_projector::LoadImage(){
    I3D_frame::LoadImage();
@@ -180,6 +319,15 @@ void I3D_projector::LoadImage(){
    }
    material = LoadMaterialy[mat_id - 1];
    ++material->ref;
+}
+
+//----------------------------
+
+                              //mock: does nothing; the real code projects the texture onto the visuals. Out of
+                              // address order: defined before ProcessProjector, VC6 drops the call to the empty
+                              // function
+// LS3DF mock 0x10046960
+void I3D_projector::ProcessRecList(){
 }
 
 //----------------------------

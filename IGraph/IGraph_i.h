@@ -227,6 +227,16 @@ inline void setNewCullState(D3DCULL cull){
 }
 
 //----------------------------
+                              //set the color operation of texture stage 1 if it changed
+// LS3DF 0x10029f30
+inline void setNewColorOp1(D3DTEXTUREOP op){
+   if(m_CurrColorOp1 != op){
+      m_CurrColorOp1 = op;
+      m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
+   }
+}
+
+//----------------------------
 
                               //FOG_STATE: 0 = off, 1 = on; FOG_TYPE: 0 = linear, 1 = exp, 2 = exp2 (D3D values
                               // 3, 1, 2; enum value names not known)

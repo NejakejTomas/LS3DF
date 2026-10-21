@@ -31,7 +31,6 @@ struct TRI_TREE_NODE{
 class I3D_land_patch: public I3D_visual{
    friend class I3D_landscape;   //m_Reset links the patches
    friend class I3D_driver;   //CreateVisual
-   int unknown_1dc;
    unsigned char *height_map; //+0x1e0, first height of this patch in the landscape's height map
    int world_x, world_y;      //+0x1e4
                               //+0x1ec, variance trees of the two base triangles
@@ -122,6 +121,14 @@ public:
 //----------------------------
 // Reset the patches before tessellation: recompute changed variances and link the visible patches.
    void m_Reset();
+
+//----------------------------
+// Tessellate the patches visible in the last rendered frame.
+   void m_Tessellate();
+
+//----------------------------
+// Render the patches visible in the last rendered frame.
+   void m_Render();
 
 //----------------------------
    virtual unsigned char I3DAPI GetHeight(int x, int y);

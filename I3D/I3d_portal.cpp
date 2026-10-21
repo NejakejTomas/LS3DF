@@ -1,6 +1,10 @@
 #include "I3D\I3d_portal.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_sector.h"
+#include "I3D\I3d_camera.h"
+#include "I3D\I3d_occluder.h"
+#include "I3D\I3d_visual.h"
+#include "IGraph\IGraph.h"
 #include <math.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
@@ -9,6 +13,7 @@ extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
 extern int LoadImageHandle;
 
 int portalVersion;            //LS3DF 0x101b4f28, incremented for each new portal (LS3D name)
+extern int sectorVersion;     //I3d_sector.cpp
 
 //----------------------------
 
@@ -17,12 +22,12 @@ I3D_portal::I3D_portal(){
    num_vertices = 0;
    sector = NULL;
    connect_sector = NULL;
-   unknown_108 = false;
+   clip_flags = 0;
    scene = NULL;
    ring_next = NULL;
    ring_prev = NULL;
    connect_portal = NULL;
-   unknown_0c = 0;
+   far_dist = 0.0f;
    prt_flags = PRTF_ON;
    ++portalVersion;
 }
@@ -132,6 +137,622 @@ void I3D_portal::UpdatePortal(){
 }
 
 //----------------------------
+                              //portal culling (state names are ours; LS3D has no names for these statics)
+
+                              //CullThruPortal modes: which camera frustum and ranges are used (names are guesses)
+#define CTP_MODE_NORMAL       0
+#define CTP_MODE_BACKDROP     0x1000
+#define CTP_MODE_NEAR         0x4000
+
+#define SECTOR_STACK_SIZE     100   //sectors ParsePortalsInSector can be in at once
+
+extern unsigned int RenderNumber;   //render.cpp
+extern float FOVDistCorrection2;    //render.cpp (LS3D name)
+extern const S_matrix *const pViewProjMatrix;   //render.cpp (LS3D name)
+
+static float ctp_near_range;   //LS3DF 0x101b43ec, near and far range of the current mode
+static float ctp_view_d;       //LS3DF 0x101b43f0, distance of the view plane
+static float ctp_plane_d[4];   //LS3DF 0x101b43f4, distances of the four side planes
+static bool ctp_far_portal;    //LS3DF 0x101b4404, the portal is small or far: only the sectors are culled
+static I3D_portal *ctp_portal; //LS3DF 0x101b4408, portal the camera looks through, NULL = none
+static float ctp_far_range;    //LS3DF 0x101b440c
+static I3D_sector *sector_stack[SECTOR_STACK_SIZE];   //LS3DF 0x101b4410, sectors being parsed
+static unsigned int ctp_mode;  //LS3DF 0x101b45a0, CTP_MODE_...
+static float ctp_view_n[3];    //LS3DF 0x101b45a4, normal of the view plane
+static float ctp_plane_n[4][3];   //LS3DF 0x101b45b0, normals of the four side planes
+static I3D_sector *ctp_sector; //LS3DF 0x101b45e0, sector whose visible list gets the frames
+static I3D_sector **sector_stack_top;  //LS3DF 0x101b45e4
+static bool sector_stack_overflow;     //LS3DF 0x101b45e8
+
+                              //float bits: negative and not -0 (LS3DF tests the bits)
+#define IS_NEGATIVE(f)        (*(unsigned int*)&(f) > 0x80000000)
+
+//----------------------------
+                              //true if the box is completely behind side plane 'i': all eight corners are
+                              // tested (name is ours)
+inline bool IsBoxOutside(int i, const S_vector &bb_min, const S_vector &bb_max){
+   const float *n = ctp_plane_n[i];
+   float x = n[0] * bb_min.x;
+   float y = n[1] * bb_min.y;
+   float z = n[2] * bb_min.z;
+   float d = ctp_plane_d[i] + x + y + z;
+   if(!IS_NEGATIVE(d))
+      return false;
+   float dz = n[2] * bb_max.z - z;
+   d += dz;
+   if(!IS_NEGATIVE(d))
+      return false;
+   float dy = n[1] * bb_max.y - y;
+   d += dy;
+   if(!IS_NEGATIVE(d))
+      return false;
+   d -= dz;
+   if(!IS_NEGATIVE(d))
+      return false;
+   d += n[0] * bb_max.x - x;
+   if(!IS_NEGATIVE(d))
+      return false;
+   d += dz;
+   if(!IS_NEGATIVE(d))
+      return false;
+   d -= dy;
+   if(!IS_NEGATIVE(d))
+      return false;
+   d -= dz;
+   return IS_NEGATIVE(d);
+}
+
+//----------------------------
+                              //test the sphere (and the box) of 'frm' against the side planes; if it is in, set
+                              // FRMF_CLIP when it crosses a frustum plane, mark it visible in this frame and
+                              // add a visual to the visible list of ctp_sector (name is ours)
+inline bool AddIfInFrustum(I3D_frame *frm, const S_vector &pos, float radius){
+   float neg_radius = -radius;
+   float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
+   if(!(d0 > neg_radius))
+      return false;
+   float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
+   if(!(d1 > neg_radius))
+      return false;
+   float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
+   if(!(d2 > neg_radius))
+      return false;
+   float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
+   if(!(d3 > neg_radius))
+      return false;
+                              //the planes the sphere crosses: the box must be in front of them too
+   unsigned int crossed = 0;
+   if(d0 < radius)
+      crossed |= 1;
+   if(d1 < radius)
+      crossed |= 2;
+   if(d2 < radius)
+      crossed |= 4;
+   if(d3 < radius)
+      crossed |= 8;
+   if(crossed){
+      S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
+      S_vector bb_max = frm->GetHRBoundVolW().bbox.max;
+      if((crossed & 1) && !IsBoxOutside(0, bb_min, bb_max))
+         crossed ^= 1;
+      if((crossed & 2) && !IsBoxOutside(1, bb_min, bb_max))
+         crossed ^= 2;
+      if((crossed & 4) && !IsBoxOutside(2, bb_min, bb_max))
+         crossed ^= 4;
+      if((crossed & 8) && !IsBoxOutside(3, bb_min, bb_max))
+         crossed ^= 8;
+      if(crossed)
+         return false;
+   }
+   unsigned int clip = 0;
+   if(!ctp_portal){
+      if(d0 < radius)
+         clip = FRMF_CLIP;
+      if(d1 < radius)
+         clip = FRMF_CLIP;
+      if(d2 < radius)
+         clip = FRMF_CLIP;
+      if(d3 < radius)
+         clip = FRMF_CLIP;
+   }else{
+                              //LS3DF steps through the planes by whole arrays (normals[i * 5], d[i * 5]), so
+                              // planes 1 - 4 read other camera data (original bug, also in LS3D)
+      const S_frustum_normal (*normals)[5];
+      const float (*d)[5];
+      I3D_camera *cam = pCurrentCamera;
+      if(ctp_mode == CTP_MODE_BACKDROP){
+         normals = &cam->frustum[I3D_FRUSTUM_BACKDROP].normals;
+         d = &cam->frustum[I3D_FRUSTUM_BACKDROP].d;
+      }else
+      if(ctp_mode == CTP_MODE_NEAR){
+         normals = &cam->frustum[I3D_FRUSTUM_NEAR].normals;
+         d = &cam->frustum[I3D_FRUSTUM_NEAR].d;
+      }else{
+         normals = &cam->frustum[I3D_FRUSTUM_NORMAL].normals;
+         d = &cam->frustum[I3D_FRUSTUM_NORMAL].d;
+      }
+      if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < radius)
+         clip = FRMF_CLIP;
+      if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < radius)
+         clip |= FRMF_CLIP;
+      if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < radius)
+         clip |= FRMF_CLIP;
+      if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < radius)
+         clip |= FRMF_CLIP;
+   }
+   frm->frm_flags |= clip;
+   frm->last_render = RenderNumber;
+   if(frm->type == FRAME_VISUAL){
+      ctp_sector->last_visible->next_visible = frm;
+      frm->next_visible = NULL;
+      ctp_sector->last_visible = frm;
+   }
+   return true;
+}
+
+//----------------------------
+                              //first pass on the frames under 'root' in this frame: test them against the view
+                              // ranges (and without a portal against the side planes); set the occluders'
+                              // distances and FRMF_IN_VIEW of the occluders in view when 'root' is a sector
+                              //not 100%: LS3DF has an ebp stack frame here and in CTP_EnumProc (maybe inline
+                              // assembly in the box test) and inlines all helpers; we call some of them out
+                              // of line (inline budget); the logic is the same
+// LS3DF 0x10041df0
+void __fastcall CTP_EnumProcFirst(I3D_frame *root){
+   for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){
+      unsigned int flags = frm->frm_flags;
+      frm->frm_flags = flags & ~(FRMF_IN_VIEW | FRMF_CLIP);
+      if((flags & FRMF_08000000) || !(flags & FRMF_ON))
+         continue;
+      const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
+      S_vector pos = bs.pos;
+      float radius = bs.radius;
+      float view_dist = ctp_view_n[0] * pos.x + ctp_view_n[1] * pos.y + ctp_view_n[2] * pos.z + ctp_view_d;
+      if(frm->type == FRAME_VISUAL){
+         if(view_dist + 10000.0f >= 0.0f)
+            ((I3D_visual*)frm)->view_depth = (view_dist + 10000.0f) * 1000.0f;
+         else
+            ((I3D_visual*)frm)->view_depth = 0.0f;
+      }
+      if(view_dist + radius < ctp_near_range)
+         continue;
+      if(view_dist - ctp_near_range <= radius)
+         frm->frm_flags |= FRMF_CLIP;
+      if(view_dist - radius > ctp_far_range)
+         continue;
+      if(ctp_far_range - view_dist <= radius)
+         frm->frm_flags |= FRMF_CLIP;
+      if(!ctp_portal){
+         if(!AddIfInFrustum(frm, pos, radius))
+            continue;
+      }else
+         frm->frm_flags |= FRMF_IN_VIEW;
+      if(frm->first_child)
+         CTP_EnumProcFirst(frm);
+   }
+   if(root->type != FRAME_SECTOR)
+      return;
+                              //the occluders of the sector: distance from the view plane, FRMF_IN_VIEW if in
+                              // the view frustum (side planes through the corners of the near plane)
+   I3D_camera *cam = pCurrentCamera;
+   float half_x = cam->near_half_x * 100.0f;
+   float half_y = cam->near_half_y * 100.0f;
+   float near_z = cam->range_n * 100.0f;
+   S_vector c0 = S_vector(-half_x, half_y, near_z) * cam->unknown_224;
+   S_vector c1 = S_vector(-half_x, -half_y, near_z) * cam->unknown_224;
+   S_vector c2 = S_vector(half_x, half_y, near_z) * cam->unknown_224;
+   S_vector c3 = S_vector(half_x, -half_y, near_z) * cam->unknown_224;
+   S_vector cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
+   const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
+   S_frustum_normal view_n = fp.normals[0];
+   float view_d = fp.d[0];
+   S_plane planes[4];
+   planes[0].normal.GetNormal(cam_pos, c0, c1);
+   planes[0].normal.Normalize();
+   planes[0].d = -planes[0].normal.Dot(cam_pos);
+   planes[1].normal.GetNormal(cam_pos, c3, c2);
+   planes[1].normal.Normalize();
+   planes[1].d = -planes[1].normal.Dot(cam_pos);
+   planes[2].normal.GetNormal(cam_pos, c2, c0);
+   planes[2].normal.Normalize();
+   planes[2].d = -planes[2].normal.Dot(cam_pos);
+   planes[3].normal.GetNormal(cam_pos, c1, c3);
+   planes[3].normal.Normalize();
+   planes[3].d = -planes[3].normal.Dot(cam_pos);
+   for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
+      const S_vector &sp = occ->sphere_pos;
+      float dist = sp.x * view_n.x + sp.y * view_n.y + sp.z * view_n.z + view_d;
+      occ->distance = dist;
+      if(dist + occ->sphere_radius > cam->range_n && dist - occ->sphere_radius < cam->range_f){
+         float neg_radius = -occ->sphere_radius;
+         if(neg_radius < planes[0].normal.Dot(sp) + planes[0].d && neg_radius < planes[1].normal.Dot(sp) + planes[1].d &&
+            neg_radius < planes[2].normal.Dot(sp) + planes[2].d && neg_radius < planes[3].normal.Dot(sp) + planes[3].d)
+            occ->frm_flags |= FRMF_IN_VIEW;
+      }
+   }
+}
+
+//----------------------------
+                              //next passes through other portals: add the frames under 'root' that are in view
+                              // and pass the side planes
+                              //not 100%: see CTP_EnumProcFirst (ebp frame, inlining); the logic is the same
+// LS3DF 0x10043000
+void __fastcall CTP_EnumProc(I3D_frame *root){
+   if(!ctp_portal)
+      return;
+   for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){
+      if(frm->last_render != RenderNumber){
+         if(!(frm->frm_flags & FRMF_IN_VIEW))
+            continue;
+         const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
+         S_vector pos = bs.pos;
+         float radius = bs.radius;
+         if(!AddIfInFrustum(frm, pos, radius))
+            continue;
+      }
+                              //through a small or far portal only the direct children of sectors are tested
+      if(frm->first_child && (!ctp_far_portal ||
+         (frm->parent->type == FRAME_SECTOR && !(((I3D_sector*)frm->parent)->sct_flags & SCTF_0100))))
+         CTP_EnumProc(frm);
+   }
+}
+
+//----------------------------
+                              //set the side planes through the camera and the portal's clipped rectangle (or
+                              // the corners of the near plane without a portal), then add the frames of the
+                              // sector that are in view
+                              //not 100%: register use, stack layout and inline decisions differ; the logic is the
+                              // same
+// LS3DF 0x100437f0
+void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
+   I3D_sector *sct = (I3D_sector*)frm;
+   ctp_mode = mode;
+   I3D_camera *cam = pCurrentCamera;
+   float half_x = cam->near_half_x * 100.0f;
+   float half_y = cam->near_half_y * 100.0f;
+   float near_z = cam->range_n * 100.0f;
+   ctp_portal = prt;
+                              //corners of the rectangle in world space
+   S_vector c0, c1, c2, c3;
+   if(!prt){
+      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->unknown_2a4 : cam->unknown_224;
+      S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
+      S_vector dx = *(S_vector*)m.m[0] * half_x;
+      S_vector dy = *(S_vector*)m.m[1] * half_y;
+      c0 = center - dy - dx;
+      c1 = center + dy + dx;
+      c2 = center - dy + dx;
+      c3 = center + dy - dx;
+   }else{
+                              //a portal smaller than 10 pixels in both directions
+      if(prt->clip_max.x - prt->clip_min.x < 2.0f / (float)pGlobalIGraph->Scrn_sx() * 10.0f &&
+         prt->clip_max.y - prt->clip_min.y < 2.0f / (float)pGlobalIGraph->Scrn_sy() * 10.0f)
+         ctp_far_portal = true;
+      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->unknown_2a4 : cam->unknown_224;
+      float x0 = prt->clip_min.x;
+      float y0 = prt->clip_min.y;
+      float x1 = prt->clip_max.x;
+      float y1 = prt->clip_max.y;
+      S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
+      S_vector ax = *(S_vector*)m.m[0] * half_x;
+      S_vector ay = *(S_vector*)m.m[1] * half_y;
+      c0 = ax * x0 + ay * y0 + center;
+      c1 = ax * x1 + ay * y1 + center;
+      c2 = ax * x1 + ay * y0 + center;
+      c3 = ax * x0 + ay * y1 + center;
+   }
+                              //view plane and ranges of the mode; the backdrop is relative to the camera
+   S_vector cam_pos;
+   if(mode == CTP_MODE_BACKDROP){
+      cam_pos = S_vector(0.0f, 0.0f, 0.0f);
+      const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_BACKDROP];
+      ctp_view_n[0] = fp.normals[0].x;
+      ctp_view_n[1] = fp.normals[0].y;
+      ctp_view_n[2] = fp.normals[0].z;
+      ctp_view_d = fp.d[0];
+      ctp_near_range = sct->scene->backdrop_range_n;
+      ctp_far_range = sct->scene->backdrop_range_f;
+   }else
+   if(mode == CTP_MODE_NEAR){
+      cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
+      const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NEAR];
+      ctp_view_n[0] = fp.normals[0].x;
+      ctp_view_n[1] = fp.normals[0].y;
+      ctp_view_n[2] = fp.normals[0].z;
+      ctp_view_d = fp.d[0];
+      ctp_near_range = cam->near_range_n;
+      ctp_far_range = cam->near_range_f;
+   }else{
+      cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
+      const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
+      ctp_view_n[0] = fp.normals[0].x;
+      ctp_view_n[1] = fp.normals[0].y;
+      ctp_view_n[2] = fp.normals[0].z;
+      ctp_view_d = fp.d[0];
+      ctp_near_range = cam->range_n;
+      ctp_far_range = cam->range_f;
+   }
+                              //side planes through the camera and two corners each
+   S_vector n;
+   n.GetNormal(cam_pos, c3, c0);
+   n.Normalize();
+   ctp_plane_n[0][0] = n.x;
+   ctp_plane_n[0][1] = n.y;
+   ctp_plane_n[0][2] = n.z;
+   ctp_plane_d[0] = -n.Dot(cam_pos);
+   n.GetNormal(cam_pos, c2, c1);
+   n.Normalize();
+   ctp_plane_n[1][0] = n.x;
+   ctp_plane_n[1][1] = n.y;
+   ctp_plane_n[1][2] = n.z;
+   ctp_plane_d[1] = -n.Dot(cam_pos);
+   n.GetNormal(cam_pos, c1, c3);
+   n.Normalize();
+   ctp_plane_n[2][0] = n.x;
+   ctp_plane_n[2][1] = n.y;
+   ctp_plane_n[2][2] = n.z;
+   ctp_plane_d[2] = -n.Dot(cam_pos);
+   n.GetNormal(cam_pos, c0, c2);
+   n.Normalize();
+   ctp_plane_n[3][0] = n.x;
+   ctp_plane_n[3][1] = n.y;
+   ctp_plane_n[3][2] = n.z;
+   ctp_plane_d[3] = -n.Dot(cam_pos);
+   if(!(sct->sct_flags & SCTF_FIRST_PASS)){
+      CTP_EnumProcFirst(sct);
+      sct->sct_flags |= SCTF_FIRST_PASS;
+   }
+   CTP_EnumProc(sct);
+}
+
+//----------------------------
+                              //cull the frames of a sector with a new visible list (LS3D name; inline in LS3DF)
+inline void __fastcall CullThruPortal_First(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
+   ctp_sector = (I3D_sector*)frm;
+   ((I3D_sector*)frm)->last_visible = frm;
+   CullThruPortal(frm, prt, mode);
+}
+
+//----------------------------
+                              //project the portal to the screen, clip its rectangle by the one of 'prev_prt'
+                              // (the portal we look through, NULL = the screen) and parse the sector behind it;
+                              // 'backward': the portal is seen from its back side (it leads into the current
+                              // sector)
+                              //not 100%: register use differs; the logic is the same
+// LS3DF 0x10044600
+void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward){
+   I3D_sector *sct = backward ? prt->sector : prt->connect_sector;
+   int num = prt->num_vertices;
+                              //projected vertices (x, y on the screen, z = w), twice for the wrap-around
+   S_vector proj[PORTAL_MAX_VERTICES * 2];
+   S_vector *p = proj;
+   if(prt->clip_flags & PRTCLIP_SOME_BEHIND)
+      prt->clip_flags ^= PRTCLIP_SOME_BEHIND;
+   prt->clip_flags |= PRTCLIP_ALL_BEHIND;
+   const S_vector *v = prt->world_vertices;
+   while(num){
+      --num;
+      float w = pViewProjMatrix->m[0][3] * v->x + pViewProjMatrix->m[1][3] * v->y +
+         pViewProjMatrix->m[2][3] * v->z + pViewProjMatrix->m[3][3];
+      if(w == 0.0f)
+         goto full_screen;
+      if(w >= 0.0f){
+         if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
+            prt->clip_flags ^= PRTCLIP_ALL_BEHIND;
+      }else
+         prt->clip_flags |= PRTCLIP_SOME_BEHIND;
+      float inv_w = 1.0f / w;
+      *p = (*v * *pViewProjMatrix) * inv_w;
+      p->z = w;
+      ++p;
+      ++v;
+   }
+   if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
+      return;
+   if(!(prt->clip_flags & PRTCLIP_SOME_BEHIND)){
+                              //all in front: the box of the projected vertices
+      int i = prt->num_vertices - 1;
+      prt->rect_min = proj[0];
+      prt->rect_max = proj[0];
+      p = proj;
+      if(i){
+         float min_x = prt->rect_min.x;
+         float max_y = prt->rect_max.y;
+         float min_y = prt->rect_min.y;
+         float max_x = prt->rect_max.x;
+         do{
+            ++p;
+            if(p->x < min_x)
+               min_x = p->x;
+            if(p->y < min_y)
+               min_y = p->y;
+            if(max_x < p->x)
+               max_x = p->x;
+            if(max_y < p->y)
+               max_y = p->y;
+         }while(--i);
+         prt->rect_max.y = max_y;
+         prt->rect_min.x = min_x;
+         prt->rect_min.y = min_y;
+         prt->rect_max.x = max_x;
+      }
+   }else{
+                              //some behind: the box of the vertices in front; a side that goes behind the camera
+                              // opens the box to the screen border
+      int n = prt->num_vertices;
+      S_vector *src = proj, *dst = proj + n;
+      int i;
+      for(i = n; i; i--)
+         *dst++ = *src++;
+      i = n;
+      for(p = proj; i && (--i, p->z > 0.0f); p++);
+      i = n;
+      if(p->z > 0.0f){
+         dbgPrintf("!! ParsePortal ERROR 1 !!");
+         goto full_screen;
+      }
+      for(; i && p->z <= 0.0f; p++)
+         --i;
+      if(p->z <= 0.0f){
+         dbgPrintf("!! ParsePortal ERROR 2 !!");
+         prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
+         prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
+         goto parse;
+      }
+      float in_dx = p->x - p[-1].x;
+      float in_dy = p->y - p[-1].y;
+                              //LS3DF compares p with p + n, so this never wraps (original bug, also in LS3D;
+                              // harmless: proj holds the vertices twice)
+      if(p >= p + n)
+         p -= n;
+      prt->rect_min = *p;
+      prt->rect_max = *p;
+      while(p->z > 0.0f){
+         if(p->x < prt->rect_min.x)
+            prt->rect_min.x = p->x;
+         if(p->y < prt->rect_min.y)
+            prt->rect_min.y = p->y;
+         if(prt->rect_max.x < p->x)
+            prt->rect_max.x = p->x;
+         if(prt->rect_max.y < p->y)
+            prt->rect_max.y = p->y;
+         ++p;
+      }
+      float out_dx = p[-1].x - p->x;
+      float out_dy = p[-1].y - p->y;
+      if(in_dx >= 0.0f || out_dx >= 0.0f)
+         prt->rect_max.x = 1.01f;
+      if(in_dx <= 0.0f || out_dx <= 0.0f)
+         prt->rect_min.x = -1.01f;
+      if(in_dy >= 0.0f || out_dy >= 0.0f)
+         prt->rect_max.y = 1.01f;
+      if(in_dy <= 0.0f || out_dy <= 0.0f)
+         prt->rect_min.y = -1.01f;
+   }
+   if(!prev_prt){
+                              //clip to the screen
+      prt->clip_min = prt->rect_min;
+      prt->clip_max = prt->rect_max;
+      if(prt->clip_min.x < -1.01f)
+         prt->clip_min.x = -1.01f;
+      if(prt->clip_min.x > 1.01f)
+         prt->clip_min.x = 1.01f;
+      if(prt->clip_min.y < -1.01f)
+         prt->clip_min.y = -1.01f;
+      if(prt->clip_min.y > 1.01f)
+         prt->clip_min.y = 1.01f;
+      if(prt->clip_max.x < -1.01f)
+         prt->clip_max.x = -1.01f;
+      if(prt->clip_max.x > 1.01f)
+         prt->clip_max.x = 1.01f;
+      if(prt->clip_max.y < -1.01f)
+         prt->clip_max.y = -1.01f;
+      if(prt->clip_max.y > 1.01f)
+         prt->clip_max.y = 1.01f;
+      if(prt->clip_min.x == prt->clip_max.x)
+         return;
+      if(prt->clip_min.y == prt->clip_max.y)
+         return;
+   }else{
+                              //clip to the portal we look through
+      if(prev_prt->clip_min.x > prt->rect_max.x)
+         return;
+      if(prev_prt->clip_max.x < prt->rect_min.x)
+         return;
+      if(prev_prt->clip_min.y > prt->rect_max.y)
+         return;
+      if(prev_prt->clip_max.y < prt->rect_min.y)
+         return;
+      prt->clip_min.x = (prev_prt->clip_min.x <= prt->rect_min.x) ? prt->rect_min.x : prev_prt->clip_min.x;
+      prt->clip_max.x = (prt->rect_max.x <= prev_prt->clip_max.x) ? prt->rect_max.x : prev_prt->clip_max.x;
+      prt->clip_min.y = (prev_prt->clip_min.y <= prt->rect_min.y) ? prt->rect_min.y : prev_prt->clip_min.y;
+      prt->clip_max.y = (prt->rect_max.y <= prev_prt->clip_max.y) ? prt->rect_max.y : prev_prt->clip_max.y;
+   }
+parse:
+   ParsePortalsInSector(sct, prt);
+   return;
+full_screen:
+   prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
+   prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
+   goto parse;
+}
+
+//----------------------------
+                              //parse the sector seen through 'prt' (NULL = the camera's sector): cull its
+                              // frames, then parse the portals the camera sees from it
+// LS3DF 0x10044da0
+void __fastcall ParsePortalsInSector(I3D_sector *sct, I3D_portal *prt){
+   if(!(sct->frm_flags & FRMF_ON))
+      return;
+   if(prt){
+      if(!(prt->prt_flags & PRTF_ON))
+         return;
+                              //too far from the camera
+      S_vector dir = prt->center - *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+      float dist_sq = dir.Square();
+      if(dist_sq > prt->radius * prt->radius + pCurrentCamera->range_f * pCurrentCamera->range_f * 1.2)
+         return;
+   }
+   ctp_far_portal = false;
+   if(prt){
+      if(prt->far_dist > 0.0f){
+         S_vector dir = prt->center - *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+         if(dir.Square() / FOVDistCorrection2 > prt->far_dist){
+            if(prt->prt_flags & PRTF_0010)
+               return;
+            ctp_far_portal = true;
+         }
+      }
+      prt->prt_flags |= PRTF_VISITED;
+                              //a portal into a sector that is being parsed: the sectors between can't use
+                              // their occluders
+      if(!prt->connect_portal && prt->connect_sector == sct && sector_stack_top < sector_stack + SECTOR_STACK_SIZE &&
+         sector_stack_top > sector_stack){
+         I3D_sector **s = sector_stack_top;
+         do{
+            --s;
+            if(*s == sct)
+               break;
+            (*s)->sct_flags |= SCTF_0080;
+         }while(s > sector_stack);
+      }
+   }
+   if(sct->sct_flags & SCTF_PARSING)
+      return;
+   sct->sct_flags |= SCTF_VISIBLE | SCTF_PARSING;
+   if(sector_stack_top < sector_stack + SECTOR_STACK_SIZE)
+      *sector_stack_top++ = sct;
+   else
+      sector_stack_overflow = true;
+   if(!(sct->sct_flags & SCTF_FIRST_PASS)){
+      sct->next_visible = NULL;
+      CullThruPortal_First(sct, prt, CTP_MODE_NORMAL);
+      OCCL_PrepareSector2(sct);
+   }else{
+      ctp_sector = sct;
+      CullThruPortal(sct, prt, CTP_MODE_NORMAL);
+   }
+                              //the portals the camera looks through: the sector's portals from the front, the
+                              // other sectors' portals into this one from the back
+   S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+   I3D_portal **pp = sct->portals.begin();
+   int i;
+   for(i = sct->portals.size(); i; i--, pp++){
+      I3D_portal *p = *pp;
+      if(cam_pos.Dot(p->plane.normal) + p->plane.d > 0.0f && !(p->prt_flags & PRTF_OCCLUDED))
+         ParsePortal(prt, p, false);
+   }
+   pp = sct->connected_portals.begin();
+   for(i = sct->connected_portals.size(); i; i--, pp++){
+      I3D_portal *p = *pp;
+      if(!p->connect_portal && cam_pos.Dot(p->plane.normal) + p->plane.d < 0.0f && !(p->prt_flags & PRTF_OCCLUDED))
+         ParsePortal(prt, p, true);
+   }
+   --sector_stack_top;
+   sct->sct_flags ^= SCTF_PARSING;
+}
+
+//----------------------------
 
                               //not 100%: 1632 bytes vs LS3DF's 1620; the order of the stores that set up the
                               // box and register use differ, the code order and logic match
@@ -231,6 +852,72 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
       }
       prt = prt->ring_prev;
    }while(prt != scn->portal_ring);
+}
+
+//----------------------------
+                              //parse the sectors from 'sct' (LS3D name; inline in LS3DF)
+inline void __fastcall ParsePortalsInSector_Begin(I3D_sector *sct){
+   sector_stack_overflow = false;
+   sector_stack_top = sector_stack;
+   ParsePortalsInSector(sct, NULL);
+}
+
+//----------------------------
+
+// LS3DF 0x10045700
+void __fastcall ProcessPortals(I3D_scene *scn){
+   if(!scn)
+      return;
+   if(scn->sector_version != sectorVersion){
+      scn->sector_version = sectorVersion;
+      scn->MakeReadySectors();
+   }
+   if(scn->portal_version != portalVersion){
+      scn->portal_version = portalVersion;
+      UpdatePortalInterconnection(scn);
+      I3D_portal *prt = scn->portal_ring;
+      if(prt){
+         do{
+            if(prt->prt_flags & PRTF_DIVIDES_SECTOR){
+               dbgPrintf("!! Portal divides sector (portal in sector \"%s\" to sector \"%s\" - autorepair CAN'T be used )",
+                  prt->sector->GetName(), prt->connect_sector->GetName());
+            }
+            prt = prt->ring_prev;
+         }while(prt != scn->portal_ring);
+      }
+   }
+   OCCL_UpdateOcclLists(scn);
+   I3D_sector *cam_sct = pCurrentCamera->curr_sector;
+   if(!cam_sct)
+      return;
+                              //LS3DF starts at the second portal of the ring: the first one is not reset
+                              // (original bug, also in LS3D)
+   I3D_portal *prt = scn->portal_ring;
+   if(prt && (prt = prt->ring_prev) != scn->portal_ring){
+      do{
+         prt->clip_flags = 0;
+         prt->prt_flags &= ~PRTF_VISITED;
+         prt = prt->ring_prev;
+      }while(prt != scn->portal_ring);
+   }
+   I3D_sector *sct = scn->first_sector;
+   for(int i = scn->num_sectors; i; i--){
+      sct->sct_flags &= ~(SCTF_VISIBLE | SCTF_FIRST_PASS | SCTF_0080);
+      sct = sct->next_sector;
+   }
+   scn->primary_sector->next_visible = NULL;
+   scn->extra_sectors[0]->next_visible = NULL;
+   scn->extra_sectors[1]->next_visible = NULL;
+   scn->extra_sectors[2]->next_visible = NULL;
+   scn->primary_sector->sct_flags &= ~(SCTF_VISIBLE | SCTF_FIRST_PASS | SCTF_0080);
+   ParsePortalsInSector_Begin(cam_sct);
+                              //the extra sectors are seen without portals
+   scn->extra_sectors[0]->sct_flags &= ~(SCTF_VISIBLE | SCTF_FIRST_PASS | SCTF_0080);
+   CullThruPortal_First(scn->extra_sectors[0], NULL, CTP_MODE_BACKDROP);
+   scn->extra_sectors[1]->sct_flags &= ~(SCTF_VISIBLE | SCTF_FIRST_PASS | SCTF_0080);
+   CullThruPortal_First(scn->extra_sectors[1], NULL, CTP_MODE_NORMAL);
+   scn->extra_sectors[2]->sct_flags &= ~(SCTF_VISIBLE | SCTF_FIRST_PASS | SCTF_0080);
+   CullThruPortal_First(scn->extra_sectors[2], NULL, CTP_MODE_NEAR);
 }
 
 //----------------------------

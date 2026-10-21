@@ -9,8 +9,15 @@
 #include "C_list.h"
 
                               //sct_flags (name is a guess)
+#define SCTF_VISIBLE          0x00000001  //reached by the portal parsing in this frame (ProcessPortals)
+#define SCTF_PARSING          0x00000002  //on the stack of ParsePortalsInSector
 #define SCTF_READY            0x00000004  //set by MakeReady
+#define SCTF_FIRST_PASS       0x00000010  //CTP_EnumProcFirst was done in this frame
 #define SCTF_OCCLUDER         0x00000040  //MakeReady creates an occluder from the bounding mesh
+#define SCTF_0080             0x00000080  //a portal leads back into a sector being parsed: the occluders of
+                                          // such sectors are not used (ParsePortalsInSector)
+#define SCTF_0100             0x00000100  //meaning not known; through a far portal the children of such
+                                          // sectors are not culled (CTP_EnumProc)
 #define SCTF_SOUND_CHANGED    0x00000800  //set by SetSoundData
 
 #ifndef GHIDRA_TYPES
@@ -66,9 +73,25 @@ class I3D_sector: public I3D_frame{
    friend class I3D_driver;
    friend void __fastcall UOL_EnumProc(I3D_frame*);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
+                              //the occlusion code in I3d_occluder.cpp
+   friend void __fastcall ProcessOccluders(I3D_scene*);
+   friend void __fastcall ProcessOccludersInSector(I3D_sector*);
+   friend void __fastcall HideOccluders(I3D_sector*);
+   friend void __fastcall HideFrames(I3D_frame*);
+   friend void __fastcall OCCL_PrepareSector2(I3D_sector*);
+                              //the portal code in I3d_portal.cpp
+   friend void __fastcall ProcessPortals(I3D_scene*);
+   friend void __fastcall ParsePortalsInSector(I3D_sector*, class I3D_portal*);
+   friend void __fastcall CullThruPortal(I3D_frame*, class I3D_portal*, unsigned int);
+   friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
+   friend void __fastcall CTP_EnumProc(I3D_frame*);
+   friend void __fastcall CullThruPortal_First(I3D_frame*, class I3D_portal*, unsigned int);
+   friend bool AddIfInFrustum(I3D_frame*, const S_vector&, float);
    friend class I3D_portal;   //UpdatePortal reads scene
    friend class I3D_area;     //LinkTo reads scene
+   friend class I3D_occluder; //UpdateShadow reads scene
    friend class I3D_shadow;   //UpdateShadowBox reads the lights
+   friend class I3D_projector;   //ProcessProjector reads group_bits
    friend void __fastcall UpdatePortalInterconnection(class I3D_scene*);
                               //adds the loaded frames to the scene
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
@@ -102,7 +125,8 @@ protected:
    I3D_sector *prev_sector;   //+0x224, ring of the scene's sectors with next_sector
    I3D_occluder *first_occluder; //+0x228
    I3D_frame *unknown_22c;    //linked to the scene's primary sector by AddToRemoveFromSceneRing
-   int unknown_230;           //not set by the constructor
+   I3D_frame *last_visible;   //+0x230, end of the list of visible frames that starts at the sector (linked by
+                              // I3D_frame::next_visible; ProcessPortals; name is a guess)
 
 private:
    I3D_sector();

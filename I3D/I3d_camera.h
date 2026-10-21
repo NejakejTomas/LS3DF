@@ -13,11 +13,39 @@ class I3D_sector;
 class I3D_light;
 class I3D_scene;
 
+                              //normal of a frustum plane (plain floats: an S_vector array member would need a
+                              // constructor call that LS3DF's I3D_camera constructor doesn't have)
+struct S_frustum_normal{
+   float x, y, z;
+};
+
+                              //view frustum planes, normals and distances kept apart; plane 0 is the view plane
+                              // (names are guesses)
+struct S_frustum_planes{
+   S_frustum_normal normals[5];
+   float d[5];
+};
+
+                              //index of I3D_camera::frustum (names are guesses)
+enum{
+   I3D_FRUSTUM_NORMAL,
+   I3D_FRUSTUM_BACKDROP,
+   I3D_FRUSTUM_NEAR,
+};
+
 class I3D_camera: public I3D_frame{
    friend class I3D_sector;   //I3D_sector::DeleteSound reads curr_sector
    friend class I3D_sound;    //SetOn reads curr_sector
    friend class I3D_mirror;   //TestVisibility reads the FOV and the view matrix
    friend class I3D_scene;    //TransformPoints reads unknown_1e4
+   friend class I3D_projector;   //AddToRenderList reads the view plane
+                              //portal culling
+   friend void __fastcall ProcessPortals(I3D_scene*);
+   friend void __fastcall ParsePortalsInSector(I3D_sector*, class I3D_portal*);
+   friend void __fastcall CullThruPortal(I3D_frame*, class I3D_portal*, unsigned int);
+   friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
+   friend void __fastcall CTP_EnumProc(I3D_frame*);
+   friend bool AddIfInFrustum(I3D_frame*, const S_vector&, float);
    friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
                               //projection params (names close to LS3D's Set... methods; Insanity3D: fov_a,
                               // ncp, fcp, ortho_scale)
@@ -46,7 +74,10 @@ class I3D_camera: public I3D_frame{
    I3D_sector *curr_sector;   //+0x3f8, sector the camera is in (name from Insanity3D); cleared by Duplicate
    int unknown_3fc;           //cleared by Duplicate
    int unknown_400;           //cleared by Duplicate
-   unsigned char unknown_404[0x4f4 - 0x404];
+                              //+0x404, view frustum planes in world space for the normal, the backdrop
+                              // (I3D_FRUSTUM_BACKDROP) and the near (I3D_FRUSTUM_NEAR) projection (names are
+                              // guesses; I3D_scene::TestVisibility, CullThruPortal)
+   S_frustum_planes frustum[3];
 
    friend class I3D_driver;
    I3D_camera();

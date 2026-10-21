@@ -136,8 +136,8 @@ public:
    virtual void I3DAPI SetWorldMatrix(const S_matrix &m);
    virtual LS3D_RESULT I3DAPI DrawPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_primitives, void *verts,
       LS3D_STREAM_TYPE stream_type);
-   virtual LS3D_RESULT I3DAPI DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int, void *verts,
-      unsigned int, void *indices, LS3D_STREAM_TYPE stream_type);
+   virtual LS3D_RESULT I3DAPI DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_vertices,
+      void *indices, unsigned int num_primitives, void *verts, LS3D_STREAM_TYPE stream_type);
    virtual LS3D_RESULT I3DAPI Init(IGRAPH_INIT_DESC *desc);
    virtual IGRAPH_INIT_DESC *I3DAPI Unknown25();   //returns &m_InitDesc
    virtual bool I3DAPI IsInit();

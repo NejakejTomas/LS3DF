@@ -2,6 +2,9 @@
 #include "I3D\I3d_occluder.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_sector.h"
+#include "I3D\I3d_camera.h"
+#include "I3D\I3d_portal.h"
+#include "I3D\I3d_driver.h"
 #include "I3D\Load.h"
 #include "XSBTree.h"
 
@@ -20,7 +23,7 @@ inline unsigned int SideKey(unsigned short v0, unsigned short v1){
 
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
-                              //initial value of I3D_occluder::unknown_5cc (name not known)
+                              //initial value of I3D_occluder::sphere_pos (name not known)
 static S_vector occl_init_vector(0.0f, 0.0f, 0.0f);   //LS3DF 0x101b43b0
 static I3D_sector *uol_sector;   //LS3DF 0x101b43bc
 static I3D_occluder *uol_last;   //LS3DF 0x101b43c8
@@ -30,16 +33,16 @@ static I3D_occluder *uol_last;   //LS3DF 0x101b43c8
 // LS3DF 0x1003a430
 I3D_occluder::I3D_occluder(){
    frm_flags |= FRMF_08000000;
-   unknown_39c = 0;
-   unknown_5b0 = 0;
-   unknown_5c4 = 0;
+   num_edge_planes = 0;
+   num_front_planes = 0;
+   occ_flags = 0;
    ring_prev = NULL;
    ring_next = NULL;
    num_vertices = 0;
    num_faces = 0;
    next_in_sector = NULL;
-   unknown_5e4 = 0;
-   unknown_168 = NULL;
+   sector = NULL;
+   face_info = NULL;
    world_vertices = NULL;
    vertices = NULL;
    faces = NULL;
@@ -49,10 +52,10 @@ I3D_occluder::I3D_occluder(){
    scene = NULL;
    frm_flags |= 0x00100000;   //meaning not known
    type = FRAME_OCCLUDER;
-   unknown_5cc = occl_init_vector;
-   unknown_5d8 = 0;
+   sphere_pos = occl_init_vector;
+   sphere_radius = 0;
    unknown_5dc = 0;
-   unknown_5e8 = 0;
+   distance = 0;
 }
 
 //----------------------------
@@ -100,8 +103,8 @@ LS3D_RESULT I3D_occluder::Build(){
    neighbour_faces = new unsigned short[num_faces * 3];
    neighbour_sides = new unsigned char[num_faces * 3];
    face_planes = new S_plane[num_faces];
-   unknown_168 = new unsigned short[num_faces];
-   if(!sides.IsValid() || !neighbour_faces || !neighbour_sides || !face_planes || !unknown_168){
+   face_info = new unsigned short[num_faces];
+   if(!sides.IsValid() || !neighbour_faces || !neighbour_sides || !face_planes || !face_info){
       dbgPrintf("!! Out of memory !!    i3d_occluder::Build [3]");
       return I3DERR_OUTOFMEM;
    }
@@ -127,10 +130,122 @@ LS3D_RESULT I3D_occluder::Build(){
       neighbour_faces[index] = node->next->data.face;
       neighbour_sides[index] = (unsigned char)node->next->data.side;
    }
-   memset(unknown_168, 0, num_faces * sizeof(unsigned short));
-   unknown_5d8 = 1.0f;
+   memset(face_info, 0, num_faces * sizeof(unsigned short));
+   sphere_radius = 1.0f;
    return I3D_OK;
 }
+
+//----------------------------
+
+                              //meaning of the frame flag not known (UpdateShadow wants it set)
+
+                              //plane through the camera and the side of the current face from vertex 'a'
+                              // to vertex 'b' (macro: LS3DF has the code three times)
+#define EDGE_PLANE(side, a, b) \
+   if(!((face_info[neighbour[side]] & OCCFACE_FRONT))){ \
+      const S_vector &va = world_vertices[face[a]]; \
+      S_vector vb = world_vertices[face[b]]; \
+      S_vector en; \
+      en.GetNormal(cam_pos, vb, va); \
+      en.Normalize(); \
+      edge_ptr->nx = en.x; \
+      edge_ptr->ny = en.y; \
+      edge_ptr->nz = en.z; \
+      edge_ptr->d = -(en.x * cam_pos.x + en.y * cam_pos.y + en.z * cam_pos.z); \
+      edge_ptr++; \
+      ++num_edge_planes; \
+      float dist = vb.x * view_plane.nx + vb.y * view_plane.ny + vb.z * view_plane.nz + view_plane.d; \
+      if(dist > 0.0f) \
+         view_plane.d -= dist; \
+   }
+
+                              //not 100%: block layout and register use differ (ours is 223 bytes shorter); the
+                              // logic is the same
+// LS3DF 0x1003b130
+void I3D_occluder::UpdateShadow(){
+   occ_flags &= ~(OCCF_ACTIVE | OCCF_PORTAL_SPLIT);
+   if(!num_vertices)
+      return;
+   if(!scene){
+                              //find the sector the occluder is in
+      for(I3D_frame *frm = parent; frm; frm = frm->parent){
+         if(frm->type == FRAME_SECTOR){
+            I3D_scene *sct_scene = ((I3D_sector*)frm)->scene;
+            if(sct_scene){
+               AddToRemoveFromSceneRing(sct_scene);
+               return;
+            }
+            break;
+         }
+      }
+      dbgPrintf("!! Occluder not in scene  i3d_occluder::UpdateShadow() this:0x%x  %s", this, GetName());
+      return;
+   }
+   if(!(frm_flags & FRMF_IN_VIEW) || !(frm_flags & FRMF_ON))
+      return;
+   if(parent && !(parent->frm_flags & FRMF_ON))
+      return;
+                              //find the faces that face the camera
+   unsigned short *fi = face_info;
+   const S_plane_values *fp = (const S_plane_values*)face_planes;
+   for(int i = num_faces; i; i--, fi++){
+      const S_plane_values &pl = *fp++;
+      I3D_frame *cam = pCurrentCamera;
+      if(!(cam->frm_flags & FRMF_WMAT_VALID))
+         cam->UpdateWMatrixProc();
+      if(cam->matrix.m[3][0] * pl.nx + pl.ny * cam->matrix.m[3][1] + pl.nz * cam->matrix.m[3][2] + pl.d > 0.0f)
+         *fi |= OCCFACE_FRONT;
+      else
+         *fi &= ~OCCFACE_FRONT;
+   }
+   const unsigned short *neighbour = neighbour_faces;
+   num_edge_planes = 0;
+   num_front_planes = 0;
+   S_plane_values *front_ptr = front_planes;
+   S_plane_values *edge_ptr = edge_planes;
+   const S_matrix &cam_mat = pCurrentCamera->GetMatrix();
+   const S_vector &cam_pos = *(const S_vector*)cam_mat.m[3];
+   S_vector view_dir = *(const S_vector*)pCurrentCamera->GetMatrix().m[2];
+   view_dir.Normalize();
+   view_plane.nx = view_dir.x;
+   view_plane.ny = view_dir.y;
+   view_plane.nz = view_dir.z;
+   view_plane.d = 0.0f;
+   view_plane.d = -(view_plane.nx * pCurrentCamera->GetMatrix().m[3][0] +
+      view_plane.ny * pCurrentCamera->GetMatrix().m[3][1] +
+      view_plane.nz * pCurrentCamera->GetMatrix().m[3][2] + view_plane.d);
+   const unsigned short *face = faces;
+   for(int fn = 0; fn < (int)num_faces; fn++, neighbour += 3, face += 3){
+      if((face_info[fn] & OCCFACE_FRONT)){
+                              //plane of the face
+         const S_vector &v0 = world_vertices[face[0]];
+         const S_vector &v1 = world_vertices[face[1]];
+         const S_vector &v2 = world_vertices[face[2]];
+         S_vector n;
+         n.GetNormal(v1, v0, v2);
+         n.Normalize();
+         front_ptr->nx = n.x;
+         front_ptr->ny = n.y;
+         front_ptr->nz = n.z;
+         front_ptr->d = -(n.x * v1.x + n.z * v1.z + n.y * v1.y);
+         front_ptr++;
+         ++num_front_planes;
+                              //planes through the camera and the sides of the face that have no front
+                              // facing neighbour; the view plane must be behind the side
+         EDGE_PLANE(0, 0, 1)
+         EDGE_PLANE(1, 1, 2)
+         EDGE_PLANE(2, 2, 0)
+      }
+      if((int)num_edge_planes > 0x20)
+         return;
+      if((int)num_front_planes > 0x20)
+         return;
+   }
+   if(num_edge_planes)
+      occ_flags |= OCCF_ACTIVE;
+}
+
+#undef EDGE_PLANE
 
 //----------------------------
 
@@ -196,6 +311,227 @@ void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
 }
 
 #undef UPDATE_SECTOR_OCCLUDERS
+
+//----------------------------
+                              //render state: use the occluders (name from Insanity3D's RS_USE_OCCLUSION; value
+                              // from LS3DF)
+#define RS_USE_OCCLUSION      39
+
+extern unsigned int RenderNumber;   //render.cpp
+                              //sector whose occluders HideFrames uses (name is a guess)
+static I3D_sector *occl_sector;  //LS3DF 0x101b43c0
+
+//----------------------------
+                              //clear OCCF_ACTIVE of the sector's occluders that are hidden by a nearer one (names
+                              // of this and HideFrames are ours: LS3D has them only inline, in
+                              // ProcessOccludersInSector)
+// LS3DF 0x1003c2e0
+inline void __fastcall HideOccluders(I3D_sector *sct){
+   float last_dist = 0.0f;
+   for(;;){
+                              //the nearest active occluder after the last one
+      I3D_occluder *nearest = NULL;
+      float nearest_dist = 1e12f;
+      I3D_occluder *occ;
+      for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+         if((occ->occ_flags & OCCF_ACTIVE) && occ->distance > last_dist && occ->distance < nearest_dist){
+            nearest_dist = occ->distance;
+            nearest = occ;
+         }
+      }
+      if(!nearest)
+         return;
+      last_dist = nearest_dist;
+                              //the farther ones that it hides: their sphere is behind all edge planes and, near
+                              // the view plane, behind all front planes
+      for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+         if(!(occ->occ_flags & OCCF_ACTIVE) || !(occ->distance > last_dist))
+            continue;
+         S_vector pos = occ->sphere_pos;
+         const S_plane_values *pl;
+         int i;
+         if(!(pos.x * nearest->view_plane.nx + pos.y * nearest->view_plane.ny + pos.z * nearest->view_plane.nz +
+            nearest->view_plane.d > occ->sphere_radius)){
+            pl = nearest->front_planes;
+            for(i = nearest->num_front_planes; i--; pl++){
+               if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < occ->sphere_radius)
+                  goto next;
+            }
+         }
+         pl = nearest->edge_planes;
+         for(i = nearest->num_edge_planes; i--; pl++){
+            if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < occ->sphere_radius)
+               goto next;
+         }
+         occ->occ_flags &= ~OCCF_ACTIVE;
+next:;
+      }
+   }
+}
+
+//----------------------------
+                              //mark the frames of the list from 'frm_list' (linked by next_visible) that an
+                              // occluder of occl_sector hides as not rendered in this frame
+// LS3DF 0x1003c480
+inline void __fastcall HideFrames(I3D_frame *frm_list){
+   if(!occl_sector->first_occluder)
+      return;
+   for(I3D_frame *frm = frm_list; frm; frm = frm->next_visible){
+      unsigned int prev_render_number = RenderNumber - 1;
+      if(frm->last_render != RenderNumber)
+         continue;
+      bool visible = true;
+      for(I3D_occluder *occ = occl_sector->first_occluder; occ && visible; occ = occ->next_in_sector){
+         if((occ->occ_flags & OCCF_ACTIVE) != OCCF_ACTIVE)
+            continue;
+                              //hidden if the bounding sphere is behind all edge planes and, near the view
+                              // plane, behind all front planes
+         if(!(frm->frm_flags & FRMF_HR_BOUND_VALID_W))
+            frm->UpdateHRBoundVolW();
+         S_vector pos = frm->hr_bound_w.bsphere.pos;
+         float radius = frm->hr_bound_w.bsphere.radius;
+         const S_plane_values *pl;
+         int i;
+         if(!(pos.x * occ->view_plane.nx + pos.y * occ->view_plane.ny + pos.z * occ->view_plane.nz +
+            occ->view_plane.d > radius)){
+            pl = occ->front_planes;
+            for(i = occ->num_front_planes; i--; pl++){
+               if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < radius)
+                  goto next;
+            }
+         }
+         visible = false;
+         pl = occ->edge_planes;
+         for(i = occ->num_edge_planes; i--; pl++){
+            if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < radius){
+               visible = true;
+               break;
+            }
+         }
+         continue;
+next:
+         visible = true;
+      }
+      if(!visible)
+         frm->last_render = prev_render_number;
+   }
+}
+
+//----------------------------
+                              //use the sector's occluders: drop the ones of SCTF_0080 sectors and the hidden ones,
+                              // then hide the frames (LS3D name; inline: ProcessOccluders inlines it, LS3DF has
+                              // no copy)
+inline void __fastcall ProcessOccludersInSector(I3D_sector *sct){
+   for(I3D_occluder *occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+      if(occ->sector && (occ->sector->sct_flags & SCTF_0080))
+         occ->occ_flags &= ~OCCF_ACTIVE;
+   }
+   HideOccluders(sct);
+   occl_sector = sct;
+   HideFrames(sct);
+}
+
+//----------------------------
+
+                              //not 100%: inline budget; LS3DF inlines HideOccluders for the primary sector but
+                              // calls HideFrames there (tail jump), we inline both; the logic is the same
+// LS3DF 0x1003c070
+void __fastcall ProcessOccluders(I3D_scene *scn){
+   if(!renderState[RS_USE_OCCLUSION] || !scn)
+      return;
+   I3D_sector *sct = scn->first_sector;
+   for(int i = scn->num_sectors; i; i--, sct = sct->next_sector){
+      if((sct->sct_flags & SCTF_VISIBLE) && sct->first_occluder)
+         ProcessOccludersInSector(sct);
+   }
+   sct = scn->primary_sector;
+   if(!(sct->sct_flags & SCTF_VISIBLE))
+      return;
+   for(I3D_occluder *occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+      if(occ->sector && (occ->sector->sct_flags & SCTF_0080))
+         occ->occ_flags &= ~OCCF_ACTIVE;
+   }
+   HideOccluders(sct);
+   occl_sector = sct;
+   HideFrames(sct);
+}
+
+//----------------------------
+                              //true if the occluder hides all world vertices of the portal (name is ours)
+inline bool IsPortalHidden(const I3D_occluder *occ, const I3D_portal *prt){
+   const S_vector *v = prt->world_vertices;
+   for(int i = prt->num_vertices; i--; v++){
+      if(v->z * occ->view_plane.nz + v->y * occ->view_plane.ny + occ->view_plane.nx * v->x +
+         occ->view_plane.d < .01)
+         return false;
+      const S_plane_values *pl = occ->edge_planes;
+      for(int j = occ->num_edge_planes; j--; pl++){
+         if(pl->nx * v->x + pl->nz * v->z + pl->ny * v->y + pl->d < 0.0f)
+            return false;
+      }
+   }
+   return true;
+}
+
+//----------------------------
+
+                              //not 100%: register use (LS3DF keeps sct in ebp, we in edi) and the operand order
+                              // of some dot products in IsPortalHidden; the logic is the same
+// LS3DF 0x1003c610
+void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
+   I3D_occluder *occ;
+   for(occ = sct->first_occluder; occ; occ = occ->next_in_sector)
+      occ->UpdateShadow();
+   S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+                              //occluders whose sector's portals have the camera on both sides
+   for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+      I3D_sector *occ_sct = occ->sector;
+      if(!occ_sct)
+         continue;
+      I3D_portal **prt = occ_sct->portals.begin();
+      bool in_front = false, behind = false;
+      for(int i = occ_sct->portals.size(); i; i--, prt++){
+         const S_plane &pl = (*prt)->plane;
+         if(pl.normal.Dot(cam_pos) + pl.d < 0.0f)
+            behind = true;
+         else
+            in_front = true;
+      }
+      if(in_front && behind)
+         occ->occ_flags |= OCCF_PORTAL_SPLIT;
+   }
+                              //the sector's portals that the camera looks through, hidden by an occluder
+   I3D_portal **prt = sct->portals.begin();
+   int i;
+   for(i = sct->portals.size(); i; i--, prt++){
+      I3D_portal *p = *prt;
+      if(!(p->plane.normal.Dot(cam_pos) + p->plane.d > 0.0f))
+         continue;
+      p->prt_flags &= ~PRTF_OCCLUDED;
+      for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+         if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) && IsPortalHidden(occ, p)){
+            p->prt_flags |= PRTF_OCCLUDED;
+            break;
+         }
+      }
+   }
+                              //the same for the portals of other sectors leading into this one, seen from behind
+   prt = sct->connected_portals.begin();
+   for(i = sct->connected_portals.size(); i; i--, prt++){
+      I3D_portal *p = *prt;
+      if(!(p->plane.normal.Dot(cam_pos) + p->plane.d < 0.0f))
+         continue;
+      p->prt_flags &= ~PRTF_OCCLUDED;
+      if(p->connect_portal)
+         continue;
+      for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
+         if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) && IsPortalHidden(occ, p)){
+            p->prt_flags |= PRTF_OCCLUDED;
+            break;
+         }
+      }
+   }
+}
 
 //----------------------------
 

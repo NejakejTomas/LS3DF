@@ -30,7 +30,6 @@ class I3D_emitor;
                               //renders the particle elements (LS3D name); one instance, pPERender
                               // LS3DF vtables: I3D_frame part 0x1009c4c8, I3D_void_interface part 0x1009c4b8
 class I3D_particle_element_render: public I3D_visual{
-   int unknown_1dc;
                               //buffers; names are guesses
    COMPLETE_VB_STRUCT vertices_1e0;
    COMPLETE_IB_STRUCT faces_1ec;

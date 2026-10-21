@@ -1,6 +1,7 @@
 #include "I3D\I3d_landscape.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
+#include "IGraph\ITexture.h"
 #include "I3D\I3d_camera.h"
 #include "I3D\I3d_driver.h"
 
@@ -327,7 +328,7 @@ void I3D_landscape::m_Reset(){
          if(patch->variance_dirty)
             patch->m_ComputeVariance();
                               //visible in the last rendered frame: link it to its neighbors
-         if(RenderNumber == patch->unknown_13c){
+         if(RenderNumber == patch->last_render){
             if(x > 0)
                patch->base_left.left_neighbor = &patches[y][x - 1].base_right;
             else
@@ -348,6 +349,39 @@ void I3D_landscape::m_Reset(){
       }
    }
 }
+//----------------------------
+
+// LS3DF 0x10020010
+void I3D_landscape::m_Tessellate(){
+                              //only the patches visible in the last rendered frame
+   I3D_land_patch *patch = &patches[0][0];
+   for(int i = LAND_NUM_PATCHES_PER_SIDE * LAND_NUM_PATCHES_PER_SIDE; i--; patch++){
+      if(RenderNumber == patch->last_render)
+         patch->m_Tessellate();
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x10020040
+void I3D_landscape::m_Render(){
+   setNewCullState(D3DCULL_CCW);
+   SetVertexFormat(VF_LVERTEX2);
+   m_pD3DDevice8->SetStreamSource(0, land_vb, sizeof(S_land_vertex));
+   m_pD3DDevice8->SetTexture(1, land_tex[0] ? land_tex[0]->d3d_texture : NULL);
+   setNewAlphaState((ALPHA_STATE)0);
+   setNewColorOp1(D3DTOP_MODULATE);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+   I3D_land_patch *patch = &patches[0][0];
+   for(int i = LAND_NUM_PATCHES_PER_SIDE * LAND_NUM_PATCHES_PER_SIDE; i--; patch++){
+      if(RenderNumber == patch->last_render)
+         patch->m_Render();
+   }
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+}
+
 //----------------------------
 
 // LS3DF 0x100201d0

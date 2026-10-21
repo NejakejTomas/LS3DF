@@ -10,12 +10,36 @@
 #ifndef GHIDRA_TYPES
 
 class I3D_scene;
+class I3D_sector;
+class I3D_portal;
+                              //plane in the occluder (S_plane has constructors; a member array of it would
+                              // make the occluder constructor call a vector constructor)
+struct S_plane_values{
+   float nx, ny, nz, d;
+};
+
+                              //face_info flags
+#define OCCFACE_FRONT         0x0001  //the face faces the camera (name is a guess)
+
+                              //occ_flags (names are guesses)
+#define OCCF_ACTIVE           0x02  //UpdateShadow made the planes: the occluder can hide things
+#define OCCF_PORTAL_SPLIT     0x04  //the camera is on both sides of the planes of the sector's portals
+
+#define OCC_MAX_EDGE_PLANES   35    //0x39c - 0x16c; UpdateShadow stops after 0x20 (33)
+#define OCC_MAX_FRONT_PLANES  33    //0x5b0 - 0x3a0
 
 class I3D_occluder: public I3D_frame{
    friend void __fastcall UOL_EnumProc(I3D_frame *frm);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn);
    friend class I3D_driver;
-   friend class I3D_sector;   //MakeReady sets unknown_5e4
+   friend class I3D_sector;   //MakeReady sets sector
+   friend void __fastcall ProcessOccluders(I3D_scene *scn);
+   friend void __fastcall HideOccluders(I3D_sector *sct);
+   friend void __fastcall ProcessOccludersInSector(I3D_sector*);
+   friend void __fastcall HideFrames(I3D_frame *frm_list);
+   friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
+   friend bool IsPortalHidden(const I3D_occluder *occ, const I3D_portal *prt);
+   friend void __fastcall OCCL_PrepareSector2(I3D_sector *sct);
                               //mesh of the occluder (names are guesses; LoadImage)
    unsigned int num_vertices; //+0x140
    unsigned int num_faces;    //+0x144
@@ -28,20 +52,21 @@ class I3D_occluder: public I3D_frame{
    unsigned short *neighbour_faces; //+0x15c, [num_faces * 3]: face on the other side of each face side
    unsigned char *neighbour_sides;  //+0x160, [num_faces * 3]: that face's side
    S_plane *face_planes;      //+0x164, [num_faces] (type is a guess: 16 bytes each, not set by Build)
-   unsigned short *unknown_168;  //[num_faces], cleared by Build
-   unsigned char unknown_16c[0x39c - 0x16c];
-   unsigned int unknown_39c;
-   unsigned char unknown_3a0[0x5b0 - 0x3a0];
-   unsigned int unknown_5b0;
-   unsigned char unknown_5b4[0x5c4 - 0x5b4];
-   unsigned int unknown_5c4;
+   unsigned short *face_info; //+0x168, [num_faces] OCCFACE_... flags, cleared by Build (name is a guess)
+                              //planes made by UpdateShadow from the camera's point of view (names are guesses)
+   S_plane_values edge_planes[OCC_MAX_EDGE_PLANES]; //+0x16c, planes through the camera and a silhouette edge
+   unsigned int num_edge_planes;   //+0x39c
+   S_plane_values front_planes[OCC_MAX_FRONT_PLANES];  //+0x3a0, planes of the faces that face the camera
+   unsigned int num_front_planes;  //+0x5b0
+   S_plane_values view_plane; //+0x5b4, plane across the camera's view direction, behind the silhouette
+   unsigned int occ_flags;    //+0x5c4, OCCF_...
    I3D_scene *scene;          //+0x5c8, scene whose ring the occluder is in
-   S_vector unknown_5cc;      //+0x5cc
-   float unknown_5d8;         //set to 1.0 by Build()
+   S_vector sphere_pos;       //+0x5cc, bounding sphere in the world space (name is a guess)
+   float sphere_radius;       //+0x5d8, set to 1.0 by Build() (name is a guess)
    unsigned int unknown_5dc;
    I3D_occluder *next_in_sector; //+0x5e0, list of the sector's occluders (I3D_sector::first_occluder)
-   unsigned int unknown_5e4;
-   unsigned int unknown_5e8;
+   I3D_sector *sector;        //+0x5e4, sector the occluder belongs to (name is a guess)
+   float distance;            //+0x5e8, distance from the camera (name is a guess)
 
    I3D_occluder();
 
@@ -53,6 +78,11 @@ class I3D_occluder: public I3D_frame{
 // Read the frame and the occluder mesh, then Build().
    virtual void LoadImage();
 public:
+//----------------------------
+// Make the planes of the shadow volume (what the occluder hides) for the current camera, or add the occluder
+// to the ring of its scene if it is not in one.
+   void UpdateShadow();
+
 //----------------------------
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
@@ -71,6 +101,17 @@ void __fastcall UOL_EnumProc(I3D_frame *frm);
 //----------------------------
                               //rebuild the occluder lists of the scene's sectors if they changed
 void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn);
+
+//----------------------------
+                              //clear OCCF_ACTIVE of the occluders in the sector's list that are hidden by other
+                              // ones, update the occluder lists of the sectors (the occluders are sorted by the
+                              // distance from the camera)
+void __fastcall ProcessOccluders(I3D_scene *scn);
+
+//----------------------------
+                              //prepare the occluders of a sector for rendering: UpdateShadow, OCCF_PORTAL_SPLIT
+                              // and the portals that the occluders hide
+void __fastcall OCCL_PrepareSector2(I3D_sector *sct);
 
 #endif   //!GHIDRA_TYPES
 

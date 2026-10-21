@@ -65,9 +65,12 @@ public:
 #define SHDF_0002             0x00000002
 #define SHDF_0004             0x00000004
 #define SHDF_0008             0x00000008
+#define SHDF_0010             0x00000010
+#define SHDF_UPDATE_MASK      0x0000001f  //cleared before each update (UpdateVisual; name is a guess)
 #define SHDF_TEXTURE_VALID    0x00000400  //guess: shadow_texture up to date (UpdateShadowTexture)
 #define SHDF_DIR_VALID        0x00000800  //light direction up to date (UpdateShadowBox)
 #define SHDF_MESH_VALID       0x00001000  //guess (UpdateShadowMesh)
+#define SHDF_2000             0x00002000  //UpdateVisual does nothing while set and the shadow is locked (3)
 #define SHDF_NO_SHADOW        0x00008000  //guess: no light casts the shadow
 
 class I3D_shadow: public I3D_frame{
@@ -125,6 +128,17 @@ public:
 // Draw the projected shadow mesh into shadow_texture (made on the first use). False if there is no shadow.
    bool UpdateShadowTexture();
 
+//----------------------------
+// Update the shadow near the camera and link the shadow visual to the scene, or unlink it.
+   void UpdateVisual();
+
+//----------------------------
+// Unlink the shadow visual from its parent (name is ours; LS3DF has the code three times).
+   void UnlinkVisual(){
+      if(shadow_visual && shadow_visual->parent)
+         shadow_visual->LinkTo(NULL, 0);
+   }
+
                               //Duplicate copies unknown_200 with fld/fstp, which needs an inline getter
    float GetUnknown200() const{ return unknown_200; }
 
@@ -159,7 +173,6 @@ public:
 class ShadowVisual: public I3D_visual{
    friend class I3D_shadow;   //constructor sets shadow
 protected:
-   int unknown_1dc;
    I3D_shadow *shadow;        //+0x1e0
    int unknown_1e4;
    int unknown_1e8;
@@ -179,10 +192,18 @@ public:
 //----------------------------
 // Add render_fg to the render list.
    void AddToRenderList();
+
+//----------------------------
+// Build the shadow geometry (mock: does nothing).
+   void ProcessShadow();
 };
 
                               //I3d_shadow.cpp (name from LS3D publics)
 extern C_list<I3D_shadow*> globalShadowList;
+
+                              //build the shadows of the shadow visuals added to the render list this frame, then
+                              // empty the list
+void __fastcall ProcessShadows();
 
 #endif   //!GHIDRA_TYPES
 

@@ -107,6 +107,51 @@ LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
+                              //alpha from the transparency in the low byte of the flags (0 = opaque)
+#define FLAGS_ALPHA(flags)    ((float)(0xff - ((flags) & 0xff)) * (1.0f / 255.0f))
+
+extern C_list<LVERTEX> LVertList;   //I3d_driver.cpp
+
+// LS3DF 0x10031c70
+                              //LS3D takes the color by value, LS3DF by reference
+void I3D_mirror::DrawFaces(const S_vector &color, unsigned int flags){
+   if(!vertices || !faces)
+      return;
+   float alpha = FLAGS_ALPHA(flags);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   LVertList.reserve(num_vertices);
+   LVertList.set_count(num_vertices);
+   for(int i = 0; i < num_vertices; i++){
+      LVertList[i].x = vertices[i].x;
+      LVertList[i].y = vertices[i].y;
+      LVertList[i].z = vertices[i].z;
+      LVertList[i].diffuse = diffuse;
+   }
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else{
+      setNewAlphaState((ALPHA_STATE)1);
+      setNewBlendState((BLEND_STATE)0);
+   }
+   if(flags & I3DDRAW_NOCULL)
+      setNewCullState(D3DCULL_NONE);
+   else
+   if(flags & I3DDRAW_CULL_CW)
+      setNewCullState(D3DCULL_CW);
+   else
+      setNewCullState(D3DCULL_CCW);
+   setNewClipState((CLIP_STATE)1);
+   pGlobalIGraph->SetWorldMatrix(GetMatrix());
+   m_pD3DDevice8->SetTexture(0, NULL);
+   pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, faces, num_faces, LVertList.begin(),
+      ST_LVERTEX);
+}
+
+//----------------------------
+
 // LS3DF 0x100320f0
 void I3D_mirror::Tick(int time){
                               //release the copies whose source is not used or not linked anymore
@@ -126,8 +171,8 @@ void I3D_mirror::Tick(int time){
 
 // LS3DF 0x100321b0
 void I3D_mirror::TestVisibility(){
-                              //unknown_13c: last frame in which the mirror was rendered (guess)
-   if(unknown_13c != RenderNumber){
+                              //not visible in this frame
+   if(last_render != RenderNumber){
       mirror_flags &= ~MIRF_VISIBLE;
       return;
    }
@@ -205,6 +250,14 @@ void FindVisualsR(I3D_frame *frm){
    }
    for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
       FindVisualsR(child);
+}
+
+//----------------------------
+
+                              //mock: draws nothing; the real code makes the mirrored copies of the visuals
+// LS3DF mock 0x10032730
+int I3D_mirror::ProcessMirror(){
+   return 0;
 }
 
 //----------------------------

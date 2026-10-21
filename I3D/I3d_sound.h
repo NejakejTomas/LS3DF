@@ -91,10 +91,14 @@ private:
    I3D_sound();
 
 //----------------------------
-// Update the voice from the sound's settings (not decompiled yet).
+// Update the voice from the sound's settings (mock: does nothing).
    void m_UpdateSound();
 
 public:
+//----------------------------
+// Set sound_state (LS3D's version also counts the paused sounds, LS3DF's does not).
+   void m_SetState(unsigned char state);
+
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
    virtual ~I3D_sound();      //LS3D: ??_GI3D_sound@@EAEPAXI@Z

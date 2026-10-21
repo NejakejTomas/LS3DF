@@ -22,7 +22,6 @@ class I3D_mirror: public I3D_visual{
    friend class I3D_scene;    //DeleteMirror clears scene
    friend class I3D_driver;   //CreateVisual
    friend void __fastcall FindVisualsR(I3D_frame*);
-   int unknown_1dc;
    I3D_scene *scene;          //+0x1e0, scene whose mirror list has the mirror (name is a guess)
                               //+0x1e4, mirrored copies of the visuals; each copy's unknown_08 is
                               // its source visual (with a reference); names are guesses
@@ -59,6 +58,11 @@ public:
    void TestVisibility();
 
 //----------------------------
+// Draw the mirror geometry in one color; the low byte of 'flags' is the transparency, I3DDRAW_NOCULL and
+// I3DDRAW_CULL_CW set the cull mode.
+   void DrawFaces(const S_vector &color, unsigned int flags);
+
+//----------------------------
 // Set the mirror's color; each component is clamped to 0 .. 1.
    virtual void I3DAPI SetColor(const S_vector &color);
 
@@ -74,6 +78,10 @@ public:
 // Copy the frame and, from a mirror, its view box, geometry, color and draw distance.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
+//----------------------------
+// Make the mirrored copies of the visuals for the current camera; returns 0 when nothing is drawn (mock: always 0).
+   int ProcessMirror();
+
 //----------------------------
 // Remove the mirror from its scene, free the geometry and release the copies.
 // LS3DF 0x100318f0 I3D_mirror::`scalar deleting destructor'

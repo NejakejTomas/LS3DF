@@ -385,6 +385,20 @@ void I3D_sound::SetOn(bool on, bool update){
 
 //----------------------------
 
+                              //mock: does nothing; the real code updates the voice (volume, position, ...)
+// LS3DF mock 0x10058540
+void I3D_sound::m_UpdateSound(){
+}
+
+//----------------------------
+
+// LS3DF 0x10059360
+void I3D_sound::m_SetState(unsigned char state){
+   sound_state = state;
+}
+
+//----------------------------
+
                               //not 100%: register roles differ in the non-NULL path (LS3DF loads the unused
                               // temporary into edx, we use eax/ecx); the logic is the same
 // LS3DF 0x10059370
