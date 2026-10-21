@@ -37,6 +37,12 @@ struct S_eaxac3_functions{
 };
 
                               //ISND_driver::flags (Init flags; names and meanings are guesses)
+#define ISNDF_NO_EAX             0x00000010 //don't create DirectSound through EAX Unified, don't look for EAX 3
+#define ISNDF_NO_HARDWARE        0x00000020 //no hardware buffers: static buffers, no sound management
+#define ISNDF_SPEAKERS_HEADPHONES 0x00000400   //speaker configuration to set; none = keep Windows' one
+#define ISNDF_SPEAKERS_STEREO    0x00000800
+#define ISNDF_SPEAKERS_QUAD      0x00001000
+#define ISNDF_SPEAKERS_5_1       0x00002000
 #define ISNDF_SOUND_MANAGEMENT   0x00100000 //the engine shares the claimed 3D hardware channels between the
                               // sounds (by priority), not DirectSound's voice management
 #define ISNDF_EAX3               0x00200000 //EAX 3 is available
@@ -44,8 +50,10 @@ struct S_eaxac3_functions{
                               //open and play flags (names and values from Insanity3D; I3D_sound::Open uses them)
 #define ISND_PRELOAD             0x00000008  //load into a system memory buffer
 #define ISND_FREQUENCY           0x00000010  //frequency adjustable
-#define ISND_LOOP                0x00000100
+#define ISND_SYSMEM              0x00000040  //alloc buffer in system memory
+#define ISND_LOOP               0x00000100
 #define ISND_3DBUFFER            0x00000200  //buffer with 3D capabilities
+#define ISND_NOREWIND            0x00000400  //when starting play, don't rewind buffer
 
 extern bool ISndIsInit;       //true between Init and Close (LS3D name)
 
@@ -91,9 +99,9 @@ class ISND_driver{
    int unknown_04;
    int unknown_08;            //1 after construction
    IDirectSound8 *lpDS8;      //+0x0c, DirectSound object (IShow makes its sound buffers with it)
-   int unknown_10;
-   int unknown_14;
-   int unknown_18;
+   IKsPropertySet *eax_property_set;   //+0x10, EAX properties (name from Insanity3D)
+   IDirectSound3DBuffer *ds_property;  //+0x14, 3D buffer that gives eax_property_set (name from Insanity3D)
+   HMODULE h_eax_ac3;         //+0x18, freed by Close (name is a guess; LS3D: EAXAC3.DLL)
    int unknown_1c;
    S_eaxac3_functions *eax_ac3;  //+0x20, NULL without EAX-AC3 (name is a guess)
    int unknown_24;
@@ -101,8 +109,8 @@ class ISND_driver{
    IDirectSound3DListener8 *ds_listener8;  //+0x2c, used by ISND_3Dlistener::Update
    unsigned int flags;        //+0x30, Init flags ISNDF_... (name is a guess)
    float volume;             //+0x34, global volume (name from Insanity3D)
-   unsigned int unknown_38;   //max. frequency from DSCAPS (set by Init)
-   unsigned int unknown_3c;   //min. frequency from DSCAPS (set by Init)
+   unsigned int max_frequency;   //+0x38, frequency range of the secondary buffers (DSCAPS; set by Init, names
+   unsigned int min_frequency;   //+0x3c  are guesses)
    C_list<ISND_source*> sources; //+0x40, created sources; Close lists the unreleased ones (name is a guess)
    int unknown_50;
    int unknown_54;
@@ -110,10 +118,21 @@ class ISND_driver{
    ISND_driver();             //private in LS3D (??0ISND_driver@@AAE@XZ)
    ~ISND_driver();            //private in LS3D (??1ISND_driver@@AAE@XZ)
 
+//----------------------------
+// Create eax_property_set (through ds_property, a small static 3D buffer), turn on sound management and check
+// for EAX 3. Returns 0 when there is no property set.
+   int m_CreatePropertySet();
+
+//----------------------------
+// Create DirectSound (through EAX Unified if possible), read its frequency range and free 3D channels, create
+// the primary buffer and the listener, and set the EAX 3 default room and the speaker configuration.
+   bool InitDSound(void *hwnd, int mix_frequency, int num_channels, int bits_per_second, unsigned int flags);
+
    friend class BreBre;       //creates and deletes it (Globals.cpp)
    friend class ISND_3Dlistener;
    friend class I3D_scene;    //m_UpdateSoundProperties reads flags
    friend class ISND_sound;
+   friend class ISND_source;  //Open creates the buffer, the destructor removes the source from sources
    friend class I3D_sound;    //Open shares the sources
    friend class IShow;
    friend void UpdateSoundManagement();

@@ -28,6 +28,10 @@ class I3D_area;
 #define SNDF_UPDATEFREQ    0x20
 #define SNDF_UPDATECONE    0x40
 #define SNDF_UPDATETYPE    0x100
+#define SNDF_IN_SECTOR     0x200    //SetOn: the camera is in one of the sound's sectors (name is a guess)
+#define SNDF_IN_AREA       0x400    //SetOn: one of the sound's areas is active (name is a guess)
+#define SNDF_OUT_AREA      0x800    //cleared with SNDF_IN_AREA (meaning not known)
+#define SNDF_PLAYING       0x1000   //SetOn: the voice plays (name is a guess)
 #define SNDF_OPEN          0x21ff   //set by Open: all SNDF_UPDATE* and more (meaning of the rest not known)
 
                               //voice_flags (names are a guess)
@@ -36,12 +40,15 @@ class I3D_area;
 
                               //sound_state values; meaning from the code, names are a guess
 #define SNDSTATE_STOPPED   1
+#define SNDSTATE_PLAYING   2
 #define SNDSTATE_3         3  //voice not used: time is counted by pause_time and play_offset
 #define SNDSTATE_4         4  //like SNDSTATE_3, but SetCurrTime also sets the voice time
+#define SNDSTATE_NO_CAMERA 5  //SetOn(true) without a current camera
 
 class I3D_sound: public I3D_frame{
    friend class I3D_sector;   //DeleteSound changes sound_sectors
    friend class I3D_area;     //DeleteSound changes sound_areas
+   friend class ISND_driver;  //SetVolume sets SNDF_UPDATEVOLUME
 protected:
    unsigned int snd_flags;    //+0x140, SNDF_* (member names from Insanity3D)
    unsigned char sound_state; //+0x144, SNDSTATE_*
@@ -82,6 +89,10 @@ protected:
 private:
    friend class I3D_driver;
    I3D_sound();
+
+//----------------------------
+// Update the voice from the sound's settings (not decompiled yet).
+   void m_UpdateSound();
 
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

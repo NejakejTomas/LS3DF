@@ -1,6 +1,7 @@
 #include "ISnd\IS_sound.h"
 #include "ISnd\IS_source.h"
 #include "ISnd\IS_driver.h"
+#include <mmsystem.h>
 
 //----------------------------
 
@@ -29,6 +30,232 @@ void TraceDSErrors(HRESULT hr){
 
 //----------------------------
 
+// LS3DF 0x1007c8e0
+ISND_sound::ISND_sound():
+   lpDSB8(NULL),
+   source(NULL)
+{
+   ref = 1;
+   frequency = 1.0f;
+   volume = 1.0f;
+}
+
+//----------------------------
+
+                              //LS3DF calls Stop through the vtable (call [vftable+0x14]); a plain Stop() is a
+                              // direct call in a destructor. The original probably called an inline function
+                              // that calls Stop(). The scalar deleting destructor (0x1007c910) inlines this one
+                              // only with /Ob2
+// LS3DF 0x1007c960
+ISND_sound::~ISND_sound(){
+   ISND_sound *snd = this;
+   snd->Stop();
+   if(lpDSB8){
+      lpDSB8->Release();
+      lpDSB8 = NULL;
+   }
+   if(source){
+      source->Release();
+      source = NULL;
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1007c9a0
+int ISND_sound::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount<0  this:0x%x  ISND_sound", this);
+      return 0;
+   }
+   if(ref)
+      return ref;
+   delete this;
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x1007c9d0
+LS3D_RESULT ISND_sound::Open(ISND_source *src, unsigned int flags){
+   Close();
+   if(!src->lpDSB8)
+      return I3DERR_GENERIC;
+                              //a copy of the source's buffer that shares its memory
+   HRESULT hr = pISndDriver->lpDS8->DuplicateSoundBuffer(src->lpDSB8, (IDirectSoundBuffer**)&lpDSB8);
+   if(FAILED(hr)){
+      TraceDSErrors(hr);
+      return I3DERR_GENERIC;
+   }
+   source = src;
+   ++src->ref;
+   snd_flags = flags;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007ca30
+LS3D_RESULT ISND_sound::Close(){
+   Stop();
+   if(lpDSB8){
+      lpDSB8->Release();
+      lpDSB8 = NULL;
+   }
+   if(source){
+      source->Release();
+      source = NULL;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007ca70
+LS3D_RESULT ISND_sound::Play(ISND_source *src, unsigned int flags){
+   LS3D_RESULT ret = Open(src, flags);
+   if(ret == I3D_OK)
+      ret = Play(flags, 0);
+   return ret;
+}
+
+//----------------------------
+
+                              //original bug: a sound that loses its channel gets the play position of the new
+                              // sound's buffer, not of its own
+// LS3DF 0x1007caa0
+LS3D_RESULT ISND_sound::Play(unsigned int flags, unsigned int priority){
+   if(!lpDSB8)
+      return I3DERR_GENERIC;
+   if(!(flags & ISND_NOREWIND))
+      lpDSB8->SetCurrentPosition(0);
+   DWORD play_flags, play_priority;
+   if(!(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(snd_flags & ISND_SYSMEM)){
+      if(pISndDriver->flags & ISNDF_SOUND_MANAGEMENT){
+         play_flags = 0;
+         play_priority = 0;
+      }else{
+                              //DirectSound's voice management
+         play_flags = DSBPLAY_TERMINATEBY_TIME | DSBPLAY_TERMINATEBY_PRIORITY;
+         play_priority = priority;
+      }
+      if(snd_num_channels > 0){
+         int i;
+                              //playing already: keep its channel
+         for(i = snd_playing.size(); i--; ){
+            if(snd_playing[i].snd == this){
+               snd_playing[i].priority = priority;
+               snd_playing[i].loop = flags & ISND_LOOP;
+               snd_playing[i].start_time = timeGetTime();
+               goto play;
+            }
+         }
+         for(i = snd_waiting.size(); i--; ){
+            if(snd_waiting[i].snd == this){
+               snd_waiting.fast_remove(i);
+               break;
+            }
+         }
+         if(snd_num_channels <= snd_playing.size()){
+                              //all channels used: take the channel of a sound that ended, or of the one with
+                              // the lowest priority (if lower than this one's; the louder one of equal ones)
+            S_snd_playing *lowest = NULL;
+            unsigned int lowest_priority = priority;
+            for(i = snd_playing.size(); i--; ){
+               DWORD status;
+               snd_playing[i].lpDSB8->GetStatus(&status);
+               if(!(status & DSBSTATUS_PLAYING)){
+                  lowest = &snd_playing[i];
+                  break;
+               }
+               S_snd_playing &sp = snd_playing[i];
+               if(sp.priority < lowest_priority ||
+                  (sp.priority == lowest_priority && lowest && sp.snd->GetVolume() > lowest->snd->GetVolume())){
+                  lowest_priority = sp.priority;
+                  lowest = &sp;
+               }
+            }
+            if(!lowest){
+                              //no channel: wait for one
+               S_snd_waiting *waiting = snd_waiting.push_back();
+               waiting->loop = flags & ISND_LOOP;
+               waiting->lpDSB8 = lpDSB8;
+               waiting->priority = priority;
+               waiting->snd = this;
+               lpDSB8->GetCurrentPosition(&waiting->play_pos, NULL);
+               waiting->wait_time = timeGetTime();
+               return I3D_OK;
+            }
+                              //the sound loses its channel and waits
+            S_snd_waiting *waiting = snd_waiting.push_back();
+            waiting->loop = lowest->loop;
+            waiting->lpDSB8 = lowest->lpDSB8;
+            waiting->snd = lowest->snd;
+            waiting->priority = lowest->priority;
+            lpDSB8->GetCurrentPosition(&waiting->play_pos, NULL);
+            waiting->wait_time = timeGetTime();
+            lowest->lpDSB8->Stop();
+            lowest->snd = this;
+            lowest->lpDSB8 = lpDSB8;
+            lowest->priority = priority;
+            lowest->loop = flags & ISND_LOOP;
+            lowest->start_time = waiting->wait_time;
+         }else{
+            S_snd_playing *playing = snd_playing.push_back();
+            playing->snd = this;
+            playing->lpDSB8 = lpDSB8;
+            playing->priority = priority;
+            playing->loop = flags & ISND_LOOP;
+            playing->start_time = timeGetTime();
+         }
+      }
+   }else{
+      play_flags = 0;
+      play_priority = 0;
+   }
+play:
+                              //if it fails (no free hardware), play it in software
+   if(flags & ISND_LOOP){
+      if(FAILED(lpDSB8->Play(0, play_priority, play_flags | DSBPLAY_LOOPING)) &&
+         FAILED(lpDSB8->Play(0, 0, DSBPLAY_LOOPING | DSBPLAY_LOCSOFTWARE)))
+         return I3DERR_GENERIC;
+   }else{
+      if(FAILED(lpDSB8->Play(0, play_priority, play_flags)) &&
+         FAILED(lpDSB8->Play(0, 0, DSBPLAY_LOCSOFTWARE)))
+         return I3DERR_GENERIC;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007cf50
+LS3D_RESULT ISND_sound::Stop(){
+   if(!lpDSB8)
+      return I3DERR_GENERIC;
+   lpDSB8->Stop();
+                              //free its channel (sound management)
+   if(snd_num_channels > 0 && (pISndDriver->flags & ISNDF_SOUND_MANAGEMENT) &&
+      !(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(snd_flags & ISND_SYSMEM)){
+      int i;
+      for(i = snd_playing.size(); i--; ){
+         if(snd_playing[i].snd == this){
+            snd_playing.fast_remove(i);
+            break;
+         }
+      }
+      for(i = snd_waiting.size(); i--; ){
+         if(snd_waiting[i].snd == this){
+            snd_waiting.fast_remove(i);
+            break;
+         }
+      }
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x1007d040
 unsigned int ISND_sound::GetCurrTime() const{
    if(!lpDSB8)
@@ -36,6 +263,64 @@ unsigned int ISND_sound::GetCurrTime() const{
    DWORD ppos;
    lpDSB8->GetCurrentPosition(&ppos, NULL);
    return (unsigned int)(ppos / source->bytes_per_msec);
+}
+
+//----------------------------
+
+// LS3DF 0x1007d090
+LS3D_RESULT ISND_sound::SetCurrTime(unsigned int time){
+   if(!lpDSB8)
+      return I3DERR_GENERIC;
+                              //position in bytes, at the start of a sample (one sample back)
+   int block_align = source->wave_format.nBlockAlign;
+   int pos = ((int)(time * source->bytes_per_msec) / block_align - 1) * block_align;
+   if(pos < 0)
+      pos = 0;
+   lpDSB8->SetCurrentPosition(pos);
+   if(snd_num_channels > 0 && (pISndDriver->flags & ISNDF_SOUND_MANAGEMENT) &&
+      !(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(snd_flags & ISND_SYSMEM)){
+      for(int i = snd_playing.size(); i--; ){
+         if(snd_playing[i].snd == this){
+            snd_playing[i].start_time = timeGetTime() - time;
+            break;
+         }
+      }
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007d160
+LS3D_RESULT ISND_sound::SetVolume(float vol){
+   if((snd_flags&SNDF_NO_VOLUME) || !lpDSB8)
+      return I3DERR_GENERIC;
+   volume = vol;
+   vol *= pISndDriver->volume;
+   int v;
+   if(vol < MRG_ZERO)
+      v = DSBVOLUME_MIN;
+   else
+   if(vol >= 1.0f)
+      v = DSBVOLUME_MAX;
+   else{
+      v = (int)(log(vol) * 866.0);
+      if(v < DSBVOLUME_MIN)
+         v = DSBVOLUME_MIN;
+   }
+   lpDSB8->SetVolume(v);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007d1f0
+LS3D_RESULT ISND_sound::SetVolumeLOG(float vol){
+   volume = vol;
+   if((snd_flags&SNDF_NO_VOLUME) || !lpDSB8)
+      return I3DERR_GENERIC;
+   lpDSB8->SetVolume((int)((1.0f - vol * pISndDriver->volume) * -10000.0f));
+   return I3D_OK;
 }
 
 //----------------------------
@@ -51,6 +336,24 @@ LS3D_RESULT ISND_sound::SetVolumeLOG(int volume){
    if(v > DSBVOLUME_MAX)
       v = DSBVOLUME_MAX;
    lpDSB8->SetVolume(v);
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007d2b0
+LS3D_RESULT ISND_sound::SetFrequency(float freq){
+   if(!(snd_flags & ISND_FREQUENCY) || !lpDSB8)
+      return I3DERR_GENERIC;
+                              //freq is relative to the source's frequency
+   float src_frequency = (float)source->wf.samples_per_sec;
+   DWORD f = (DWORD)(freq * src_frequency);
+   if(f > pISndDriver->max_frequency)
+      f = pISndDriver->max_frequency;
+   if(f < pISndDriver->min_frequency)
+      f = pISndDriver->min_frequency;
+   frequency = (float)f / src_frequency;
+   lpDSB8->SetFrequency(f);
    return I3D_OK;
 }
 

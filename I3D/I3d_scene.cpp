@@ -12,6 +12,7 @@
 #include "I3D\I3d_mirror.h"
 #include "ISnd\IS_driver.h"
 #include "ISnd\IS_3Dlistener.h"
+#include "eax\eax.h"
 #include "IGraph\ITexture.h"
 #include "I3D\Load.h"
 #include "I3D\render.h"
@@ -602,39 +603,6 @@ void I3D_scene::SetViewProjMatrix(const S_matrix &m){
 }
 
 //----------------------------
-
-                              //EAX 3.0 listener properties (layout and names of Creative's EAX 3.0 SDK
-                              // EAXLISTENERPROPERTIES; the SDK header is not available)
-struct S_eax3_listener_properties{
-   unsigned long ulEnvironment;
-   float flEnvironmentSize;
-   float flEnvironmentDiffusion;
-   long lRoom;
-   long lRoomHF;
-   long lRoomLF;
-   float flDecayTime;
-   float flDecayHFRatio;
-   float flDecayLFRatio;
-   long lReflections;
-   float flReflectionsDelay;
-   S_vector vReflectionsPan;
-   long lReverb;
-   float flReverbDelay;
-   S_vector vReverbPan;
-   float flEchoTime;
-   float flEchoDepth;
-   float flModulationTime;
-   float flModulationDepth;
-   float flAirAbsorptionHF;
-   float flHFReference;
-   float flLFReference;
-   float flRoomRolloffFactor;
-   unsigned long ulFlags;
-};
-
-#define EAX_ENVIRONMENT_UNDEFINED 26
-#define EAXLISTENERFLAGS_DEFAULT  0x3f   //all six EAXLISTENERFLAGS_..._SCALE / _LIMIT flags
-#define DSPROPERTY_EAXLISTENER_ALLPARAMETERS 1
 
                               //clamp v to the range min .. max
 #define CLAMP(v, min, max) if(v < min) v = min; else if(v > max) v = max

@@ -34,9 +34,13 @@ class ISND_source{
    void *save_lock_ptr1;      //+0x28 (names from Insanity3D)
    int unknown_2c;
    DWORD save_lock_size1;     //+0x30
+   int unknown_34;
+   WAVEFORMATEX wave_format;  //+0x38, format of lpDSB8, from the file's "fmt " chunk (name is a guess)
 
    ISND_source();
+   ~ISND_source();
 
+   friend class ISND_driver;  //CreateSource
    friend class ISND_sound;
    friend class I3D_sound;    //Open shares sources (ref, open_flags)
 public:

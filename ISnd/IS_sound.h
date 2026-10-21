@@ -35,14 +35,18 @@ public:
                               // members through functions (the values go through the FPU stack)
    float GetFrequency() const{ return frequency; }
    float GetVolume() const{ return volume; }
-
+protected:
    ISND_sound();
+   friend class ISND_driver;  //CreateSound
+public:
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI Open(ISND_source *src, unsigned int flags);
    virtual LS3D_RESULT I3DAPI Close();
                               //overloads: VC6 puts them into the vtable in reverse order
    virtual LS3D_RESULT I3DAPI Play(ISND_source *src, unsigned int flags);
-   virtual LS3D_RESULT I3DAPI Play(unsigned int flags);
+                              //priority: for sound management and DSBPLAY_TERMINATEBY_PRIORITY (new in LS3DF;
+                              // LS3D's Play has only flags)
+   virtual LS3D_RESULT I3DAPI Play(unsigned int flags, unsigned int priority);
    virtual LS3D_RESULT I3DAPI Stop();
    virtual unsigned int I3DAPI GetCurrTime() const;
    virtual LS3D_RESULT I3DAPI SetCurrTime(unsigned int time);
@@ -55,6 +59,7 @@ public:
 // LS3DF 0x1007b680
    virtual ISND_source *I3DAPI GetSource(){ return source; }
 protected:
+// LS3DF 0x1007c910 ISND_sound::`scalar deleting destructor'
    virtual ~ISND_sound();     //LS3D: ??_EISND_sound@@MAEPAXI@Z
 };
 

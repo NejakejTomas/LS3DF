@@ -1,4 +1,5 @@
 #include "ISnd\IS_3Dsound.h"
+#include "ISnd\IS_driver.h"
 
 //----------------------------
 
@@ -10,9 +11,57 @@ ISND_3Dsound::ISND_3Dsound():
 
 //----------------------------
 
+// LS3DF 0x1007b3b0
+ISND_3Dsound::~ISND_3Dsound(){
+   is_3d_init = false;
+   if(lpDSB3D8){
+      lpDSB3D8->Release();
+      lpDSB3D8 = NULL;
+   }
+   ISND_sound::Close();
+}
+
+//----------------------------
+
 // LS3DF 0x1007b420
 bool ISND_3Dsound::Is3DInit() const{
    return is_3d_init;
+}
+
+//----------------------------
+
+// LS3DF 0x1007b430
+LS3D_RESULT ISND_3Dsound::SetPos(const S_vector &pos){
+   if(lpDSB3D8){
+      HRESULT hr = lpDSB3D8->SetPosition(pos.x, pos.y, pos.z, DS3D_IMMEDIATE);
+      if(FAILED(hr))
+         return I3DERR_GENERIC;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007b470
+LS3D_RESULT ISND_3Dsound::SetDir(const S_vector &dir){
+   if(lpDSB3D8){
+      HRESULT hr = lpDSB3D8->SetConeOrientation(dir.x, dir.y, dir.z, DS3D_IMMEDIATE);
+      if(FAILED(hr))
+         return I3DERR_GENERIC;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007b4b0
+LS3D_RESULT ISND_3Dsound::SetVelocity(const S_vector &velocity){
+   if(lpDSB3D8){
+      HRESULT hr = lpDSB3D8->SetVelocity(velocity.x, velocity.y, velocity.z, DS3D_IMMEDIATE);
+      if(FAILED(hr))
+         return I3DERR_GENERIC;
+   }
+   return I3D_OK;
 }
 
 //----------------------------
@@ -52,5 +101,34 @@ LS3D_RESULT ISND_3Dsound::SetOutVolume(float out_vol){
       if(FAILED(hr))
          return I3DERR_GENERIC;
    }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007b5d0
+LS3D_RESULT ISND_3Dsound::Open(ISND_source *src, unsigned int flags){
+   Close();
+   LS3D_RESULT ret = ISND_sound::Open(src, flags);
+   if(ret != I3D_OK)
+      return ret;
+   if(flags & ISND_3DBUFFER){
+      if(FAILED(lpDSB8->QueryInterface(IID_IDirectSound3DBuffer, (void**)&lpDSB3D8)))
+         return I3DERR_GENERIC;
+   }
+   is_3d_init = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1007b630
+LS3D_RESULT ISND_3Dsound::Close(){
+   is_3d_init = false;
+   if(lpDSB3D8){
+      lpDSB3D8->Release();
+      lpDSB3D8 = NULL;
+   }
+   ISND_sound::Close();
    return I3D_OK;
 }

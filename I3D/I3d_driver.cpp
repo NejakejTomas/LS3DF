@@ -62,7 +62,7 @@ I3D_driver::I3D_driver():
    unknown_list_08(0x20),
    unknown_list_18(0x20),
    unknown_list_28(0x20),
-   unknown_list_38(0x20),
+   sounds(0x20),
    scenes(0x20)
 {
    unknown_58 = 0;
@@ -1059,7 +1059,7 @@ I3D_frame *I3D_driver::CreateFrame(I3D_FRAME_TYPE type){
    case FRAME_SOUND:
       frm = new I3D_sound;
       if(frm)
-         unknown_list_38.push_back(frm);
+         sounds.push_back(frm);
       break;
    case FRAME_SECTOR: frm = new I3D_sector; break;
    case FRAME_DUMMY: frm = new I3D_dummy; break;

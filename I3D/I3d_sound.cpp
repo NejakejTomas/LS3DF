@@ -2,6 +2,8 @@
 #include "ISnd\IS_3Dsound.h"
 #include "ISnd\IS_source.h"
 #include "ISnd\IS_driver.h"
+#include "I3D\I3d_camera.h"
+#include "I3D\render.h"
 #include <string.h>
 
 //----------------------------
@@ -291,6 +293,94 @@ unsigned int I3D_sound::GetPlayTime() const{
    if(!voice)
       return 0;
    return snd_src->GetPlayTime();
+}
+
+//----------------------------
+
+// LS3DF 0x10058280
+void I3D_sound::SetOn(bool on, bool update){
+   I3D_frame::SetOn(on);
+   if(!voice)
+      return;
+   if(sound_type == I3DSOUND_NULL){
+      voice->Stop();
+      sound_state = SNDSTATE_STOPPED;
+      return;
+   }
+   if(on){
+      if(!pCurrentCamera){
+         sound_state = SNDSTATE_NO_CAMERA;
+         return;
+      }
+                              //not heard when the camera is in none of the sound's sectors, or none of its
+                              // areas is active: count the time without the voice
+      if(sound_sectors.size() > 0){
+         I3D_sector **sct = sound_sectors.begin();
+         int i;
+         for(i = sound_sectors.size(); i--; ++sct){
+            if(pCurrentCamera->curr_sector == *sct)
+               break;
+         }
+         if(i < 0){
+            if(sound_state == SNDSTATE_3)
+               return;
+            sound_state = SNDSTATE_3;
+            snd_flags &= ~SNDF_PLAYING;
+            pause_time = timeGetTime();
+            play_offset = GetCurrTime();
+            if(voice)
+               voice->Stop();
+            return;
+         }
+         snd_flags |= SNDF_IN_SECTOR;
+      }
+      if(sound_areas.size() > 0){
+         bool in_area = false;
+         I3D_area **area = sound_areas.begin();
+                              //i = 0 ends the loop (LS3DF has no jump out of it)
+         for(int i = sound_areas.size(); i--; ++area){
+            if(CurrentActiveAreaList.exist(*area)){
+               in_area = true;
+               i = 0;
+            }
+         }
+         if(!in_area){
+            if(sound_state == SNDSTATE_3)
+               return;
+            sound_state = SNDSTATE_3;
+            snd_flags &= ~SNDF_PLAYING;
+            pause_time = timeGetTime();
+            play_offset = GetCurrTime();
+            if(voice)
+               voice->Stop();
+            return;
+         }
+         snd_flags = (snd_flags & ~SNDF_OUT_AREA) | SNDF_IN_AREA;
+      }
+      if(sound_state == SNDSTATE_3 || sound_state == SNDSTATE_4){
+                              //continue where the counted time is now
+         DWORD time = timeGetTime() - pause_time;
+         unsigned int play_time = (unsigned int)((float)GetPlayTime() / frequency);
+         if(!loop && play_offset + time >= play_time){
+            sound_state = SNDSTATE_STOPPED;
+            return;
+         }
+         int pos = (play_offset + time) % play_time;
+         unsigned int curr_time = (unsigned int)(pos * frequency);
+         SetCurrTime(curr_time);
+         play_offset = curr_time;
+      }else
+         play_offset = 0;
+      snd_flags |= SNDF_PLAYING;
+      sound_state = SNDSTATE_PLAYING;
+      start_time = timeGetTime();
+      if(update)
+         m_UpdateSound();
+   }else{
+      voice->Stop();
+      snd_flags &= ~SNDF_PLAYING;
+      sound_state = SNDSTATE_STOPPED;
+   }
 }
 
 //----------------------------

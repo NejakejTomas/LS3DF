@@ -119,11 +119,12 @@ class I3D_driver{
    friend class I3D_emitor;   //constructor reads unknown_58
    friend class BreBre;       //creates and deletes it (Globals.cpp)
    friend class I3D_scene;    //Close clears unknown_list_28
+   friend class ISND_driver;  //SetVolume reads sounds
    int unknown_04;
    C_list<void*> unknown_list_08;
    C_list<void*> unknown_list_18;
    C_list<void*> unknown_list_28;
-   C_list<void*> unknown_list_38;
+   C_list<void*> sounds;      //+0x38, I3D_sound frames made by CreateFrame (name is a guess)
    C_list<I3D_scene*> scenes; //+0x48
    unsigned short unknown_58; //next emitor id
 

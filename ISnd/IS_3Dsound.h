@@ -17,6 +17,7 @@ public:
    virtual LS3D_RESULT I3DAPI Open(ISND_source *src, unsigned int flags);
    virtual LS3D_RESULT I3DAPI Close();
 private:
+// LS3DF 0x1007b390 ISND_3Dsound::`scalar deleting destructor'
    virtual ~ISND_3Dsound();   //LS3D: ??_EISND_3Dsound@@EAEPAXI@Z
 public:
    virtual bool I3DAPI Is3DInit() const;

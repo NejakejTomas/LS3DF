@@ -21,6 +21,7 @@ $ErrorActionPreference = 'Stop'
 
 $output = Join-Path $PSScriptRoot $(if ($DebugInfo) { 'Debug' } else { 'Release' })
 $s3tc = "$output\s3tc.lib"
+$eaxguid = "$output\eaxguid.lib"
 
 # VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6 + /Gr. /G6 (and no /Z7, /Zi) is confirmed by the
 # S_COMPILE2 record in LS3D (cpu=6, flags=0x201); /Gr (__fastcall by default) by LS3D's mangled names (free and
@@ -48,7 +49,7 @@ if ($DebugInfo) {
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
     'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib',
-    "$output\imports\vorbisfile.lib", 'lib\eax.lib', 'lib\eaxguid.lib', 'lib\eaxac3.lib', "$output\strmbase.lib",
+    "$output\imports\vorbisfile.lib", 'lib\eax.lib', $eaxguid, 'lib\eaxac3.lib', "$output\strmbase.lib",
     "$output\imports\binkw32.lib", 'winmm.lib', "$output\imports\rw_data.lib")
 
 $env:PATH = "$VisualStudio\VC98\Bin;$VisualStudio\Common\MSDev98\Bin;$env:PATH"
@@ -105,6 +106,13 @@ try {
 }
 & link.exe /lib /nologo "/out:$s3tc" @s3tcObjects
 if ($LASTEXITCODE) { throw 's3tc lib failed' }
+
+# eaxguid.lib = the GUIDs of Creative's EAX 3.0 SDK (data only; the compiler that built it is not known).
+$eaxguidObject = "$output\eaxguid.obj"
+& cl.exe /nologo /MT /W3 /O2 /I $PSScriptRoot /c "/Fo$eaxguidObject" (Join-Path $PSScriptRoot 'eax\eaxguid.c')
+if ($LASTEXITCODE) { throw 'compile failed: eax\eaxguid.c' }
+& link.exe /lib /nologo "/out:$eaxguid" $eaxguidObject
+if ($LASTEXITCODE) { throw 'eaxguid lib failed' }
 
 # Import libraries of the third-party DLLs, made from their export lists in lib\ with VC6 lib (LS3DF's Rich header
 # shows that the original rw_data.lib and vorbisfile.lib came from it). The hint of an import is the index of its
