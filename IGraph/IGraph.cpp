@@ -128,6 +128,14 @@ bool m_ShowFPS;                    //LS3DF 0x101c59cc, switched by UpdateKeyboar
 unsigned int m_FPSFrameCount;      //LS3DF 0x101c59c4, frames since m_FPSTime
 unsigned int m_FPS;                //LS3DF 0x101c59c8
 DWORD m_FPSTime = timeGetTime();   //LS3DF 0x101c596c, start of the current second
+                              //keyboard (names are guesses)
+unsigned int m_KeyboardFlags;      //LS3DF 0x101c52bc, IGKEYB_... of KeyboardInit
+unsigned int m_BufferedKey;        //LS3DF 0x101c5478, DIK_... from window messages, returned by ReadKey (IGKEYB_BUFFERED)
+unsigned int m_BufferedAscii;      //LS3DF 0x101c5940, character of m_BufferedKey
+unsigned int m_LastAscii;          //LS3DF 0x101c546c, character of the key ReadKey returned last (GetAscii)
+DIDEVCAPS m_MouseCaps;             //LS3DF 0x101c5640 (LS3D name)
+
+extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
 
                               //window procedure of the main window
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -306,6 +314,97 @@ void IGraph::ResetRenderProps(){
    m_CurrAddressU = D3DTADDRESS_WRAP;
    m_CurrAddressV = D3DTADDRESS_WRAP;
    m_CurrVertexFormat = VF_LVERTEX;
+}
+
+//----------------------------
+
+// LS3DF 0x1006cd40
+void IGraph::SetState(DX_STATE state, unsigned int value){
+   switch(state){
+   case DXS_ALPHA:
+      setNewAlphaState((ALPHA_STATE)value);
+      break;
+   case DXS_BLEND:
+      setNewBlendState((BLEND_STATE)value);
+      break;
+   case DXS_CLIP:
+      setNewClipState((CLIP_STATE)value);
+      break;
+   case DXS_CULL:
+      setNewCullState((D3DCULL)value);
+      break;
+   case DXS_COLOROP:
+      setNewColorOp((D3DTEXTUREOP)value);
+      break;
+   case DXS_COLOROP1:
+      if(m_CurrColorOp1 != value){
+         m_CurrColorOp1 = (D3DTEXTUREOP)value;
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, value);
+      }
+      break;
+   case DXS_COLOROP2:
+      if(m_CurrColorOp2 != value){
+         m_CurrColorOp2 = (D3DTEXTUREOP)value;
+         m_pD3DDevice8->SetTextureStageState(2, D3DTSS_COLOROP, value);
+      }
+      break;
+   case DXS_ALPHAOP:
+      setNewAlphaOp((D3DTEXTUREOP)value);
+      break;
+   case DXS_ZBIAS:
+      if(m_CurrZBias != value){
+         m_CurrZBias = value;
+         m_pD3DDevice8->SetRenderState(D3DRS_ZBIAS, value);
+      }
+      break;
+   case DXS_ADDRESSU:
+      if(m_CurrAddressU != value){
+         m_CurrAddressU = (D3DTEXTUREADDRESS)value;
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, value);
+      }
+      break;
+   case DXS_ADDRESSV:
+      if(m_CurrAddressV != value){
+         m_CurrAddressV = (D3DTEXTUREADDRESS)value;
+                              //bug of the original (also in LS3D): ADDRESSU instead of ADDRESSV
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, value);
+      }
+      break;
+   case DXS_ALPHAREF:
+      m_AlphaRefValue = value;
+      m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, value);
+      break;
+   case DXS_ZCOMPARE:
+      if(m_CurrZCompare != value){
+         m_CurrZCompare = value;
+         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, value ? D3DCMP_LESSEQUAL : D3DCMP_ALWAYS);
+      }
+      break;
+   case DXS_ZWRITE:
+      m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, value ? TRUE : FALSE);
+      break;
+   case DXS_ZENABLE:
+      m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, value ? ZBufferEnable : D3DZB_FALSE);
+      break;
+   case DXS_CLAMP:
+      if(!value){
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+      }else{
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+      }
+      break;
+   case DXS_FOG:
+      if(!value){
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
+         m_CurrFogState = (FOG_STATE)0;
+      }else{
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
+         m_CurrFogState = (FOG_STATE)1;
+      }
+      break;
+   }
 }
 
 //----------------------------
@@ -1410,6 +1509,41 @@ short RLE8Encode(unsigned int *src, unsigned char *dst, int num_pixels, unsigned
 
 //----------------------------
 
+// LS3DF 0x100716a0
+LS3D_RESULT IGraph::KeyboardInit(unsigned int flags){
+   KeyboardClose();
+   m_KeyboardFlags = flags;
+   HRESULT hr = m_pDI8->CreateDevice(GUID_SysKeyboard, &m_pDIKeyboard8, NULL);
+#ifndef NO_LINE_DIRECTIVES
+#line 3785
+#endif
+   CHECK_D3D(hr);
+   hr = m_pDIKeyboard8->SetDataFormat(&c_dfDIKeyboard);
+#ifndef NO_LINE_DIRECTIVES
+#line 3788
+#endif
+   CHECK_D3D(hr);
+   if(m_KeyboardFlags&IGKEYB_EXCLUSIVE)
+      hr = m_pDIKeyboard8->SetCooperativeLevel(m_MainHWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
+   else
+      hr = m_pDIKeyboard8->SetCooperativeLevel(m_MainHWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
+#ifndef NO_LINE_DIRECTIVES
+#line 3798
+#endif
+   CHECK_D3D(hr);
+   m_pDIKeyboard8->Acquire();
+   m_KeyboardInitIsOK = true;
+   UpdateKeyboardData();
+   memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
+   m_BufferedKey = 0;
+   m_BufferedAscii = 0;
+   m_LastAscii = 0;
+   ClearBufferedKeys();
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x100717c0
 void IGraph::KeyboardClose(){
    if(m_pDIKeyboard8){
@@ -1496,6 +1630,47 @@ unsigned char IGraph::TranslateKey(unsigned char key, unsigned int flags){
       }
    }
    return 0;
+}
+
+//----------------------------
+                              //mode: 0 = DirectInput non-exclusive, 1 = exclusive; -1 returns the current mode
+// LS3DF 0x10071ca0
+LS3D_RESULT IGraph::MouseInit(unsigned int mode){
+   if(mode == 0xffffffff)
+      return (LS3D_RESULT)m_MouseMode;
+   if(m_pDIMouse8 && !m_MouseMode && mode == 1){
+                              //wait until all buttons are released
+      do{
+         ProcessWinMessages();
+         UpdateMouseData();
+      }while((m_MouseData.rgbButtons[0]&0x80) || (m_MouseData.rgbButtons[1]&0x80) ||
+         (m_MouseData.rgbButtons[2]&0x80));
+   }
+   MouseClose();
+   HRESULT hr = m_pDI8->CreateDevice(GUID_SysMouse, &m_pDIMouse8, NULL);
+#ifndef NO_LINE_DIRECTIVES
+#line 4450
+#endif
+   CHECK_D3D(hr);
+   m_MouseCaps.dwSize = sizeof(m_MouseCaps);
+   m_pDIMouse8->GetCapabilities(&m_MouseCaps);
+   hr = m_pDIMouse8->SetDataFormat(&c_dfDIMouse);
+#ifndef NO_LINE_DIRECTIVES
+#line 4459
+#endif
+   CHECK_D3D(hr);
+   if(!mode)
+      hr = m_pDIMouse8->SetCooperativeLevel(m_MainHWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
+   else
+      hr = m_pDIMouse8->SetCooperativeLevel(m_MainHWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
+#ifndef NO_LINE_DIRECTIVES
+#line 4469
+#endif
+   CHECK_D3D(hr);
+   m_pDIMouse8->Acquire();
+   m_MouseMode = mode;
+   m_MouseInitIsOK = true;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -1590,6 +1765,13 @@ LS3D_RESULT m_AddNameToList(C_list<char*> *list, const char *dir, bool recursive
       FindClose(find);
    }
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100725f0
+LS3D_RESULT IGraph::AddMapsDir(const char *dir, bool recursive){
+   return m_AddNameToList(&m_MapsList, dir, recursive);
 }
 
 //----------------------------

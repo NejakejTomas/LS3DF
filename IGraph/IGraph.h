@@ -1,6 +1,7 @@
 // Graphics interface (LS3DF.dll, game 1.2). The file name is a guess.
 // Virtual methods in LS3DF vtable order (75 entries); signatures from LS3D's mangled names. LS3DF has 5 methods that
-// LS3D doesn't have (Unknown25, Unknown40-42, Unknown51); their names are not known. VC6 puts overloaded virtual
+// LS3D doesn't have (Unknown25, GetAscii, GetBufferedKey, ClearBufferedKeys, Unknown51); the names are guesses or
+// from Insanity3D (docs/data/ls3df_names.tsv). VC6 puts overloaded virtual
 // functions into the vtable in reverse declaration order (CreateITexture).
 
 #ifndef __IGRAPH_H
@@ -64,11 +65,30 @@ struct LS3DGAMMARAMP{
    unsigned short blue[256];
 };
 
-#ifndef GHIDRA_TYPES
-                              //empty enums are not valid C (Ghidra parser)
+                              //render states of SetState; value names are guesses
 enum DX_STATE{
+   DXS_ALPHA,                 //ALPHA_STATE (alpha blending and alpha test)
+   DXS_BLEND,                 //BLEND_STATE (blend factors)
+   DXS_CLIP,                  //CLIP_STATE, 1 = clipping on
+   DXS_CULL,                  //D3DCULL
+   DXS_COLOROP,               //D3DTEXTUREOP of texture stage 0
+   DXS_COLOROP1,              //D3DTEXTUREOP of texture stage 1
+   DXS_COLOROP2,              //D3DTEXTUREOP of texture stage 2
+   DXS_ALPHAOP,               //D3DTEXTUREOP (alpha) of texture stage 0
+   DXS_ZBIAS,
+   DXS_ADDRESSU,              //D3DTEXTUREADDRESS of texture stage 0
+   DXS_ADDRESSV,              //D3DTEXTUREADDRESS of texture stage 0 (SetState sets ADDRESSU, as LS3D)
+   DXS_ALPHAREF,
+   DXS_ZCOMPARE,              //0 = always, else less or equal
+   DXS_ZWRITE,                //LS3DF only
+   DXS_ZENABLE,               //LS3DF only
+   DXS_CLAMP,                 //texture stage 0: 0 = wrap, else clamp
+   DXS_FOG,                   //0 = off, else on
 };
-#endif
+
+                              //KeyboardInit flags; names are guesses
+#define IGKEYB_EXCLUSIVE      1           //DirectInput exclusive mode
+#define IGKEYB_BUFFERED       2           //ReadKey returns the keys of WM_KEYDOWN / WM_CHAR messages
 
                               //value names not known; DrawPrimitiveList maps them to D3DPRIMITIVETYPE
 enum PRIMITIVE_TYPE{
@@ -134,9 +154,9 @@ public:
    virtual void I3DAPI KeyboardClose();
    virtual LS3D_RESULT I3DAPI UpdateKeyboardData();
    virtual unsigned char I3DAPI ReadKey();
-   virtual void I3DAPI Unknown40();
-   virtual void I3DAPI Unknown41();
-   virtual void I3DAPI Unknown42();
+   virtual unsigned int I3DAPI GetAscii();
+   virtual unsigned int I3DAPI GetBufferedKey();
+   virtual void I3DAPI ClearBufferedKeys();
    virtual bool I3DAPI TestKey(unsigned char key);
    virtual LS3D_RESULT I3DAPI DefineKeys(const char *, unsigned int);
    virtual __int64 I3DAPI ReadKeys();
@@ -159,7 +179,7 @@ public:
    virtual unsigned int I3DAPI GetMouseButtons();
    virtual void I3DAPI NullTimer();
    virtual unsigned int I3DAPI GetTimer(unsigned int, unsigned int);
-   virtual LS3D_RESULT I3DAPI AddMapsDir(const char *dir, bool);
+   virtual LS3D_RESULT I3DAPI AddMapsDir(const char *dir, bool recursive);
    virtual LS3D_RESULT I3DAPI DeleteMapsDir(const char *dir);
    virtual void I3DAPI ClearMapDirs();
    virtual ITexture **I3DAPI GetCachedTextures();
