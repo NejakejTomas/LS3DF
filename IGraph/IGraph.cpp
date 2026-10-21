@@ -1,4 +1,6 @@
-#line 2 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
+#ifndef NO_LINE_DIRECTIVES
+#line 3 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
+#endif
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdio.h>
@@ -121,7 +123,8 @@ DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
                               //log a failed D3D call with the line of the original source (__LINE__, set by
-                              // #line before each use) and return I3DERR_GENERIC
+                              // #line before each use; it gives original line - 1 to the #endif after it)
+                              // and return I3DERR_GENERIC
 #define CHECK_D3D(hr) if(FAILED(hr)){\
    dbgPrintf("!! Error detected: %s, File: %s, Line: %i !!", DXGetErrorString8(hr), __FILE__, __LINE__);\
    return I3DERR_GENERIC;\
@@ -327,7 +330,9 @@ LS3D_RESULT ResetDevice(bool reset){
    HRESULT hr;
    if(reset){
       hr = m_pD3DDevice8->Reset(&m_D3DPresentParams);
-#line 1644
+#ifndef NO_LINE_DIRECTIVES
+#line 1643
+#endif
       CHECK_D3D(hr);
       if((m_HardwareCaps&1) && !m_GlobalComplVBStr.vb){
          if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18,
@@ -352,7 +357,9 @@ LS3D_RESULT ResetDevice(bool reset){
       D3DVSD_END()
    };
    hr = m_pD3DDevice8->CreateVertexShader(trans_decl, NULL, &m_TransVS, D3DUSAGE_SOFTWAREPROCESSING);
-#line 1688
+#ifndef NO_LINE_DIRECTIVES
+#line 1687
+#endif
    CHECK_D3D(hr);
    DWORD lvertex_decl[] = {
       D3DVSD_STREAM(0),
@@ -363,7 +370,9 @@ LS3D_RESULT ResetDevice(bool reset){
    };
    hr = m_pD3DDevice8->CreateVertexShader(lvertex_decl, NULL, &m_LVertexVS, (m_HardwareCaps&1) ? 0 :
       D3DUSAGE_SOFTWAREPROCESSING);
-#line 1697
+#ifndef NO_LINE_DIRECTIVES
+#line 1696
+#endif
    CHECK_D3D(hr);
    DWORD lvertex2_decl[] = {
       D3DVSD_STREAM(0),
@@ -375,7 +384,9 @@ LS3D_RESULT ResetDevice(bool reset){
    };
    hr = m_pD3DDevice8->CreateVertexShader(lvertex2_decl, NULL, &m_LVertex2VS, (m_HardwareCaps&1) ? 0 :
       D3DUSAGE_SOFTWAREPROCESSING);
-#line 1707
+#ifndef NO_LINE_DIRECTIVES
+#line 1706
+#endif
    CHECK_D3D(hr);
                               //default render states, kept in m_RenderPropsStateBlock (IGraph::ResetRenderProps)
    m_pD3DDevice8->BeginStateBlock();
@@ -611,11 +622,15 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
       dbgPrintf("");
    }
    HRESULT hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
-#line 2137
+#ifndef NO_LINE_DIRECTIVES
+#line 2136
+#endif
    CHECK_D3D(hr);
    D3DADAPTER_IDENTIFIER8 id;
    hr = m_pD3D8->GetAdapterIdentifier(m_InitDesc.adapter, D3DENUM_NO_WHQL_LEVEL, &id);
-#line 2141
+#ifndef NO_LINE_DIRECTIVES
+#line 2140
+#endif
    CHECK_D3D(hr);
    dbgPrintf("Current display mode: %ix%i, %iHz, format: %s \n", mode.Width, mode.Height, mode.RefreshRate,
       GetFormatName(mode.Format));
@@ -632,7 +647,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    dbgPrintf("");
    D3DCAPS8 caps;
    hr = m_pD3D8->GetDeviceCaps(m_InitDesc.adapter, m_D3DDevType, &caps);
-#line 2167
+#ifndef NO_LINE_DIRECTIVES
+#line 2166
+#endif
    CHECK_D3D(hr);
                               //known problems of some devices
    if(m_InitDesc.flags&IGINIT_UNKNOWN_8000)
@@ -803,7 +820,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_D3DDevType, m_MainHWnd, ((m_HardwareCaps&1) ?
       D3DCREATE_MIXED_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING) | D3DCREATE_MULTITHREADED,
       &m_D3DPresentParams, &m_pD3DDevice8);
-#line 2547
+#ifndef NO_LINE_DIRECTIVES
+#line 2546
+#endif
    CHECK_D3D(hr);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
@@ -821,7 +840,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
    ResetDevice(false);
    hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
-#line 2583
+#ifndef NO_LINE_DIRECTIVES
+#line 2582
+#endif
    CHECK_D3D(hr);
    m_D3DViewPort8.X = 0;
    m_D3DViewPort8.Y = 0;
@@ -906,7 +927,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
       m_DXTAlphaTexturePixelFormat : (D3DFORMAT)-1));
    dbgPrintf("\n");
    hr = DirectInput8Create(m_InitDesc.hinstance, DIRECTINPUT_VERSION, IID_IDirectInput8, (void**)&m_pDI8, NULL);
-#line 2708
+#ifndef NO_LINE_DIRECTIVES
+#line 2707
+#endif
    CHECK_D3D(hr);
    m_LeftHandedMouse = (GetSystemMetrics(SM_SWAPBUTTON) != 0);
    ResetRenderProps();

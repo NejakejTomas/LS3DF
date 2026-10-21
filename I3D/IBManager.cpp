@@ -1,4 +1,6 @@
-#line 2 "C:\\MyProjects\\engine8\\I3D\\IBManager.cpp"
+#ifndef NO_LINE_DIRECTIVES
+#line 3 "C:\\MyProjects\\engine8\\I3D\\IBManager.cpp"
+#endif
 // Index buffer manager (LS3DF.dll, game 1.2). See IBManager.h.
 
 #include <windows.h>
@@ -76,8 +78,11 @@ bool C_IBuffer::m_Init(unsigned int usage, unsigned int size){
          m_Pool = D3DPOOL_MANAGED;
          hr = m_pD3DDevice8->CreateIndexBuffer(m_Size * 2, m_Usage, D3DFMT_INDEX16, m_Pool, &m_pIB);
          if(FAILED(hr)){
-                              //line of the original source (__LINE__ in the message)
-#line 129
+                              //line of the original source (__LINE__ in the message; #line gives
+                              // original line - 1 to the #endif after it)
+#ifndef NO_LINE_DIRECTIVES
+#line 128
+#endif
             dbgPrintf("!! Error detected: %s, File: %s, Line: %i !!", DXGetErrorString8(hr), __FILE__, __LINE__);
             m_pIB = NULL;
             ReportError(I3DERR_OUTOFMEM, 3);

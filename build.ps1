@@ -1,7 +1,8 @@
 # Builds Release\LS3DF.dll with Visual C++ 6.0 SP5 + Processor Pack (toolchain: tools\setup_toolchain.ps1).
 #
-# The original binary contains __FILE__ strings like "C:\MyProjects\engine8\IGraph\IGraph.cpp".
-# Files that use __FILE__ start with: #line 2 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
+# The original binary contains __FILE__ strings like "C:\MyProjects\engine8\IGraph\IGraph.cpp" and __LINE__ values.
+# The sources set them with #line, each inside #ifndef NO_LINE_DIRECTIVES. -DebugInfo defines NO_LINE_DIRECTIVES:
+# #line breaks the line numbers and source paths in the debugger (the messages then differ from LS3DF).
 # __DATE__ ("Jun 24 2003") is written as a literal in the source; the PE timestamp is patched after linking.
 #
 #   .\build.ps1                  compile + link everything listed in sources.txt
@@ -39,7 +40,7 @@ if ($DebugInfo) {
     $linker = Get-ChildItem "$vsPath\VC\Tools\MSVC\*\bin\Hostx64\x86\link.exe" |
         Sort-Object { [version]$_.Directory.Parent.Parent.Parent.Name } | Select-Object -Last 1
     if (-not $linker) { throw "no current Visual Studio linker found (needed for -DebugInfo)" }
-    $compileFlags += '/Z7'
+    $compileFlags += '/Z7', '/D', 'NO_LINE_DIRECTIVES'
     $linkFlags = @('/nologo', '/dll', '/machine:X86', '/FORCE:UNRESOLVED', '/DEBUG', "/PDB:$output\LS3DF.pdb",
         '/OPT:REF', '/INCREMENTAL:NO', '/BASE:0x10000000', '/DYNAMICBASE:NO', '/NXCOMPAT:NO', '/SAFESEH:NO')
 }

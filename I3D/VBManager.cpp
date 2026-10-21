@@ -1,4 +1,6 @@
-#line 2 "C:\\MyProjects\\engine8\\I3D\\VBManager.cpp"
+#ifndef NO_LINE_DIRECTIVES
+#line 3 "C:\\MyProjects\\engine8\\I3D\\VBManager.cpp"
+#endif
 // Vertex buffer manager (LS3DF.dll, game 1.2). See VBManager.h.
 
 #include "I3D\VBManager.h"
@@ -92,8 +94,11 @@ bool C_VBuffer::m_Init(unsigned int fvf, unsigned int usage, unsigned int stride
          m_Pool = D3DPOOL_MANAGED;
          hr = m_pD3DDevice8->CreateVertexBuffer(m_NumVertices * stride, m_Usage, m_FVF, D3DPOOL_MANAGED, &m_VB);
          if(FAILED(hr)){
-                              //original line number (__LINE__ is in the message)
-#line 133
+                              //original line number (__LINE__ is in the message; #line gives
+                              // original line - 1 to the #endif after it)
+#ifndef NO_LINE_DIRECTIVES
+#line 132
+#endif
             dbgPrintf("!! Error detected: %s, File: %s, Line: %i !!, Bytes allocated: %i",
                DXGetErrorString8(hr), __FILE__, __LINE__, m_NumVertices * stride);
             m_VB = NULL;
