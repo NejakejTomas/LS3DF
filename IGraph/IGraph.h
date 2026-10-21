@@ -48,6 +48,7 @@ struct IGRAPH_INIT_DESC{
 #define IGINIT_FSAA_4         0x2000      //4 samples full scene antialiasing
 #define IGINIT_MULTIPASS      0x4000      //multipass rendering (set by Init for weak devices)
 #define IGINIT_UNKNOWN_8000   0x8000      //Init sets m_ProblemFlags 2
+#define IGINIT_NO_DEBUG_KEYS  0x10000     //no Ctrl+Alt+left Shift+F11/F12 switches (UpdateKeyboardData)
 #define IGINIT_DXT_TEXTURES   0x80000     //managed textures use the DXT format, if there is one
 #define IGINIT_TEXTURE_MANAGER   0x100000 //textures are loaded by the texture manager
 
@@ -156,7 +157,10 @@ public:
    virtual bool I3DAPI IsKeyboardInit();
    virtual void I3DAPI KeyboardClose();
    virtual LS3D_RESULT I3DAPI UpdateKeyboardData();
-   virtual unsigned char I3DAPI ReadKey();
+                              //DIK_... of a key pressed since the last UpdateKeyboardData (not a shift key), or
+                              // the buffered key (IGKEYB_BUFFERED); 0 = none. LS3D returns unsigned char; LS3DF's
+                              // callers test all 32 bits (IShow::RenderVideoUntilKeyPressOrEnd)
+   virtual unsigned int I3DAPI ReadKey();
    virtual unsigned int I3DAPI GetAscii();
    virtual unsigned int I3DAPI GetBufferedKey();
    virtual void I3DAPI ClearBufferedKeys();

@@ -61,6 +61,7 @@ extern D3DTEXTUREADDRESS m_CurrAddressU, m_CurrAddressV;
 
                               //IGraph.cpp
 extern IGRAPH_INIT_DESC m_InitDesc;
+extern HWND m_MainHWnd, m_ChildHWnd;
 extern IDirect3DDevice8 *m_pD3DDevice8;
 extern D3DFORMAT m_TexturePixelFormat, m_DXTTexturePixelFormat;
 extern D3DFORMAT m_Alpha1TexturePixelFormat, m_AlphaTexturePixelFormat, m_TrueColorTexturePixelFormat,

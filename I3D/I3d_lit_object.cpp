@@ -119,8 +119,8 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
                               //3 x 3 rectangle: 'data' is the color
          int row_skip = pitch - rect->lm_size_x * LM_PIXEL_SIZE;
          unsigned int color = (unsigned int)rect->data;
-         for(int row = 0; row < LM_COLOR_RECT_SIZE; row++){
-            for(int col = 0; col < LM_COLOR_RECT_SIZE; col++){
+         for(int row = 0; LM_COLOR_RECT_SIZE > row; row++){
+            for(int col = 0; LM_COLOR_RECT_SIZE > col; col++){
                *dst++ = (unsigned char)color;
                *dst++ = (unsigned char)(color >> 8);
                *dst = (unsigned char)(color >> 16);

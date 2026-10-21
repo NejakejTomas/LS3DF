@@ -13,6 +13,7 @@
 #include "IGraph\IGraph_i.h"
 #include "C_string.h"
 #include "IGraph\ITexture.h"
+#include "IGraph\IShow.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\VBManager.h"
 #include "I3D\IBManager.h"
@@ -132,6 +133,7 @@ bool m_Sleeping;                   //LS3DF 0x101c59ac, window inactive (IGINIT_S
 bool m_DisableSleeping;            //LS3DF 0x101c59ad
                               //FPS counter drawn by Present (names are guesses)
 bool m_ShowFPS;                    //LS3DF 0x101c59cc, switched by UpdateKeyboardData
+bool m_F11Switch;                  //LS3DF 0x101c59cd, switched by UpdateKeyboardData; nothing reads it (name is a guess)
 unsigned int m_FPSFrameCount;      //LS3DF 0x101c59c4, frames since m_FPSTime
 unsigned int m_FPS;                //LS3DF 0x101c59c8
 DWORD m_FPSTime = timeGetTime();   //LS3DF 0x101c596c, start of the current second
@@ -140,6 +142,7 @@ unsigned int m_KeyboardFlags;      //LS3DF 0x101c52bc, IGKEYB_... of KeyboardIni
 unsigned int m_BufferedKey;        //LS3DF 0x101c5478, DIK_... from window messages, returned by ReadKey (IGKEYB_BUFFERED)
 unsigned int m_BufferedAscii;      //LS3DF 0x101c5940, character of m_BufferedKey
 unsigned int m_LastAscii;          //LS3DF 0x101c546c, character of the key ReadKey returned last (GetAscii)
+unsigned int m_BufferedKeys[32];   //LS3DF 0x101c5670, key queue of GetBufferedKey
 DIDEVCAPS m_MouseCaps;             //LS3DF 0x101c5640 (LS3D name)
 
 extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
@@ -205,6 +208,16 @@ IGraph::~IGraph(){
       dbgPrintf("!! WARNING  IGraph was initialised, but not closed");
    ClipCursor(NULL);
    DeleteCriticalSection(&m_TextureManagerCriticalSection);
+}
+
+//----------------------------
+
+// LS3DF 0x1006c1d0
+IShow *IGraph::CreateIShow(){
+   IShow *show = new IShow;
+   if(!show)
+      return NULL;
+   return show;
 }
 
 //----------------------------
@@ -344,6 +357,69 @@ bool IGraph::AddDlgHWND(void *hwnd){
 // LS3DF 0x1006c9a0
 bool IGraph::DeleteDlgHWND(void *hwnd){
    return m_DlgHWndList.fast_pop(hwnd);
+}
+
+//----------------------------
+
+                              //handle all waiting window messages; while sleeping (window inactive) wait for
+                              // messages instead of returning
+// LS3DF 0x1006ca40
+void IGraph::ProcessWinMessages(){
+   MSG msg;
+   while(true){
+      if(!PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)){
+         if(!m_Sleeping || m_DisableSleeping)
+            return;
+         Sleep(1);
+         continue;
+      }
+      int i;
+      for(i = 0; i < m_DlgHWndList.size(); i++){
+         if(IsDialogMessage((HWND)m_DlgHWndList[i], &msg))
+            break;
+      }
+                              //characters for GetBufferedKey (lParam bit 31 set = key released)
+      if(msg.message == WM_CHAR && !(msg.lParam&0x80000000)){
+         for(int j = 1; j < 32; j++){
+            if(!m_BufferedKeys[j]){
+               m_BufferedKeys[j] = msg.wParam;
+               break;
+            }
+         }
+      }
+      if(m_KeyboardFlags&IGKEYB_BUFFERED){
+         if(msg.message == WM_KEYDOWN){
+            switch(msg.wParam){
+            case VK_LEFT: m_BufferedKey = DIK_LEFT; m_BufferedAscii = 0; break;
+            case VK_RIGHT: m_BufferedKey = DIK_RIGHT; m_BufferedAscii = 0; break;
+            case VK_UP: m_BufferedKey = DIK_UP; m_BufferedAscii = 0; break;
+            case VK_DOWN: m_BufferedKey = DIK_DOWN; m_BufferedAscii = 0; break;
+            }
+         }else
+         if(msg.message == WM_CHAR && !(msg.lParam&0x80000000)){
+            switch(msg.wParam){
+            case 8: m_BufferedKey = DIK_BACK; m_BufferedAscii = 8; break;
+            case 9: m_BufferedKey = DIK_TAB; m_BufferedAscii = 9; break;
+            case 0x1b: m_BufferedKey = DIK_ESCAPE; m_BufferedAscii = 0x1b; break;
+            default:
+               {
+                  int vk = VkKeyScan((char)msg.wParam);
+                  if((vk&0xffff) == 0xffff){
+                     m_BufferedKey = 0;
+                     m_BufferedAscii = 0;
+                  }else{
+                     m_BufferedKey = MapVirtualKey(vk&0xff, 0);
+                     m_BufferedAscii = msg.wParam;
+                  }
+               }
+            }
+         }
+      }
+      if(i == m_DlgHWndList.size()){
+         TranslateMessage(&msg);
+         DispatchMessage(&msg);
+      }
+   }
 }
 
 //----------------------------
@@ -842,6 +918,13 @@ LS3D_RESULT ResetDevice(bool reset){
 LS3D_RESULT IGraph::SetViewPort(LS3D_VIEWPORT *vp){
    m_D3DViewPort8 = *(D3DVIEWPORT8*)vp;
    return SUCCEEDED(m_pD3DDevice8->SetViewport(&m_D3DViewPort8)) ? I3D_OK : I3DERR_GENERIC;
+}
+
+//----------------------------
+
+// LS3DF 0x1006e780
+LS3D_VIEWPORT *IGraph::GetViewPort(){
+   return (LS3D_VIEWPORT*)&m_D3DViewPort8;
 }
 
 //----------------------------
@@ -1664,6 +1747,67 @@ void IGraph::KeyboardClose(){
       m_pDIKeyboard8 = NULL;
    }
    m_KeyboardInitIsOK = false;
+}
+
+//----------------------------
+
+// LS3DF 0x100717f0
+LS3D_RESULT IGraph::UpdateKeyboardData(){
+   if(!m_pDIKeyboard8)
+      return I3DERR_NOTINITIALIZED;
+   memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
+   memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
+   HRESULT hr = m_pDIKeyboard8->GetDeviceState(sizeof(m_KeyboardData), m_KeyboardData);
+   if(FAILED(hr)){
+                              //device lost, acquire it again
+      while(m_pDIKeyboard8->Acquire() == DIERR_INPUTLOST)
+         ProcessWinMessages();
+      hr = m_pDIKeyboard8->GetDeviceState(sizeof(m_KeyboardData), m_KeyboardData);
+      if(FAILED(hr)){
+         memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
+         return I3D_OK;
+      }
+   }else
+   if(!(m_InitDesc.flags&IGINIT_NO_DEBUG_KEYS) && (m_KeyboardData[DIK_LSHIFT]&0x80) &&
+      (m_KeyboardData[DIK_LMENU]&0x80) && (m_KeyboardData[DIK_LCONTROL]&0x80)){
+                              //Ctrl+Alt+left Shift+F12: FPS counter on/off, F11: m_F11Switch
+      if((m_KeyboardData[DIK_F12]&0x80) && !(m_OldKeyboardData[DIK_F12]&0x80))
+         m_ShowFPS = !m_ShowFPS;
+      if((m_KeyboardData[DIK_F11]&0x80) && !(m_OldKeyboardData[DIK_F11]&0x80))
+         m_F11Switch = !m_F11Switch;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10071940
+void IGraph::ClearBufferedKeys(){
+   memset(m_BufferedKeys, 0, sizeof(m_BufferedKeys));
+}
+
+//----------------------------
+
+// LS3DF 0x10071960
+unsigned int IGraph::ReadKey(){
+   if(m_KeyboardFlags&IGKEYB_BUFFERED){
+      unsigned int key = m_BufferedKey;
+      m_BufferedKey = 0;
+      m_LastAscii = m_BufferedAscii;
+      m_BufferedAscii = 0;
+      return key;
+   }
+   for(int i = 0; i < 256; i++){
+      if(!(m_KeyboardData[i]&0x80) || m_OldKeyboardData[i])
+         continue;
+      if(i == DIK_LCONTROL || i == DIK_RCONTROL || i == DIK_LSHIFT || i == DIK_RSHIFT || i == DIK_LMENU ||
+         i == DIK_RMENU)
+         continue;
+                              //shift, ctrl and alt
+      m_LastAscii = TranslateKey(i, GetShiftKeys(false) & 0xd);
+      return i;
+   }
+   return 0;
 }
 
 //----------------------------

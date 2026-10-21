@@ -1124,6 +1124,98 @@ LS3D_RESULT ITexture::Preload(){
 
 //----------------------------
 
+                              //rc = NULL: the whole level
+//not 100%: same logic, other register use and stack slots (LS3DF keeps pitch in a local and the row counter
+// in the slot of 'level'; the 16-bit fill counts sx * 2 / 2)
+// LS3DF 0x10078940
+bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
+   unsigned int pitch;
+   D3DSURFACE_DESC desc;
+   if(FAILED(d3d_texture->GetLevelDesc(level, &desc)))
+      return false;
+   unsigned char *bits = (unsigned char*)Lock(rc, pitch, level);
+   if(!bits)
+      return false;
+   unsigned int sx, sy;
+   if(!rc){
+      sx = desc.Width;
+      sy = desc.Height;
+   }else{
+      sx = rc->right - rc->left;
+      sy = rc->bottom - rc->top;
+   }
+   switch(format){
+   case D3DFMT_A8R8G8B8:
+   case D3DFMT_X8R8G8B8:
+      {
+         unsigned int *p = (unsigned int*)bits;
+                              //bytes from the end of a row to the start of the next one
+         int skip = pitch - sx * 4;
+         for(unsigned int y = sy; y; y--){
+            for(unsigned int x = sx; x; x--)
+               *p++ = color;
+            p = (unsigned int*)((unsigned char*)p + skip);
+         }
+      }
+      break;
+   case D3DFMT_R5G6B5:
+   case D3DFMT_X1R5G5B5:
+   case D3DFMT_A1R5G5B5:
+   case D3DFMT_A4R4G4B4:
+      {
+         unsigned short *p = (unsigned short*)bits;
+         int skip = pitch - sx * 2;
+         for(unsigned int y = sy; y; y--){
+            for(unsigned int x = sx; x; x--)
+               *p++ = (unsigned short)color;
+            p = (unsigned short*)((unsigned char*)p + skip);
+         }
+      }
+      break;
+   case D3DFMT_L8:
+      {
+                              //as LS3DF: three planes of desc.Width * desc.Height bytes (red, green, blue of
+                              // 'color'), rows without the pitch
+         unsigned int plane_size = desc.Width * desc.Height;
+         unsigned char *p0 = bits;
+         unsigned char *p1 = bits + plane_size;
+         unsigned char *p2 = bits + plane_size * 2;
+         for(unsigned int y = sy; y; y--){
+            for(unsigned int x = sx; x; x--){
+               *p0++ = (unsigned char)(color >> 16);
+               *p1++ = (unsigned char)(color >> 8);
+               *p2++ = (unsigned char)color;
+            }
+         }
+      }
+      break;
+   case D3DFMT_R8G8B8:
+      {
+                              //as LS3DF: red of 'color' in the first byte
+         unsigned char *p = bits;
+         int skip = pitch - sx * 3;
+         for(unsigned int y = sy; y; y--){
+            for(unsigned int x = sx; x; x--){
+               p[0] = (unsigned char)(color >> 16);
+               p[1] = (unsigned char)(color >> 8);
+               p[2] = (unsigned char)color;
+               p += 3;
+            }
+            p += skip;
+         }
+      }
+      break;
+   default:
+      Unlock();
+      return false;
+   }
+   Unlock();
+   d3d_texture->AddDirtyRect(rc);
+   return true;
+}
+
+//----------------------------
+
 // LS3DF 0x10078b70
 bool ITexture::Draw2D(int x, int y){
    RECT rc, rc_tex, rc_scr;

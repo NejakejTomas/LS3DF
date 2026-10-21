@@ -201,7 +201,7 @@ void I3D_frame::SetWorldDir(const S_vector &dir, float roll){
    m.SetDir(dir);
    if(fabs(roll) > 1e-5f)
       m = RotateZMatrix(roll) * m;
-   m = m * m_inv;
+   m *= m_inv;
    f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
    frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
    frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
@@ -238,7 +238,7 @@ void I3D_frame::SetWorldPosDir(const S_vector &pos, const S_vector &dir, float r
    m.SetDir(dir);
    if(fabs(roll) > 1e-5f)
       m = RotateZMatrix(roll) * m;
-   m = m * m_inv;
+   m *= m_inv;
    f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
    frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
    frm_flags |= FRMF_0010 | FRMF_CHANGED_2;

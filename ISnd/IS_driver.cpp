@@ -5,7 +5,7 @@
 #include <string.h>
 #include <mmsystem.h>
 
-bool ISndIsInit;
+bool ISndIsInit;              //LS3DF 0x101c62dc
 
 //----------------------------
 
@@ -14,7 +14,7 @@ ISND_driver::ISND_driver():
    sources(32)
 {
    unknown_08 = 1;
-   unknown_0c = 0;
+   lpDS8 = NULL;
    unknown_10 = 0;
    unknown_14 = 0;
    unknown_18 = 0;
@@ -35,6 +35,13 @@ ISND_driver::ISND_driver():
 ISND_driver::~ISND_driver(){
    if(ISndIsInit)
       dbgPrintf("!! ISND was initialised, but not closed");
+}
+
+//----------------------------
+
+// LS3DF 0x1007b730
+bool ISND_driver::IsInit() const{
+   return ISndIsInit;
 }
 
 //----------------------------

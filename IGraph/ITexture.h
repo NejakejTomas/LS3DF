@@ -50,6 +50,7 @@
 struct ITexture;              //the C parser knows no class (only a pointer is needed here)
 #else
 class ITexture;
+class IShow;
 #endif
                               //texture manager entry; size not known
 struct MANAGED_TEXTURE{
@@ -116,6 +117,10 @@ class ITexture{
    friend class I3D_material;    //reads flags
    friend class I3D_driver;      //reads size_x, size_y (m_CreateShadowTexture)
    friend class I3D_lit_object;  //reads size_x, size_y (UpdateLMFromRectInfos)
+   friend class IShow;           //reads size_x, size_y (m_PrepareVerts)
+                              //read format (IShow.cpp)
+   friend D3DFORMAT __cdecl CreateRegions(int size_x, int size_y, IShow *show);
+   friend void __cdecl CopyFrameToAllTextures(IShow *show);
    friend bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags);
    friend bool DeleteTextureFromTextureManager(ITexture *tex);
    friend void CloseTextureManager();

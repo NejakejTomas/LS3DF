@@ -155,8 +155,8 @@ bool C_VBuffer::m_Free(unsigned int first_vertex){
 
                               //join with the free blocks right after (bit 1) and right before (bit 2)
       unsigned char joined = 0;
-      unsigned int first = block->first_vertex;
       unsigned int num = block->num_vertices;
+      unsigned int first = block->first_vertex;
       do{
          std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it;
          for(it = m_FreeBlocks.begin(); ; ++it){

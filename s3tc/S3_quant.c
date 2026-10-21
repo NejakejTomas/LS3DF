@@ -1160,9 +1160,9 @@ again:
    fh = f - h;
    d = h*a - b*f;
    alpha_num = alpha_sxx*fh*fh + d*alpha_n*d - alpha_sxy*alpha_sxy*scale;
+   alpha_den = alpha_sxx*scale;
    alpha_ends[0] = (f/det + q)/alpha_sxx;
    alpha_ends[1] = (h/det + r)/alpha_sxx;
-   alpha_den = alpha_sxx*scale;
    if(!tries--)
       goto done;
    if(!stable)

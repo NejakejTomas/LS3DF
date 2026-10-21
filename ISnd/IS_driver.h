@@ -87,7 +87,7 @@ void UpdateSoundManagement();
 class ISND_driver{
    int unknown_04;
    int unknown_08;            //1 after construction
-   int unknown_0c;
+   IDirectSound8 *lpDS8;      //+0x0c, DirectSound object (IShow makes its sound buffers with it)
    int unknown_10;
    int unknown_14;
    int unknown_18;

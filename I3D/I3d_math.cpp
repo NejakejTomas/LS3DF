@@ -1389,13 +1389,13 @@ void I3DAPI S_quat::Make(const S_vector &axis, float angle){
    if(sq < MRG_ZERO){
       v.x = 0.0f;
       v.y = 0.0f;
-      v.z = 0.0f;
       s = 1.0f;
+      v.z = 0.0f;
       return;
    }
    float inv_mag = 1.0f / (float)sqrt(sq);
-   v *= inv_mag;
    s *= inv_mag;
+   v *= inv_mag;
 }
 
 //----------------------------
