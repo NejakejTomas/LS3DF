@@ -130,8 +130,16 @@ private:
 // Compute the world bound volume (unknown_184) from bound_volume and the world matrix.
    I3D_EXPORT void I3DAPI UpdateWBoundProc(); //LS3D: ?UpdateWBoundProc@I3D_visual@@AAGXXZ
 public:
-   virtual void m_AddFGroups();
-   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT*);
+//----------------------------
+// Add the visual's face groups to the render list; the base adds nothing (e.g. I3D_mirror).
+                              //LS3D has both as inline COMDATs; LS3DF folds them with other empty functions
+// LS3DF 0x10088970
+   virtual void m_AddFGroups(){}
+
+//----------------------------
+// Render one face group added by m_AddFGroups; the base does nothing.
+// LS3DF 0x1004e970
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT*){}
 };
 
 #endif   //!GHIDRA_TYPES
