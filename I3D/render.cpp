@@ -18,6 +18,9 @@
 #include "I3D\I3d_landscape.h"
 #include "I3D\I3d_portal.h"
 #include "I3D\I3d_occluder.h"
+#include "I3D\I3d_object.h"
+#include "I3D\I3d_mesh.h"
+#include "IGraph\ITexture.h"
 #include "I3D\VBManager.h"
 #include "I3D\IBManager.h"
 #include "ISnd\IS_3Dlistener.h"
@@ -91,6 +94,72 @@ ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT(){
 ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT(){
    sort_list.Free();
    elements.Free();
+}
+
+//----------------------------
+
+                              //first level of detail whose range reaches dist; beyond the range of the last
+                              // level num_lods (nothing is drawn); name is ours (inline in GetObjectLOD)
+inline int FindLevel(I3D_mesh_object *mesh, float dist){
+   int last = mesh->num_lods - 1;
+   int i;
+   for(i = 0; i < last; i++){
+      if(mesh->lods[i] && dist <= mesh->lods[i]->lod_range)
+         return i;
+   }
+   I3D_mesh_level *mlevel = mesh->lods[i];
+   if(mlevel && mlevel->lod_range > 0.0f && dist > mlevel->lod_range)
+      return last + 1;
+   return i;
+}
+
+//not 100%: other registers (LS3DF keeps obj in ebx, the mesh in edi; we swap them); the code shape matches
+// LS3DF 0x10061e30
+int GetObjectLOD(I3D_object *obj, const float &dist_2){
+   I3D_mesh_object *mesh = obj->mesh;
+   int lod_index;
+   if(mesh->num_lods == 1){
+      I3D_mesh_level *mlevel = mesh->lods[0];
+      if(!mlevel)
+         return 0;
+      if(mlevel->lod_range <= 0.0f)
+         return 0;
+      float scale = RSLodQuality * obj->unknown_114;
+      if(dist_2 / (scale * scale) > mlevel->lod_range)
+         lod_index = 1;
+      else
+         lod_index = 0;
+   }else{
+      float scale = RSLodQuality * obj->unknown_114;
+      lod_index = FindLevel(mesh, dist_2 / (scale * scale));
+   }
+   if(lod_index != obj->unknown_20c && (obj->frm_flags & OBJ_CB_LOD_CHANGE))
+      obj->callback(obj, (LS3D_CALLBACK_MESSAGE)OBJ_CB_LOD_CHANGE, obj->unknown_20c, lod_index);
+   if(obj->vis_flags & VISF_0010){
+                              //the level of detail chooses only the material (drawn is level 0)
+      int last = mesh->num_lods - 1;
+      if(lod_index <= last){
+         if(renderState[21] && lod_index < last)
+            ++lod_index;
+                              //texture not loaded yet: use the first other level whose texture is ready
+         ITexture *tex = mesh->lods[lod_index]->fgroups->material->GetTexture();
+         if(tex && !tex->IsAvailable()){
+            int i;
+            for(i = 0; i < last; i++){
+               if(i != lod_index && (mesh->lods[i]->fgroups->material->GetTexture()->flags & TEXTF_CREATED))
+                  break;
+            }
+            lod_index = (i < last) ? i : last;
+         }
+         if(obj->unknown_20c != lod_index){
+            obj->unknown_20c = lod_index;
+            obj->vis_flags |= VISF_LOD_UV_CHANGED;
+         }
+         return 0;
+      }
+   }else
+      obj->unknown_20c = lod_index;
+   return lod_index;
 }
 
 //----------------------------

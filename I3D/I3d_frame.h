@@ -184,8 +184,10 @@ class I3D_frame{
    friend class I3D_joint;    //GetMeshMatrix: parent, type and local matrix of the parents
                               //copies the children of a model (I3D_model::DuplicateHierarchy)
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
+   friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
 protected:
    int ref;                   //+0x04
+                              //+0x08, mirrored copy of a visual (VISF_MIRROR_COPY): its source visual
    int unknown_08;
    char *property;            //+0x0c, SetProperty text, NULL = none
    S_matrix matrix;           //+0x10, world matrix = f_matrix * parent's matrix (names from Insanity3D)

@@ -11,25 +11,61 @@
 
 #define I3D_OBJECT_NUM_LODS 10   //number of entries in I3D_object::lods
 
+                              //frame callback message sent when the level of detail of an object changes
+                              // (GetObjectLOD; name is a guess)
+#define OBJ_CB_LOD_CHANGE     0x0400
+
+                              //lod::Create, lod::UpdateUV flags (names are guesses)
+#define LODC_UV_MASK          0x0007   //LODC_UV1, LODC_UV2 or (hardware T&L only) LODC_UV2_B
+#define LODC_UV1              0x0001   //one UV set (VF_TLVERTEX, VF_LVERTEX)
+#define LODC_UV2              0x0002   //two UV sets (VF_TLVERTEX2, VF_LVERTEX2)
+#define LODC_UV2_B            0x0004   //as LODC_UV2 (hardware T&L only)
+#define LODC_COPY_POS         0x0100   //copy the positions (hardware T&L only)
+#define LODC_SOFTWARE         0x0200   //D3DUSAGE_SOFTWAREPROCESSING (hardware T&L only)
+#define LODC_STATIC           0x0400   //not D3DUSAGE_DYNAMIC
+
+class I3D_mesh_level;
+class I3D_object;
+
 //----------------------------
-                              //one level of detail of an object; member names are not known
+                              //one level of detail of an object: its vertices made for rendering (LS3D name;
+                              // member names are guesses)
 class lod{
-   friend class I3D_object;   //SetLightness resets unknown_04, unknown_0c
-   int unknown_04;            //set to -1 by the constructor
-   int unknown_08;            //set to -1 by the constructor
-   int unknown_0c;            //set to -1 by the constructor
-   COMPLETE_VB_STRUCT vertices;  //+0x10 (name is a guess)
-   int unknown_1c;
-   int unknown_20;
-   int unknown_24;
-   int unknown_28;
+   friend class I3D_object;
+   friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, I3D_object*, lod*);
+   friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int, I3D_object*,
+      const S_matrix&, unsigned int, bool, lod*);
+                              //sct_change_count of the sector when the vertices were lit; -1 = light again
+   int light_change_count;
+                              //change_count of the object when the vertices were lit
+   int frame_change_count;
+   int unknown_0c;            //set to -1 by the constructor and by I3D_object::SetLightness
+                              //+0x10, TLVERTEX (TLVERTEX2 with an env texture) made by ProcessVertices; with hardware
+                              // T&L LVERTEX (LVERTEX2)
+   COMPLETE_VB_STRUCT vertices;
+   float u_offset, v_offset;  //+0x1c, UV offset of the mesh added to the first UV set
+   float env_u_offset, env_v_offset;   //+0x24, env UV offset of the mesh used for the env UV set
 public:
    bool vertices_dirty;       //+0x2c, set by I3D_object::UpdateVertices
 private:
-   bool unknown_2d;           //set by I3D_object::SetTransparency
-   unsigned char unknown_2e;  //set to 0xff by the constructor
+                              //the alpha must be written again (I3D_object::SetTransparency)
+   bool alpha_dirty;
+   unsigned char alpha;       //+0x2e, alpha written into the vertices
 public:
    lod();
+
+//----------------------------
+// Allocate the vertex buffer (if not done yet) and fill what doesn't depend on the transform: the UV sets (the
+// first one moved by the UV offset), with hardware T&L also the positions. flags: LODC_...
+   bool Create(unsigned int flags, unsigned int num_verts, unsigned char *pos, unsigned int pos_stride,
+      unsigned char *uv, unsigned int uv_stride, unsigned char *uv2, unsigned int uv2_stride, float u_offset,
+      float v_offset);
+
+//----------------------------
+// Write the first UV set again with a new UV offset. flags: LODC_UV1 or LODC_UV2.
+   void UpdateUV(unsigned int flags, unsigned int num_verts, unsigned char *uv, unsigned int uv_stride,
+      float u_offset, float v_offset);
+
                               //inline (the scalar deleting destructor inlines it)
 // LS3DF 0x10036cb0 lod::`scalar deleting destructor'
 // LS3DF 0x10036ce0
@@ -47,13 +83,18 @@ class I3D_object: public I3D_visual{
    friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
    friend class I3D_driver;   //CreateVisual
    friend class I3D_projector;   //ProcessProjector reads unknown_20c
+   friend int __fastcall GetObjectLOD(I3D_object*, const float&);
+   friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, I3D_object*, lod*);
 protected:
    I3D_mesh_object *mesh;     //+0x1e0
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4
+                              //+0x20c, level of detail chosen by GetObjectLOD; with VISF_0010 the level whose
+                              // material is used (name is a guess)
    int unknown_20c;
    float lightness;           //+0x210, SetLightness (name is a guess)
    float transparency;        //+0x214, SetTransparency (name is a guess)
-   float unknown_218;         //set to 1.0 by the constructor
+                              //+0x218, 1.0, or less while the last level of detail fades out (name is a guess)
+   float lod_fade;
 
    I3D_object();
 // LS3DF 0x10036820 I3D_object::`scalar deleting destructor'
@@ -92,9 +133,18 @@ public:
                               // is a guess
    virtual void I3DAPI ResetLodLighting();
    virtual void unknown_8c();
-public:
-                              //render list (mocks, see the .cpp)
+protected:
+//----------------------------
+// Set lod_fade (fading out of the last level of detail); the levels of detail write their alpha again if it
+// changes visibly, as with SetTransparency. Inline in LS3DF (only m_AddFGroups uses it).
+   inline void m_SetLastLodDistTransparency(float fade);
+private:
+
+//----------------------------
+// Add the face groups of the current level of detail to the render list; makes the vertices of the level first
+// (lighting, alpha, env UVs, software transform).
    virtual void m_AddFGroups();
+                              //mock, see the .cpp
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 

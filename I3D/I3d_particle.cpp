@@ -457,7 +457,7 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
       unknown_30c = pe->unknown_30c;
       lightness = pe->lightness;
       transparency = pe->transparency;
-      unknown_218 = pe->unknown_218;
+      lod_fade = pe->lod_fade;
    }
    return I3D_OK;
 }

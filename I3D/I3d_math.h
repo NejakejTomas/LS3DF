@@ -78,6 +78,8 @@ struct S_vector2{
 struct S_vector{
    float x, y, z;
 #ifndef GHIDRA_TYPES
+                              //out-of-line copy: EnvProcess calls it (no inlining in a function with __asm)
+// LS3DF 0x1004e960
    S_vector(){}
 // LS3DF 0x1000dd60
    S_vector(float x1, float y1, float z1): x(x1), y(y1), z(z1){}

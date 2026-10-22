@@ -94,6 +94,7 @@ class I3D_sector: public I3D_frame{
    friend class I3D_shadow;   //UpdateShadowBox reads the lights
    friend class I3D_mirror;   //UpdateV reads scene
    friend class I3D_projector;   //ProcessProjector reads group_bits
+   friend class I3D_object;   //m_AddFGroups: sct_change_count, fog_light
    friend void __fastcall UpdatePortalInterconnection(class I3D_scene*);
                               //adds the loaded frames to the scene
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);

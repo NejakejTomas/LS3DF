@@ -102,7 +102,7 @@ LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *const src){
          goto copy_mesh;
       lightness = smesh->lightness;
       transparency = smesh->transparency;
-      unknown_218 = smesh->unknown_218;
+      lod_fade = smesh->lod_fade;
       SetMesh(smesh->mesh, false);
       {
          LS3D_RESULT ir = DuplicateSinglemeshDef(smesh);
@@ -116,7 +116,7 @@ LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *const src){
          goto copy_mesh;
       lightness = smesh->lightness;
       transparency = smesh->transparency;
-      unknown_218 = smesh->unknown_218;
+      lod_fade = smesh->lod_fade;
       SetMesh(smesh->mesh, false);
       {
          LS3D_RESULT ir = DuplicateSinglemeshDef(smesh);
@@ -133,7 +133,7 @@ copy_mesh:
       SetMesh(smesh->mesh, false);
       lightness = smesh->lightness;
       transparency = smesh->transparency;
-      unknown_218 = smesh->unknown_218;
+      lod_fade = smesh->lod_fade;
       break;
    default:
       return I3DERR_GENERIC;

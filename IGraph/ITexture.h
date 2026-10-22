@@ -126,6 +126,8 @@ class ITexture{
    friend bool DeleteTextureFromTextureManager(ITexture *tex);
    friend void CloseTextureManager();
    friend void ReleaseAllManagedTextures();
+   friend int __fastcall GetObjectLOD(class I3D_object*, const float&);   //reads flags
+   friend class I3D_object;      //m_AddFGroups reads uid
 public:
                               //not virtual in LS3DF (LS3D had it in the vtable); the materials inline it
    int AddRef(){ return ++ref; }

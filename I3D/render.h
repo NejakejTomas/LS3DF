@@ -57,10 +57,10 @@ struct RENDER_FG_HELP_STRUCT{
    unsigned int sort_key;     //+0x04, entries with bit 31 are drawn after the others (alpha)
    int clip;                  //+0x08, not 0 = draw with D3D clipping
    int unknown_0c;
-   int unknown_10;
+   class I3D_face_group *fgroup; //+0x10, drawn face group (I3D_object)
    I3D_sector *sector;        //+0x14, its fog light is used
-   int unknown_18;
-   int unknown_1c;
+   class ITexture *texture;   //+0x18
+   class ITexture *env_texture;  //+0x1c
 };
 
 //----------------------------
@@ -114,6 +114,35 @@ class I3D_frame;
 void __fastcall objEnumProc(I3D_frame *frm);
                               //set D3DRS_ZBIAS if it changed
 void setNewZBias(int bias);
+
+class I3D_object;
+class I3D_mesh_level;
+class I3D_light;
+class lod;
+                              //level of detail of obj for the square of its distance from the camera; with
+                              // VISF_0010 it chooses the level whose material is used instead (sets
+                              // unknown_20c) and returns 0 (LS3D name)
+int __fastcall GetObjectLOD(I3D_object *obj, const float &dist_2);
+
+                              //T&l.cpp (LS3D names)
+                              //sector whose lights LightingProcess uses
+void __fastcall LightingSetSector(I3D_sector *sct);
+                              //light the vertices of mlevel (src: I3D_vertex_mesh, transformed by m) into the
+                              // diffuse colors at dst
+bool __fastcall LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, void *src,
+   unsigned int src_stride, I3D_object *obj, const S_matrix &m, unsigned int unknown, bool changed, lod *lp);
+                              //write the alpha of the object (transparency * lod fade * material alpha) into
+                              // the diffuse colors at dst, if it changed
+void __fastcall TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, I3D_object *obj,
+   lod *lp);
+                              //env map UVs of num vertices (src: I3D_vertex_mesh) for the camera at cam_pos;
+                              // mode: MLF_ENV_MODE_MASK bits of the mesh level; frm: frame of mode 5
+void __fastcall EnvProcess(void *dst, unsigned int dst_stride, void *src, unsigned int src_stride,
+   unsigned int num, S_vector &cam_pos, const S_matrix &m, float scale, float u_offset, float v_offset, int mode,
+   I3D_frame *frm);
+                              //fog byte of each vertex (see T&l.cpp)
+void __fastcall FogProcess(unsigned char *fog, float *depth, unsigned int stride, unsigned int num, I3D_light *lp,
+   int mode);
 #endif
 
 #endif

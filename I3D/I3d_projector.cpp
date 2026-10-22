@@ -230,7 +230,7 @@ void I3D_projector::AddToRenderList(){
          tex = texture;
       else
          tex = material->GetTexture();
-      render_fg[0].unknown_18 = (int)tex;
+      render_fg[0].texture = tex;
       render_fg[0].sort_key = 0xbfffffff;
       AddFGHlpStruct.fgroups.push_back(render_fg[0]);
       ++AddFGHlpStruct.num_alpha;
@@ -243,7 +243,7 @@ void I3D_projector::AddToRenderList(){
       else
          tex = material->GetTexture();
                               //LS3DF sets render_fg[0] here (as ShadowVisual::AddToRenderList)
-      render_fg[0].unknown_18 = (int)tex;
+      render_fg[0].texture = tex;
                               //sorted by the distance from the camera's view plane
       const S_frustum_planes &fp = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL];
       float dist = unknown_240.z * fp.normals[0].z + unknown_240.y * fp.normals[0].y +

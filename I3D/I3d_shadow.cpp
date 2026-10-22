@@ -760,12 +760,12 @@ ShadowVisual::ShadowVisual():
    render_fg[0].clip = 1;
    render_fg[1].vis = this;
    render_fg[1].clip = 1;
-   render_fg[0].unknown_10 = 0;
+   render_fg[0].fgroup = NULL;
    render_fg[0].sector = NULL;
-   render_fg[0].unknown_18 = 0;
-   render_fg[1].unknown_10 = 0;
+   render_fg[0].texture = NULL;
+   render_fg[1].fgroup = NULL;
    render_fg[1].sector = NULL;
-   render_fg[1].unknown_18 = 0;
+   render_fg[1].texture = NULL;
    shadow = NULL;
    unknown_264 = 0;
    unknown_268 = 0;
@@ -796,7 +796,7 @@ void ShadowVisual::AddToRenderList(){
       return;
    if(unknown_1f8){
       render_fg[0].sector = shadow->sector;
-      render_fg[0].unknown_18 = (int)shadow->shadow_texture;
+      render_fg[0].texture = shadow->shadow_texture;
       render_fg[0].sort_key = 0xbfffffff;
       AddFGHlpStruct.fgroups.push_back(render_fg[0]);
       ++AddFGHlpStruct.num_alpha;
@@ -804,7 +804,7 @@ void ShadowVisual::AddToRenderList(){
    if(unknown_1fc){
       render_fg[1].sector = shadow->sector;
                               //LS3D and LS3DF set render_fg[0] here
-      render_fg[0].unknown_18 = (int)shadow->shadow_texture;
+      render_fg[0].texture = shadow->shadow_texture;
       render_fg[1].sort_key = (FloatToInt(1.0f) & 0x3fffffff) | 0x80000000;
       AddFGHlpStruct.fgroups.push_back(render_fg[1]);
       ++AddFGHlpStruct.num_alpha;

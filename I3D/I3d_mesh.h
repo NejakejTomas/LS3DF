@@ -83,6 +83,10 @@ class I3D_face_group{
    friend class I3D_driver;
    friend class I3D_mesh_level;
    friend class I3D_mesh_object;
+   friend class I3D_object;   //m_AddFGroups
+   friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
+   friend int __fastcall FindLevel(class I3D_mesh_object*, float);
+   friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);
 protected:
    I3D_material *material;    //+0x04
    unsigned int num_faces;    //+0x08
@@ -121,6 +125,12 @@ class I3D_mesh_level{
    friend class I3D_driver;
    friend class I3D_mesh_object;
    friend I3D_mesh_object *LoadMeshImage();
+   friend class I3D_object;   //m_AddFGroups
+   friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
+   friend int __fastcall FindLevel(class I3D_mesh_object*, float);
+   friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);
+   friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const S_matrix&, unsigned int, bool, class lod*);
 protected:
    int ref;                   //+0x04
    unsigned int num_vertices; //+0x08
@@ -128,7 +138,9 @@ protected:
    unsigned int num_fgroups;  //+0x18
    I3D_face_group *fgroups;   //+0x1c, linked by I3D_face_group::next
    I3D_bbox bbox;             //+0x20
-   int unknown_38;
+                              //+0x38, the level is used up to this square of the camera distance (divided by
+                              // the square of the LOD scale, see GetObjectLOD); <= 0: no limit (name is a guess)
+   float lod_range;
    unsigned int level_flags;  //+0x3c, MLF_...
    float env_scale;           //+0x40, 2*sqrt(2) / env tile (name is a guess)
 
@@ -169,16 +181,16 @@ class I3D_mesh_object{
    friend class I3D_emitor;
    friend class I3D_singlemesh;  //LoadImage: num_lods; UpdateBVolumeProc: bounding volume
    friend I3D_mesh_object *LoadMeshImage();
+   friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
+   friend int __fastcall FindLevel(class I3D_mesh_object*, float);
 protected:
    int ref;                   //+0x04
    unsigned int num_lods;     //+0x08
    I3D_mesh_level *lods[MESH_MAX_LODS];   //+0x0c
    I3D_bbox bbox;             //+0x34
    I3D_bsphere bsphere;       //+0x4c, right after bbox: I3D_object::SetMesh copies both as one I3D_bvolume
-   int unknown_5c;
-   int unknown_60;
-   int unknown_64;
-   int unknown_68;
+   float u_offset, v_offset;  //+0x5c, added to the first UV set (lod::Create, lod::UpdateUV; names are guesses)
+   float env_u_offset, env_v_offset;   //+0x64, added to the env UV set (EnvProcess)
 
 private:
    I3D_mesh_object();

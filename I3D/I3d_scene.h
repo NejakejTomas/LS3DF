@@ -117,6 +117,7 @@ class I3D_scene: public I3D_frame{
    friend void __fastcall UpdatePortalInterconnection(I3D_scene*);
    friend void __fastcall objEnumProc(I3D_frame*);   //adds lens flares
    friend class I3D_IPolSet;  //SetAnimation: frames
+   friend class I3D_object;   //m_AddFGroups: primary_sector
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)

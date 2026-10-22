@@ -35,6 +35,14 @@ struct LVERTEX{
    float u, v;                //+0x10
 };
 
+                              //lit vertex with 2 UV sets, VF_LVERTEX2 (name is a guess)
+struct LVERTEX2{
+   float x, y, z;
+   unsigned int diffuse;      //+0x0c
+   float u, v;                //+0x10
+   float u2, v2;              //+0x18
+};
+
                               //texture coordinates (name from LS3D)
 struct I3D_text_coor{
    float u, v;

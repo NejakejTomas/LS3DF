@@ -23,6 +23,7 @@
 #define MATF_2SIDED        0x10000000
 #define MATF_CKEY          0x20000000
 #define MATF_TXT_ALPHA     0x40000000
+#define MATF_80000000      0x80000000  //meaning not known; drawn as transparent (I3D_object::m_AddFGroups)
 
                               //driver time in ms (LS3D name; defined in I3d_driver.cpp)
 extern int driverTickTime;
@@ -35,6 +36,9 @@ class I3D_material{
    friend class I3D_projector;   //ref (SetMaterial, LoadImage)
    friend class I3D_lensflare;   //LoadImage: ref
    friend class I3D_driver;      //DrawSprite
+   friend class I3D_object;      //m_AddFGroups: mat_flags, alpha
+   friend void __fastcall TransparencyProcess(void*, unsigned int, class I3D_mesh_level*, class I3D_object*,
+      class lod*);
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //sets mat_flags
 protected:
    int ref;                   //+0x04
@@ -72,6 +76,14 @@ public:
       if(mat_flags & MATF_ANIM)
          UpdateTexture();
       return texture;
+   }
+
+//----------------------------
+// Get the env texture; an animated material first sets its current frame (name is a guess).
+   ITexture *GetEnvTexture(){
+      if(mat_flags & MATF_ANIM)
+         UpdateEnvTexture();
+      return env_texture;
    }
 
    virtual int I3DAPI Release();

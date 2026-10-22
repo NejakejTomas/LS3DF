@@ -24,6 +24,10 @@
 #define VISF_0020             0x00000020  //meaning not known; FindVisualsR skips such visuals
 #define VISF_MIRROR_COPY      0x00010000  //a mirrored copy made by I3D_mirror::ProcessMirror (name is a guess)
 #define VISF_DUPLICATE_MASK   0x0002ffd0  //flags copied by Duplicate (name is a guess)
+#define VISF_INV_MATRIX_VALID 0x00100000  //inv_geo_matrix valid (GetInvGeoMatrix)
+                              //I3D_object: the first UV set of the current level of detail must be copied
+                              // again (GetObjectLOD changed the level whose UVs are used)
+#define VISF_LOD_UV_CHANGED   0x02000000
 
                               //meaning of the modes not known
 enum SHADOW_MODE{
@@ -69,7 +73,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_driver;   //Render: flags, world bound volume
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //reads unknown_1d4
 protected:
-   S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
+   S_matrix inv_geo_matrix;   //+0x144, inverse of the world matrix (GetInvGeoMatrix; name is a guess)
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)
    I3D_bvolume bound_volume;  //+0x1ac, SetBoundVolume (name is a guess)
    int unknown_1d4;
@@ -88,6 +92,18 @@ public:
       if(!(frm_flags & FRMF_WMAT_VALID))
          UpdateWMatrixProc();
       return matrix;
+   }
+
+//----------------------------
+// Inverse of GetGeoMatrix, made when needed (name is a guess).
+   const S_matrix &GetInvGeoMatrix(){
+      if(vis_flags & VISF_0040)
+         return identity_matrix;
+      if(!(vis_flags & VISF_INV_MATRIX_VALID)){
+         vis_flags |= VISF_INV_MATRIX_VALID;
+         inv_geo_matrix.Inverse(GetMatrix());
+      }
+      return inv_geo_matrix;
    }
 
 //----------------------------

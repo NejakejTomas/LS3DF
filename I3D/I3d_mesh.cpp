@@ -123,7 +123,7 @@ I3D_mesh_level::I3D_mesh_level(){
    num_fgroups = 0;
    fgroups = NULL;
    bbox.Invalidate();
-   unknown_38 = 0;
+   lod_range = 0;
    level_flags = 0;
    env_scale = (float)(sqrt(2.0) * 2);
 }
@@ -251,12 +251,12 @@ LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *const src){
       num_vertices = 0;
       num_fgroups = 0;
       bbox.Invalidate();
-      unknown_38 = 0;
+      lod_range = 0;
       return I3D_OK;
    }
    level_flags = src->level_flags;
    env_scale = src->env_scale;
-   unknown_38 = src->unknown_38;
+   lod_range = src->lod_range;
    LS3D_RESULT ir = SetVertexMesh(src->LockVertices(0), src->num_vertices);
    if(I3D_FAIL(ir))
       return ir;
@@ -358,8 +358,8 @@ I3D_mesh_object::I3D_mesh_object(){
    bbox.Invalidate();
    bsphere.pos = S_vector(0, 0, 0);
    bsphere.radius = 0;
-   unknown_5c = unknown_60 = 0;
-   unknown_64 = unknown_68 = 0;
+   u_offset = v_offset = 0;
+   env_u_offset = env_v_offset = 0;
 }
 
 //----------------------------
@@ -456,7 +456,7 @@ LS3D_RESULT I3D_mesh_object::Duplicate(I3D_mesh_object *const src){
       bbox.Invalidate();
       bsphere.pos = S_vector(0, 0, 0);
       bsphere.radius = 0;
-      unknown_5c = unknown_60 = 0;
+      u_offset = v_offset = 0;
       return I3D_OK;
    }
    for(i = 0; i < MESH_MAX_LODS; i++){

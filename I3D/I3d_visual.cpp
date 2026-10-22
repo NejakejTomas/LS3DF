@@ -6,7 +6,7 @@
 // LS3DF 0x1005a200
 I3D_visual::I3D_visual(){
    type = FRAME_VISUAL;
-   unknown_144.Identity();
+   inv_geo_matrix.Identity();
    bound_volume.bbox.Invalidate();
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
    bound_volume.bsphere.radius = 0.0f;

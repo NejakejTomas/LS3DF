@@ -31,6 +31,14 @@ struct TLVERTEX{
    float u, v;
 };
 
+                              //transformed vertex for VF_TLVERTEX2 (struct names are guesses)
+struct TLVERTEX2{
+   float x, y, z, rhw;
+   unsigned int diffuse, specular;
+   float u, v;
+   float u2, v2;
+};
+
 #ifndef GHIDRA_TYPES
                               //render state caches; type names from LS3D publics, values not known
                               //empty enums are not valid C (Ghidra parser)

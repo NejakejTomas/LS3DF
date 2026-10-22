@@ -234,7 +234,7 @@ I3D_mesh_object *LoadMeshImage(){
          ImageErrFlg = I3DERR_OUTOFMEM;
          return NULL;
       }
-      dtaRead(LoadImageHandle, &level->unknown_38, sizeof(level->unknown_38));
+      dtaRead(LoadImageHandle, &level->lod_range, sizeof(level->lod_range));
       int num_verts = 0;
       dtaRead(LoadImageHandle, &num_verts, 2);
       if(num_verts == MESH_UV_ONLY){
