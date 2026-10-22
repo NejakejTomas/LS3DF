@@ -37,6 +37,7 @@ class I3D_pose{
    friend class I3D_driver;
    friend class I3D_pose_set;
    friend class I3D_interpolator; //Update reads the pose
+   friend class I3D_IPolSet;  //SetPose, SetPoseBlend: link name
 
 //----------------------------
 // Set the link name (a copy of new_name, NULL = none).
@@ -64,6 +65,7 @@ class I3D_pose_set{
    I3D_pose_set();            //private in LS3D (??0I3D_pose_set@@AAE@XZ)
    ~I3D_pose_set();           //private in LS3D (??1I3D_pose_set@@AAE@XZ)
    friend class I3D_driver;
+   friend class I3D_IPolSet;  //SetPose, SetPoseBlend: poses
 
 //----------------------------
 // Release all poses. Not inline in LS3D (?ReleasePoses@I3D_pose_set@@AAEXXZ); LS3DF inlines it.

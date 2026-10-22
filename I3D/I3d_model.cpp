@@ -437,12 +437,63 @@ I3D_interpolator *const *I3D_model::GetInterpolators() const{
 
 //----------------------------
 
+// LS3DF 0x100340d0
+LS3D_RESULT I3D_model::SetPose(I3D_pose_set *const set){
+   if(!ipol_set){
+      ipol_set = new I3D_IPolSet(this);
+      if(!ipol_set){
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return I3DERR_OUTOFMEM;
+      }
+   }
+   return ipol_set->SetPose(set);
+}
+
+//----------------------------
+
+// LS3DF 0x10034170
+LS3D_RESULT I3D_model::SetPose(I3D_frame *const frm, I3D_pose *pose){
+   if(!ipol_set){
+      ipol_set = new I3D_IPolSet(this);
+      if(!ipol_set){
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return I3DERR_OUTOFMEM;
+      }
+   }
+   return ipol_set->SetPose(frm, pose);
+}
+
+//----------------------------
+
+// LS3DF 0x10034210
+LS3D_RESULT I3D_model::SetPose(const char *name, I3D_pose *pose){
+   if(!ipol_set){
+      ipol_set = new I3D_IPolSet(this);
+      if(!ipol_set){
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return I3DERR_OUTOFMEM;
+      }
+   }
+   return ipol_set->SetPose(name, pose);
+}
+
+//----------------------------
+
 // LS3DF 0x100342b0
 LS3D_RESULT I3D_model::SetPoseBlend(float blend){
    if(!ipol_set)
       return I3DERR_OBJECTNOTFOUND;
    ipol_set->SetPoseBlend(blend);
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100342e0
+LS3D_RESULT I3D_model::SetPoseBlend(float blend, I3D_pose_set *const set){
+   if(!ipol_set)
+      return I3DERR_OBJECTNOTFOUND;
+   return ipol_set->SetPoseBlend(blend, set);
 }
 
 //----------------------------

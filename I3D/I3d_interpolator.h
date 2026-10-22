@@ -122,6 +122,11 @@ class I3D_IPolSet{
 //----------------------------
 // Return the interpolator of the frame; make a new one if there is none (NULL = out of memory).
    I3D_interpolator *GetFrameInterpolator(I3D_frame *const frm);
+
+//----------------------------
+// Return the interpolator of the owner's frame with the name (case-sensitive); make a new one if there is
+// none (NULL = no such frame or out of memory).
+   I3D_interpolator *GetFrameInterpolator(const char *name);
 public:
 //----------------------------
 // Empty set of the owner (LS3D has no constructor of its own: inline). Original bug: changed is not
@@ -156,8 +161,26 @@ public:
    LS3D_RESULT SetAnimation(I3D_animation_set *set, unsigned int stage, float blend, I3D_ANIMOPTIONS options);
 
 //----------------------------
+// Set the pose of the frame (NULL = none).
+   LS3D_RESULT SetPose(I3D_frame *const frm, I3D_pose *pose);
+
+//----------------------------
+// Set the pose of the owner's frame with the name; I3DERR_OBJECTNOTFOUND if there is no such frame.
+   LS3D_RESULT SetPose(const char *name, I3D_pose *pose);
+
+//----------------------------
+// Set each pose of the set to the frame with the pose's link name. Stops at the first missing frame
+// (I3DERR_OBJECTNOTFOUND).
+   LS3D_RESULT SetPose(I3D_pose_set *const set);
+
+//----------------------------
                               //set blend of all interpolators
    void SetPoseBlend(float blend);
+
+//----------------------------
+// Set the pose blend of the frames linked by the poses of the set. Stops at the first missing frame
+// (I3DERR_OBJECTNOTFOUND).
+   LS3D_RESULT SetPoseBlend(float blend, I3D_pose_set *const set);
 
 //----------------------------
                               //blend of the first interpolator with a pose, 0 if there is none

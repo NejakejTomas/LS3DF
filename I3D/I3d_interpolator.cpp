@@ -495,12 +495,68 @@ LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, unsigned int stage
 
 //----------------------------
 
+// LS3DF 0x1001e7e0
+LS3D_RESULT I3D_IPolSet::SetPose(I3D_frame *const frm, I3D_pose *pose){
+   I3D_interpolator *ip = GetFrameInterpolator(frm);
+   if(!ip)
+      return I3DERR_OBJECTNOTFOUND;
+   ip->SetPose(pose);
+   changed = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1001e810
+LS3D_RESULT I3D_IPolSet::SetPose(const char *name, I3D_pose *pose){
+   I3D_interpolator *ip = GetFrameInterpolator(name);
+   if(!ip)
+      return I3DERR_OBJECTNOTFOUND;
+   ip->SetPose(pose);
+   changed = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x1001e860
+LS3D_RESULT I3D_IPolSet::SetPose(I3D_pose_set *const set){
+   I3D_pose **poses = set->poses.begin();
+   for(int i = set->poses.size(); i--; poses++){
+      const char *link = (*poses)->name;
+      I3D_interpolator *ip = GetFrameInterpolator(link ? link : "");
+      if(!ip)
+         return I3DERR_OBJECTNOTFOUND;
+      ip->SetPose(*poses);
+   }
+   changed = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x1001e8c0
 void I3D_IPolSet::SetPoseBlend(float blend){
    I3D_interpolator **ips = &interpolators[0];
    for(int i = interpolators.size(); i--; ips++)
       (*ips)->SetPoseBlend(blend);
    changed = true;
+}
+
+//----------------------------
+
+// LS3DF 0x1001e900
+LS3D_RESULT I3D_IPolSet::SetPoseBlend(float blend, I3D_pose_set *const set){
+   changed = true;
+   I3D_pose **poses = set->poses.begin();
+   for(int i = set->poses.size(); i--; poses++){
+      const char *link = (*poses)->name;
+      I3D_interpolator *ip = GetFrameInterpolator(link ? link : "");
+      if(!ip)
+         return I3DERR_OBJECTNOTFOUND;
+      ip->SetPoseBlend(blend);
+   }
+   return I3D_OK;
 }
 
 //----------------------------
@@ -558,6 +614,30 @@ I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(I3D_frame *const frm){
       if((*ips)->frame == frm)
          return *ips;
    }
+   I3D_interpolator *ip = new I3D_interpolator(this);
+   if(!ip){
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return NULL;
+   }
+   interpolators.push_back(ip);
+   ip->frame = frm;
+   frm->frm_flags |= FRMF_INTERPOLATED;
+   return ip;
+}
+
+//----------------------------
+
+// LS3DF 0x1001eba0
+I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(const char *name){
+   I3D_interpolator **ips = interpolators.begin();
+   for(int i = interpolators.size(); i--; ips++){
+      const I3D_frame *frm = (*ips)->frame;
+      if(!strcmp(frm->orig_name ? frm->orig_name : "", name))
+         return *ips;
+   }
+   I3D_frame *frm = owner->FindChildFrame(name, ENUMF_ALL | ENUMF_CASESENS);
+   if(!frm)
+      return NULL;
    I3D_interpolator *ip = new I3D_interpolator(this);
    if(!ip){
       ReportError(I3DERR_OUTOFMEM, 3);
