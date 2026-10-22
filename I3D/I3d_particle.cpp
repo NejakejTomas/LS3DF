@@ -287,6 +287,14 @@ void I3D_emitor::UpdateV(){
 
 //----------------------------
 
+                              //mock: does nothing; the real code creates new elements (particles)
+// LS3DF mock 0x1003eb30
+void I3D_emitor::Tick(int time){
+   OutputDebugString("void I3D_emitor::Tick(int time)\n");
+}
+
+//----------------------------
+
 // LS3DF 0x1003f6b0
 LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
    if(!src || src == this)
@@ -468,6 +476,15 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
       lod_fade = pe->lod_fade;
    }
    return I3D_OK;
+}
+
+//----------------------------
+
+                              //mock: does nothing; the real code moves, turns, scales and fades the element and
+                              // removes it from the emitor at the end of its life
+// LS3DF mock 0x1003fe40
+void I3D_part_element::Tick(int time){
+   OutputDebugString("void I3D_part_element::Tick(int time)\n");
 }
 
 //----------------------------

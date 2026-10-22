@@ -125,6 +125,10 @@ class I3D_part_element: public I3D_part_element_base{
    virtual ~I3D_part_element();  //LS3D: ??_GI3D_part_element@@EAEPAXI@Z
 public:
 //----------------------------
+// Move the element by the time; at the end of its life remove it from the emitor (mock: does nothing).
+   virtual void I3DAPI Tick(int time);
+
+//----------------------------
 // Copy the base part and, from another I3D_part_element, its settings and lightness (not the emitor).
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 };

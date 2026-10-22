@@ -437,6 +437,21 @@ LS3D_RESULT I3D_scene::DeleteTickFrame(I3D_frame *const frm){
 
 //----------------------------
 
+// LS3DF 0x1004a0e0
+void I3D_scene::Tick(int time){
+   for(int i = 0; i < tick_frames.size(); i++){
+      I3D_frame *frm = tick_frames[i];
+      frm->Tick(time);
+                              //the frame removed itself from the list, the last one took its place
+      if(frm != tick_frames[i])
+         --i;
+   }
+   if(ipol_set)
+      ipol_set->Tick(time);
+}
+
+//----------------------------
+
 // LS3DF 0x1004a140
 I3D_sector *I3D_scene::CreateSector(){
    I3D_sector *sct = new I3D_sector;

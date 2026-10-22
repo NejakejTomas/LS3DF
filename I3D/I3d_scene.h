@@ -194,6 +194,10 @@ class I3D_scene: public I3D_frame{
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
 public:
+//----------------------------
+// Tick the frames in the tick list (AddTickFrame), then the scene's animations.
+   virtual void I3DAPI Tick(int time);
+
    void SetViewProjMatrix(const S_matrix &m);
 
 //----------------------------

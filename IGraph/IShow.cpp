@@ -108,7 +108,17 @@ public:
    HRESULT DoRenderSample(IMediaSample *sample);
 };
                               //CBaseVideoRenderer's IUnknown methods come from DECLARE_IUNKNOWN in the SDK's
-                              // renbase.h; VC6 emits them with the vtable of CTextureRenderer
+                              // renbase.h; VC6 emits them (and their adjustor thunks) with the vtable of
+                              // CTextureRenderer
+// LS3DF 0x10075770 CBaseVideoRenderer::QueryInterface`adjustor{4}'
+// LS3DF 0x10075780 CBaseVideoRenderer::AddRef`adjustor{4}'
+// LS3DF 0x10075790 CBaseVideoRenderer::Release`adjustor{4}'
+// LS3DF 0x100757a0 CBaseVideoRenderer::QueryInterface`adjustor{212}'
+// LS3DF 0x100757b0 CBaseVideoRenderer::AddRef`adjustor{212}'
+// LS3DF 0x100757c0 CBaseVideoRenderer::Release`adjustor{212}'
+// LS3DF 0x100757d0 CBaseVideoRenderer::QueryInterface`adjustor{216}'
+// LS3DF 0x100757e0 CBaseVideoRenderer::AddRef`adjustor{216}'
+// LS3DF 0x100757f0 CBaseVideoRenderer::Release`adjustor{216}'
 // LS3DF 0x10075860 CBaseVideoRenderer::QueryInterface
 // LS3DF 0x10075870 CBaseVideoRenderer::AddRef
 // LS3DF 0x10075880 CBaseVideoRenderer::Release
