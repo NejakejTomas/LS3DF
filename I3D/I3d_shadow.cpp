@@ -235,6 +235,25 @@ void I3D_shadow::SetShadowLock(I3D_LOCK lock){
 
 //----------------------------
 
+                              //not 100%: LS3DF tests prnt at the top of the loop and jumps back; VC6 makes our
+                              // loop with the test at the bottom (while, for(;;), break and switch forms too)
+// LS3DF 0x10051430
+void I3D_shadow::UpdateV(){
+   if(scene)
+      return;
+                              //add the shadow to the scene of its first sector parent
+   for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
+      if(prnt->type == FRAME_SECTOR){
+         ((I3D_sector*)prnt)->scene->AddShadow(this);
+         shadow_flags = 0;
+         light_change_count = -1;
+         return;
+      }
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10051480
 void I3D_shadow::DeleteFromAnyShadow(I3D_frame *frm){
    I3D_shadow **shadows = &globalShadowList[0];

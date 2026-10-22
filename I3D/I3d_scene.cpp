@@ -527,6 +527,16 @@ void I3D_scene::Close(){
 
 //----------------------------
 
+// LS3DF 0x1004a5a0
+void I3D_scene::AddShadow(I3D_shadow *const shd){
+   if(shd->scene == this)
+      return;
+   shadows.push_back(shd);
+   shd->scene = this;
+}
+
+//----------------------------
+
 // LS3DF 0x1004a640
 LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *const shd){
    if(shadows.fast_pop(shd)){
@@ -535,6 +545,16 @@ LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *const shd){
    }
    dbgPrintf("!! frame not found in the list  pS:0x%x   I3D_scene::DeleteShadow(", shd);
    return I3DERR_OBJECTNOTFOUND;
+}
+
+//----------------------------
+
+// LS3DF 0x1004a6f0
+void I3D_scene::AddMirror(I3D_mirror *const mir){
+   if(mir->scene == this)
+      return;
+   mirrors.push_back(mir);
+   mir->scene = this;
 }
 
 //----------------------------

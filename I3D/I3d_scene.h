@@ -189,8 +189,16 @@ public:
    void SetViewProjMatrix(const S_matrix &m);
 
 //----------------------------
+// Add the shadow to the scene's shadow list and set its scene (nothing if it is already in it).
+   void AddShadow(I3D_shadow *const shd);
+
+//----------------------------
 // Remove the shadow from the scene's shadow list and clear its scene.
    LS3D_RESULT DeleteShadow(I3D_shadow *const shd);
+
+//----------------------------
+// Add the mirror to the scene's mirror list and set its scene (nothing if it is already in it).
+   void AddMirror(I3D_mirror *const mir);
 
 //----------------------------
 // Remove the mirror from the scene's mirror list and clear its scene.

@@ -147,8 +147,10 @@ public:
    virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
 private:
    virtual ~I3D_shadow();     //LS3D: ??_GI3D_shadow@@EAEPAXI@Z
-   virtual void UpdateV();
 public:
+//----------------------------
+// Add the shadow to the scene of its sector when it is not in a scene yet.
+   virtual void UpdateV();
    virtual LS3D_RESULT I3DAPI Open(const char *name, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context);
    virtual void I3DAPI Close();
    virtual LS3D_RESULT I3DAPI SetTextureSize(int size_x, int size_y);

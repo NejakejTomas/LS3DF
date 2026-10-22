@@ -63,7 +63,7 @@ class I3D_occluder: public I3D_frame{
    I3D_scene *scene;          //+0x5c8, scene whose ring the occluder is in
    S_vector sphere_pos;       //+0x5cc, bounding sphere in the world space (name is a guess)
    float sphere_radius;       //+0x5d8, set to 1.0 by Build() (name is a guess)
-   unsigned int unknown_5dc;
+   float sphere_radius_2;     //+0x5dc, sphere_radius squared (UpdateV)
    I3D_occluder *next_in_sector; //+0x5e0, list of the sector's occluders (I3D_sector::first_occluder)
    I3D_sector *sector;        //+0x5e4, sector the occluder belongs to (name is a guess)
    float distance;            //+0x5e8, distance from the camera (name is a guess)
@@ -78,6 +78,10 @@ class I3D_occluder: public I3D_frame{
 // Read the frame and the occluder mesh, then Build().
    virtual void LoadImage();
 public:
+//----------------------------
+// Transform the vertices to world space, make the face planes and the bounding sphere.
+   virtual void UpdateV();
+
 //----------------------------
 // Make the planes of the shadow volume (what the occluder hides) for the current camera, or add the occluder
 // to the ring of its scene if it is not in one.

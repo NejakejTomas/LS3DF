@@ -77,6 +77,11 @@ public:
 //----------------------------
 // Copy the frame and, from a mirror, its view box, geometry, color and draw distance.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+
+//----------------------------
+// When the frame changed: mark the bound volume and the copies as changed. Add the mirror to the scene of
+// its sector when it is not in a scene yet.
+   virtual void UpdateV();
 private:
 //----------------------------
 // Make the mirrored copies of the visuals for the current camera; returns 0 when nothing is drawn (mock: always 0).

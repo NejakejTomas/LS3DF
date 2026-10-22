@@ -3,6 +3,7 @@
 #include "I3D\I3d_camera.h"
 #include "I3D\I3d_pose.h"
 #include "I3D\I3d_scene.h"
+#include "I3D\I3d_sector.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_driver.h"
 #include <string.h>
@@ -148,6 +149,29 @@ void I3D_mirror::DrawFaces(const S_vector &color, unsigned int flags){
    m_pD3DDevice8->SetTexture(0, NULL);
    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, faces, num_faces, LVertList.begin(),
       ST_LVERTEX);
+}
+
+//----------------------------
+
+                              //not 100%: the parent loop has another shape, as in I3D_shadow::UpdateV
+// LS3DF 0x10032060
+void I3D_mirror::UpdateV(){
+   if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)){
+      vis_flags &= ~VISF_1C0000;
+      mirror_flags &= ~MIRF_0004;
+      I3D_visual **copy = copies.begin();
+      for(int i = copies.size(); i; i--)
+         (*copy++)->change_count = -1;
+   }
+   if(scene)
+      return;
+                              //add the mirror to the scene of its first sector parent
+   for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
+      if(prnt->type == FRAME_SECTOR){
+         ((I3D_sector*)prnt)->scene->AddMirror(this);
+         return;
+      }
+   }
 }
 
 //----------------------------

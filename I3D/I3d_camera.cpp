@@ -245,3 +245,134 @@ void I3D_camera::UpdateSector(){
       GetMatrix();
    }
 }
+
+//----------------------------
+
+                              //set plane i of fp to the plane of the triangle a, b, c (normalized)
+inline void SetFrustumPlane(S_frustum_planes &fp, int i, const S_vector &a, const S_vector &b,
+   const S_vector &c){
+   S_vector normal;
+   normal.GetNormal(a, b, c);
+   normal.Normalize();
+   (S_vector&)fp.normals[i] = normal;
+   fp.d[i] = -normal.Dot(a);
+}
+
+                              //perspective frustum corners: the near plane corners
+                              // scaled by this
+#define CORNER_SCALE          100.0f
+
+                              //not 100%: inline budget: LS3DF calls GetNormal out of line
+                              // in the normal and backdrop planes but inlines all Normalize
+                              // and almost all Dot calls (about 9000 bytes; ours 2928); a
+                              // macro instead of SetFrustumPlane did not help
+// LS3DF 0x1000ba30
+void I3D_camera::UpdateV(){
+                              //same as UpdateSector() (inlined in LS3DF)
+   if(scene)
+      curr_sector = scene->GetSector((const S_vector&)GetMatrix().m[3], curr_sector);
+   else{
+      curr_sector = NULL;
+      GetMatrix();
+   }
+                              //view matrix: inverse of the world matrix (transposed rotation)
+   view_matrix.Identity();
+   view_matrix.m[0][0] = matrix.m[0][0];
+   view_matrix.m[0][1] = matrix.m[1][0];
+   view_matrix.m[0][2] = matrix.m[2][0];
+   view_matrix.m[1][0] = matrix.m[0][1];
+   view_matrix.m[1][1] = matrix.m[1][1];
+   view_matrix.m[1][2] = matrix.m[2][1];
+   view_matrix.m[2][0] = matrix.m[0][2];
+   view_matrix.m[2][1] = matrix.m[1][2];
+   view_matrix.m[2][2] = matrix.m[2][2];
+   const S_vector &pos = (const S_vector&)matrix.m[3];
+   (S_vector&)view_matrix.m[3] = S_vector(-pos.x, -pos.y, -pos.z) * view_matrix;
+   unknown_224.Inverse(view_matrix);
+   view_proj.Make4X4(view_matrix, m_proj);
+                              //backdrop: no translation
+   view_matrix_backdrop = view_matrix;
+   view_matrix_backdrop.m[3][0] = 0.0f;
+   view_matrix_backdrop.m[3][1] = 0.0f;
+   view_matrix_backdrop.m[3][2] = 0.0f;
+   view_proj_backdrop.Make4X4(view_matrix_backdrop, m_proj_backdrop);
+   unknown_2a4 = unknown_224;
+   unknown_2a4.m[3][0] = 0.0f;
+   unknown_2a4.m[3][1] = 0.0f;
+   unknown_2a4.m[3][2] = 0.0f;
+   view_proj_near.Make4X4(view_matrix, m_proj_near);
+                              //view plane
+   const S_vector &z_axis = (const S_vector&)matrix.m[2];
+   S_frustum_planes &fp = frustum[I3D_FRUSTUM_NORMAL];
+   (S_vector&)fp.normals[0] = z_axis;
+   fp.d[0] = -z_axis.Dot(pos);
+
+   if(orthogonal){
+                              //corners of the view box on the camera plane (z = 0) and
+                              // two far corners (z = 1)
+      float size_x = 1.0f / ortho_scale;
+      float size_y = size_x / aspect_ratio;
+      S_vector corner_0 = S_vector(-size_x, size_y, 0.0f) * matrix;
+      S_vector corner_1 = S_vector(-size_x, -size_y, 0.0f) * matrix;
+      S_vector corner_2 = S_vector(size_x, size_y, 0.0f) * matrix;
+      S_vector corner_3 = S_vector(size_x, -size_y, 0.0f) * matrix;
+      S_vector far_0 = S_vector(-size_x, -size_y, 1.0f) * matrix;
+      S_vector far_2 = S_vector(size_x, size_y, 1.0f) * matrix;
+                              //side planes
+      SetFrustumPlane(fp, 1, far_0, corner_0, corner_1);
+      SetFrustumPlane(fp, 2, far_2, corner_3, corner_2);
+      SetFrustumPlane(fp, 3, far_2, corner_2, corner_0);
+      SetFrustumPlane(fp, 4, far_0, corner_1, corner_3);
+                              //backdrop: the view plane goes through the camera
+      S_frustum_planes &fp_back = frustum[I3D_FRUSTUM_BACKDROP];
+      (S_vector&)fp_back.normals[0] = z_axis;
+      fp_back.d[0] = 0.0f;
+      SetFrustumPlane(fp_back, 1, far_0, corner_0, corner_1);
+      SetFrustumPlane(fp_back, 2, far_2, corner_3, corner_2);
+      SetFrustumPlane(fp_back, 3, far_2, corner_2, corner_0);
+      SetFrustumPlane(fp_back, 4, far_0, corner_1, corner_3);
+                              //near: same as the normal frustum
+      memcpy(frustum[I3D_FRUSTUM_NEAR].normals, fp.normals, sizeof(fp.normals));
+      memcpy(frustum[I3D_FRUSTUM_NEAR].d, fp.d, sizeof(fp.d));
+      return;
+   }
+                              //corners of the view pyramid: the near plane corners, scaled
+   S_vector corner_0 = S_vector(near_half_x * -CORNER_SCALE, near_half_y * CORNER_SCALE,
+      range_n * CORNER_SCALE) * matrix;
+   S_vector corner_1 = S_vector(near_half_x * -CORNER_SCALE, near_half_y * -CORNER_SCALE,
+      range_n * CORNER_SCALE) * matrix;
+   S_vector corner_2 = S_vector(near_half_x * CORNER_SCALE, near_half_y * CORNER_SCALE,
+      range_n * CORNER_SCALE) * matrix;
+   S_vector corner_3 = S_vector(near_half_x * CORNER_SCALE, near_half_y * -CORNER_SCALE,
+      range_n * CORNER_SCALE) * matrix;
+                              //side planes through the camera position
+   SetFrustumPlane(fp, 1, pos, corner_0, corner_1);
+   SetFrustumPlane(fp, 2, pos, corner_3, corner_2);
+   SetFrustumPlane(fp, 3, pos, corner_2, corner_0);
+   SetFrustumPlane(fp, 4, pos, corner_1, corner_3);
+                              //backdrop: the view plane goes through the camera
+   S_frustum_planes &fp_back = frustum[I3D_FRUSTUM_BACKDROP];
+   (S_vector&)fp_back.normals[0] = z_axis;
+   fp_back.d[0] = 0.0f;
+   SetFrustumPlane(fp_back, 1, pos, corner_0, corner_1);
+   SetFrustumPlane(fp_back, 2, pos, corner_3, corner_2);
+   SetFrustumPlane(fp_back, 3, pos, corner_2, corner_0);
+   SetFrustumPlane(fp_back, 4, pos, corner_1, corner_3);
+                              //near: the view plane of the normal frustum, the sides of
+                              // the near projection
+   S_frustum_planes &fp_near = frustum[I3D_FRUSTUM_NEAR];
+   fp_near.normals[0] = fp.normals[0];
+   fp_near.d[0] = fp.d[0];
+   S_vector near_corner_0 = S_vector(near_proj_half_x * -CORNER_SCALE,
+      near_proj_half_y * CORNER_SCALE, near_range_n * CORNER_SCALE) * matrix;
+   S_vector near_corner_1 = S_vector(near_proj_half_x * -CORNER_SCALE,
+      near_proj_half_y * -CORNER_SCALE, near_range_n * CORNER_SCALE) * matrix;
+   S_vector near_corner_2 = S_vector(near_proj_half_x * CORNER_SCALE,
+      near_proj_half_y * CORNER_SCALE, near_range_n * CORNER_SCALE) * matrix;
+   S_vector near_corner_3 = S_vector(near_proj_half_x * CORNER_SCALE,
+      near_proj_half_y * -CORNER_SCALE, near_range_n * CORNER_SCALE) * matrix;
+   SetFrustumPlane(fp_near, 1, pos, near_corner_0, near_corner_1);
+   SetFrustumPlane(fp_near, 2, pos, near_corner_3, near_corner_2);
+   SetFrustumPlane(fp_near, 3, pos, near_corner_2, near_corner_0);
+   SetFrustumPlane(fp_near, 4, pos, near_corner_1, near_corner_3);
+}

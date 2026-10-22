@@ -258,6 +258,14 @@ struct S_plane{
    float d;
 #ifndef GHIDRA_TYPES
    S_plane(){}
+
+//----------------------------
+// Compute the plane of the triangle v0, v1, v2 (name from Insanity3D).
+   void ComputePlane(const S_vector &v0, const S_vector &v1, const S_vector &v2){
+      normal.GetNormal(v0, v1, v2);
+      normal.Normalize();
+      d = -normal.Dot(v0);
+   }
    I3D_EXPORT bool I3DAPI IntersectionLine(const S_plane&, S_vector &xpt, S_vector &xdir) const;
 #endif
 };

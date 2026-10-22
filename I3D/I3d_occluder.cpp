@@ -54,7 +54,7 @@ I3D_occluder::I3D_occluder(){
    type = FRAME_OCCLUDER;
    sphere_pos = occl_init_vector;
    sphere_radius = 0;
-   unknown_5dc = 0;
+   sphere_radius_2 = 0;
    distance = 0;
 }
 
@@ -92,6 +92,48 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *scn){
       scene->unknown_274 = true;
       scene->occl_lists_dirty = true;
    }
+}
+
+//----------------------------
+
+                              //not 100%: inline budget: LS3DF inlines Normalize and Dot of ComputePlane and
+                              // calls the two operator- of GetNormal; we call all four (same logic)
+// LS3DF 0x1003a800
+void I3D_occluder::UpdateV(){
+   int num_verts = num_vertices;
+   if(!num_verts)
+      return;
+                              //vertices to world space
+   const S_vector *vert = vertices;
+   S_vector *world_vert = world_vertices;
+   const S_matrix &m = GetMatrix();
+   int i;
+   for(i = num_verts; i; i--)
+      *world_vert++ = *vert++ * m;
+                              //face planes
+   const unsigned short *face = faces;
+   S_plane *plane = face_planes;
+   for(int j = num_faces; j; j--, face += 3, plane++){
+      S_plane face_plane;
+      face_plane.ComputePlane(world_vertices[face[0]], world_vertices[face[1]], world_vertices[face[2]]);
+      *plane = face_plane;
+   }
+                              //bounding sphere around the box of the world vertices
+   world_vert = world_vertices;
+   S_vector min = *world_vert, max = *world_vert;
+   for(i = num_vertices; --i; ){
+      ++world_vert;
+      if(world_vert->x < min.x) min.x = world_vert->x;
+      if(world_vert->y < min.y) min.y = world_vert->y;
+      if(world_vert->z < min.z) min.z = world_vert->z;
+      if(world_vert->x > max.x) max.x = world_vert->x;
+      if(world_vert->y > max.y) max.y = world_vert->y;
+      if(world_vert->z > max.z) max.z = world_vert->z;
+   }
+   sphere_pos = (max + min) * .5f;
+   S_vector half_size = (max - min) * .5f;
+   sphere_radius = (float)sqrt(half_size.Square());
+   sphere_radius_2 = sphere_radius * sphere_radius;
 }
 
 //----------------------------

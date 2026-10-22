@@ -191,6 +191,96 @@ void I3D_light::SetCone(float inner, float outer){
 
 //----------------------------
 
+                              //not 100%: other instruction order in the point light case and in
+                              // the first spot Normalize; in the fog case LS3DF keeps FRMF_ON in
+                              // bl and the sector index in ebp (we: ebx). The fog test is
+                              // written out: IsFogType here takes inline budget that LS3DF gives
+                              // to the Square of the directional Normalize
+// LS3DF 0x10020d10
+void I3D_light::UpdateV(){
+   ++change_count;
+   int i;
+   for(i = 0; i < light_sectors.size(); i++)
+      ++light_sectors[i]->sct_change_count;
+
+   switch(ltype){
+   case I3DLIGHT_POINT:
+      world_pos = (const S_vector&)GetMatrix().m[3];
+      range_n_scaled = range_n * unknown_114;
+      range_f_scaled = range_f * unknown_114;
+      range_f_scaled_2 = range_f_scaled * range_f_scaled;
+      range_delta = range_f_scaled - range_n_scaled;
+      break;
+
+   case I3DLIGHT_SPOT:
+      {
+         world_pos = (const S_vector&)GetMatrix().m[3];
+         S_vector dir = (const S_vector&)GetMatrix().m[2];
+         dir.Normalize();
+         world_dir = dir;
+         range_n_scaled = range_n * unknown_114;
+         range_f_scaled = range_f * unknown_114;
+         range_f_scaled_2 = range_f_scaled * range_f_scaled;
+         range_delta = range_f_scaled - range_n_scaled;
+
+         float co = (float)cos(cone_out * .5);
+         cos_cone_out = co;
+         float ci = (float)cos(cone_in * .5);
+         cos_cone_in = ci;
+         float d = ci - co;
+         if(d > 0.0f)
+            cone_k = 1.0f / d;
+         else
+            cone_k = 0.0f;
+
+         spot_radius_scaled = spot_radius * unknown_114;
+         S_vector z = (const S_vector&)GetMatrix().m[2];
+         z.Normalize();
+         spot_pos = (const S_vector&)GetMatrix().m[3] + z * spot_radius_scaled;
+      }
+      break;
+
+   case I3DLIGHT_DIRECTIONAL:
+      {
+         S_vector dir = (const S_vector&)GetMatrix().m[2];
+         dir.Normalize();
+         world_dir = dir;
+      }
+      break;
+
+   case I3DLIGHT_FOG:
+   case I3DLIGHT_FOG_EXP:
+   case I3DLIGHT_FOG_EXP2:
+                              //fog ranges are in percent
+      range_n_scaled = range_n * .01;
+      range_f_scaled = range_f * .01;
+      if(frm_flags & FRMF_ON){
+         for(i = 0; i < light_sectors.size(); i++)
+            light_sectors[i]->fog_light = this;
+      }else{
+                              //the sectors that used this light take their first fog light that is on
+         for(i = 0; i < light_sectors.size(); i++){
+            I3D_sector *sct = light_sectors[i];
+            if(sct->fog_light != this)
+               continue;
+            sct->fog_light = NULL;
+            I3D_light **lights = sct->lights.begin();
+            for(int j = sct->lights.size(); j--; lights++){
+               I3D_light *lp = *lights;
+               if((lp->frm_flags & FRMF_ON) &&
+                  (lp->ltype == I3DLIGHT_FOG || lp->ltype == I3DLIGHT_FOG_EXP || lp->ltype == I3DLIGHT_FOG_EXP2)){
+                  sct->fog_light = lp;
+                  break;
+               }
+            }
+         }
+      }
+      break;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10021400
 void I3D_light::SetOn(bool on){
    if(on){

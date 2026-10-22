@@ -78,7 +78,13 @@ public:
 private:
 // LS3DF 0x10020740 I3D_light::`scalar deleting destructor'
    virtual ~I3D_light();      //LS3D: ??_GI3D_light@@EAEPAXI@Z
+
+//----------------------------
+// Mark the light and its sectors as changed and update the world values of the light type (position,
+// direction, scaled ranges, cone); a fog light sets or clears the fog light of its sectors.
    virtual void UpdateV();
+
+
    virtual void SaveImage();
    virtual void LoadImage();
 public:

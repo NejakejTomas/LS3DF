@@ -123,6 +123,10 @@ private:
    void UpdateSector();
 
 //----------------------------
+// Find the sector, update the view matrices and the view frustum planes in world space.
+   virtual void UpdateV();
+
+//----------------------------
 // Rebuild the projection matrices from the projection params. Not in LS3D (inlined there into the
 // constructor and SetFOV); name from Insanity3D's UpdateCameraMatrices.
    void UpdateCameraMatrices();
