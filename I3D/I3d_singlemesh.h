@@ -109,6 +109,9 @@ public:
 //----------------------------
                               //joint which owns a vertex of a level of detail; NULL if not found
    virtual I3D_joint *I3DAPI GetVertexJoint(int vertex, int lod_index);
+public:
+                              //render list (mock, see the .cpp)
+   virtual void m_AddFGroups();
 };
 
 #endif   //!GHIDRA_TYPES

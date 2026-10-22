@@ -116,6 +116,20 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x100073c0
+void I3D_billboard::m_AddFGroups(){
+}
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x100083b0
+void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+}
+
+//----------------------------
+
 // LS3DF 0x100094d0
 void I3D_billboard::LoadImage(){
    I3D_object::LoadImage();
@@ -154,6 +168,13 @@ I3D_lensflare::I3D_lensflare():
    unknown_270 = 0;
    unknown_274 = 300.0f;
    unknown_278 = 1.0f;
+}
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x10009890
+void I3D_lensflare::Draw(bool visible){
 }
 
 //----------------------------

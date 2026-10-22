@@ -176,6 +176,7 @@ class I3D_frame{
    friend void __fastcall ParsePortalsInSector(class I3D_sector*, class I3D_portal*);
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
    friend void __fastcall CTP_EnumProc(I3D_frame*);
+   friend void __fastcall objEnumProc(I3D_frame*);
    friend bool AddIfInFrustum(I3D_frame*, const S_vector&, float);
                               //links the loaded frames to the root, sets the root's flags
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);

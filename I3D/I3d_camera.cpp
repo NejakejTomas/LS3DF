@@ -18,8 +18,8 @@ I3D_camera::I3D_camera(){
    scene = NULL;
    curr_sector = NULL;
    orthogonal = false;
-   unknown_3fc = 0;
-   unknown_400 = 0;
+   last_change_count = 0;
+   last_sector_change_count = 0;
    near_half_x = range_n;
    near_half_y = range_n;
    ortho_scale = 1.0f;
@@ -27,13 +27,13 @@ I3D_camera::I3D_camera(){
    near_proj_half_y = near_range_n;
    frm_flags |= FRMF_08000000;
    UpdateCameraMatrices();
-   unknown_164.Identity();
-   unknown_1e4 = m_proj;
+   view_matrix.Identity();
+   view_proj = m_proj;
    unknown_224.Identity();
-   unknown_324 = m_proj_backdrop;
-   unknown_264.Identity();
+   view_proj_backdrop = m_proj_backdrop;
+   view_matrix_backdrop.Identity();
    unknown_2a4.Identity();
-   unknown_3a4 = m_proj_near;
+   view_proj_near = m_proj_near;
 }
 
 //----------------------------
@@ -64,19 +64,19 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
       curr_sector = NULL;
       orthogonal = cam->orthogonal;
       ortho_scale = cam->ortho_scale;
-      unknown_3fc = 0;
-      unknown_400 = 0;
+      last_change_count = 0;
+      last_sector_change_count = 0;
       near_half_x = cam->near_half_x;
       near_half_y = cam->near_half_y;
       frm_flags |= FRMF_08000000;
-      unknown_164.Identity();
+      view_matrix.Identity();
       unknown_224.Identity();
       m_proj = cam->m_proj;
-      unknown_1e4 = cam->m_proj;
-      unknown_264.Identity();
+      view_proj = cam->m_proj;
+      view_matrix_backdrop.Identity();
       unknown_2a4.Identity();
       m_proj_backdrop = cam->m_proj_backdrop;
-      unknown_324 = cam->m_proj_backdrop;
+      view_proj_backdrop = cam->m_proj_backdrop;
       m_proj_near = cam->m_proj_near;
    }
    return I3D_OK;

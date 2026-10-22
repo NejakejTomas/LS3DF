@@ -264,7 +264,7 @@ void I3D_land_patch::m_ComputeVariance(){
 I3D_landscape::I3D_landscape(){
    type = FRAME_LANDSCAPE;
                               //register in the driver's landscape list
-   C_list<void*> &landscapes = pI3DDriver->unknown_list_18;
+   C_list<I3D_landscape*> &landscapes = pI3DDriver->landscapes;
    if(!landscapes.exist(this))
       landscapes.push_back(this);
 }

@@ -21,7 +21,7 @@ I3D_area::I3D_area():
    scene = NULL;
    type = FRAME_AREA;
    frm_flags |= 0x40000;      //meaning not known
-   unknown_164 = 0;
+   last_change_count = 0;
    switch_fade_time = 500;
 }
 
@@ -195,7 +195,7 @@ bool I3D_area::CheckPoint(const S_vector &pos){
 
 // LS3DF 0x10005a30
 void I3D_area::AddSound(I3D_sound *sp){
-   unknown_164 = -1;
+   last_change_count = -1;
    if(sounds.exist(sp))
       return;
    sounds.push_back(sp);
@@ -207,7 +207,7 @@ void I3D_area::AddSound(I3D_sound *sp){
 
 // LS3DF 0x10005b90
 LS3D_RESULT I3D_area::DeleteSound(I3D_sound *sp){
-   unknown_164 = -1;
+   last_change_count = -1;
    if(!sounds.exist(sp))
       return I3DERR_OBJECTNOTFOUND;
    sp->sound_areas.fast_pop(this);

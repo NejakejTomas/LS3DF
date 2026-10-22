@@ -84,6 +84,10 @@ public:
                               // is a guess
    virtual void I3DAPI ResetLodLighting();
    virtual void unknown_8c();
+public:
+                              //render list (mocks, see the .cpp)
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
 #endif   //!GHIDRA_TYPES

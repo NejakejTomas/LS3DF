@@ -117,8 +117,8 @@ I3D_sector::I3D_sector():
    first_occluder = NULL;
    unknown_22c = NULL;
    frm_flags |= 0x80000;      //meaning not known
-   unknown_1e8 = 0;
-   unknown_1ec = 0;
+   sound_blend = 0;
+   sound_blend_time = 0;
    sound_props.SetupDefaults();
    frm_flags |= FRMF_08000000;
    group_bits = 0;

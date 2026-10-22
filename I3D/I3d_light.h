@@ -15,6 +15,10 @@ enum I3D_LIGHTTYPE{
    I3DLIGHT_SPOT = 2,
    I3DLIGHT_DIRECTIONAL = 3,
    I3DLIGHT_AMBIENT = 4,
+                              //fog lights: linear, exponential, exponential squared fog (names are guesses)
+   I3DLIGHT_FOG = 5,
+   I3DLIGHT_FOG_EXP = 6,
+   I3DLIGHT_FOG_EXP2 = 7,
    I3DLIGHT_8 = 8,            //name not known; UpdateShadowBox treats it as a point light that casts no shadow
 };
 

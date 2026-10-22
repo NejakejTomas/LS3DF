@@ -1,6 +1,7 @@
 // 3D sound listener (LS3DF.dll, game 1.2). The file and folder names are guesses (folder by analogy with
 // Insanity3D's ISnd2\).
-// Only the decompiled methods are declared; the vtable order is not done yet.
+// Virtual methods in LS3DF vtable order (0x1009d968, 13 entries): LS3D's order, but Update comes after
+// GetEAX3Property, and there is one more method at the end.
 
 #ifndef __IS_3DLISTENER_H
 #define __IS_3DLISTENER_H
@@ -25,11 +26,19 @@ public:
    virtual LS3D_RESULT I3DAPI SetPos(const S_vector &pos);
    virtual LS3D_RESULT I3DAPI SetDir(const S_vector &dir, const S_vector &up);
    virtual LS3D_RESULT I3DAPI SetVelocity(const S_vector &velocity);
+   virtual LS3D_RESULT I3DAPI SetDistanceFactor(float factor);
    virtual LS3D_RESULT I3DAPI SetDopplerFactor(float factor);
    virtual LS3D_RESULT I3DAPI SetRolloffFactor(float factor);
-   virtual LS3D_RESULT I3DAPI Update();
    virtual LS3D_RESULT I3DAPI SetEAXProperty(int index, unsigned int value);
    virtual LS3D_RESULT I3DAPI SetEAX3Property(unsigned long prop, void *data, unsigned long size);
+   virtual LS3D_RESULT I3DAPI GetEAX3Property(unsigned long prop, void *data, unsigned long size,
+      unsigned long *ret_size);
+//----------------------------
+// Send the listener data to DirectSound (applied at once).
+   virtual LS3D_RESULT I3DAPI Update();
+//----------------------------
+// Apply the deferred DirectSound 3D settings; not in LS3D (name is a guess, from the DirectSound method).
+   virtual LS3D_RESULT I3DAPI CommitDeferredSettings();
 };
 
 #endif   //!GHIDRA_TYPES

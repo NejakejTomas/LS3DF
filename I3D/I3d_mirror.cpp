@@ -179,7 +179,7 @@ void I3D_mirror::TestVisibility(){
    S_vector dir = (const S_vector&)GetMatrix().m[2];
    dir.Normalize();
                               //a copy: LS3DF rotates a second temporary
-   S_vector cam_dir = S_vector(dir).RotateByMatrix(pCurrentCamera->unknown_164);
+   S_vector cam_dir = S_vector(dir).RotateByMatrix(pCurrentCamera->view_matrix);
    if(cam_dir.z > 0.0f){
                               //facing away from the camera
       if(cam_dir.z / cam_dir.Magnitude() > cos(pCurrentCamera->fov * .5f)){

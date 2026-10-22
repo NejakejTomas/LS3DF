@@ -35,6 +35,20 @@ I3D_particle_element_render::~I3D_particle_element_render(){
 
 //----------------------------
 
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x1003cd40
+void I3D_particle_element_render::m_AddFGroups(){
+}
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x1003d0e0
+void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+}
+
+//----------------------------
+
                               //not 100%: LS3DF zero-extends the counter into ecx, increments it with lea
                               // and stores the driver's counter before emitor_id; we store emitor_id first
                               // and increment the counter with inc word ptr
@@ -432,6 +446,20 @@ I3D_part_element_base::I3D_part_element_base(){
                               // ~I3D_billboard: vtables, then ~I3D_object), folded by the linker
 // LS3DF 0x10040760
 I3D_part_element_base::~I3D_part_element_base(){
+}
+
+//----------------------------
+
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x10040820
+void I3D_part_element_base::m_AddFGroups(){
+}
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x10041320
+void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
 }
 
 //----------------------------

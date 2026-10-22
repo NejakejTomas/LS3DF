@@ -719,14 +719,14 @@ ShadowVisual::ShadowVisual():
 {
    unknown_1d4 = 0x444853;    //'SHD'
    unknown_258 = shadow_visual_vector;
-   render_fg[0].unknown_00 = (int)this;
-   render_fg[0].unknown_08[0] = 1;
-   render_fg[1].unknown_00 = (int)this;
-   render_fg[1].unknown_08[0] = 1;
-   render_fg[0].unknown_08[2] = 0;
+   render_fg[0].vis = this;
+   render_fg[0].clip = 1;
+   render_fg[1].vis = this;
+   render_fg[1].clip = 1;
+   render_fg[0].unknown_10 = 0;
    render_fg[0].sector = NULL;
    render_fg[0].unknown_18 = 0;
-   render_fg[1].unknown_08[2] = 0;
+   render_fg[1].unknown_10 = 0;
    render_fg[1].sector = NULL;
    render_fg[1].unknown_18 = 0;
    shadow = NULL;
@@ -745,6 +745,13 @@ static C_list<ShadowVisual*> shadow_visual_list(32);
 
 //----------------------------
 
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x10052f80
+void ShadowVisual::m_AddFGroups(){
+}
+
+//----------------------------
+
 // LS3DF 0x10053060
 void ShadowVisual::AddToRenderList(){
    if(!unknown_1ec)
@@ -754,7 +761,7 @@ void ShadowVisual::AddToRenderList(){
       render_fg[0].unknown_18 = (int)shadow->shadow_texture;
       render_fg[0].sort_key = 0xbfffffff;
       AddFGHlpStruct.fgroups.push_back(render_fg[0]);
-      ++AddFGHlpStruct.num_fgroups;
+      ++AddFGHlpStruct.num_alpha;
    }
    if(unknown_1fc){
       render_fg[1].sector = shadow->sector;
@@ -762,7 +769,7 @@ void ShadowVisual::AddToRenderList(){
       render_fg[0].unknown_18 = (int)shadow->shadow_texture;
       render_fg[1].sort_key = (FloatToInt(1.0f) & 0x3fffffff) | 0x80000000;
       AddFGHlpStruct.fgroups.push_back(render_fg[1]);
-      ++AddFGHlpStruct.num_fgroups;
+      ++AddFGHlpStruct.num_alpha;
    }
 }
 
@@ -784,3 +791,10 @@ void ShadowVisual::ProcessShadow(){
 }
 
 //----------------------------
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x10053ee0
+void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+}

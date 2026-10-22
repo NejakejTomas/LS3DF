@@ -300,3 +300,17 @@ unsigned int I3D_lit_object::GetTotalLMMemory(){
 }
 
 //----------------------------
+
+//----------------------------
+
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x10027880
+void I3D_lit_object::m_AddFGroups(){
+}
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x10028d40
+void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+}

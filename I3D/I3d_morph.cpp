@@ -205,6 +205,13 @@ float I3D_morph::GetWeight(int region, int level) const{
 
 //----------------------------
 
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x100354f0
+void I3D_morph::m_AddFGroups(){
+}
+
+//----------------------------
+
 // LS3DF 0x10036540
 morph_buildinfo::~morph_buildinfo(){
    int i;

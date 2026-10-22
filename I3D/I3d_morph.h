@@ -120,6 +120,9 @@ protected:
 //----------------------------
 // Read the object and the morph data; take the morph data's bounding volume.
    virtual void LoadImage();
+public:
+                              //render list (mock, see the .cpp)
+   virtual void m_AddFGroups();
 };
 
 #endif   //!GHIDRA_TYPES

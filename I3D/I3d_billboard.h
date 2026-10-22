@@ -43,6 +43,10 @@ private:
 //----------------------------
 // Read the object, then the billboard's two modes (invalid values are reset).
    virtual void LoadImage();
+public:
+                              //render list (mocks, see the .cpp)
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
 //----------------------------
@@ -59,11 +63,13 @@ struct S_lensflare_element{
 
 class I3D_lensflare: public I3D_object{
    friend class I3D_driver;   //CreateVisual
+   friend void __fastcall objEnumProc(I3D_frame*);   //marks the lens flare as seen
    float unknown_21c;         //set to 1.0 by the constructor
    float unknown_220;         //1.0
    int unknown_224;
    int unknown_228;           //150
-   int unknown_22c, unknown_230, unknown_234;
+   int unknown_22c, unknown_230;
+   float unknown_234;         //0 = faded out: Render releases the lens flare
    float unknown_238;         //1.0
    S_vector unknown_23c;      //(1, 1, 1)
    S_vector unknown_248;      //(1, 1, 1)
@@ -75,6 +81,10 @@ class I3D_lensflare: public I3D_object{
    float unknown_278;         //1.0
 
    I3D_lensflare();
+public:
+//----------------------------
+// Draw the lens flare; visible = seen in this frame (mock: draws nothing).
+   virtual void I3DAPI Draw(bool visible);
 private:
 //----------------------------
 // Read the frame and the flares (material IDs) from the image file; set a small bounding box.

@@ -77,6 +77,10 @@ private:
 
                               //read the projector from LoadImageHandle (after the frame data)
    virtual void LoadImage();
+public:
+                              //render list (mocks, see the .cpp)
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
                               //project all projectors that were added to the render list this frame, then empty the list

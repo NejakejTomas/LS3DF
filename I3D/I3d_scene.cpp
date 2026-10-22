@@ -10,6 +10,7 @@
 #include "I3D\I3d_interpolator.h"
 #include "I3D\I3d_shadow.h"
 #include "I3D\I3d_mirror.h"
+#include "I3D\I3d_billboard.h"
 #include "ISnd\IS_driver.h"
 #include "ISnd\IS_3Dlistener.h"
 #include "eax\eax.h"
@@ -25,7 +26,7 @@ struct S_vector4: public S_vector{
 };
 
                               //LS3D publics (defined elsewhere)
-extern const S_matrix *const pViewProjMatrix;
+extern const S_matrix *pViewProjMatrix;
 
                               //I3D_light::mode flag: the light lights the GetLightness points (name not known)
 #define LIGHT_MODE_0040       0x40
@@ -50,7 +51,7 @@ I3D_scene::I3D_scene():
    shadows(32),
    mirrors(32),
    frames(32),
-   unknown_list_288(32),
+   lensflares(32),
    ws_elements(1),
    ws_dummies(1)
 {
@@ -58,7 +59,7 @@ I3D_scene::I3D_scene():
    ipol_set = NULL;
    scn_callback_user = 0;
    scn_callback = NULL;
-   unknown_220 = S_vector(0.0f, .5f, .4f);
+   bg_color = S_vector(0.0f, .5f, .4f);
    backdrop_range_n = 1.0f;
    backdrop_range_f = 10000.0f;
    current_camera = NULL;
@@ -360,7 +361,7 @@ LS3D_RESULT I3D_scene::UnmapScreenPoint(int x1, int y1, S_vector &pos, S_vector 
 LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsigned int num) const{
    if(!current_camera)
       return I3DERR_NOTINITIALIZED;
-   const S_matrix &m_view = current_camera->unknown_1e4;
+   const S_matrix &m_view = current_camera->view_proj;
    float size_half_x = pGlobalIGraph->Scrn_sx() * .5;
    float size_half_y = pGlobalIGraph->Scrn_sy() * .5;
    for(; num; num--, in++, out++){
@@ -489,10 +490,10 @@ void I3D_scene::Close(){
                               //each DeleteSound removes the first sound from the list
    for(int i = primary_sector->sound_list.size(); i; i--)
       primary_sector->DeleteSound(primary_sector->sound_list[0]);
-   for(i = unknown_list_288.size(); i--; )
-      unknown_list_288[i]->Release();
-   unknown_list_288.clear();
-   pI3DDriver->unknown_list_28.clear();
+   for(i = lensflares.size(); i--; )
+      lensflares[i]->Release();
+   lensflares.clear();
+   pI3DDriver->sound_fade_sectors.clear();
    tick_frames.clear();
    delete ipol_set;
    ipol_set = NULL;
@@ -511,8 +512,8 @@ void I3D_scene::Close(){
    pLastCameraSector = NULL;
    pPrevLastCameraSector = NULL;
    primary_sector->sct_flags |= SCTF_SOUND_CHANGED;
-   primary_sector->unknown_1e8 = 0;
-   primary_sector->unknown_1ec = 0;
+   primary_sector->sound_blend = 0;
+   primary_sector->sound_blend_time = 0;
    primary_sector->sound_props.SetupDefaults();
    m_pD3DDevice8->ResourceManagerDiscardBytes(0);
    cVBMan.m_FreeAllUnusedVBuffers();

@@ -95,6 +95,10 @@ public:
    virtual void I3DAPI UpdateLMFromRectInfos(int lod, int level);
                               //lock the index block of one LOD and level; returns 0, or -1 without the LOD
    virtual unsigned int I3DAPI GetRectInfoFlags(int lod, int level, int);
+public:
+                              //render list (mocks, see the .cpp)
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
 #endif   //!GHIDRA_TYPES

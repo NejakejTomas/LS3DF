@@ -36,15 +36,15 @@ I3D_sound::I3D_sound():
    unknown_180 = 0;
    range_4 = 0.0f;
    sound_type = I3DSOUND_NULL;
-   unknown_1b0 = 0;
-   unknown_1b8 = 0;
-   unknown_1bc = 0;
+   fade_sector = NULL;
+   area_switch_time = 0;
+   area_fade_time = 0;
    unknown_148 = 0;
    sound_state = SNDSTATE_STOPPED;
    unknown_178 = 100.0f;
    cone_in = PI / 3.0f;
    cone_out = PI * .5f;
-   unknown_1b4 = -1.0f;
+   area_fade = -1.0f;
    cos_cone_in = (float)cos((PI / 3.0f) * .5);
    cos_cone_out = (float)cos((PI * .5f) * .5);
 }

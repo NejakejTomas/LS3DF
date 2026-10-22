@@ -148,7 +148,7 @@ void I3D_portal::UpdatePortal(){
 
 extern unsigned int RenderNumber;   //render.cpp
 extern float FOVDistCorrection2;    //render.cpp (LS3D name)
-extern const S_matrix *const pViewProjMatrix;   //render.cpp (LS3D name)
+extern const S_matrix *pViewProjMatrix;   //render.cpp (LS3D name)
 
 static float ctp_near_range;   //LS3DF 0x101b43ec, near and far range of the current mode
 static float ctp_view_d;       //LS3DF 0x101b43f0, distance of the view plane

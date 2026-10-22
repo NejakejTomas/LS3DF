@@ -78,10 +78,11 @@ protected:
    float cos_cone_in;         //+0x1a4, cos(cone_in / 2)
    float cone_out;            //+0x1a8
    float cos_cone_out;        //+0x1ac, cos(cone_out / 2)
-   int unknown_1b0;
-   float unknown_1b4;
-   int unknown_1b8;
-   int unknown_1bc;
+                              //sector and area switching (Render; names are guesses)
+   I3D_sector *fade_sector;   //+0x1b0, sector the camera entered or left
+   float area_fade;           //+0x1b4, -1 = none
+   unsigned int area_switch_time;   //+0x1b8, timeGetTime() when the camera entered or left an area
+   unsigned int area_fade_time;     //+0x1bc, switch fade time of the area
    S_vector unknown_1c0;      //+0x1c0
    C_list<I3D_sector*> sound_sectors;  //+0x1cc, sectors the sound is in (name from Insanity3D)
    C_list<I3D_area*> sound_areas;      //+0x1dc, areas the sound is in (name is a guess)

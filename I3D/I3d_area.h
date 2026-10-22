@@ -22,7 +22,7 @@ class I3D_area: public I3D_frame{
    I3D_area *ring_next;       //+0x158
    S_plane *planes;           //+0x15c, world space, normals point out of the area
    I3D_scene *scene;          //+0x160, scene whose ring has the area, NULL = none
-   int unknown_164;           //set to -1 when the sounds change
+   int last_change_count;     //+0x164, change_count at the last Render; set to -1 when the sounds change
    C_list<I3D_sound*> sounds; //+0x168
    unsigned int switch_fade_time;   //+0x178, at least 1
 

@@ -174,7 +174,7 @@ void I3D_projector::UpdateV(){
 // LS3DF 0x100464d0
 void I3D_projector::AddToRenderList(){
    if(unknown_234){
-      render_fg[0].sector = (I3D_sector*)AddFGHlpStruct.unknown_10[1];
+      render_fg[0].sector = AddFGHlpStruct.sector;
       ITexture *tex;
       if(texture)
          tex = texture;
@@ -183,10 +183,10 @@ void I3D_projector::AddToRenderList(){
       render_fg[0].unknown_18 = (int)tex;
       render_fg[0].sort_key = 0xbfffffff;
       AddFGHlpStruct.fgroups.push_back(render_fg[0]);
-      ++AddFGHlpStruct.num_fgroups;
+      ++AddFGHlpStruct.num_alpha;
    }
    if(unknown_238){
-      render_fg[1].sector = (I3D_sector*)AddFGHlpStruct.unknown_10[1];
+      render_fg[1].sector = AddFGHlpStruct.sector;
       ITexture *tex;
       if(texture)
          tex = texture;
@@ -200,13 +200,20 @@ void I3D_projector::AddToRenderList(){
          unknown_240.x * fp.normals[0].x + fp.d[0];
       render_fg[1].sort_key = (FloatToInt(dist * 100.0f) & 0x3fffffff) | 0x80000000;
       AddFGHlpStruct.fgroups.push_back(render_fg[1]);
-      ++AddFGHlpStruct.num_fgroups;
+      ++AddFGHlpStruct.num_alpha;
    }
 }
 
                               //projectors to process this frame (LS3DF 0x101b4614; the original adds to it in
                               // I3D_projector::m_AddFGroups, LS3DF 0x10046780, not decompiled yet)
 static C_list<I3D_projector*> projector_list(32);
+
+//----------------------------
+
+                              //mock: adds nothing to the render list
+// LS3DF mock 0x10046780
+void I3D_projector::m_AddFGroups(){
+}
 
 //----------------------------
 
@@ -242,9 +249,9 @@ void I3D_projector::ProcessProjector(){
    I3D_visual *vis = NULL;
    for(int i = AddFGHlpStruct.fgroups.count; i--; fg++){
                               //the same visual often comes in a row
-      if(vis == (I3D_visual*)fg->unknown_00)
+      if(vis == fg->vis)
          continue;
-      vis = (I3D_visual*)fg->unknown_00;
+      vis = fg->vis;
       if(!vis)
          continue;
       switch(vis->unknown_1d4){
@@ -301,6 +308,13 @@ void I3D_projector::ProcessProjector(){
          return;
       AddToRenderList();
    }
+}
+
+//----------------------------
+
+                              //mock: draws nothing
+// LS3DF mock 0x100485f0
+void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
 }
 
 //----------------------------

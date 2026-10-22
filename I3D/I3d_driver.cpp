@@ -65,8 +65,8 @@ static I3D_material *font_material;  //LS3DF 0x100c000c
 // LS3DF 0x10015620
 I3D_driver::I3D_driver():
    unknown_list_08(0x20),
-   unknown_list_18(0x20),
-   unknown_list_28(0x20),
+   landscapes(0x20),
+   sound_fade_sectors(0x20),
    sounds(0x20),
    scenes(0x20)
 {
@@ -258,11 +258,11 @@ LS3D_RESULT I3D_driver::SetState(I3D_RENDERSTATE state, int value){
       else
          m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
       break;
-   case RS_UNKNOWN_18:
+   case RS_DRAWVISUALS:
       if(value)
          RecomputeAllGeometry = true;
       break;
-   case RS_UNKNOWN_19:
+   case RS_FOG:
       if(value && (m_ProblemFlags&0x80))
          return I3D_OK;
       break;
@@ -1091,7 +1091,7 @@ I3D_frame *I3D_driver::CreateFrame(I3D_FRAME_TYPE type){
    case FRAME_SOUND:
       frm = new I3D_sound;
       if(frm)
-         sounds.push_back(frm);
+         sounds.push_back((I3D_sound*)frm);
       break;
    case FRAME_SECTOR: frm = new I3D_sector; break;
    case FRAME_DUMMY: frm = new I3D_dummy; break;

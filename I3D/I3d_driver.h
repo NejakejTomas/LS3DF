@@ -59,13 +59,18 @@ enum I3D_RENDERSTATE{
    RS_MIPMAP = 2,             //mip filter: 0 = none, 1 = point, 2 = linear
    RS_USEZB = 3,
    RS_USEWB = 4,              //w-buffer instead of z-buffer
+   RS_CLEAR = 5,              //clear the screen before rendering
+   RS_CLEAR_ZB = 6,           //clear the z-buffer (and stencil) before rendering (name is a guess)
    RS_DITHER = 7,
    RS_MIPMAP_LODBIAS = 8,
    RS_WIREFRAME = 9,
-   RS_UNKNOWN_18 = 18,        //setting it makes the renderer recompute all geometry
-   RS_UNKNOWN_19 = 19,        //can't be set with m_ProblemFlags 0x80
+   RS_DRAWVISUALS = 18,       //setting it makes the renderer recompute all geometry
+   RS_FOG = 19,               //can't be set with m_ProblemFlags 0x80
    RS_LOD_SCALE = 20,         //float
+   RS_UNKNOWN_38 = 38,        //copied by Render (meaning not known)
+   RS_USESHADOWS = 43,
    RS_ICON_SIZE = 50,         //in 1/100
+   RS_UNKNOWN_51 = 51,        //projectors are rendered only when set
    RS_NONORTHO_TESSELLATION = 53,   //1 / value = RsNonOrthoTessellation
    RS_PROJECTOR_54 = 54,      //see projector_rs54
    RS_SHADOW_55 = 55,         //see shadow_rs55
@@ -93,6 +98,9 @@ struct I3D_stats_volume{
 
 class I3D_scene;
 class I3D_visual;
+class I3D_landscape;
+class I3D_sector;
+class I3D_sound;
 class I3D_material;
 class I3D_anim_material;
 class I3D_face_group;
@@ -115,16 +123,16 @@ const char *FrameType2StringFunc(I3D_FRAME_TYPE type);
 //----------------------------
 
 class I3D_driver{
-   friend class I3D_landscape;   //constructor adds itself to unknown_list_18
+   friend class I3D_landscape;   //constructor adds itself to landscapes
    friend class I3D_emitor;   //constructor reads unknown_58
    friend class BreBre;       //creates and deletes it (Globals.cpp)
-   friend class I3D_scene;    //Close clears unknown_list_28
+   friend class I3D_scene;    //Close clears sound_fade_sectors
    friend class ISND_driver;  //SetVolume reads sounds
    int unknown_04;
    C_list<void*> unknown_list_08;
-   C_list<void*> unknown_list_18;
-   C_list<void*> unknown_list_28;
-   C_list<void*> sounds;      //+0x38, I3D_sound frames made by CreateFrame (name is a guess)
+   C_list<I3D_landscape*> landscapes;   //+0x18, all landscapes; drawn by Render (names are guesses)
+   C_list<I3D_sector*> sound_fade_sectors;   //+0x28, sectors whose sound properties fade in or out (Render)
+   C_list<I3D_sound*> sounds; //+0x38, I3D_sound frames made by CreateFrame
    C_list<I3D_scene*> scenes; //+0x48
    unsigned short unknown_58; //next emitor id
 
@@ -146,6 +154,10 @@ class I3D_driver{
                               //render.cpp; create and release the render helpers (particle renderer)
    LS3D_RESULT initRender();
    void closeRender();
+                              //render.cpp; parts of Render (inline)
+   static void m_AddSectorFrames(I3D_sector *sct);
+   static void m_SortRenderList();
+   static void m_DrawRenderList();
 
                               //create a material with the texture from bitmap resource 'id' of LS3DF.dll
    I3D_material *m_GetSysIconFromRes(int id);
@@ -221,11 +233,12 @@ extern int OFFD_ListUsed;
 extern I3D_stats_volume volumeStats;  //I3d_driver.cpp; cleared by IGraph::Init
 extern int renderState[NUM_RENDERSTATES];  //I3d_driver.cpp; value of each I3D_RENDERSTATE
 extern bool I3DIsInit;        //I3d_driver.cpp
+extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
                               //I3d_driver.cpp; renderState[54] and [55] as used by the projectors and the
                               // shadows: divided by 4 (rounded up) with m_ProblemFlags 0x100 (names are guesses)
 extern int projector_rs54;
 extern int shadow_rs55;
-extern bool RecomputeAllGeometry;   //render.cpp; set by SetState(RS_UNKNOWN_18), cleared by Render
+extern bool RecomputeAllGeometry;   //render.cpp; set by SetState(RS_DRAWVISUALS), cleared by Render
 
 #endif   //!GHIDRA_TYPES
 

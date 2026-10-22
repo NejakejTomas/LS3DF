@@ -37,7 +37,7 @@ class I3D_camera: public I3D_frame{
    friend class I3D_sector;   //I3D_sector::DeleteSound reads curr_sector
    friend class I3D_sound;    //SetOn reads curr_sector
    friend class I3D_mirror;   //TestVisibility reads the FOV and the view matrix
-   friend class I3D_scene;    //TransformPoints reads unknown_1e4
+   friend class I3D_scene;    //TransformPoints reads view_proj
    friend class I3D_projector;   //AddToRenderList reads the view plane
                               //portal culling
    friend void __fastcall ProcessPortals(I3D_scene*);
@@ -56,24 +56,26 @@ class I3D_camera: public I3D_frame{
    float aspect_ratio;        //+0x158 (SetAspectRatio)
    bool orthogonal;           //+0x15c (SetOrthogonal)
    float ortho_scale;         //+0x160 (SetOrthoScale)
-   S_matrix unknown_164;      //set to identity by Duplicate
+   S_matrix view_matrix;      //+0x164, view matrix (D3DTS_VIEW); set to identity by Duplicate
    S_matrix m_proj;           //+0x1a4, projection matrix (name from Insanity3D)
-   S_matrix unknown_1e4;      //copy of m_proj
+   S_matrix view_proj;        //+0x1e4, view-projection matrix (pViewProjMatrix); m_proj after construction
    S_matrix unknown_224;      //set to identity by Duplicate
-   S_matrix unknown_264;      //set to identity by Duplicate
+   S_matrix view_matrix_backdrop;   //+0x264, view matrix of the backdrop; set to identity by Duplicate
    S_matrix unknown_2a4;      //set to identity by Duplicate
    S_matrix m_proj_backdrop;  //+0x2e4, m_proj with the scene's backdrop range (name is a guess)
-   S_matrix unknown_324;      //copy of m_proj_backdrop
+   S_matrix view_proj_backdrop;  //+0x324, view-projection matrix of the backdrop
    S_matrix m_proj_near;      //+0x364, projection with near_fov and near range (name is a guess)
-   S_matrix unknown_3a4;      //copy of m_proj_near
+   S_matrix view_proj_near;   //+0x3a4, view-projection matrix of the near sector
                               //half size of the near clipping plane of m_proj and m_proj_near
                               // (names are guesses)
    float near_half_x, near_half_y;           //+0x3e4
    float near_proj_half_x, near_proj_half_y; //+0x3ec
    I3D_scene *scene;          //+0x3f4, scene of the camera; cleared by Duplicate (name is a guess)
    I3D_sector *curr_sector;   //+0x3f8, sector the camera is in (name from Insanity3D); cleared by Duplicate
-   int unknown_3fc;           //cleared by Duplicate
-   int unknown_400;           //cleared by Duplicate
+                              //change_count of the camera and of its sector at the last I3D_driver::Render
+                              // (names are guesses); cleared by Duplicate
+   int last_change_count;     //+0x3fc
+   int last_sector_change_count; //+0x400
                               //+0x404, view frustum planes in world space for the normal, the backdrop
                               // (I3D_FRUSTUM_BACKDROP) and the near (I3D_FRUSTUM_NEAR) projection (names are
                               // guesses; I3D_scene::TestVisibility, CullThruPortal)

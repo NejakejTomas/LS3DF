@@ -18,6 +18,7 @@
                                           // such sectors are not used (ParsePortalsInSector)
 #define SCTF_0100             0x00000100  //meaning not known; through a far portal the children of such
                                           // sectors are not culled (CTP_EnumProc)
+#define SCTF_SOUND_FADE_OUT   0x00000400  //the camera left the sector: its sound properties fade out (guess)
 #define SCTF_SOUND_CHANGED    0x00000800  //set by SetSoundData
 
 #ifndef GHIDRA_TYPES
@@ -110,8 +111,10 @@ protected:
    int num_bound_faces;       //+0x1dc
    S_vector *bound_verts;     //+0x1e0
    unsigned short *bound_faces;  //+0x1e4, 3 vertex indices per face
-   int unknown_1e8;
-   int unknown_1ec;
+                              //blend of the sound properties when the camera changes the sector (Render; names
+                              // are guesses)
+   float sound_blend;         //+0x1e8, 0 .. 1
+   unsigned int sound_blend_time;   //+0x1ec, timeGetTime() of the last change
    I3D_light *fog_light;      //+0x1f0, current fog light, NULL = none
    C_list<I3D_portal*> portals;  //+0x1f4, portals of the sector (name is a guess)
    C_list<I3D_portal*> connected_portals; //+0x204, portals of other sectors leading into this one

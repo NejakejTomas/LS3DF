@@ -114,7 +114,7 @@ LS3D_RESULT ISND_driver::SetVolume(float vol){
    volume = vol < 1.0f ? (vol > 0.0f ? vol : 0.0f) : 1.0f;
                               //the playing sounds take the new volume at their next update
    for(int i = pI3DDriver->sounds.size(); i--; ){
-      I3D_sound *snd = (I3D_sound*)pI3DDriver->sounds[i];
+      I3D_sound *snd = pI3DDriver->sounds[i];
       if(snd->IsPlaying(false))
          snd->snd_flags |= SNDF_UPDATEVOLUME;
    }

@@ -60,6 +60,7 @@ void CloseParticle();
                               // (operator new in I3D_driver::CreateVisual); member names are not known
 class I3D_part_element_base: public I3D_billboard{
    friend class I3D_driver;   //CreateVisual
+   friend void __fastcall objEnumProc(I3D_frame*);   //sort key
 protected:
    short unknown_268;         //set to -1 by the constructor
    unsigned int unknown_26c;  //set to 0x101 by the constructor
@@ -73,6 +74,10 @@ public:
    virtual ~I3D_part_element_base();
    virtual void I3DAPI SetSector(I3D_sector *sct);
    virtual I3D_sector *I3DAPI GetSector();
+public:
+                              //render list (mocks, see the .cpp)
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
 //----------------------------

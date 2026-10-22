@@ -1,12 +1,18 @@
-// Render list help structs (LS3DF.dll, game 1.2), defined in render.cpp. Member names are not known; only the
-// members used so far are named.
+// Render list help structs and globals of the render code (LS3DF.dll, game 1.2), defined in render.cpp. Member
+// names are not known; only the members used so far are named.
 
 #ifndef __RENDER_H
 #define __RENDER_H
 
 #include <stddef.h>
+#include "I3D\I3d_math.h"
+
+#include "Sortlist.hpp"
 
 class I3D_sector;
+class I3D_camera;
+class I3D_scene;
+class I3D_visual;
 
                               //list freed by hand: a C_list member would give the destructors an exception
                               // frame (layout as C_list: data, allocated size, count, grow step)
@@ -29,6 +35,7 @@ struct S_help_list{
       count = 0;
       reserved = 0;
    }
+   void Clear(){ count = 0; }
                               //same code as C_list::push_back
    void push_back(const T &t){
       if(count >= reserved){
@@ -44,32 +51,14 @@ struct S_help_list{
 };
 
 //----------------------------
-                              //buffer freed by the destructors (meaning not known)
-struct S_help_buffer{
-   void *data;
-   int unknown_04;
-   int unknown_08;
-
-   void Init(){
-      data = NULL;
-      unknown_04 = 0;
-      unknown_08 = 0;
-   }
-   void Free(){
-      delete data;
-      data = NULL;
-      unknown_04 = 0;
-      unknown_08 = 0;
-   }
-};
-
-//----------------------------
                               //render list entry (LS3D name; size 0x20, members are guesses)
 struct RENDER_FG_HELP_STRUCT{
-   int unknown_00;
-   unsigned int sort_key;     //+0x04
-   int unknown_08[3];
-   I3D_sector *sector;        //+0x14
+   I3D_visual *vis;           //+0x00, visual that draws the entry (m_RenderFGroup)
+   unsigned int sort_key;     //+0x04, entries with bit 31 are drawn after the others (alpha)
+   int clip;                  //+0x08, not 0 = draw with D3D clipping
+   int unknown_0c;
+   int unknown_10;
+   I3D_sector *sector;        //+0x14, its fog light is used
    int unknown_18;
    int unknown_1c;
 };
@@ -77,27 +66,54 @@ struct RENDER_FG_HELP_STRUCT{
 //----------------------------
                               //render list of the frame (LS3D name)
 struct ADD_FG_HELP_STRUCT{
-   int unknown_00[3];
+   S_vector cam_pos;          //+0x00, world position of the camera
    int unknown_0c;
-   int unknown_10[3];
+   I3D_camera *camera;        //+0x10
+   I3D_sector *sector;        //+0x14, sector of the entries added to fgroups
+   I3D_scene *scene;          //+0x18
    S_help_list<RENDER_FG_HELP_STRUCT> fgroups;   //+0x1c
-   S_help_buffer buffer;      //+0x2c
-   int unknown_38;
-   int num_fgroups;           //+0x3c, incremented with each entry added to fgroups (name is a guess)
+   C_sort_list<unsigned int> sort_list;          //+0x2c, indexes into fgroups, sorted by sort_key
+   int num_opaque;            //+0x38, entries without bit 31 in sort_key (names are guesses)
+   int num_alpha;             //+0x3c, entries with bit 31
 
    ADD_FG_HELP_STRUCT();
    ~ADD_FG_HELP_STRUCT();
+                              //remove all entries (name is ours)
+   void Clear(){
+      num_opaque = 0;
+      num_alpha = 0;
+      fgroups.Clear();
+      sort_list.Clear();
+   }
 };
 
-extern ADD_FG_HELP_STRUCT AddFGHlpStruct;   //LS3DF 0x101c4c60, not defined yet
+extern ADD_FG_HELP_STRUCT AddFGHlpStruct;   //render.cpp; render list of the frame
 
 #ifndef GHIDRA_TYPES
 #include "C_list.h"
 
 class I3D_area;
+class I3D_sound;
+struct S_matrix;
+                              //render.cpp (LS3D names)
 extern C_list<I3D_area*> CurrentActiveAreaList;   //areas the camera is in
+extern C_list<I3D_sound*> SoundsForDeactivation;
 extern I3D_sector *pPrevLastCameraSector;
 extern I3D_sector *pLastCameraSector;
+extern I3D_scene *pCurrentScene;   //scene being rendered, NULL outside of I3D_driver::Render
+extern unsigned int RenderNumber;  //incremented by each I3D_driver::Render (the scene's last_render)
+extern unsigned int RenderNumberMinus1;
+extern float FOVDistCorrection;    //(PI / 2) / camera FOV
+extern float FOVDistCorrection2;   //FOVDistCorrection squared
+extern float RSLodQuality;         //RS_LOD_SCALE * FOVDistCorrection
+extern const S_matrix *pViewProjMatrix;   //view-projection matrix of the current render pass
+extern bool renderCameraChanged;   //the camera or its sector changed since the last frame
+
+class I3D_frame;
+                              //add a visible visual to the render lists
+void __fastcall objEnumProc(I3D_frame *frm);
+                              //set D3DRS_ZBIAS if it changed
+void setNewZBias(int bias);
 #endif
 
 #endif

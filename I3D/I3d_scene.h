@@ -98,12 +98,7 @@ enum COLL_ENUMRET{
 
 typedef unsigned int I3DAPI I3D_SCENE_CALLBACK_PROC(SCN_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
-                              //element of I3D_scene::unknown_list_288 (class not known; only Release, vtable
-                              // slot 0, is used)
-class C_scene_unknown_288{
-public:
-   virtual int I3DAPI Release();
-};
+class I3D_lensflare;
 
 class I3D_scene: public I3D_frame{
    friend class I3D_area;
@@ -120,6 +115,7 @@ class I3D_scene: public I3D_frame{
    friend void __fastcall CullThruPortal(I3D_frame*, class I3D_portal*, unsigned int);
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
    friend void __fastcall UpdatePortalInterconnection(I3D_scene*);
+   friend void __fastcall objEnumProc(I3D_frame*);   //adds lens flares
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
@@ -133,7 +129,7 @@ class I3D_scene: public I3D_frame{
    float viewport_size_half[2];            //+0x208, y is negative
    I3D_sector *primary_sector;             //+0x210
    I3D_sector *extra_sectors[3];           //+0x214, enumerated with ENUMF_EXTRA_SECTOR_... (names are guesses)
-   S_vector unknown_220;                   //(0, .5, .4) after construction; meaning not known
+   S_vector bg_color;                      //+0x220, clear color; (0, .5, .4) after construction (name is a guess)
    C_list<I3D_frame*> frames;              //+0x22c, frames owned by the scene (AddFrame)
    unsigned int viewport_l, viewport_t, viewport_r, viewport_b;   //+0x23c
    float backdrop_range_n, backdrop_range_f;                     //+0x24c
@@ -151,7 +147,8 @@ class I3D_scene: public I3D_frame{
    I3D_area *area_ring;                    //+0x27c
    bool areas_changed;                     //+0x280
    ISND_3Dlistener *listener;              //+0x284, made by I3D_driver::CreateFrame (name is a guess)
-   C_list<C_scene_unknown_288*> unknown_list_288;   //released by Close
+   C_list<I3D_lensflare*> lensflares;      //+0x288, lens flares seen while rendering (objEnumProc); released by
+                                           // Close
                               //weather system (member names are guesses; set by WeatherSystemReset)
    unsigned int ws_flags;                  //+0x298, WSF_...
    C_list<WE_STRUCT> ws_elements;          //+0x29c

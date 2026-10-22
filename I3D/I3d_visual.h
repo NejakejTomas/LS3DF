@@ -11,7 +11,9 @@
                               //vis_flags; names not known
 #define VISF_0040             0x00000040
 #define VISF_20000            0x00020000  //meaning not known (I3D_singlemesh::SetJointsChanged clears it)
-#define VISF_40000            0x00040000
+#define VISF_40000            0x00040000  //world bound volume valid (UpdateWBoundProc)
+#define VISF_ZBIAS            0x00000100  //drawn with z-bias 2 (Render; names are guesses)
+#define VISF_NO_FOG           0x00008000  //drawn without fog
 #define VISF_1C0000           0x001c0000
 #define VISF_0800             0x00000800  //meaning not known; set by I3D_object's constructor
 #define VISF_SHADOW_1         0x00000200  //shadow mode 1 or 2
@@ -58,6 +60,8 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_billboard;   //Duplicate calls UpdateWBoundProc of the source
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //reads vis_flags
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);   //sets view_depth
+   friend void __fastcall objEnumProc(I3D_frame*);   //reads the type and view_depth
+   friend class I3D_driver;   //Render: flags, world bound volume
 protected:
    S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)

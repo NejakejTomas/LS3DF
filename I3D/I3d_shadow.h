@@ -196,6 +196,10 @@ public:
 //----------------------------
 // Build the shadow geometry (mock: does nothing).
    void ProcessShadow();
+public:
+                              //render list (mocks, see the .cpp)
+   virtual void m_AddFGroups();
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
                               //I3d_shadow.cpp (name from LS3D publics)
