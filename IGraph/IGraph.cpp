@@ -566,6 +566,42 @@ void IGraph::SetState(DX_STATE state, unsigned int value){
 
 //----------------------------
 
+// LS3DF 0x1006d350
+unsigned int IGraph::GetState(DX_STATE state){
+   switch(state){
+   case DXS_ALPHA: return m_CurrAlphaState;
+   case DXS_BLEND: return m_CurrBlendState;
+   case DXS_CLIP: return m_CurrClipState;
+   case DXS_CULL: return m_CurrCullState;
+   case DXS_COLOROP: return m_CurrColorOp;
+   case DXS_COLOROP1: return m_CurrColorOp1;
+   case DXS_COLOROP2: return m_CurrColorOp2;
+   case DXS_ALPHAOP: return m_CurrAlphaOp;
+   case DXS_ZBIAS: return m_CurrZBias;
+   case DXS_ADDRESSU:
+   case DXS_ADDRESSV:
+      return m_CurrAddressU;
+   case DXS_ALPHAREF: return m_AlphaRefValue;
+   case DXS_FOG: return m_CurrFogState;
+   case DXS_ZCOMPARE: return m_CurrZCompare;
+   case DXS_ZWRITE:
+      {
+         DWORD value;
+         m_pD3DDevice8->GetRenderState(D3DRS_ZWRITEENABLE, &value);
+         return value;
+      }
+   case DXS_ZENABLE:
+      {
+         DWORD value;
+         m_pD3DDevice8->GetRenderState(D3DRS_ZENABLE, &value);
+         return value;
+      }
+   }
+   return 0xffffffff;
+}
+
+//----------------------------
+
 // LS3DF 0x1006d450
 void IGraph::SetWorldMatrix(const S_matrix &m){
    m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&m);
@@ -1934,6 +1970,16 @@ LS3D_RESULT IGraph::UpdateKeyboardData(){
 
 //----------------------------
 
+// LS3DF 0x10071910
+unsigned int IGraph::GetBufferedKey(){
+                              //remove the first key of the queue
+   memmove(m_BufferedKeys, m_BufferedKeys + 1, sizeof(m_BufferedKeys) - sizeof(m_BufferedKeys[0]));
+   m_BufferedKeys[31] = 0;
+   return m_BufferedKeys[0];
+}
+
+//----------------------------
+
 // LS3DF 0x10071940
 void IGraph::ClearBufferedKeys(){
    memset(m_BufferedKeys, 0, sizeof(m_BufferedKeys));
@@ -1961,6 +2007,15 @@ unsigned int IGraph::ReadKey(){
       return i;
    }
    return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10071a10
+unsigned int IGraph::GetAscii(){
+   unsigned int ascii = m_LastAscii;
+   m_LastAscii = 0;
+   return ascii;
 }
 
 //----------------------------
@@ -2066,6 +2121,23 @@ unsigned char IGraph::TranslateKey(unsigned char key, unsigned int flags){
       }
    }
    return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10071c40
+const wchar_t *IGraph::GetKeyName(unsigned int key){
+   if(!m_pDIKeyboard8)
+      return NULL;
+   static DIPROPSTRING key_name;   //LS3DF 0x101c5718
+   memset(&key_name, 0, sizeof(key_name));
+   key_name.diph.dwSize = sizeof(DIPROPSTRING);
+   key_name.diph.dwHeaderSize = sizeof(DIPROPHEADER);
+   key_name.diph.dwObj = key;
+   key_name.diph.dwHow = DIPH_BYOFFSET;
+   if(m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &key_name.diph) != DI_OK)
+      return NULL;
+   return key_name.wsz;
 }
 
 //----------------------------

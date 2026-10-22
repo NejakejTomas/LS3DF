@@ -1,6 +1,6 @@
 // Graphics interface (LS3DF.dll, game 1.2). The file name is a guess.
 // Virtual methods in LS3DF vtable order (75 entries); signatures from LS3D's mangled names. LS3DF has 5 methods that
-// LS3D doesn't have (GetInitDesc, GetAscii, GetBufferedKey, ClearBufferedKeys, Unknown51); the names are guesses or
+// LS3D doesn't have (GetInitDesc, GetAscii, GetBufferedKey, ClearBufferedKeys, GetKeyName); the names are guesses or
 // from Insanity3D (docs/data/ls3df_names.tsv). VC6 puts overloaded virtual
 // functions into the vtable in reverse declaration order (CreateITexture).
 
@@ -172,7 +172,9 @@ public:
    virtual bool I3DAPI KeyAlt();
    virtual unsigned int I3DAPI GetShiftKeys(bool);
    virtual unsigned char I3DAPI TranslateKey(unsigned char key, unsigned int);
-   virtual void I3DAPI Unknown51();
+                              //DirectInput name of the key (DIK_...) in a static buffer; NULL without keyboard
+                              // or on error
+   virtual const wchar_t *I3DAPI GetKeyName(unsigned int key);
    virtual LS3D_RESULT I3DAPI MouseInit(unsigned int flags);
    virtual bool I3DAPI IsMouseInit();
    virtual void I3DAPI MouseClose();
