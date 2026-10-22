@@ -14,8 +14,10 @@
 
 #ifndef GHIDRA_TYPES
 
-                              //morphBase::flags: set by the constructor, cleared by LoadImage (meaning not known)
-#define MORPHF_0004           0x0004
+                              //morphBase::flags (names are guesses)
+#define MORPHF_WEIGHTS_CHANGED 0x0001 //set by SetWeightB and Clear
+#define MORPHF_HAS_DEF        0x0002  //the morph data were loaded or copied (LoadImageB, Duplicate)
+#define MORPHF_0004           0x0004  //set by the constructor, cleared by LoadImage (meaning not known)
 
                               //one morphed region of one level (LS3D name); member names are not known
 struct morph_region{
@@ -95,6 +97,10 @@ protected:
    LS3D_RESULT SetWeightB(int region, int level, float weight);
    float GetWeightB(int region, int level) const;
 public:
+//----------------------------
+// Delete the weights and the build info, release the morph data.
+   void Clear();
+
    void NormalizeWeights();
 
 //----------------------------
@@ -109,11 +115,13 @@ public:
 
 class I3D_morph: public I3D_object, public morphBase{
    friend class I3D_driver;   //CreateVisual
+   friend class I3D_singlemorph; //Duplicate reads the object and morph parts
 
    I3D_morph();
 public:
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+//----------------------------
+// Copy the frame, the mesh of a visual (from a morph also the morph data, with an own copy of the mesh) or
+// of an emitor, the flags and bound volumes.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual int I3DAPI NumLevels() const;
    virtual int I3DAPI NumRegions() const;

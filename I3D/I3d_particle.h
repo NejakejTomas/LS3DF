@@ -72,8 +72,10 @@ protected:
 public:
 // LS3DF 0x10040740 I3D_part_element_base::`scalar deleting destructor'
    virtual ~I3D_part_element_base();
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+
+//----------------------------
+// Copy the object part (I3D_object::Duplicate) and, from another particle element, the element settings and
+// the sector.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual void I3DAPI SetSector(I3D_sector *sct);
    virtual I3D_sector *I3DAPI GetSector();
@@ -115,8 +117,8 @@ class I3D_part_element: public I3D_part_element_base{
 
    I3D_part_element();
 public:
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+//----------------------------
+// Copy the base part and, from another I3D_part_element, its settings and lightness (not the emitor).
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 };
 
@@ -167,6 +169,10 @@ protected:
 private:
    friend class I3D_driver;   //CreateFrame
    friend class I3D_billboard;   //Duplicate takes the mesh
+   friend class I3D_object;   //Duplicate takes the mesh
+   friend class I3D_singlemesh;  //Duplicate takes the mesh
+   friend class I3D_singlemorph; //Duplicate takes the mesh
+   friend class I3D_morph;    //Duplicate takes the mesh
    I3D_emitor();
 public:
    virtual void I3DAPI Tick(int time);

@@ -32,7 +32,7 @@ public:
       count = 0;
       reserved = 0;
    }
-// LS3DF 0x1004e6e0 0x1001a170 0x1005bb20
+// LS3DF 0x1004e6e0 0x1001a170 0x1005bb20 0x1000af20
    void reserve(int n){
       if(n < count)
          n = count;

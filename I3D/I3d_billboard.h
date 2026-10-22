@@ -83,10 +83,12 @@ class I3D_lensflare: public I3D_object{
    I3D_lensflare();
 public:
 //----------------------------
-// Draw the lens flare; visible = seen in this frame (mock: draws nothing).
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+// Copy the frame and, from another lens flare, its settings, flares (materials are shared), flags and bound
+// volumes. From other visuals only VISF_0040 is taken.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+
+//----------------------------
+// Draw the lens flare; visible = seen in this frame (mock: draws nothing).
    virtual void I3DAPI Draw(bool visible);
 private:
 //----------------------------

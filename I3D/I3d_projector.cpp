@@ -1,6 +1,7 @@
 #include "I3D\I3d_projector.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_object.h"
+#include "I3D\I3d_mesh.h"
 #include "I3D\render.h"
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_camera.h"
@@ -28,7 +29,7 @@ I3D_projector::I3D_projector(){
    texture = NULL;
    bound_volume.bbox = I3D_bbox(S_vector(-1.0f, -1.0f, 0.0f), S_vector(1.0f, 1.0f, 1.0f));
    material = NULL;
-   unknown_1e4 = 100.0f;
+   range = 100.0f;
    alpha = 1.0f;
    reverse_factor = .5f;
    unknown_208 = NULL;
@@ -53,6 +54,55 @@ I3D_projector::I3D_projector(){
    unknown_25c = 0;
                               //both buffers in one memset (two Clear calls give other code)
    memset(&unknown_218, 0, sizeof(unknown_218) + sizeof(unknown_224));
+}
+
+//----------------------------
+
+// LS3DF 0x100460c0
+LS3D_RESULT I3D_projector::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+   I3D_projector *prj = (I3D_projector*)src;
+   if(prj->type != FRAME_VISUAL)
+      return I3D_OK;
+   switch(prj->unknown_1d4){
+   case I3D_VISUAL_PROJECTOR:
+      SetTexture(prj->texture);
+      SetMaterial(prj->material);
+      SetOrthogonal(prj->orthogonal);
+      range = prj->GetRange();
+      SetColor(prj->color);
+      SetAlpha(prj->alpha);
+      SetReverseFactor(prj->reverse_factor);
+      SetMode(prj->mode);
+      SetProjectorLock(prj->projector_lock);
+      delete[] render_fg;
+      render_fg = NULL;
+      sector = NULL;
+      break;
+   case I3D_VISUAL_LIT_OBJECT:
+   case I3D_VISUAL_BILLBOARD:
+   case I3D_VISUAL_MORPH:
+   case I3D_VISUAL_SINGLEMESH:
+   case I3D_VISUAL_SINGLEMORPH:
+   case I3D_VISUAL_LENSF:
+   case I3D_VISUAL_OBJECT:
+      {
+                              //the material of the first face group of the first level
+         I3D_mesh_object *mo = ((I3D_object*)src)->mesh;
+         if(mo){
+            I3D_mesh_level *level = mo->GetLOD(0);
+            if(level){
+               I3D_face_group *fg = level->GetFGroup(0);
+               if(fg)
+                  SetMaterial(fg->GetMaterial());
+            }
+         }
+      }
+      break;
+   }
+   return I3D_OK;
 }
 
 //----------------------------

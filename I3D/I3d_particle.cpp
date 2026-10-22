@@ -428,6 +428,40 @@ I3D_part_element::I3D_part_element(){
 
 //----------------------------
 
+// LS3DF 0x1003fca0
+LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
+   LS3D_RESULT ir = I3D_part_element_base::Duplicate(src);
+   if(I3D_FAIL(ir))
+      return ir;
+   I3D_part_element *pe = (I3D_part_element*)src;
+   if(pe->type == FRAME_VISUAL && pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT){
+      unknown_288 = pe->unknown_288;
+      unknown_28c = pe->unknown_28c;
+      unknown_290 = pe->unknown_290;
+      unknown_294 = pe->unknown_294;
+      unknown_2a0 = pe->unknown_2a0;
+      unknown_2ac = pe->unknown_2ac;
+      unknown_2f4 = pe->unknown_2f4;
+      unknown_2b8 = pe->unknown_2b8;
+      unknown_2c0 = pe->unknown_2c0;
+      unknown_2c8 = pe->unknown_2c8;
+      unknown_2cc = pe->unknown_2cc;
+      unknown_2d8 = pe->unknown_2d8;
+      unknown_2dc = pe->unknown_2dc;
+      unknown_2e8 = pe->unknown_2e8;
+      unknown_300 = pe->unknown_300;
+      unknown_304 = pe->unknown_304;
+      unknown_308 = pe->unknown_308;
+      unknown_30c = pe->unknown_30c;
+      lightness = pe->lightness;
+      transparency = pe->transparency;
+      unknown_218 = pe->unknown_218;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x100406c0
 I3D_part_element_base::I3D_part_element_base(){
    unknown_1d4 = I3D_VISUAL_PART_BASE;
@@ -446,6 +480,29 @@ I3D_part_element_base::I3D_part_element_base(){
                               // ~I3D_billboard: vtables, then ~I3D_object), folded by the linker
 // LS3DF 0x10040760
 I3D_part_element_base::~I3D_part_element_base(){
+}
+
+//----------------------------
+
+// LS3DF 0x10040770
+LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
+                              //LS3DF skips I3D_billboard::Duplicate
+   LS3D_RESULT ir = I3D_object::Duplicate(src);
+   if(I3D_FAIL(ir))
+      return ir;
+   sector = NULL;
+   I3D_part_element_base *pe = (I3D_part_element_base*)src;
+   if(pe->type == FRAME_VISUAL &&
+      (pe->unknown_1d4 == I3D_VISUAL_PART_BASE || pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT)){
+      unknown_270 = pe->unknown_270;
+      unknown_27c = pe->unknown_27c;
+      unknown_21c = pe->unknown_21c;
+      unknown_220 = pe->unknown_220;
+      sector = pe->sector;
+      unknown_268 = pe->unknown_268;
+      unknown_26c = pe->unknown_26c;
+   }
+   return I3D_OK;
 }
 
 //----------------------------

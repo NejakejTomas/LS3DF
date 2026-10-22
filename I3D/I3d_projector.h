@@ -22,7 +22,7 @@ class I3D_projector: public I3D_visual{
    friend void __fastcall ProcessProjectors();
 protected:
    bool orthogonal;           //+0x1e0
-   float unknown_1e4;         //set to 100 by the constructor
+   float range;               //+0x1e4, set to 100 by the constructor (name is a guess)
    float alpha;               //+0x1e8, not below 0
    S_vector color;            //+0x1ec, each component 0 - 1
    I3D_LOCK projector_lock;   //+0x1f8
@@ -52,15 +52,20 @@ protected:
 private:
    I3D_projector();
 public:
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+                              //inline: Duplicate copies range with fld/fstp (name is a guess)
+   float GetRange() const{ return range; }
+
+//----------------------------
+// Copy the frame and the settings of another projector; from an object visual only the material of its
+// first face group.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
-   virtual void I3DAPI SetOrthogonal(bool on);
-   virtual void I3DAPI SetColor(const S_vector &color);
+                              //new vtable slots in LS3DF order (vtable 0x1009c818, +0x70 .. +0x8c)
    virtual void I3DAPI SetTexture(ITexture *const tex);
    virtual void I3DAPI SetMaterial(I3D_material *const mat);
+   virtual void I3DAPI SetOrthogonal(bool on);
    virtual void I3DAPI SetAlpha(float alpha);
    virtual void I3DAPI SetReverseFactor(float factor);
+   virtual void I3DAPI SetColor(const S_vector &color);
    virtual void I3DAPI SetMode(PROJECTOR_MODE mode);
    virtual void I3DAPI SetProjectorLock(I3D_LOCK lock);
    virtual void UpdateV();

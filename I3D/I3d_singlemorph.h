@@ -15,8 +15,9 @@ class I3D_singlemorph: public I3D_singlemesh, public morphBase{
 
    I3D_singlemorph();
 public:
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+//----------------------------
+// Copy the frame, the mesh of a visual (from a morph or single morph also the morph data, with an own copy of
+// the mesh; from a single mesh only its joint data) or of an emitor, the flags and bound volumes.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual int I3DAPI NumLevels() const;
    virtual int I3DAPI NumRegions() const;

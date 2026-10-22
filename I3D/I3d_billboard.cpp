@@ -172,6 +172,48 @@ I3D_lensflare::I3D_lensflare():
 
 //----------------------------
 
+                              //not 100%: LS3DF inlines C_list::operator= but calls the reserve in it (LS3DF
+                              // 0x1000af20, inline budget?), we inline both; register use differs from there
+// LS3DF 0x100096e0
+LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+   I3D_lensflare *lf = (I3D_lensflare*)src;
+   if(lf->type != FRAME_VISUAL)
+      return I3D_OK;
+   if(lf->vis_flags & VISF_0040)
+      vis_flags |= VISF_0040;
+   if(lf->unknown_1d4 != I3D_VISUAL_LENSF)
+      return I3D_OK;
+   unknown_228 = lf->unknown_228;
+   unknown_278 = lf->unknown_278;
+   unknown_220 = lf->unknown_220;
+   unknown_254 = lf->unknown_254;
+   unknown_258 = lf->unknown_258;
+   unknown_274 = lf->unknown_274;
+   unknown_26c = lf->unknown_26c;
+   unknown_270 = lf->unknown_270;
+   elements = lf->elements;
+   vis_flags = lf->vis_flags & VISF_DUPLICATE_MASK;
+   bound_volume = lf->bound_volume;
+   if(lf->vis_flags & VISF_0040){
+      if(!(lf->vis_flags & VISF_40000))
+         lf->UpdateWBoundProc();
+      unknown_184 = lf->unknown_184;
+   }else
+      vis_flags &= ~VISF_40000;
+                              //the copied flares share the materials
+   S_lensflare_element *element = elements.begin();
+   for(int i = elements.size(); i; i--, element++){
+      if(element->material)
+         ++element->material->ref;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
                               //mock: draws nothing
 // LS3DF mock 0x10009890
 void I3D_lensflare::Draw(bool visible){

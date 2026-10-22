@@ -96,6 +96,23 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *scn){
 
 //----------------------------
 
+                              //not 100%: LS3DF saves ebx, esi, edi before the NULL check, we save ebx and edi
+                              // after it
+// LS3DF 0x1003ac00
+LS3D_RESULT I3D_occluder::Duplicate(I3D_frame *const src){
+   if(!src)
+      return I3DERR_INVALIDPARAMS;
+   LS3D_RESULT ir = I3D_frame::Duplicate(src);
+   const I3D_occluder *occ = (I3D_occluder*)src;
+   if(occ->type == FRAME_OCCLUDER){
+                              //flags 0x0c: meaning not known
+      Build(occ->vertices, occ->num_vertices, occ->faces, occ->num_faces, 0x0c);
+   }
+   return ir;
+}
+
+//----------------------------
+
                               //not 100%: other stack layout (LS3DF's frame is 8 bytes bigger) and register use
 // LS3DF 0x1003ad90
 LS3D_RESULT I3D_occluder::Build(){

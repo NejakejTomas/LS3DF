@@ -5,6 +5,7 @@
 #include "I3D\I3d_mesh.h"
 #include "I3D\Load.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_particle.h"
 
 //----------------------------
 
@@ -51,6 +52,101 @@ I3D_bbox *I3D_singlemesh::GetJointBBox(int joint) const{
       }
    }
    return NULL;
+}
+
+//----------------------------
+
+// LS3DF 0x10054400
+LS3D_RESULT I3D_singlemesh::DuplicateSinglemeshDef(I3D_singlemesh *const src){
+   for(int i = 0; i < I3D_OBJECT_NUM_LODS; i++){
+      if(!src->lods[i])
+         continue;
+      SMeshLod *new_lod = new SMeshLod;
+      if(!new_lod){
+         ReportError(I3DERR_OUTOFMEM, 3, NULL);
+         return I3DERR_OUTOFMEM;
+      }
+      lods[i] = new_lod;
+                              //the joint data are shared
+      new_lod->joint_data = ((SMeshLod*)src->lods[i])->joint_data;
+      if(new_lod->joint_data)
+         ++new_lod->joint_data->ref;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100544d0
+LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   DiscardHRBoundVol();
+   I3D_frame::Duplicate(src);
+   ++vertex_change_count;
+   I3D_singlemesh *smesh = (I3D_singlemesh*)src;
+   if(smesh->type != FRAME_VISUAL){
+      if(smesh->type == FRAME_EMITOR){
+         ClearJoints();
+         DeleteLods();
+         SetMesh(((I3D_emitor*)src)->mesh, true);
+      }
+      return I3D_OK;
+   }
+   ClearJoints();
+   DeleteLods();
+   switch(smesh->unknown_1d4){
+   case I3D_VISUAL_SINGLEMESH:
+                              //a mirrored copy only shares the mesh
+      if(vis_flags & VISF_MIRROR_COPY)
+         goto copy_mesh;
+      lightness = smesh->lightness;
+      transparency = smesh->transparency;
+      unknown_218 = smesh->unknown_218;
+      SetMesh(smesh->mesh, false);
+      {
+         LS3D_RESULT ir = DuplicateSinglemeshDef(smesh);
+         if(I3D_FAIL(ir))
+            return ir;
+      }
+      break;
+   case I3D_VISUAL_SINGLEMORPH:
+                              //the same as for I3D_VISUAL_SINGLEMESH (LS3DF has the code twice)
+      if(vis_flags & VISF_MIRROR_COPY)
+         goto copy_mesh;
+      lightness = smesh->lightness;
+      transparency = smesh->transparency;
+      unknown_218 = smesh->unknown_218;
+      SetMesh(smesh->mesh, false);
+      {
+         LS3D_RESULT ir = DuplicateSinglemeshDef(smesh);
+         if(I3D_FAIL(ir))
+            return ir;
+      }
+      break;
+   case I3D_VISUAL_LIT_OBJECT:
+   case I3D_VISUAL_BILLBOARD:
+   case I3D_VISUAL_MORPH:
+   case I3D_VISUAL_LENSF:
+   case I3D_VISUAL_OBJECT:
+copy_mesh:
+      SetMesh(smesh->mesh, false);
+      lightness = smesh->lightness;
+      transparency = smesh->transparency;
+      unknown_218 = smesh->unknown_218;
+      break;
+   default:
+      return I3DERR_GENERIC;
+   }
+   vis_flags = smesh->vis_flags & VISF_DUPLICATE_MASK;
+   bound_volume = smesh->bound_volume;
+   if(smesh->vis_flags & VISF_0040){
+      if(!(smesh->vis_flags & VISF_40000))
+         smesh->UpdateWBoundProc();
+      unknown_184 = smesh->unknown_184;
+   }else
+      vis_flags &= ~VISF_40000;
+   return I3D_OK;
 }
 
 //----------------------------

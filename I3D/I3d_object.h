@@ -69,8 +69,9 @@ protected:
       memset(lods, 0, sizeof(lods));
    }
 public:
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+//----------------------------
+// Copy the frame and, from an object visual, its mesh, lightness, flags and bound volumes (only the mesh of an
+// emitor).
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
                               //vtable slots 0x70..0x8c (LS3DF 0x1009bd70, I3D_lit_object's vtable)
                               //set the mesh; keep_lods: keep the levels of detail if the new mesh is

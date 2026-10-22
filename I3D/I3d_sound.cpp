@@ -392,6 +392,37 @@ void I3D_sound::m_UpdateSound(){
 
 //----------------------------
 
+// LS3DF 0x10059250
+LS3D_RESULT I3D_sound::Duplicate(I3D_frame *const src){
+   I3D_sound *snd = (I3D_sound*)src;
+   if(type == snd->type){
+      SetOn(false);
+                              //original bug: the voice is released but not set to NULL, so Open uses the
+                              // freed voice (see docs/original-bugs.md)
+      if(voice)
+         voice->Release();
+      Open(snd->snd_src ? snd->snd_src->GetFileName() : "", snd->voice_flags, NULL, NULL);
+      loop = snd->loop;
+      out_vol = snd->out_vol;
+      volume = snd->volume;
+      frequency = snd->frequency;
+      voice_flags = snd->voice_flags;
+      range_1 = snd->range_1;
+      range_2 = snd->range_2;
+      range_3 = snd->range_3;
+      range_4 = snd->range_4;
+      sound_type = snd->sound_type;
+      cone_in = snd->cone_in;
+      cone_out = snd->cone_out;
+                              //original bug: the state is the low byte of snd_flags (see
+                              // docs/original-bugs.md); LS3DF inlines m_SetState here
+      sound_state = (unsigned char)snd->snd_flags;
+   }
+   return I3D_frame::Duplicate(src);
+}
+
+//----------------------------
+
 // LS3DF 0x10059360
 void I3D_sound::m_SetState(unsigned char state){
    sound_state = state;

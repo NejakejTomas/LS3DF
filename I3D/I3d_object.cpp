@@ -3,6 +3,7 @@
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\Load.h"
+#include "I3D\I3d_particle.h"
 
 //----------------------------
 
@@ -94,6 +95,52 @@ LS3D_RESULT I3D_object::DetachMesh(){
    }
    mesh->Release();
    mesh = new_mesh;
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10036b10
+LS3D_RESULT I3D_object::Duplicate(I3D_frame *const src){
+   if(!src || src == this)
+      return I3DERR_INVALIDPARAMS;
+   I3D_frame::Duplicate(src);
+   I3D_object *obj = (I3D_object*)src;
+   if(obj->type != FRAME_VISUAL){
+      if(obj->type == FRAME_EMITOR){
+         SetMesh(((I3D_emitor*)src)->mesh, true);
+         vis_flags |= VISF_0800;
+      }
+      return I3D_OK;
+   }
+                              //these visuals have the I3D_object part
+   switch(obj->unknown_1d4){
+   case I3D_VISUAL_PART_BASE:
+   case I3D_VISUAL_BILLBOARD:
+   case I3D_VISUAL_PART_ELEMENT:
+   case I3D_VISUAL_MORPH:
+   case I3D_VISUAL_SINGLEMESH:
+   case I3D_VISUAL_LIT_OBJECT:
+   case I3D_VISUAL_SINGLEMORPH:
+   case I3D_VISUAL_LENSF:
+   case I3D_VISUAL_OBJECT:
+      break;
+   default:
+      return I3DERR_GENERIC;
+   }
+   SetMesh(obj->mesh, false);
+   lightness = obj->lightness;
+   transparency = obj->transparency;
+   unknown_218 = obj->unknown_218;
+   vis_flags = obj->vis_flags & VISF_DUPLICATE_MASK;
+   bound_volume = obj->bound_volume;
+   if(obj->vis_flags & VISF_0040){
+      if(!(obj->vis_flags & VISF_40000))
+         obj->UpdateWBoundProc();
+      unknown_184 = obj->unknown_184;
+   }else
+      vis_flags &= ~VISF_40000;
+   vis_flags |= VISF_0800;
    return I3D_OK;
 }
 

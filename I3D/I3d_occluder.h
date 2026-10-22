@@ -87,8 +87,8 @@ public:
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
 
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+//----------------------------
+// Copy the frame and, from another occluder, its mesh (Build). Returns the result of I3D_frame::Duplicate.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 
 //----------------------------

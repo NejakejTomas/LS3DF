@@ -5,6 +5,7 @@
 #define __I3D_SINGLEMESH_H
 
 #include "I3D\I3d_object.h"
+#include "I3D\I3d_joint.h"
 #include "I3D\VBManager.h"
 
 #define SMESH_MAX_JOINTS 64   //joints of a single mesh found by DBuild (more are ignored)
@@ -113,6 +114,22 @@ protected:
       ++vertex_change_count;
       vis_flags &= ~(VISF_40000 | VISF_20000);
    }
+
+//----------------------------
+// Detach the joints from the single mesh and delete the joint list (name is ours).
+   inline void ClearJoints(){
+      for(int i = 0; i < num_joints; i++){
+         if(joints[i])
+            joints[i]->smesh = NULL;
+      }
+      delete[] joints;
+      joints = NULL;
+      num_joints = 0;
+   }
+
+//----------------------------
+// Make own levels of detail for the levels that src has; they share src's joint data.
+   LS3D_RESULT DuplicateSinglemeshDef(I3D_singlemesh *const src);
 public:
                               //overloads (reverse vtable order); also count the change in vertex_change_count
    virtual void I3DAPI UpdateVertices();
@@ -122,8 +139,9 @@ public:
 //----------------------------
                               //joint which owns a vertex of a level of detail; NULL if not found
    virtual I3D_joint *I3DAPI GetVertexJoint(int vertex, int lod_index);
-                              //not decompiled yet (declared so that a call breaks instead of running
-                              // I3D_frame::Duplicate)
+//----------------------------
+// Copy the frame, the mesh of a visual (the joint data too from another single mesh) or of an emitor, the
+// flags and bound volumes. The joints are found again later (DBuild).
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 
 //----------------------------

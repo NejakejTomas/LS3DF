@@ -58,6 +58,11 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateBoundProc
    friend class I3D_projector;   //ProcessProjector reads the receivers' flags and bound volume
    friend class I3D_billboard;   //Duplicate calls UpdateWBoundProc of the source
+   friend class I3D_object;   //Duplicate calls UpdateWBoundProc of the source
+   friend class I3D_lensflare;   //Duplicate calls UpdateWBoundProc of the source
+   friend class I3D_singlemesh;  //Duplicate calls UpdateWBoundProc of the source
+   friend class I3D_singlemorph; //Duplicate calls UpdateWBoundProc of the source
+   friend class I3D_morph;    //Duplicate calls UpdateWBoundProc of the source
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //reads vis_flags
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);   //sets view_depth
    friend void __fastcall objEnumProc(I3D_frame*);   //reads the type and view_depth

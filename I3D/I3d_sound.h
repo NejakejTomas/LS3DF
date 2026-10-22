@@ -100,6 +100,8 @@ public:
 // Set sound_state (LS3D's version also counts the paused sounds, LS3DF's does not).
    void m_SetState(unsigned char state);
 
+//----------------------------
+// From another sound: stop, open the same file and copy the settings. Then copy the frame.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
    virtual ~I3D_sound();      //LS3D: ??_GI3D_sound@@EAEPAXI@Z
