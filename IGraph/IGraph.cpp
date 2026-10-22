@@ -2064,6 +2064,68 @@ LS3D_RESULT IGraph::UpdateMouseData(){
 
 //----------------------------
 
+// LS3DF 0x10071f90
+int IGraph::Mouse_rx(){
+   return m_MouseData.lX;
+}
+
+//----------------------------
+
+// LS3DF 0x10071fa0
+int IGraph::Mouse_ry(){
+   return m_MouseData.lY;
+}
+
+//----------------------------
+
+// LS3DF 0x10071fb0
+int IGraph::Mouse_rz(){
+   return m_MouseData.lZ;
+}
+
+//----------------------------
+
+// LS3DF 0x10071fc0
+void IGraph::SetMousePos(int x, int y){
+   m_MousePos.x = x;
+   m_MousePos.y = y;
+   if(!(m_InitDesc.flags&IGINIT_FULLSCREEN)){
+                              //client area position to screen position
+      RECT rc;
+      if(m_InitDesc.flags&IGINIT_CHILD_WINDOW)
+         GetWindowRect(m_ChildHWnd, &rc);
+      else{
+         GetWindowRect(m_MainHWnd, &rc);
+         int frame_x = GetSystemMetrics(SM_CXFIXEDFRAME);
+         int frame_y = GetSystemMetrics(SM_CYFIXEDFRAME);
+         int caption_y = GetSystemMetrics(SM_CYCAPTION);
+         int menu_y = (m_InitDesc.flags&IGINIT_MENU) ? GetSystemMetrics(SM_CYMENU) : 0;
+         rc.left += frame_x;
+         rc.top += frame_y + caption_y + menu_y;
+      }
+      m_MousePos.x += rc.left;
+      m_MousePos.y += rc.top;
+   }
+   if(!m_MouseMode)
+      SetCursorPos(m_MousePos.x, m_MousePos.y);
+}
+
+//----------------------------
+
+// LS3DF 0x100720a0
+int IGraph::Mouse_x(){
+   return m_MousePos.x;
+}
+
+//----------------------------
+
+// LS3DF 0x100720b0
+int IGraph::Mouse_y(){
+   return m_MousePos.y;
+}
+
+//----------------------------
+
 // LS3DF 0x100720c0
 unsigned int IGraph::GetMouseButtons(){
    unsigned int buttons = 0;

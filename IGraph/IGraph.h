@@ -177,10 +177,14 @@ public:
    virtual bool I3DAPI IsMouseInit();
    virtual void I3DAPI MouseClose();
    virtual LS3D_RESULT I3DAPI UpdateMouseData();
+                              //mouse movement since the last UpdateMouseData (z = wheel)
    virtual int I3DAPI Mouse_rx();
    virtual int I3DAPI Mouse_ry();
    virtual int I3DAPI Mouse_rz();
+                              //set m_MousePos to a client area position; windowed mode converts it to a
+                              // screen position (stored too); mode 0 also moves the cursor
    virtual void I3DAPI SetMousePos(int x, int y);
+                              //m_MousePos
    virtual int I3DAPI Mouse_x();
    virtual int I3DAPI Mouse_y();
    virtual unsigned int I3DAPI GetMouseButtons();
