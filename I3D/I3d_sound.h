@@ -104,6 +104,7 @@ public:
 // From another sound: stop, open the same file and copy the settings. Then copy the frame.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
+// LS3DF 0x100577c0 I3D_sound::`scalar deleting destructor'
    virtual ~I3D_sound();      //LS3D: ??_GI3D_sound@@EAEPAXI@Z
    virtual void SaveImage();
    virtual void LoadImage();

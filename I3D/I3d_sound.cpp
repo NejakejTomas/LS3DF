@@ -3,8 +3,12 @@
 #include "ISnd\IS_source.h"
 #include "ISnd\IS_driver.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_sector.h"
+#include "I3D\I3d_area.h"
+#include "I3D\I3d_driver.h"
 #include "I3D\render.h"
 #include <string.h>
+#include <new>                //operator delete is throw(): no exception states around the C_list frees
 
 //----------------------------
 
@@ -47,6 +51,29 @@ I3D_sound::I3D_sound():
    area_fade = -1.0f;
    cos_cone_in = (float)cos((PI / 3.0f) * .5);
    cos_cone_out = (float)cos((PI * .5f) * .5);
+}
+
+//----------------------------
+
+                              //LS3DF calls SetOn through the vtable; a plain SetOn() is a direct call in a
+                              // destructor (see ~ISND_sound)
+// LS3DF 0x100577e0
+I3D_sound::~I3D_sound(){
+   I3D_sound *snd = this;
+   snd->SetOn(false, false);
+                              //DeleteSound removes the sector (area) from our list; the loop still visits
+                              // each one, as the removed slot was visited already
+   I3D_sector **sct = sound_sectors.begin();
+   for(int i = sound_sectors.size(); i--; ++sct)
+      (*sct)->DeleteSound(this);
+   I3D_area **area = sound_areas.begin();
+   for(i = sound_areas.size(); i--; ++area)
+      (*area)->DeleteSound(this);
+   pI3DDriver->sounds.fast_pop(this);
+   if(snd_src)
+      snd_src->Release();
+   if(voice)
+      voice->Release();
 }
 
 //----------------------------
