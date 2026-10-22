@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 #include "I3d_material.h"
 #include "IGraph\ITexture.h"
 #include "IGraph\IGraph.h"
@@ -284,6 +286,15 @@ void I3D_anim_material::UpdateEnvTexture(){
 
 //----------------------------
 
+                              //mock: copies nothing
+// LS3DF mock 0x1002b830
+LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src){
+   OutputDebugString("LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src)\n");
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x1002bc50
 bool I3D_anim_material::SetCurrentFrame(int frame){
    if(frame >= (int)textures.size())
@@ -400,4 +411,153 @@ void I3D_material::LoadImage(){
       dbgPrintf(" !! ERROR creating texture %s,%s  result:%s   ?::Open()  %s", name, alpha_name,
          I3DGetResultMessage(ret), ImageFileName);
    }
+}
+
+//----------------------------
+
+// LS3DF 0x1002c000
+void I3D_anim_material::LoadImage(){
+   char env_name[256];
+   char name[256];
+   char alpha_name[256];
+
+   if(mat_flags & MATF_ENV_TEXTURE){
+                              //colors, alpha and env_alpha
+      dtaRead(LoadImageHandle, &ambient, 0x2c);
+      int len = 0;
+      dtaRead(LoadImageHandle, &len, 1);
+      if(len)
+         dtaRead(LoadImageHandle, env_name, len);
+      env_name[len] = 0;
+   }else{
+                              //colors and alpha
+      dtaRead(LoadImageHandle, &ambient, 0x28);
+   }
+   int name_len = 0;
+   dtaRead(LoadImageHandle, &name_len, 1);
+   if(name_len){
+      dtaRead(LoadImageHandle, name, name_len);
+      name[name_len] = 0;
+      if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & 0xa1000000)){
+         int alpha_len = 0;
+         dtaRead(LoadImageHandle, &alpha_len, 1);
+         if(alpha_len)
+            dtaRead(LoadImageHandle, alpha_name, alpha_len);
+         alpha_name[alpha_len] = 0;
+      }else
+         alpha_name[0] = 0;
+   }else{
+      name[0] = 0;
+      alpha_name[0] = 0;
+   }
+   int num_frames = 0;
+   dtaRead(LoadImageHandle, &num_frames, 1);
+   int env_num_frames = 0;
+   dtaRead(LoadImageHandle, &env_num_frames, 1);
+                              //loop_start, frame_time, env_loop_start, env_frame_time
+   dtaRead(LoadImageHandle, &loop_start, 0x10);
+
+                              //ITexture creation flags, as in I3D_material::LoadImage
+   unsigned int ct_flags = (mat_flags >> 5) & 0x40;
+   if(renderState[16])
+      ct_flags |= 0x80;
+   if(renderState[17] || (mat_flags & 0x100000))
+      ct_flags |= 0x400;
+   else
+   if(renderState[25] && !(mat_flags & 0x200000))
+      ct_flags |= 0x200;
+   if((mat_flags & 0x800000) && renderState[13])
+      ct_flags |= 0x100;
+   if(renderState[21] && !(mat_flags & 0x400000))
+      ct_flags |= 0x2000;
+   if(mat_flags & 0x8000)
+      ct_flags |= 0x1000;
+   if(mat_flags & MATF_CKEY){
+      if(mat_flags & 0x1000000)
+         ct_flags |= 0xa;
+      else
+         ct_flags |= 8;
+   }else
+   if(mat_flags & MATF_TXT_ALPHA){
+      if(mat_flags & 0x1000000)
+         ct_flags |= 2;
+      else
+         ct_flags |= 4;
+   }
+   if((ct_flags & 0x108) == 0x108)
+      mat_flags |= MATF_TXT_ALPHA;
+
+                              //frame file names end with "NN.ext"; NN (frame number) is replaced for each frame
+   if(mat_flags & MATF_ENV_TEXTURE){
+      env_textures.pop_back();//the NULL frame added by the constructor
+      if(env_num_frames < 2){
+         LS3D_RESULT ret = pGlobalIGraph->CreateITexture(env_name, NULL,
+            (renderState[13] ? 0x100 : 0) | (ct_flags & ~0x10ce) | 0x80000, &env_texture);
+         if(I3D_FAIL(ret))
+            dbgPrintf(" !! ERROR creating env. texture %s  result:%s   ?::Open()  %s", env_name,
+               I3DGetResultMessage(ret), ImageFileName);
+         env_textures.push_back(env_texture);
+      }else{
+         int num_pos = strlen(env_name) - 6;
+         if(num_pos < 0){
+            dbgPrintf("!! ERROR Anim. environmental texture - invalid name: %s  %s", env_name, ImageFileName);
+            env_textures.push_back(NULL);
+         }else{
+            char *num = env_name + num_pos;
+            for(int i = 0; i < env_num_frames; i++){
+               sprintf(num, "%02i", i);
+               num[2] = '.';
+               ITexture *tex = NULL;
+               LS3D_RESULT ret = pGlobalIGraph->CreateITexture(env_name, NULL, ct_flags, &tex);
+               if(I3D_FAIL(ret))
+                  dbgPrintf(" !! ERROR creating env. texture %s  result:%s   ?::Open()  %s", env_name,
+                     I3DGetResultMessage(ret), ImageFileName);
+               env_textures.push_back(tex);
+            }
+         }
+      }
+   }
+   if(name[0] || alpha_name[0]){
+      textures.pop_back();     //the NULL frame added by the constructor
+      if(num_frames < 2){
+         LS3D_RESULT ret = pGlobalIGraph->CreateITexture(name, alpha_name, ct_flags, &texture);
+         if(I3D_FAIL(ret))
+            dbgPrintf(" !! ERROR creating texture %s,%s  result:%s   ?::Open()  %s", name, alpha_name,
+               I3DGetResultMessage(ret), ImageFileName);
+         textures.push_back(texture);
+      }else{
+         int num_pos = strlen(name) - 6;
+         if(num_pos < 0){
+            dbgPrintf("!! ERROR Anim. texture - invalid name: %s  %s", name, ImageFileName);
+            textures.push_back(NULL);
+         }else{
+            char *num = name + num_pos;
+            char *alpha_num = NULL;
+            if((mat_flags & 0x2000000) && !(mat_flags & 0xa1000000)){
+               int alpha_num_pos = strlen(alpha_name) - 6;
+               if(alpha_num_pos < 0)
+                  dbgPrintf("!! ERROR Anim. texture - invalid alpha name: %s  (name:%s) %s", alpha_name, name,
+                     ImageFileName);
+               else
+                  alpha_num = alpha_name + alpha_num_pos;
+            }
+            for(int i = 0; i < num_frames; i++){
+               sprintf(num, "%02i", i);
+               num[2] = '.';
+               if(alpha_num){
+                  sprintf(alpha_num, "%02i", i);
+                  alpha_num[2] = '.';
+               }
+               ITexture *tex = NULL;
+               LS3D_RESULT ret = pGlobalIGraph->CreateITexture(name, alpha_name, ct_flags, &tex);
+               if(I3D_FAIL(ret))
+                  dbgPrintf(" !! ERROR creating anim. texture %s,%s  result:%s   ?::Open()  %s", name, alpha_name,
+                     I3DGetResultMessage(ret), ImageFileName);
+               textures.push_back(tex);
+            }
+         }
+      }
+   }
+   SetCurrentFrame(-1);
+   SetEnvCurrentFrame(-1);
 }
