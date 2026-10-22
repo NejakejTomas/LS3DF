@@ -1052,6 +1052,12 @@ void I3D_frame::UpdateV(){
 }
 
 //----------------------------
+                              //LS3DF has no SaveImage code: folded with UpdateV (and other empty functions)
+// LS3DF 0x10088540
+void I3D_frame::SaveImage(){
+}
+
+//----------------------------
                               //not 100%: LS3DF calls UpdateMatrix out of line (inline budget), we
                               // inline it; registers differ
 // LS3DF 0x1001cc50

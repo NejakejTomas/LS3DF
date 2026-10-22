@@ -169,7 +169,7 @@ class I3D_frame{
    friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
    friend class I3D_model;    //AddFrame, DeleteFrame: owner and ref of the frame
    friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
-   friend class I3D_occluder; //UpdateShadow reads the parent's type and flags
+   friend class I3D_occluder; //UpdateShadow, LinkTo: owner, parent, type and flags of other frames
    friend void __fastcall HideFrames(I3D_frame*);   //marks hidden frames as not rendered
                               //portal culling: flags, bounding volumes, visible frame lists
    friend void __fastcall ProcessPortals(class I3D_scene*);

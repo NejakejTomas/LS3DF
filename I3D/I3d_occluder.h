@@ -1,6 +1,5 @@
 // Occluders (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_occluder.obj.
-// Only partly known (LS3D vtable ??_7I3D_occluder@@6B@: one base, I3D_frame). Only the decompiled methods are
-// declared; the vtable order is not done yet.
+// The vtable matches LS3DF (0x1009c420); LS3D also has DebugDraw, SaveImage and a second Build, LS3DF doesn't.
 
 #ifndef __I3D_OCCLUDER_H
 #define __I3D_OCCLUDER_H
@@ -97,13 +96,19 @@ public:
    void AddToRemoveFromSceneRing(I3D_scene *scn);
 
 //----------------------------
+// Link to frm; the occluder moves to the ring of the scene of frm (its owner, or the scene of the first sector
+// up the tree). Returns the result of I3D_frame::LinkTo.
+   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
+
+//----------------------------
 // Copy the frame and, from another occluder, its mesh (Build). Returns the result of I3D_frame::Duplicate.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 
 //----------------------------
-// Build the occluder from a mesh (faces: 3 vertex indices each).
-   virtual LS3D_RESULT I3DAPI Build(const S_vector *verts, unsigned int num_verts, const unsigned short *faces,
-      unsigned int num_faces, unsigned int flags);
+// Build the occluder from a copy of a mesh (faces: 3 vertex indices each; vertex_stride: bytes from one vertex
+// to the next), then Build().
+   virtual LS3D_RESULT I3DAPI Build(const S_vector *verts, unsigned int num_verts, const unsigned short *src_faces,
+      unsigned int num_src_faces, unsigned int vertex_stride);
 };
 
 //----------------------------

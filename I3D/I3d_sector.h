@@ -90,7 +90,7 @@ class I3D_sector: public I3D_frame{
    friend bool AddIfInFrustum(I3D_frame*, const S_vector&, float);
    friend class I3D_portal;   //UpdatePortal reads scene
    friend class I3D_area;     //LinkTo reads scene
-   friend class I3D_occluder; //UpdateShadow reads scene
+   friend class I3D_occluder; //UpdateShadow, LinkTo read scene
    friend class I3D_shadow;   //UpdateShadowBox reads the lights
    friend class I3D_mirror;   //UpdateV reads scene
    friend class I3D_projector;   //ProcessProjector reads group_bits

@@ -124,6 +124,35 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *scn){
 
 //----------------------------
 
+                              //not 100%: the last call reads flags into edx, LS3DF into eax (fuzzer: no better
+                              // variant)
+// LS3DF 0x1003a770
+LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
+   if(frm == parent)
+      return I3D_OK;
+   AddToRemoveFromSceneRing(NULL);
+   if(frm){
+      I3D_scene *scn;
+      I3D_frame *frm_owner = frm->owner;
+      if(frm_owner && frm_owner->type == FRAME_SCENE)
+         scn = (I3D_scene*)frm_owner;
+      else{
+                              //take the scene of the first sector up the tree; no sector: link only
+         I3D_frame *frm_up = frm;
+         while(frm_up && frm_up->type != FRAME_SECTOR)
+            frm_up = frm_up->parent;
+         if(!frm_up)
+            return I3D_frame::LinkTo(frm, flags);
+         scn = ((I3D_sector*)frm_up)->scene;
+      }
+      if(scn)
+         AddToRemoveFromSceneRing(scn);
+   }
+   return I3D_frame::LinkTo(frm, flags);
+}
+
+//----------------------------
+
                               //not 100%: inline budget: LS3DF inlines Normalize and Dot of ComputePlane and
                               // calls the two operator- of GetNormal; we call all four (same logic)
 // LS3DF 0x1003a800
@@ -174,11 +203,39 @@ LS3D_RESULT I3D_occluder::Duplicate(I3D_frame *const src){
       return I3DERR_INVALIDPARAMS;
    LS3D_RESULT ir = I3D_frame::Duplicate(src);
    const I3D_occluder *occ = (I3D_occluder*)src;
-   if(occ->type == FRAME_OCCLUDER){
-                              //flags 0x0c: meaning not known
-      Build(occ->vertices, occ->num_vertices, occ->faces, occ->num_faces, 0x0c);
-   }
+   if(occ->type == FRAME_OCCLUDER)
+      Build(occ->vertices, occ->num_vertices, occ->faces, occ->num_faces, sizeof(S_vector));
    return ir;
+}
+
+//----------------------------
+
+// LS3DF 0x1003ac60
+LS3D_RESULT I3D_occluder::Build(const S_vector *verts, unsigned int num_verts, const unsigned short *src_faces,
+   unsigned int num_src_faces, unsigned int vertex_stride){
+
+   if(vertices)
+      delete[] vertices;
+   if(world_vertices)
+      delete[] world_vertices;
+   if(faces)
+      delete[] faces;
+   vertices = new S_vector[num_verts];
+   world_vertices = new S_vector[num_verts];
+   faces = new unsigned short[num_src_faces * 3];
+   if(!vertices || !world_vertices || !faces){
+      dbgPrintf("!! Out of memory !!    i3d_occluder::Build [1]");
+      return I3DERR_OUTOFMEM;
+   }
+   const char *src_vert = (const char*)verts;
+   num_vertices = num_verts;
+   for(unsigned int i = 0; i < num_verts; i++){
+      vertices[i] = *(const S_vector*)src_vert;
+      src_vert += vertex_stride;
+   }
+   num_faces = num_src_faces;
+   memcpy(faces, src_faces, num_src_faces * 3 * sizeof(unsigned short));
+   return Build();
 }
 
 //----------------------------
