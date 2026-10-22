@@ -20,6 +20,7 @@ class I3D_interpolator;
                               //size 0x158 (operator new in I3D_driver::CreateFrame)
 class I3D_model: public I3D_frame{
    friend class I3D_driver;   //CreateFrame
+   friend class I3D_IPolSet;  //SetAnimation: frames
 protected:
    C_list<I3D_frame*> frames; //+0x140, frames owned by the model
    I3D_IPolSet *ipol_set;     //+0x150, NULL = none

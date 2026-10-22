@@ -5,6 +5,7 @@
 #ifndef __I3D_INTERPOLATOR_H
 #define __I3D_INTERPOLATOR_H
 
+#include <string.h>
 #include "LS3D.h"
 #include "C_list.h"
 #include "I3D\I3d_math.h"
@@ -69,6 +70,16 @@ class I3D_interpolator{
    I3D_IPolSet *ipol_set;     //+0xf0, its set (stages)
 
 //----------------------------
+// No pose, no keys, no frame (LS3D has it out of line; inlined in LS3DF's I3D_IPolSet::GetFrameInterpolator).
+   I3D_interpolator(I3D_IPolSet *set){
+      frame = NULL;
+      pose = NULL;
+      pose_blend = 1.0f;
+      ipol_set = set;
+      memset(tracks, 0, sizeof(tracks));
+   }
+
+//----------------------------
 // Release the pose (called by I3D_IPolSet::Clear).
    ~I3D_interpolator(){
       if(pose)
@@ -92,7 +103,7 @@ public:
 //----------------------------
 
 class I3D_IPolSet{
-   int unknown_00;
+   I3D_frame *owner;          //model or scene whose frames are animated (name is a guess)
    friend class I3D_interpolator;
    friend class I3D_model;    //animation stages and interpolators (SetAnimBlend, NumInterpolators, ...)
    friend class I3D_scene;    //the same
@@ -103,7 +114,25 @@ class I3D_IPolSet{
 //----------------------------
 // Update the interpolators if the set changed, then handle stages at their end (Tick).
    void UpdateStages();       //name is a guess
+
+//----------------------------
+// Delete the interpolators without a pose that have no keys and no running stage.
+   void m_releaseUnusedInterpolators();
+
+//----------------------------
+// Return the interpolator of the frame; make a new one if there is none (NULL = out of memory).
+   I3D_interpolator *GetFrameInterpolator(I3D_frame *const frm);
 public:
+//----------------------------
+// Empty set of the owner (LS3D has no constructor of its own: inline). Original bug: changed is not
+// initialized.
+   I3D_IPolSet(I3D_frame *owner_frame):
+      owner(owner_frame),
+      interpolators(32)
+   {
+      memset(stages, 0, sizeof(stages));
+   }
+
 //----------------------------
 // Clear the set (Clear).
    ~I3D_IPolSet();
@@ -120,6 +149,11 @@ public:
 // Move the time of all running stages, then update the frames; send IPOL_CB_ANIM_FINISH at the end
 // of a stage and loop it or stop it.
    void Tick(int time_delta);
+
+//----------------------------
+// Set the animation of the stage (NULL = remove it) and start the stage at time 0; options 0 = the set's
+// default options. Gives the keys to the interpolators of the owner's frames with the animations' names.
+   LS3D_RESULT SetAnimation(I3D_animation_set *set, unsigned int stage, float blend, I3D_ANIMOPTIONS options);
 
 //----------------------------
                               //set blend of all interpolators

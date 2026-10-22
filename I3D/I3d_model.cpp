@@ -91,6 +91,23 @@ LS3D_RESULT I3D_model::DeleteFrame(I3D_frame *frm){
 
 //----------------------------
 
+                              //(unlike I3D_scene::SetAnimation, the stage is not checked)
+// LS3DF 0x100337b0
+LS3D_RESULT I3D_model::SetAnimation(I3D_animation_set *set, unsigned int stage, float blend,
+   I3D_ANIMOPTIONS options){
+
+   if(!ipol_set){
+      ipol_set = new I3D_IPolSet(this);
+      if(!ipol_set){
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return I3DERR_OUTOFMEM;
+      }
+   }
+   return ipol_set->SetAnimation(set, stage, blend, options);
+}
+
+//----------------------------
+
 // LS3DF 0x10033860
 I3D_animation_set *I3D_model::GetAnimationSet(unsigned int stage) const{
    if(stage >= IPOL_NUM_STAGES)

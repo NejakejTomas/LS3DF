@@ -1,8 +1,11 @@
 #include "I3d_interpolator.h"
 #include <stddef.h>
+#include <string.h>
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_pose.h"
 #include "I3D\I3d_animation.h"
+#include "I3D\I3d_model.h"
+#include "I3D\I3d_scene.h"
 
 //----------------------------
 
@@ -394,6 +397,104 @@ void I3D_IPolSet::Tick(int time_delta){
 
 //----------------------------
 
+// LS3DF 0x1001e580
+LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, unsigned int stage, float blend,
+   I3D_ANIMOPTIONS options){
+
+   S_ipol_stage &st = stages[stage];
+   if(st.anim_set != set){
+      if(st.anim_set){
+                              //switch off the keys of the old animation
+         I3D_interpolator **ips = interpolators.begin();
+         for(int i = interpolators.size(); i--; ips++)
+            (*ips)->tracks[stage].flags = 0;
+         st.anim_set->Release();
+      }
+      st.anim_set = set;
+      if(!set){
+         st.is_on = false;
+         m_releaseUnusedInterpolators();
+         return I3D_OK;
+      }
+      ++set->ref;
+   }else
+   if(!set)
+      return I3D_OK;
+   st.is_on = true;
+   st.curr_time = 0;
+                              //one key frame (40 ms) before the start
+   st.new_time = -40;
+   if(!options)
+      options = (I3D_ANIMOPTIONS)set->default_options;
+   st.blend = blend;
+   st.options = options;
+                              //give the keys of each animation to the frame with its name
+   const ANIMSET_TAB *anims = set->GetAnims();
+   for(int i = set->NumAnimations(); i; anims++, i--){
+      I3D_frame **frms;
+      int num_frms;
+      if(owner->type == FRAME_MODEL){
+         frms = ((I3D_model*)owner)->frames.begin();
+         num_frms = ((I3D_model*)owner)->frames.size();
+      }else{
+         frms = ((I3D_scene*)owner)->frames.begin();
+         num_frms = ((I3D_scene*)owner)->frames.size();
+      }
+      for(; num_frms--; frms++){
+         const I3D_frame *frm = *frms;
+         if(strcmp(frm->orig_name ? frm->orig_name : "", anims->link))
+            continue;
+         I3D_interpolator *ip = GetFrameInterpolator(*frms);
+         if(!ip)
+            return I3DERR_OUTOFMEM;
+                              //key tables (see ANIMF_*): word count, times, padding to 4 bytes, values
+         unsigned short *keys = (unsigned short*)anims->data;
+         S_ipol_track &tr = ip->tracks[stage];
+         tr.flags = keys[0];
+         keys += 2;
+         unsigned short flags = tr.flags;
+         if(flags & ANIMF_ROT){
+            unsigned short num = *keys++;
+            tr.rot_keys = keys;
+            tr.num_rot_keys = num;
+            keys += num * (1 + sizeof(S_quat) / sizeof(unsigned short));
+            if(!(num & 1))
+               ++keys;
+         }else
+            tr.num_rot_keys = 0;
+         if(flags & ANIMF_POS){
+            unsigned short num = *keys++;
+            tr.pos_keys = keys;
+            tr.num_pos_keys = num;
+            keys += num * (1 + sizeof(S_vector) / sizeof(unsigned short));
+            if(!(num & 1))
+               ++keys;
+         }else
+            tr.num_pos_keys = 0;
+         if(flags & ANIMF_SCL){
+            unsigned short num = *keys++;
+            tr.scale_keys = keys;
+            tr.num_scale_keys = num;
+            keys += num * (1 + sizeof(S_vector) / sizeof(unsigned short));
+            if(!(num & 1))
+               ++keys;
+         }else
+            tr.num_scale_keys = 0;
+         if(flags & (ANIMF_NOTE | ANIMF_NOTE_STR)){
+            tr.num_note_keys = *keys++;
+            tr.note_keys = keys;
+         }else
+            tr.num_note_keys = 0;
+         break;
+      }
+   }
+   m_releaseUnusedInterpolators();
+   changed = true;
+   return I3D_OK;
+}
+
+//----------------------------
+
 // LS3DF 0x1001e8c0
 void I3D_IPolSet::SetPoseBlend(float blend){
    I3D_interpolator **ips = &interpolators[0];
@@ -424,4 +525,46 @@ void I3D_IPolSet::ResetAllPoses(){
          (*ips)->SetPose(NULL);
    }
    changed = true;
+}
+
+//----------------------------
+
+// LS3DF 0x1001e9e0
+void I3D_IPolSet::m_releaseUnusedInterpolators(){
+   for(int i = interpolators.size(); i--; ){
+      I3D_interpolator *ip = interpolators[i];
+      if(ip->pose)
+         continue;
+      bool used = false;
+      for(int stage = IPOL_NUM_STAGES; stage--; ){
+         if(stages[stage].is_on || ip->tracks[stage].flags)
+            used = true;
+      }
+      if(!used){
+         delete ip;
+                              //original bug: this also drops the interpolators behind i from the list
+                              // (they are not deleted; their frames are no longer animated)
+         interpolators.set_count(i);
+      }
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x1001ea60
+I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(I3D_frame *const frm){
+   I3D_interpolator **ips = interpolators.begin();
+   for(int i = interpolators.size(); i--; ips++){
+      if((*ips)->frame == frm)
+         return *ips;
+   }
+   I3D_interpolator *ip = new I3D_interpolator(this);
+   if(!ip){
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return NULL;
+   }
+   interpolators.push_back(ip);
+   ip->frame = frm;
+   frm->frm_flags |= FRMF_INTERPOLATED;
+   return ip;
 }

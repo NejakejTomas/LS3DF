@@ -701,6 +701,25 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, f
       prev_sct->sct_flags &= ~SCTF_SOUND_CHANGED;
    sct->sct_flags &= ~SCTF_SOUND_CHANGED;
 }
+
+//----------------------------
+
+// LS3DF 0x1004b0f0
+LS3D_RESULT I3D_scene::SetAnimation(I3D_animation_set *as, unsigned int stage, float blend,
+   I3D_ANIMOPTIONS options){
+
+   if(stage >= IPOL_NUM_STAGES)
+      return I3DERR_INVALIDPARAMS;
+   if(!ipol_set){
+      ipol_set = new I3D_IPolSet(this);
+      if(!ipol_set){
+         dbgPrintf("!! Out of memory  I3D_scene::SetAnimation()");
+         return I3DERR_OUTOFMEM;
+      }
+   }
+   return ipol_set->SetAnimation(as, stage, blend, options);
+}
+
 //----------------------------
 
 // LS3DF 0x1004b1b0

@@ -145,7 +145,7 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
          }
          ret = as->Open(fname, flags, NULL, NULL);
          if(ret == I3D_OK){
-            as->unknown_08 = 2;
+            as->default_options = I3DANIMOP_LOOP;
             if(root->type == FRAME_MODEL)
                ((I3D_model*)root)->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
             else

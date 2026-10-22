@@ -39,7 +39,9 @@ struct S_animset_header{
 
 class I3D_animation_set{
    int ref;
-   int unknown_08;            //set to 1 by the constructor
+                              //+0x08, I3D_ANIMOPTIONS used by SetAnimation for options 0; 1 after
+                              // construction (name is a guess)
+   int default_options;
    char *name;                //not initialized by the constructor
    S_animset_header *header;
 
@@ -50,7 +52,8 @@ class I3D_animation_set{
       header = NULL;
    }
    friend class I3D_driver;
-                              //sets unknown_08 of the loaded animation
+   friend class I3D_IPolSet;  //SetAnimation: reference count, default options
+                              //sets default_options of the loaded animation
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, class I3D_frame*);
                               //loads the header
    friend LS3D_RESULT LoadAnimation(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_animation_set*);

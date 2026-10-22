@@ -30,6 +30,7 @@
 #define FRMF_CLIP             0x00200000  //crosses a frustum plane: must be clipped (name is a guess)
 #define FRMF_TICK_LIST        0x00400000  //guess; in the driver's scene tick list
 #define FRMF_08000000         0x08000000  //meaning not known; set by I3D_camera::Duplicate
+#define FRMF_INTERPOLATED     0x10000000  //guess: has an interpolator (I3D_IPolSet::GetFrameInterpolator)
 #define FRMF_IN_FF_TREE       0x20000000  //in the fast-find tree (AddToFFTree, RemoveFromFFTree)
 #define FRMF_CHANGED_2        0x40000000  //guess
 

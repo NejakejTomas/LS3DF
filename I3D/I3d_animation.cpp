@@ -30,7 +30,7 @@
 // LS3DF 0x10004890
 I3D_animation_set::I3D_animation_set(){
    ref = 1;
-   unknown_08 = 1;
+   default_options = 1;
    header = NULL;
 }
 
