@@ -152,7 +152,7 @@ public:
 extern C_VBManager cVBMan;
 
 //----------------------------
-
+// LS3DF 0x1000af80
 inline BYTE *C_VBuffer::m_Lock(unsigned int first, DWORD flags){
    if(m_LockedData){
                               //a read-only lock is locked again only for writing
@@ -170,7 +170,7 @@ inline BYTE *C_VBuffer::m_Lock(unsigned int first, DWORD flags){
 }
 
 //----------------------------
-
+// LS3DF 0x1000b060
 inline void C_VBuffer::m_Unlock(){
    if(!m_LockedData)
       return;

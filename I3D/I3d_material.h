@@ -17,6 +17,10 @@
 #define MATF_ENV_TILE_MASK 0x000000ff
 #define MATF_ENV_TYPE_MASK 0x00000700
 #define MATF_ENV_MODE_MASK 0x00007000
+#define MATF_ENV_TYPE_SHIFT 8
+#define MATF_00000800      0x00000800  //meaning not known; I3D_object::m_RenderFGroup draws level of detail 0
+#define MATF_CLAMP_U       0x00010000  //texture addressing U clamped, not wrapped (name is a guess)
+#define MATF_CLAMP_V       0x00020000  //texture addressing V clamped (name is a guess)
 #define MATF_TEXTURE       0x00040000
 #define MATF_ENV_TEXTURE   0x00080000
 #define MATF_ANIM          0x04000000
@@ -24,6 +28,15 @@
 #define MATF_CKEY          0x20000000
 #define MATF_TXT_ALPHA     0x40000000
 #define MATF_80000000      0x80000000  //meaning not known; drawn as transparent (I3D_object::m_AddFGroups)
+
+                              //env types (mat_flags bits 8-10): how the env texture is combined with the
+                              // texture; names are guesses from the D3D color operation that
+                              // I3D_object::m_RenderFGroup uses
+#define ENV_TYPE_FACTOR_ALPHA  1   //D3DTOP_BLENDFACTORALPHA, factor alpha = env_alpha
+#define ENV_TYPE_CURRENT_ALPHA 2   //D3DTOP_BLENDCURRENTALPHA
+#define ENV_TYPE_MODULATE      3   //D3DTOP_MODULATE
+#define ENV_TYPE_MODULATE2X    4   //m_Modulate2X
+#define ENV_TYPE_ADD           5   //D3DTOP_ADD
 
                               //driver time in ms (LS3D name; defined in I3d_driver.cpp)
 extern int driverTickTime;

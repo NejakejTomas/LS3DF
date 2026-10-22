@@ -83,6 +83,7 @@ extern unsigned int m_TotalFrameCounter;
 extern CRITICAL_SECTION m_TextureManagerCriticalSection;
 extern C_list<ITexture*> m_UncachedTextureList, m_CachedTextureList;
 extern unsigned int m_ProblemFlags;
+extern D3DTEXTUREOP m_Modulate2X;   //D3DTOP_MODULATE if the device has no MODULATE2X
 
 //----------------------------
 // LS3DF 0x1000ae50

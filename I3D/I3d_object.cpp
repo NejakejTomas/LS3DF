@@ -742,10 +742,276 @@ void I3D_object::m_AddFGroups(){
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x10039280
+                              //m_RenderFGroup: texture stage states of stage 0 set back at the end
+#define RFG_RESET_TEXCOORDINDEX  1
+#define RFG_RESET_ADDRESSU       2
+#define RFG_RESET_ADDRESSV       4
+
+                              //env type of a material (ENV_TYPE_...)
+#define MAT_ENV_TYPE(mat) (((mat)->mat_flags >> MATF_ENV_TYPE_SHIFT) & 7)
+
+//not 100%: other register use and stack layout; our build runs out of inline budget earlier in the multipass
+// part (LS3DF still inlines setNewCullState, the two setNewColorOp after it and switch cases 1-3 there); the calls
+// and their order are the same
+// LS3DF 0x10039280
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
-   OutputDebugString("void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+   I3D_face_group *fgroup = fg->fgroup;
+   I3D_material *mat = fgroup->material;
+                              //vertices made by m_AddFGroups; a mirrored copy uses the levels of detail of its
+                              // source
+   lod *lp;
+   unsigned int num_verts;
+   if(vis_flags & VISF_MIRROR_COPY){
+      I3D_object *src = (I3D_object*)unknown_08;
+      if(mat && (mat->mat_flags & MATF_00000800)){
+         lp = src->lods[0];
+         num_verts = mesh->lods[0]->num_vertices;
+      }else{
+         lp = src->lods[src->unknown_20c];
+         num_verts = mesh->lods[src->unknown_20c]->num_vertices;
+      }
+   }else{
+      if(mat && (mat->mat_flags & MATF_00000800)){
+         lp = lods[0];
+         num_verts = mesh->lods[0]->num_vertices;
+      }else{
+         lp = lods[unknown_20c];
+         num_verts = mesh->lods[unknown_20c]->num_vertices;
+      }
+   }
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+   unsigned int reset = 0;    //RFG_RESET_...
+   setNewAlphaOp(D3DTOP_MODULATE);
+
+   if(m_HardwareCaps & 0x80){
+                              //single pass rendering: the env texture on stage 1 (on stage 0 without a texture)
+      if(!mat){
+         setNewColorOp(m_Modulate2X);
+         setNewColorOp1(D3DTOP_DISABLE);
+         setNewAlphaState((ALPHA_STATE)0);
+         m_pD3DDevice8->SetTexture(0, NULL);
+      }else{
+         if(fg->env_texture){
+            D3DTEXTUREOP op = D3DTOP_ADD;
+            if(fg->texture){
+               switch(MAT_ENV_TYPE(mat)){
+               case ENV_TYPE_FACTOR_ALPHA:
+                  setNewColorOp1(D3DTOP_BLENDFACTORALPHA);
+                  m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
+                  break;
+               case ENV_TYPE_CURRENT_ALPHA:
+                  op = D3DTOP_BLENDCURRENTALPHA;
+               case ENV_TYPE_ADD:
+                  setNewColorOp1(op);
+                  break;
+               case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
+               case ENV_TYPE_MODULATE2X: setNewColorOp1(m_Modulate2X); break;
+               default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+               }
+               m_pD3DDevice8->SetTexture(1, fg->env_texture->d3d_texture);
+            }else{
+                              //only the env texture: on stage 0 with the second UV set
+               switch(MAT_ENV_TYPE(mat)){
+               case ENV_TYPE_FACTOR_ALPHA:
+                  setNewColorOp(D3DTOP_BLENDFACTORALPHA);
+                  m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
+                  break;
+               case ENV_TYPE_CURRENT_ALPHA:
+                  op = D3DTOP_BLENDCURRENTALPHA;
+               case ENV_TYPE_ADD:
+                  setNewColorOp(op);
+                  break;
+               case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
+               case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
+               default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+               }
+               m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
+               m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+               setNewColorOp1(D3DTOP_DISABLE);
+               reset = RFG_RESET_TEXCOORDINDEX;
+            }
+         }else
+            setNewColorOp1(D3DTOP_DISABLE);
+                              //texture addressing, transparency and culling of the material (as in the
+                              // multipass part, but the emissive color is tested by its bits)
+         if(mat->mat_flags & MATF_CLAMP_U){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+            reset |= RFG_RESET_ADDRESSU;
+         }
+         if(mat->mat_flags & MATF_CLAMP_V){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+            reset |= RFG_RESET_ADDRESSV;
+         }
+         if(mat->mat_flags & MATF_80000000){
+            setNewAlphaState((ALPHA_STATE)1);
+            setNewBlendState((BLEND_STATE)1);
+         }else
+         if((mat->mat_flags & MATF_TXT_ALPHA) || lod_fade * transparency * mat->alpha < 1.0f){
+            setNewAlphaState((ALPHA_STATE)1);
+                              //additive with an emissive color (tested by its bits)
+            if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+               setNewBlendState((BLEND_STATE)0);
+            else
+               setNewBlendState((BLEND_STATE)1);
+         }else
+         if(mat->mat_flags & MATF_CKEY){
+            setNewAlphaState((ALPHA_STATE)3);
+            setNewBlendState((BLEND_STATE)0);
+         }else
+            setNewAlphaState((ALPHA_STATE)0);
+         setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
+
+         if(fg->texture){
+            setNewColorOp(m_Modulate2X);
+            m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+         }else
+         if(!fg->env_texture){
+            setNewColorOp(m_Modulate2X);
+            m_pD3DDevice8->SetTexture(0, NULL);
+         }
+      }
+      if(m_HardwareCaps & 1)
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+      SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+      m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+      m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
+         fgroup->num_faces);
+   }else{
+                              //multipass rendering: the env texture (without a texture) and the fog in passes of
+                              // their own
+      setNewColorOp1(D3DTOP_DISABLE);
+      unsigned int base_index = lp->vertices.base_index;
+      C_VBuffer *vbuf = lp->vertices.vbuf;
+      if(m_CurrFogState == 1)
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
+      if(!mat){
+         setNewColorOp(m_Modulate2X);
+         setNewAlphaState((ALPHA_STATE)0);
+         m_pD3DDevice8->SetTexture(0, NULL);
+      }else{
+         if(mat->mat_flags & MATF_CLAMP_U){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+            reset |= RFG_RESET_ADDRESSU;
+         }
+         if(mat->mat_flags & MATF_CLAMP_V){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+            reset |= RFG_RESET_ADDRESSV;
+         }
+         if(mat->mat_flags & MATF_80000000){
+            setNewAlphaState((ALPHA_STATE)1);
+            setNewBlendState((BLEND_STATE)1);
+         }else
+         if((mat->mat_flags & MATF_TXT_ALPHA) || lod_fade * transparency * mat->alpha < 1.0f){
+            setNewAlphaState((ALPHA_STATE)1);
+                              //additive with an emissive color (rounded here)
+            if(!FloatToInt(mat->emissive.x) && !FloatToInt(mat->emissive.y) && !FloatToInt(mat->emissive.z))
+               setNewBlendState((BLEND_STATE)0);
+            else
+               setNewBlendState((BLEND_STATE)1);
+         }else
+         if(mat->mat_flags & MATF_CKEY){
+            setNewAlphaState((ALPHA_STATE)3);
+            setNewBlendState((BLEND_STATE)0);
+         }else
+            setNewAlphaState((ALPHA_STATE)0);
+         setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
+
+         if(fg->texture){
+            setNewColorOp(m_Modulate2X);
+            m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+         }else
+                              //m_ProblemFlags 0x10, 0x20, 0x40: the device has no BLENDFACTORALPHA,
+                              // BLENDCURRENTALPHA, ADD
+         if(!fg->env_texture ||
+            ((m_ProblemFlags & 0x10) &&
+            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_FACTOR_ALPHA << MATF_ENV_TYPE_SHIFT)) ||
+            ((m_ProblemFlags & 0x20) &&
+            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_CURRENT_ALPHA << MATF_ENV_TYPE_SHIFT)) ||
+            ((m_ProblemFlags & 0x40) &&
+            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_ADD << MATF_ENV_TYPE_SHIFT))){
+            setNewColorOp(m_Modulate2X);
+            m_pD3DDevice8->SetTexture(0, NULL);
+         }else{
+                              //only the env texture: on stage 0 with the second UV set
+            switch(MAT_ENV_TYPE(mat)){
+            case ENV_TYPE_FACTOR_ALPHA:
+               setNewColorOp(D3DTOP_BLENDFACTORALPHA);
+               m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
+               break;
+            case ENV_TYPE_CURRENT_ALPHA: setNewColorOp(D3DTOP_BLENDCURRENTALPHA); break;
+            case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
+            case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
+            case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
+            default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+            }
+            m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+            reset |= RFG_RESET_TEXCOORDINDEX;
+         }
+      }
+      SetVertexFormat(vbuf->m_VertexFormat);
+      m_pD3DDevice8->SetStreamSource(0, vb, vbuf->m_Stride);
+      m_pD3DDevice8->SetIndices(fgroup->faces.ib, base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
+         fgroup->num_faces);
+                              //env texture over the texture: second pass, blended with the frame buffer
+      if(fg->env_texture && !(reset & RFG_RESET_TEXCOORDINDEX) &&
+         (mat->mat_flags & MATF_ENV_TYPE_MASK) > (ENV_TYPE_CURRENT_ALPHA << MATF_ENV_TYPE_SHIFT)){
+         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
+         setNewAlphaState((ALPHA_STATE)1);
+         switch(MAT_ENV_TYPE(mat)){
+         case ENV_TYPE_MODULATE: setNewBlendState((BLEND_STATE)3); break;
+         case ENV_TYPE_MODULATE2X: setNewBlendState((BLEND_STATE)4); break;
+         case ENV_TYPE_ADD: setNewBlendState((BLEND_STATE)2); break;
+         default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+         }
+         m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+         reset |= RFG_RESET_TEXCOORDINDEX;
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
+            fgroup->num_faces);
+         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+      }
+                              //fog pass: the fog color blended by the fog of the vertices (specular alpha, see
+                              // FogProcess), which is swapped into the diffuse alpha for this pass
+      if(m_CurrFogState == 1){
+         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
+         setNewAlphaOp(D3DTOP_SELECTARG2);
+         setNewColorOp(D3DTOP_SELECTARG2);
+         m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, m_CurrFogColor);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+         setNewAlphaState((ALPHA_STATE)1);
+         setNewBlendState((BLEND_STATE)0);
+
+         unsigned short *indices = (unsigned short*)fgroup->GetFaces();
+         BYTE *verts = vbuf->m_Lock(base_index, 0);
+         SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
+            (vbuf->m_VertexFormat == VF_TLVERTEX2) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), indices,
+            fgroup->num_faces, 0);
+         fgroup->UnlockFaces();
+         vbuf->m_Unlock();
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
+            fgroup->num_faces);
+                              //swap the alphas back
+         indices = (unsigned short*)fgroup->GetFaces();
+         verts = vbuf->m_Lock(base_index, 0);
+         SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
+            (vbuf->m_VertexFormat == VF_TLVERTEX2) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), indices,
+            fgroup->num_faces, 1);
+         fgroup->UnlockFaces();
+         vbuf->m_Unlock();
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
+         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+      }
+   }
+   if(reset & RFG_RESET_TEXCOORDINDEX)
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+   if(reset & RFG_RESET_ADDRESSU)
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+   if(reset & RFG_RESET_ADDRESSV)
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
 }
 
 //----------------------------

@@ -143,6 +143,11 @@ void __fastcall EnvProcess(void *dst, unsigned int dst_stride, void *src, unsign
                               //fog byte of each vertex (see T&l.cpp)
 void __fastcall FogProcess(unsigned char *fog, float *depth, unsigned int stride, unsigned int num, I3D_light *lp,
    int mode);
+                              //swap the bytes buf0[i * stride] and buf1[i * stride] of each vertex i of num_faces
+                              // triangles once (the byte before it in buf1 marks a swapped vertex); mode 0
+                              // swaps, mode 1 swaps back
+void __fastcall SwapBytes(unsigned char *buf0, unsigned char *buf1, unsigned int stride, unsigned short *indices,
+   unsigned int num_faces, int mode);
 #endif
 
 #endif

@@ -144,7 +144,9 @@ private:
 // Add the face groups of the current level of detail to the render list; makes the vertices of the level first
 // (lighting, alpha, env UVs, software transform).
    virtual void m_AddFGroups();
-                              //mock, see the .cpp
+//----------------------------
+// Draw one face group added by m_AddFGroups: set the render states of its material (env texture, transparency,
+// culling) and draw it; with multipass rendering the env texture and the fog may take extra passes.
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
