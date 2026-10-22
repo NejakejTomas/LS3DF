@@ -105,6 +105,9 @@ COMPLETE_VB_STRUCT m_GlobalComplVBStr;  //LS3DF 0x101c55b0
 COMPLETE_IB_STRUCT m_GlobalComplIBStr;  //LS3DF 0x101c5990
 unsigned int m_GlobalVBPos;        //LS3DF 0x101c5978, vertices used in m_GlobalComplVBStr (name is a guess)
 unsigned int m_GlobalIBPos;        //LS3DF 0x101c5410, indices used in m_GlobalComplIBStr (name is a guess)
+                              //sizes of the global buffers (names are guesses)
+#define GLOBAL_VB_NUM_VERTICES 15000
+#define GLOBAL_IB_NUM_INDICES 45000
 IDirectInput8 *m_pDI8;             //LS3DF 0x101c55ac
 POINT m_MousePos;                  //LS3DF 0x101c5988
 bool m_LeftHandedMouse;            //LS3DF 0x101c5404
@@ -661,6 +664,84 @@ LS3D_RESULT IGraph::DrawPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_prim
 
 //----------------------------
 
+//not 100%: same code, only ecx and edx are swapped for the constants 4 and 1 (10 bytes)
+// LS3DF 0x1006d750
+LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_vertices, void *indices,
+   unsigned int num_primitives, void *verts, LS3D_STREAM_TYPE stream_type){
+
+   if(!num_primitives)
+      return I3D_OK;
+   D3DPRIMITIVETYPE d3d_type;
+   switch(type){
+   case PT_LINELIST: d3d_type = D3DPT_LINELIST; break;
+   case PT_LINESTRIP: d3d_type = D3DPT_LINESTRIP; break;
+   case PT_TRIANGLELIST: d3d_type = D3DPT_TRIANGLELIST; break;
+   case PT_TRIANGLESTRIP: d3d_type = D3DPT_TRIANGLESTRIP; break;
+   case PT_TRIANGLEFAN: d3d_type = D3DPT_TRIANGLEFAN; break;
+   case PT_POINTLIST:
+   case PT_UNKNOWN_6:
+      d3d_type = D3DPT_POINTLIST;
+      break;
+   default: return I3DERR_INVALIDPARAMS;
+   }
+   unsigned int stride;
+   switch(stream_type){
+   case ST_LVERTEX:
+      if(m_HardwareCaps&1){
+                              //hardware vertex processing: copy the data into the global buffers and draw from
+                              // there; a full buffer starts again at its beginning
+                              //bug of the original: the index count is always that of a triangle list
+         BYTE *dst;
+         if(m_GlobalVBPos + num_vertices < GLOBAL_VB_NUM_VERTICES){
+            m_GlobalComplVBStr.vb->Lock((m_GlobalVBPos + m_GlobalComplVBStr.base_index) * sizeof(LVERTEX),
+               num_vertices * sizeof(LVERTEX), &dst, D3DLOCK_NOOVERWRITE);
+         }else{
+            m_GlobalComplVBStr.vb->Lock(m_GlobalComplVBStr.base_index * sizeof(LVERTEX),
+               num_vertices * sizeof(LVERTEX), &dst, D3DLOCK_DISCARD);
+            m_GlobalVBPos = 0;
+         }
+         memcpy(dst, verts, num_vertices * sizeof(LVERTEX));
+         m_GlobalComplVBStr.vb->Unlock();
+
+                              //a local for the index count gives other code
+         if(m_GlobalIBPos + num_primitives * 3 < GLOBAL_IB_NUM_INDICES){
+            m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base_index + m_GlobalIBPos) * sizeof(unsigned short),
+               num_primitives * 3 * sizeof(unsigned short), &dst, D3DLOCK_NOOVERWRITE);
+         }else{
+            m_GlobalComplIBStr.ib->Lock(m_GlobalComplIBStr.base_index * sizeof(unsigned short),
+               num_primitives * 3 * sizeof(unsigned short), &dst, D3DLOCK_DISCARD);
+            m_GlobalIBPos = 0;
+         }
+         memcpy(dst, indices, num_primitives * 3 * sizeof(unsigned short));
+         m_GlobalComplIBStr.ib->Unlock();
+
+         SetVertexFormat(VF_LVERTEX);
+         m_pD3DDevice8->SetStreamSource(0, m_GlobalComplVBStr.vb, sizeof(LVERTEX));
+         m_pD3DDevice8->SetIndices(m_GlobalComplIBStr.ib, m_GlobalComplVBStr.base_index + m_GlobalVBPos);
+         m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_vertices, m_GlobalComplIBStr.base_index + m_GlobalIBPos,
+            num_primitives);
+         if(m_GlobalVBPos + num_vertices < GLOBAL_VB_NUM_VERTICES)
+            m_GlobalVBPos += num_vertices;
+         if(m_GlobalIBPos + num_primitives * 3 < GLOBAL_IB_NUM_INDICES)
+            m_GlobalIBPos += num_primitives * 3;
+         return I3D_OK;
+      }
+      SetVertexFormat(VF_LVERTEX);
+      stride = sizeof(LVERTEX);
+      break;
+   case ST_TLVERTEX:
+      SetVertexFormat(VF_TLVERTEX);
+      stride = sizeof(TLVERTEX);
+      break;
+   default: return I3DERR_INVALIDPARAMS;
+   }
+   HRESULT hr = m_pD3DDevice8->DrawIndexedPrimitiveUP(d3d_type, 0, num_vertices, num_primitives, indices,
+      D3DFMT_INDEX16, verts, stride);
+   return SUCCEEDED(hr) ? I3D_OK : I3DERR_GENERIC;
+}
+
+//----------------------------
+
 // LS3DF 0x1006da60
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
    switch(msg){
@@ -849,9 +930,9 @@ LS3D_RESULT ResetDevice(bool reset){
       CHECK_D3D(hr);
       if((m_HardwareCaps&1) && !m_GlobalComplVBStr.vb){
          if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18,
-            15000, m_GlobalComplVBStr, VF_LVERTEX, false))
+            GLOBAL_VB_NUM_VERTICES, m_GlobalComplVBStr, VF_LVERTEX, false))
             dbgPrintf("Error creating Global Vertex Buffer !");
-         if(!cIBMan.m_Alloc(D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 45000, m_GlobalComplIBStr))
+         if(!cIBMan.m_Alloc(D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, GLOBAL_IB_NUM_INDICES, m_GlobalComplIBStr))
             dbgPrintf("Error creating Global Index Buffer !");
       }
                               //set all engine render states again
@@ -1454,10 +1535,10 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    m_LeftHandedMouse = (GetSystemMetrics(SM_SWAPBUTTON) != 0);
    ResetRenderProps();
    if(m_HardwareCaps&1){
-      if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18, 15000,
-         m_GlobalComplVBStr, VF_LVERTEX, false))
+      if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18,
+         GLOBAL_VB_NUM_VERTICES, m_GlobalComplVBStr, VF_LVERTEX, false))
          dbgPrintf("Error creating Global Vertex Buffer !");
-      if(!cIBMan.m_Alloc(D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 45000, m_GlobalComplIBStr))
+      if(!cIBMan.m_Alloc(D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, GLOBAL_IB_NUM_INDICES, m_GlobalComplIBStr))
          dbgPrintf("Error creating Global Index Buffer !");
    }
    if(caps.Caps2&D3DCAPS2_FULLSCREENGAMMA){
