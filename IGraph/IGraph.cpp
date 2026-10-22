@@ -319,6 +319,13 @@ void *IGraph::GetMainHWND(){
 
 //----------------------------
 
+// LS3DF 0x1006c810
+void *IGraph::GetChildHWND(){
+   return m_ChildHWnd;
+}
+
+//----------------------------
+
 // LS3DF 0x1006c820
 void IGraph::SetAppName(const char *name){
    if(strcmp(m_AppName, name)){
@@ -1599,6 +1606,20 @@ C_string C_string::operator +(const char *s) const{
 
 //----------------------------
 
+// LS3DF 0x10070180
+bool IGraph::IsInit(){
+   return m_InitIsOK;
+}
+
+//----------------------------
+
+// LS3DF 0x10070190
+IGRAPH_INIT_DESC *IGraph::GetInitDesc(){
+   return &m_InitDesc;
+}
+
+//----------------------------
+
 // LS3DF 0x100701a0
 void IGraph::Close(){
    ClipCursor(NULL);
@@ -1701,6 +1722,13 @@ int IGraph::Scrn_sy(){
 // LS3DF 0x10070520
 int IGraph::BPP(){
    return m_InitDesc.bpp;
+}
+
+//----------------------------
+
+// LS3DF 0x10070530
+D3DFORMAT IGraph::GetD3DFormat(){
+   return m_D3DPresentParams.BackBufferFormat;
 }
 
 //----------------------------
@@ -1853,6 +1881,13 @@ LS3D_RESULT IGraph::KeyboardInit(unsigned int flags){
    m_LastAscii = 0;
    ClearBufferedKeys();
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x100717b0
+bool IGraph::IsKeyboardInit(){
+   return m_KeyboardInitIsOK;
 }
 
 //----------------------------
@@ -2072,6 +2107,13 @@ LS3D_RESULT IGraph::MouseInit(unsigned int mode){
    m_MouseMode = mode;
    m_MouseInitIsOK = true;
    return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10071dc0
+bool IGraph::IsMouseInit(){
+   return m_MouseInitIsOK;
 }
 
 //----------------------------
@@ -2354,6 +2396,34 @@ void IGraph::ClearMapDirs(){
    for(int i = m_MapsList.size(); i; )
       delete[] m_MapsList[--i];
    m_MapsList.clear();
+}
+
+//----------------------------
+
+// LS3DF 0x100726d0
+ITexture **IGraph::GetCachedTextures(){
+   return m_CachedTextureList.begin();
+}
+
+//----------------------------
+
+// LS3DF 0x100726e0
+unsigned int IGraph::GetCachedTextureCnt(){
+   return m_CachedTextureList.size();
+}
+
+//----------------------------
+
+// LS3DF 0x100726f0
+ITexture **IGraph::GetUncachedTextures(){
+   return m_UncachedTextureList.begin();
+}
+
+//----------------------------
+
+// LS3DF 0x10072700
+unsigned int IGraph::GetUncachedTextureCnt(){
+   return m_UncachedTextureList.size();
 }
 
 //----------------------------

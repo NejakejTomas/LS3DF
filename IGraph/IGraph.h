@@ -1,6 +1,6 @@
 // Graphics interface (LS3DF.dll, game 1.2). The file name is a guess.
 // Virtual methods in LS3DF vtable order (75 entries); signatures from LS3D's mangled names. LS3DF has 5 methods that
-// LS3D doesn't have (Unknown25, GetAscii, GetBufferedKey, ClearBufferedKeys, Unknown51); the names are guesses or
+// LS3D doesn't have (GetInitDesc, GetAscii, GetBufferedKey, ClearBufferedKeys, Unknown51); the names are guesses or
 // from Insanity3D (docs/data/ls3df_names.tsv). VC6 puts overloaded virtual
 // functions into the vtable in reverse declaration order (CreateITexture).
 
@@ -139,7 +139,7 @@ public:
    virtual LS3D_RESULT I3DAPI DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_vertices,
       void *indices, unsigned int num_primitives, void *verts, LS3D_STREAM_TYPE stream_type);
    virtual LS3D_RESULT I3DAPI Init(IGRAPH_INIT_DESC *desc);
-   virtual IGRAPH_INIT_DESC *I3DAPI Unknown25();   //returns &m_InitDesc
+   virtual IGRAPH_INIT_DESC *I3DAPI GetInitDesc();   //returns &m_InitDesc
    virtual bool I3DAPI IsInit();
    virtual void I3DAPI Close();
    virtual int I3DAPI Scrn_sx();
