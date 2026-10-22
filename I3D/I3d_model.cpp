@@ -19,6 +19,13 @@ I3D_model::I3D_model():
 
 //----------------------------
 
+// LS3DF 0x10033480
+I3D_model::~I3D_model(){
+   Close();
+}
+
+//----------------------------
+
 // LS3DF 0x10033500
 void I3D_model::Close(){
    delete ipol_set;
