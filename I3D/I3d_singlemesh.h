@@ -96,6 +96,11 @@ protected:
    I3D_singlemesh();
 
 //----------------------------
+// Detach the joints, delete the joint list and the levels of detail.
+// LS3DF 0x10054290 I3D_singlemesh::`scalar deleting destructor'
+   virtual ~I3D_singlemesh(); //LS3D: ??_GI3D_singlemesh@@MAEPAXI@Z
+
+//----------------------------
 // Make the bounding volume again if the vertices changed since it was made.
    virtual void I3DAPI UpdateBoundProc();   //LS3D: ?UpdateBoundProc@I3D_singlemesh@@MAGXXZ
 

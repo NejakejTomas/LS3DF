@@ -1,5 +1,7 @@
 #include "I3D\I3d_dummy.h"
 #include "I3D\Load.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\I3d_driver.h"
 
 //----------------------------
 
@@ -8,6 +10,16 @@ I3D_dummy::I3D_dummy(){
    type = FRAME_DUMMY;
    bbox.Invalidate();
    dmy_flags = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x1001a260
+I3D_dummy::~I3D_dummy(){
+   if(frm_flags & FRMF_WEATHER_DUMMY){
+      for(int i = pI3DDriver->scenes.size(); i--; )
+         pI3DDriver->scenes[i]->WeatherSystemDelDummy(this);
+   }
 }
 
 //----------------------------

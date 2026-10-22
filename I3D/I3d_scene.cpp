@@ -41,6 +41,7 @@ extern const S_matrix *pViewProjMatrix;
                               //scene statics (names are guesses)
 static int num_scenes;        //LS3DF 0x101b4f10, scenes that exist
 static ITexture *snow_texture;   //LS3DF 0x101b4f18, "Snow.tga", made by the first scene
+static COMPLETE_VB_STRUCT ws_vertices;   //LS3DF 0x101b4efc, vertices of the weather system
 static S_sector_sound_properties default_sound_props;   //LS3DF 0x101b4e78
 
 //----------------------------
@@ -115,6 +116,39 @@ I3D_scene::I3D_scene():
    if(!snow_texture)
       pGlobalIGraph->CreateITexture("Snow.tga", NULL, 2, &snow_texture);
    default_sound_props.SetupDefaults();
+}
+
+//----------------------------
+
+// LS3DF 0x10048ed0
+I3D_scene::~I3D_scene(){
+   Close();
+   if(current_camera){
+      current_camera->scene = NULL;
+      current_camera->curr_sector = NULL;
+      current_camera->Release();
+      current_camera = NULL;
+   }
+   if(primary_sector)
+      primary_sector->Release();
+   if(extra_sectors[0])
+      extra_sectors[0]->Release();
+   if(extra_sectors[1])
+      extra_sectors[1]->Release();
+   if(extra_sectors[2])
+      extra_sectors[2]->Release();
+   delete listener;
+   if(--num_scenes <= 0){
+      if(snow_texture){
+         snow_texture->Release();
+         snow_texture = NULL;
+      }
+      if(ws_vertices.vb){
+         cVBMan.m_Free(ws_vertices);
+         ws_vertices.Clear();
+      }
+   }
+   pI3DDriver->scenes.fast_pop(this);
 }
 
 //----------------------------

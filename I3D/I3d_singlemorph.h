@@ -14,6 +14,11 @@ class I3D_singlemorph: public I3D_singlemesh, public morphBase{
    friend class I3D_driver;   //CreateVisual
 
    I3D_singlemorph();
+
+//----------------------------
+// Clear the morph data.
+// LS3DF 0x10056ef0 I3D_singlemorph::`scalar deleting destructor'
+   virtual ~I3D_singlemorph();   //LS3D: ??_GI3D_singlemorph@@EAEPAXI@Z
 public:
 //----------------------------
 // Copy the frame, the mesh of a visual (from a morph or single morph also the morph data, with an own copy of

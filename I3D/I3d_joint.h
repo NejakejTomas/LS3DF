@@ -28,6 +28,11 @@ class I3D_joint: public I3D_frame{
 
    friend class I3D_driver;   //CreateFrame
    I3D_joint();
+
+//----------------------------
+// Remove the joint from its single mesh.
+// LS3DF 0x1001edc0 I3D_joint::`scalar deleting destructor'
+   virtual ~I3D_joint();      //LS3D: ??_GI3D_joint@@EAEPAXI@Z
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual void UpdateV();

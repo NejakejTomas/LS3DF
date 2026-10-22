@@ -30,6 +30,11 @@ class I3D_area: public I3D_frame{
    I3D_area();
 
 //----------------------------
+// Remove the area from its sounds and from the scene's ring.
+// LS3DF 0x10005290 I3D_area::`scalar deleting destructor'
+   virtual ~I3D_area();       //LS3D: ??_GI3D_area@@EAEPAXI@Z
+
+//----------------------------
 // Not supported for areas: only print a warning.
    virtual void SaveImage();
    virtual void LoadImage();

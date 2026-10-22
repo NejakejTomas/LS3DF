@@ -1,6 +1,6 @@
 // Mirrors (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_mirror.obj.
 // Only partly known: the base class and the layout before +0x288 are not checked (I3D_visual is a stand-in).
-// Only the decompiled methods are declared; the vtable order is not done yet.
+// The vtable order matches LS3DF (SetViewBox before SetColor). Missing: the LinkTo override (LS3DF 0x10032000).
 
 #ifndef __I3D_MIRROR_H
 #define __I3D_MIRROR_H
@@ -63,12 +63,12 @@ public:
    void DrawFaces(const S_vector &color, unsigned int flags);
 
 //----------------------------
-// Set the mirror's color; each component is clamped to 0 .. 1.
-   virtual void I3DAPI SetColor(const S_vector &color);
-
-//----------------------------
 // Set the view box: 'matrix' scaled by half the size of 'bbox'; its center is transformed by 'matrix'.
    virtual void I3DAPI SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix);
+
+//----------------------------
+// Set the mirror's color; each component is clamped to 0 .. 1.
+   virtual void I3DAPI SetColor(const S_vector &color);
 
 //----------------------------
 // Release the copies whose source visual is not used or not linked anymore.

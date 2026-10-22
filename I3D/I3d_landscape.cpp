@@ -4,6 +4,7 @@
 #include "IGraph\ITexture.h"
 #include "I3D\I3d_camera.h"
 #include "I3D\I3d_driver.h"
+#include <new>                //operator delete is throw(): fewer exception states in ~I3D_landscape
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaClose@4)
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
@@ -267,6 +268,15 @@ I3D_landscape::I3D_landscape(){
    C_list<I3D_landscape*> &landscapes = pI3DDriver->landscapes;
    if(!landscapes.exist(this))
       landscapes.push_back(this);
+}
+
+//----------------------------
+
+// LS3DF 0x1001fcc0
+I3D_landscape::~I3D_landscape(){
+   pI3DDriver->landscapes.fast_pop(this);
+   if(height_map)
+      delete[] height_map;
 }
 
 //----------------------------

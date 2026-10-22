@@ -70,8 +70,10 @@ protected:
 
    I3D_part_element_base();
 public:
+                              //no destructor of its own: the compiler's one sets no vtables, it
+                              // only jumps to ~I3D_billboard (~I3D_part_element calls that directly)
 // LS3DF 0x10040740 I3D_part_element_base::`scalar deleting destructor'
-   virtual ~I3D_part_element_base();
+// LS3DF 0x10040760 I3D_part_element_base::~I3D_part_element_base
 
 //----------------------------
 // Copy the object part (I3D_object::Duplicate) and, from another particle element, the element settings and
@@ -116,6 +118,11 @@ class I3D_part_element: public I3D_part_element_base{
    int unknown_30c;
 
    I3D_part_element();
+
+//----------------------------
+// Remove the element from its emitor.
+// LS3DF 0x1003fbe0 I3D_part_element::`scalar deleting destructor'
+   virtual ~I3D_part_element();  //LS3D: ??_GI3D_part_element@@EAEPAXI@Z
 public:
 //----------------------------
 // Copy the base part and, from another I3D_part_element, its settings and lightness (not the emitor).
@@ -126,6 +133,7 @@ public:
 
 class I3D_emitor: public I3D_frame{
    friend class I3D_lit_object;  //Duplicate takes the mesh
+   friend class I3D_part_element;   //destructor removes itself from elements
 protected:
    unsigned short emitor_id;  //+0x140, from the driver's counter (name is a guess)
    unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known

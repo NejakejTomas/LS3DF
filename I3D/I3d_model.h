@@ -38,6 +38,7 @@ public:
    virtual LS3D_RESULT I3DAPI SetName(const char *name);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
+// LS3DF 0x10033460 I3D_model::`scalar deleting destructor'
    virtual ~I3D_model();      //LS3D: ??_GI3D_model@@EAEPAXI@Z
 public:
 //----------------------------

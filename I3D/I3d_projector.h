@@ -51,6 +51,11 @@ protected:
 
 private:
    I3D_projector();
+
+//----------------------------
+// Release the texture and material, free the projection buffers.
+// LS3DF 0x10045fe0 I3D_projector::`scalar deleting destructor'
+   virtual ~I3D_projector();  //LS3D: ??_GI3D_projector@@EAEPAXI@Z
 public:
                               //inline: Duplicate copies range with fld/fstp (name is a guess)
    float GetRange() const{ return range; }

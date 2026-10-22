@@ -31,6 +31,19 @@ I3D_lit_object::I3D_lit_object(){
 
 //----------------------------
 
+// LS3DF 0x10021600
+I3D_lit_object::~I3D_lit_object(){
+   for(int i = 0; i < LIT_NUM_LEVELS; i++){
+      S_lit_lod **lit_lod = levels[i].lods;
+      for(int j = 0; j < MESH_MAX_LODS; j++, lit_lod++){
+         delete *lit_lod;
+         *lit_lod = NULL;
+      }
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10021740
 void I3D_lit_object::UpdateVertices(){
 

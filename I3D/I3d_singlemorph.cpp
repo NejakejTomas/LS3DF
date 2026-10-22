@@ -12,6 +12,13 @@ I3D_singlemorph::I3D_singlemorph(){
 
 //----------------------------
 
+// LS3DF 0x10056f10
+I3D_singlemorph::~I3D_singlemorph(){
+   Clear();
+}
+
+//----------------------------
+
 // LS3DF 0x10056f70
 int I3D_singlemorph::NumLevels() const{
    return m_numLevels;

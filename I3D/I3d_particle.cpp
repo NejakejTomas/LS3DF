@@ -430,6 +430,14 @@ I3D_part_element::I3D_part_element(){
 
 //----------------------------
 
+// LS3DF 0x1003fc00
+I3D_part_element::~I3D_part_element(){
+   if(emitor)
+      emitor->elements.fast_pop(this);
+}
+
+//----------------------------
+
 // LS3DF 0x1003fca0
 LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
    LS3D_RESULT ir = I3D_part_element_base::Duplicate(src);
@@ -474,14 +482,6 @@ I3D_part_element_base::I3D_part_element_base(){
    sector = NULL;
    unknown_268 = -1;
    unknown_26c = 0x101;
-}
-
-//----------------------------
-
-                              //not 100%: LS3DF has only a jump to 0x10005e10 (the same code as
-                              // ~I3D_billboard: vtables, then ~I3D_object), folded by the linker
-// LS3DF 0x10040760
-I3D_part_element_base::~I3D_part_element_base(){
 }
 
 //----------------------------

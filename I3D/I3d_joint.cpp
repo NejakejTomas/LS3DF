@@ -21,6 +21,21 @@ I3D_joint::I3D_joint(){
 
 //----------------------------
 
+                              //original bug: the slot is cleared also without a joint list (see
+                              // docs/original-bugs.md)
+// LS3DF 0x1001ede0
+I3D_joint::~I3D_joint(){
+   I3D_singlemesh *owner = smesh;
+   if(owner){
+      int index = joint_index;
+      if(owner->joints && owner->joints[index])
+         owner->joints[index]->smesh = NULL;
+      owner->joints[index] = NULL;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1001ee30
 void I3D_joint::UpdateV(){
    if(!(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)))

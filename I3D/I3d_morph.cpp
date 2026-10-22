@@ -182,6 +182,15 @@ I3D_morph::I3D_morph(){
 
 //----------------------------
 
+                              //not 100%: LS3DF inlines Clear (with ~morph_buildinfo and MorphDef::Release),
+                              // we call it; matches with /Ob2
+// LS3DF 0x10034eb0
+I3D_morph::~I3D_morph(){
+   Clear();
+}
+
+//----------------------------
+
 // LS3DF 0x10034fe0
 int I3D_morph::NumLevels() const{
    return m_numLevels;

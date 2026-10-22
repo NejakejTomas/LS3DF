@@ -138,6 +138,7 @@ class I3D_driver{
    friend class I3D_scene;    //Close clears sound_fade_sectors
    friend class ISND_driver;  //SetVolume reads sounds
    friend class I3D_sound;    //destructor removes itself from sounds
+   friend class I3D_dummy;    //destructor reads scenes
    int unknown_04;
    C_list<void*> unknown_list_08;
    C_list<I3D_landscape*> landscapes;   //+0x18, all landscapes; drawn by Render (names are guesses)

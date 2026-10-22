@@ -60,6 +60,34 @@ I3D_occluder::I3D_occluder(){
 
 //----------------------------
 
+// LS3DF 0x1003a520
+I3D_occluder::~I3D_occluder(){
+   if(face_info)
+      delete[] face_info;
+   if(world_vertices)
+      delete[] world_vertices;
+   if(vertices)
+      delete[] vertices;
+   if(faces)
+      delete[] faces;
+   if(neighbour_sides)
+      delete[] neighbour_sides;
+   if(neighbour_faces)
+      delete[] neighbour_faces;
+   if(face_planes)
+      delete[] face_planes;
+   if(sector){
+      sector->bound_occluder = NULL;
+      sector = NULL;
+   }
+   AddToRemoveFromSceneRing(NULL);
+                              //Build sets the radius to 1
+   if(sphere_radius == 0.0f)
+      dbgPrintf("!! Destructed occluder was not Builded!!! (this:0x%x  %s)", this, GetName());
+}
+
+//----------------------------
+
 // LS3DF 0x1003a650
 void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *scn){
    if(scene && ring_next){

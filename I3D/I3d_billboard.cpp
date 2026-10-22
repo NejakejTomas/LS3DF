@@ -31,6 +31,12 @@ I3D_billboard::I3D_billboard():
 
 //----------------------------
 
+// LS3DF 0x10005e10
+I3D_billboard::~I3D_billboard(){
+}
+
+//----------------------------
+
                               //the same empty function is I3D_lensflare::SetSpace (folded by the linker)
 // LS3DF 0x10005e30
 void I3D_billboard::SetSpace(bool){
@@ -170,6 +176,20 @@ I3D_lensflare::I3D_lensflare():
    unknown_270 = 0;
    unknown_274 = 300.0f;
    unknown_278 = 1.0f;
+}
+
+//----------------------------
+
+// LS3DF 0x10009630
+I3D_lensflare::~I3D_lensflare(){
+                              //the extra 'if' gives LS3DF's instruction order
+   int num = elements.size();
+   if(num){
+      for(S_lensflare_element *elem = elements.begin(); num; num--, elem++){
+         if(elem->material)
+            elem->material->Release();
+      }
+   }
 }
 
 //----------------------------

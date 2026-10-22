@@ -34,6 +34,21 @@ I3D_portal::I3D_portal(){
 
 //----------------------------
 
+                              //original bug: AddToSceneRing gets the portal's own scene, so the portal is
+                              // not removed from the scene's ring (harmless: ~I3D_sector removes its portals
+                              // from the ring first; see docs/original-bugs.md)
+// LS3DF 0x10041850
+I3D_portal::~I3D_portal(){
+   ++portalVersion;
+   AddToSceneRing(scene);
+   if(connect_portal){
+      connect_portal->connect_portal = NULL;
+      connect_portal = NULL;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10041890
 void I3D_portal::AddToSceneRing(I3D_scene *scn){
    if(scene == scn)

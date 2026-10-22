@@ -64,8 +64,11 @@ protected:
 
 private:
    I3D_lit_object();
-                              //LS3D: ??1I3D_lit_object@@EAE@XZ; not decompiled yet
-   ~I3D_lit_object();
+
+//----------------------------
+// Delete the lightmaps of all levels.
+// LS3DF 0x100215e0 I3D_lit_object::`scalar deleting destructor'
+   ~I3D_lit_object();         //LS3D: ??1I3D_lit_object@@EAE@XZ
 
 public:
                               //I3D_object overrides

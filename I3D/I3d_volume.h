@@ -34,6 +34,7 @@ protected:
 
 private:
    I3D_volume();
+// LS3DF 0x1005a820 I3D_volume::`scalar deleting destructor'
    virtual ~I3D_volume();     //LS3D: ??_GI3D_volume@@EAEPAXI@Z
 public:
 //----------------------------

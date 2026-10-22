@@ -17,6 +17,12 @@ I3D_volume::I3D_volume(){
 
 //----------------------------
 
+// LS3DF 0x1005a840
+I3D_volume::~I3D_volume(){
+}
+
+//----------------------------
+
 // LS3DF 0x1005a850
 I3D_VOLUMETYPE I3D_volume::GetVolumeType() const{
    return volume_type;

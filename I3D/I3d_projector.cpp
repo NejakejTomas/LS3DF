@@ -58,6 +58,21 @@ I3D_projector::I3D_projector(){
 
 //----------------------------
 
+// LS3DF 0x10046000
+I3D_projector::~I3D_projector(){
+   if(texture)
+      texture->Release();
+   if(material)
+      material->Release();
+   delete[] (char*)unknown_208;
+   delete[] (char*)unknown_214;
+   delete[] render_fg;
+   cVBMan.m_Free(unknown_218);
+   cIBMan.m_Free(unknown_224);
+}
+
+//----------------------------
+
 // LS3DF 0x100460c0
 LS3D_RESULT I3D_projector::Duplicate(I3D_frame *const src){
    if(!src || src == this)

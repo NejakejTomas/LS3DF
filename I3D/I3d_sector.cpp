@@ -115,7 +115,7 @@ I3D_sector::I3D_sector():
    num_fog_lights = 0;
    next_sector = prev_sector = NULL;
    first_occluder = NULL;
-   unknown_22c = NULL;
+   bound_occluder = NULL;
    frm_flags |= 0x80000;      //meaning not known
    sound_blend = 0;
    sound_blend_time = 0;
@@ -123,6 +123,43 @@ I3D_sector::I3D_sector():
    frm_flags |= FRMF_08000000;
    group_bits = 0;
    ++sectorVersion;
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF inlines DeleteSound (defined later in this file; /Ob2?) and
+                              // calls C_list::exist and fast_pop out of line in it (0x100508d0, 0x10005d20),
+                              // so its stack and registers differ; we call DeleteSound
+// LS3DF 0x1004ee80
+I3D_sector::~I3D_sector(){
+   ++sectorVersion;
+   AddToRemoveFromSceneRing(NULL);
+   if(bound_occluder){
+      bound_occluder->sector = NULL;
+      bound_occluder = NULL;
+   }
+   I3D_light **light = lights.begin();
+   for(int i = lights.size(); i; i--, light++)
+      (*light)->light_sectors.fast_pop(this);
+   lights.clear();
+                              //each call removes the first sound
+   for(i = sound_list.size(); i; i--)
+      DeleteSound(sound_list[0]);
+   sound_list.clear();
+   delete[] ch_planes;
+   I3D_portal **prt;
+   for(prt = portals.begin(); prt != portals.end(); prt++){
+      I3D_portal *portal = *prt;
+      if(portal->connect_sector)
+         portal->connect_sector->connected_portals.fast_pop(portal);
+      delete portal;
+   }
+   portals.clear();
+   for(prt = connected_portals.begin(); prt != connected_portals.end(); prt++)
+      (*prt)->connect_sector = NULL;
+   connected_portals.clear();
+   delete[] bound_verts;
+   delete[] bound_faces;
 }
 
 //----------------------------
@@ -170,8 +207,8 @@ void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *scn){
       }
       ++scn->num_sectors;
       scene->portal_version = 0;
-      if(unknown_22c && unknown_22c->GetParent() == this)
-         unknown_22c->LinkTo(scene->primary_sector, 1);
+      if(bound_occluder && bound_occluder->GetParent() == this)
+         bound_occluder->LinkTo(scene->primary_sector, 1);
    }
    ++sectorVersion;
    for(I3D_portal **pp = portals.begin(); pp != portals.end(); pp++)
@@ -315,7 +352,7 @@ void I3D_sector::MakeReady(){
       }else
          occ->LinkTo(this, 0);
       occ->Update();
-      unknown_22c = occ;
+      bound_occluder = occ;
       occ->sector = this;
    }
    UpdateV();

@@ -118,6 +118,11 @@ class I3D_morph: public I3D_object, public morphBase{
    friend class I3D_singlemorph; //Duplicate reads the object and morph parts
 
    I3D_morph();
+
+//----------------------------
+// Clear the morph data.
+// LS3DF 0x10034e90 I3D_morph::`scalar deleting destructor'
+   virtual ~I3D_morph();      //LS3D: ??_GI3D_morph@@EAEPAXI@Z
 public:
 //----------------------------
 // Copy the frame, the mesh of a visual (from a morph also the morph data, with an own copy of the mesh) or

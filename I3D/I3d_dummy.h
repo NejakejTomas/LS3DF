@@ -38,6 +38,9 @@ public:
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
+//----------------------------
+// Remove a weather dummy from the weather systems of all scenes.
+// LS3DF 0x1001a240 I3D_dummy::`scalar deleting destructor'
    virtual ~I3D_dummy();      //LS3D: ??_GI3D_dummy@@EAEPAXI@Z
 public:
    virtual void UpdateV();

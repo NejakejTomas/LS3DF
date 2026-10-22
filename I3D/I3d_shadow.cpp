@@ -66,6 +66,18 @@ I3D_shadow::I3D_shadow(){
 
 //----------------------------
 
+// LS3DF 0x10050b90
+I3D_shadow::~I3D_shadow(){
+   Close();
+   if(scene)
+      scene->DeleteShadow(this);
+   if(shadow_visual)
+      shadow_visual->Release();
+   globalShadowList.fast_pop(this);
+}
+
+//----------------------------
+
 // LS3DF 0x10050c60
 LS3D_RESULT I3D_shadow::Duplicate(I3D_frame *const src){
    if(!src || src == this)

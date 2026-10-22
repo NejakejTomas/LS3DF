@@ -21,6 +21,18 @@ I3D_singlemesh::I3D_singlemesh():
 
 //----------------------------
 
+// LS3DF 0x100542b0
+I3D_singlemesh::~I3D_singlemesh(){
+   for(int i = 0; i < num_joints; i++){
+      if(joints[i])
+         joints[i]->smesh = NULL;
+   }
+   delete[] joints;
+   DeleteLods();
+}
+
+//----------------------------
+
 // LS3DF 0x10054370
 void I3D_singlemesh::UpdateVertices(){
    I3D_object::UpdateVertices();

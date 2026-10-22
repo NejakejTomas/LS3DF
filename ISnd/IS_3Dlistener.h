@@ -17,9 +17,9 @@ class ISND_3Dlistener{
    DS3DLISTENER ds_data;      //+0x08 (name from Insanity3D)
 
    ISND_3Dlistener();         //private in LS3D (??0ISND_3Dlistener@@AAE@XZ)
-                              //LS3D has it out of line (??1ISND_3Dlistener@@AAE@XZ), LS3DF inlines it
-   ~ISND_3Dlistener(){}
+   ~ISND_3Dlistener();        //private in LS3D (??1ISND_3Dlistener@@AAE@XZ)
    friend class ISND_driver;
+   friend class I3D_scene;    //the destructor deletes the listener
 public:
    virtual int I3DAPI AddRef();
    virtual int I3DAPI Release();

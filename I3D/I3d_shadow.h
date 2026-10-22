@@ -157,6 +157,9 @@ public:
                               //cast the shadow onto frm, then link to it
    virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
 private:
+//----------------------------
+// Close the shadow, remove it from its scene and the global shadow list, release the shadow visual.
+// LS3DF 0x10050b70 I3D_shadow::`scalar deleting destructor'
    virtual ~I3D_shadow();     //LS3D: ??_GI3D_shadow@@EAEPAXI@Z
 public:
 //----------------------------

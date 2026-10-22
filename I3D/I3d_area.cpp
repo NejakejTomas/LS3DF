@@ -45,6 +45,23 @@ unsigned int I3D_area::GetSwitchFadeTime(){
 
 //----------------------------
 
+                              //not 100%: LS3DF inlines DeleteSound (defined later in this file; with /Ob2 the
+                              // code is the same except for ebx/ebp swapped), we call it
+// LS3DF 0x100052b0
+I3D_area::~I3D_area(){
+                              //each call removes the first sound
+   for(int i = sounds.size(); i; i--)
+      DeleteSound(sounds[0]);
+   sounds.clear();
+   delete[] verts;
+   delete[] world_verts;
+   delete[] faces;
+   delete[] planes;
+   AddToRemoveFromSceneRing(NULL);
+}
+
+//----------------------------
+
 // LS3DF 0x10005440
 void I3D_area::AddToRemoveFromSceneRing(I3D_scene *scn){
    if(scene && ring_prev){

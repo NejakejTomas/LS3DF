@@ -22,6 +22,8 @@ class I3D_billboard: public I3D_object{
    int unknown_264;
 
    I3D_billboard();
+// LS3DF 0x10005df0 I3D_billboard::`scalar deleting destructor'
+   virtual ~I3D_billboard();  //LS3D: ??_GI3D_billboard@@EAEPAXI@Z
 public:
 //----------------------------
 // Does nothing for billboards.
@@ -81,6 +83,11 @@ class I3D_lensflare: public I3D_object{
    float unknown_278;         //1.0
 
    I3D_lensflare();
+
+//----------------------------
+// Release the materials of the flares.
+// LS3DF 0x10009610 I3D_lensflare::`scalar deleting destructor'
+   virtual ~I3D_lensflare();  //LS3D: ??_GI3D_lensflare@@EAEPAXI@Z
 public:
 //----------------------------
 // Copy the frame and, from another lens flare, its settings, flares (materials are shared), flags and bound

@@ -129,7 +129,10 @@ protected:
    I3D_sector *next_sector;   //+0x220, list of the scene's sectors (I3D_scene::GetSector)
    I3D_sector *prev_sector;   //+0x224, ring of the scene's sectors with next_sector
    I3D_occluder *first_occluder; //+0x228
-   I3D_frame *unknown_22c;    //linked to the scene's primary sector by AddToRemoveFromSceneRing
+                              //+0x22c, occluder made of the bounding mesh by MakeReady
+                              // (SCTF_OCCLUDER), linked to the scene's primary sector by
+                              // AddToRemoveFromSceneRing (name is a guess)
+   I3D_occluder *bound_occluder;
    I3D_frame *last_visible;   //+0x230, end of the list of visible frames that starts at the sector (linked by
                               // I3D_frame::next_visible; ProcessPortals; name is a guess)
 
@@ -150,6 +153,9 @@ public:
    virtual LS3D_RESULT I3DAPI SetName(const char *name);
 private:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+//----------------------------
+// Leave the scene; disconnect the lights, sounds and portals; delete the own portals.
+// LS3DF 0x1004ee60 I3D_sector::`scalar deleting destructor'
    virtual ~I3D_sector();     //LS3D: ??_EI3D_sector@@EAEPAXI@Z
    virtual void UpdateV();
    virtual void SaveImage();

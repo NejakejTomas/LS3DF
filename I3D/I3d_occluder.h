@@ -71,6 +71,11 @@ class I3D_occluder: public I3D_frame{
    I3D_occluder();
 
 //----------------------------
+// Free the mesh, leave the sector and the scene's ring.
+// LS3DF 0x1003a500 I3D_occluder::`scalar deleting destructor'
+   virtual ~I3D_occluder();   //LS3D: ??_GI3D_occluder@@EAEPAXI@Z
+
+//----------------------------
 // Find the neighbour face of each face side (sides with the same two vertices); clear unknown_168.
    LS3D_RESULT Build();
 

@@ -20,6 +20,7 @@ private:
 public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:
+// LS3DF 0x1005a170 I3D_user::`scalar deleting destructor'
    virtual ~I3D_user();       //LS3D: ??_GI3D_user@@EAEPAXI@Z
 };
 

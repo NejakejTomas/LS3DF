@@ -99,6 +99,11 @@ class I3D_landscape: public I3D_frame{
    friend class I3D_driver;
    I3D_landscape();
 
+//----------------------------
+// Remove the landscape from the driver's landscape list; free the height map.
+// LS3DF 0x1001fca0 I3D_landscape::`scalar deleting destructor'
+   virtual ~I3D_landscape();  //LS3D: ??_GI3D_landscape@@EAEPAXI@Z
+
    static int m_NextTriNode;
    static TRI_TREE_NODE m_TriPool[LAND_POOL_SIZE];
 

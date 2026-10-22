@@ -17,6 +17,12 @@ ISND_3Dlistener::ISND_3Dlistener(){
 
 //----------------------------
 
+// LS3DF 0x1007b0a0
+ISND_3Dlistener::~ISND_3Dlistener(){
+}
+
+//----------------------------
+
 // LS3DF 0x1007b0b0
 int ISND_3Dlistener::AddRef(){
    return ++ref;
@@ -24,6 +30,8 @@ int ISND_3Dlistener::AddRef(){
 
 //----------------------------
 
+                              //not 100%: LS3DF inlines the destructor (defined above; matches with /Ob2), we
+                              // call it
 // LS3DF 0x1007b0c0
 int ISND_3Dlistener::Release(){
    if(--ref < 0){

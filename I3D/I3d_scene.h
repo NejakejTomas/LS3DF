@@ -173,6 +173,12 @@ class I3D_scene: public I3D_frame{
    I3D_scene();
 
 //----------------------------
+// Close the scene, release the camera and the special sectors, delete the listener; the last scene also
+// frees the snow texture and the weather vertices.
+// LS3DF 0x10048eb0 I3D_scene::`scalar deleting destructor'
+   virtual ~I3D_scene();      //LS3D: ??_GI3D_scene@@EAEPAXI@Z
+
+//----------------------------
 // Move the weather system elements (mock: does nothing).
    void m_UpdateWeatherSystem();
 

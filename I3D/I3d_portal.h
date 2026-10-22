@@ -60,6 +60,10 @@ class I3D_portal{
                               //size 0x150 (operator new in I3D_sector::LoadImage)
 
    I3D_portal();
+
+//----------------------------
+// Disconnect the portal from its connected portal.
+   ~I3D_portal();             //LS3D: ??1I3D_portal@@AAE@XZ
 public:
 //----------------------------
 // Move the portal from its scene's portal ring into the ring of 'scn' (NULL = only remove it).
