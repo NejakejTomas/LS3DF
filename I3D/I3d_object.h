@@ -114,6 +114,11 @@ public:
 // Copy the frame and, from an object visual, its mesh, lightness, flags and bound volumes (only the mesh of an
 // emitor).
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+//----------------------------
+// Move the mesh vertices (positions and normals of all levels of detail) into world space (world = true; the
+// geometry matrix is identity then) or back into the frame's space. The game does this for meshes used by its
+// collisions (tree.klz).
+   virtual void I3DAPI SetSpace(bool world);
                               //vtable slots 0x70..0x8c (LS3DF 0x1009bd70, I3D_lit_object's vtable)
                               //set the mesh; keep_lods: keep the levels of detail if the new mesh is
                               // compatible with the old one

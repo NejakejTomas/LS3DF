@@ -9,7 +9,7 @@
 #include "I3D\I3d_frame.h"
 
                               //vis_flags; names not known
-#define VISF_0040             0x00000040
+#define VISF_0040             0x00000040  //mesh vertices are in world space (I3D_object::SetSpace)
 #define VISF_20000            0x00020000  //meaning not known (I3D_singlemesh::SetJointsChanged clears it)
 #define VISF_40000            0x00040000  //world bound volume valid (UpdateWBoundProc)
 #define VISF_ZBIAS            0x00000100  //drawn with z-bias 2 (Render; names are guesses)

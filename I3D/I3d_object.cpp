@@ -413,6 +413,64 @@ bool lod::Create(unsigned int flags, unsigned int num_verts, unsigned char *pos,
 
 //----------------------------
 
+//not 100%: in the second half (world = true) LS3DF uses other registers in 6 places (eax/ecx/edx); same logic.
+// Tried: else if(world), the branches swapped, an inline helper for the loop (by value, by reference)
+// LS3DF 0x100378b0
+void I3D_object::SetSpace(bool world){
+   if(vis_flags & VISF_0040){
+      if(world)
+         return;
+      vis_flags &= ~VISF_0040;
+      if(!mesh)
+         return;
+                              //other objects may share the mesh
+      DetachMesh();
+      I3D_mesh_object *mo = mesh;
+      S_matrix m = GetInvGeoMatrix();
+      for(unsigned int i = 0; i < mo->num_lods; i++){
+         I3D_mesh_level *ml = mo->GetLOD(i);
+         if(!ml)
+            continue;
+         I3D_vertex_mesh *vp = ml->LockVertices(0);
+         for(unsigned int j = ml->num_vertices; j; j--, vp++){
+            vp->pos *= m;
+            vp->normal = vp->normal.RotateByMatrix(m);
+            vp->normal.Normalize();
+         }
+         UpdateVertices(i);
+         ml->UpdateBBox();
+      }
+      mo->UpdateBoundVolume();
+   }else{
+      if(!world)
+         return;
+      if(!(vis_flags & VISF_40000))
+         UpdateWBoundProc();
+      if(mesh){
+         DetachMesh();
+         I3D_mesh_object *mo = mesh;
+         S_matrix m = GetGeoMatrix();
+         for(unsigned int i = 0; i < mo->num_lods; i++){
+            I3D_mesh_level *ml = mo->GetLOD(i);
+            if(!ml)
+               continue;
+            I3D_vertex_mesh *vp = ml->LockVertices(0);
+            for(unsigned int j = ml->num_vertices; j; j--, vp++){
+               vp->pos *= m;
+               vp->normal = vp->normal.RotateByMatrix(m);
+               vp->normal.Normalize();
+            }
+            UpdateVertices(i);
+            ml->UpdateBBox();
+         }
+         mo->UpdateBoundVolume();
+      }
+      vis_flags = (vis_flags & ~VISF_40000) | VISF_0040;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10037d50
 void I3D_object::SetLightness(float new_lightness){
    if(!mesh)
