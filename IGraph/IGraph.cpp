@@ -2008,6 +2008,61 @@ void IGraph::MouseClose(){
 }
 
 //----------------------------
+                              //read the mouse state; in exclusive mode add the movement to m_MousePos
+// LS3DF 0x10071e20
+LS3D_RESULT IGraph::UpdateMouseData(){
+   if(!m_pDIMouse8)
+      return I3DERR_NOTINITIALIZED;
+   HRESULT hr = m_pDIMouse8->GetDeviceState(sizeof(m_MouseData), &m_MouseData);
+   if(FAILED(hr)){
+                              //device lost, acquire it again
+      m_pDIMouse8->Acquire();
+      hr = m_pDIMouse8->GetDeviceState(sizeof(m_MouseData), &m_MouseData);
+      if(FAILED(hr)){
+         memset(&m_MouseData, 0, sizeof(m_MouseData));
+         return I3DERR_GENERIC;
+      }
+   }
+                              //no wheel
+   if(m_MouseCaps.dwAxes < 3)
+      m_MouseData.lZ = 0;
+   if(!m_MouseMode){
+                              //cursor position relative to the client area
+      POINT pt;
+      GetCursorPos(&pt);
+      RECT rc;
+      if(m_InitDesc.flags&IGINIT_CHILD_WINDOW)
+         GetWindowRect(m_ChildHWnd, &rc);
+      else
+      if(m_InitDesc.flags&IGINIT_FULLSCREEN)
+         SetRect(&rc, 0, 0, Scrn_sx(), Scrn_sy());
+      else{
+         GetWindowRect(m_MainHWnd, &rc);
+         int frame_x = GetSystemMetrics(SM_CXFIXEDFRAME);
+         int frame_y = GetSystemMetrics(SM_CYFIXEDFRAME);
+         int caption_y = GetSystemMetrics(SM_CYCAPTION);
+         int menu_y = (m_InitDesc.flags&IGINIT_MENU) ? GetSystemMetrics(SM_CYMENU) : 0;
+         rc.left += frame_x;
+         rc.top += frame_y + caption_y + menu_y;
+      }
+      pt.x -= rc.left;
+      pt.y -= rc.top;
+                              //original bug: pt is not stored (LS3D sets m_MousePos = pt), so in
+                              // non-exclusive mode m_MousePos changes only by SetMousePos
+   }else{
+      m_MousePos.x += m_MouseData.lX;
+      m_MousePos.y += m_MouseData.lY;
+   }
+   if(m_LeftHandedMouse){
+                              //swap left and right button
+      BYTE left = m_MouseData.rgbButtons[0];
+      m_MouseData.rgbButtons[0] = m_MouseData.rgbButtons[1];
+      m_MouseData.rgbButtons[1] = left;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
 
 // LS3DF 0x100720c0
 unsigned int IGraph::GetMouseButtons(){
