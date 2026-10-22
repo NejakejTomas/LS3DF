@@ -1,5 +1,7 @@
 #include <memory.h>
+#include <math.h>
 #include "I3D\I3d_singlemesh.h"
+#include "I3D\I3d_joint.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\Load.h"
 #include "I3D\I3d_driver.h"
@@ -12,8 +14,8 @@ I3D_singlemesh::I3D_singlemesh():
    joints(NULL)
 {
    unknown_1d4 = I3D_VISUAL_SINGLEMESH;
-   unknown_224 = -300;
-   unknown_228 = -400;
+   vertex_change_count = -300;
+   bound_vertex_change_count = -400;
 }
 
 //----------------------------
@@ -21,7 +23,7 @@ I3D_singlemesh::I3D_singlemesh():
 // LS3DF 0x10054370
 void I3D_singlemesh::UpdateVertices(){
    I3D_object::UpdateVertices();
-   ++unknown_224;
+   ++vertex_change_count;
 }
 
 //----------------------------
@@ -29,7 +31,7 @@ void I3D_singlemesh::UpdateVertices(){
 // LS3DF 0x10054390
 void I3D_singlemesh::UpdateVertices(int lod_index){
    I3D_object::UpdateVertices(lod_index);
-   ++unknown_224;
+   ++vertex_change_count;
 }
 
 //----------------------------
@@ -49,6 +51,128 @@ I3D_bbox *I3D_singlemesh::GetJointBBox(int joint) const{
       }
    }
    return NULL;
+}
+
+//----------------------------
+
+// LS3DF 0x100547e0
+void I3D_singlemesh::UpdateBoundProc(){
+   if(bound_vertex_change_count != vertex_change_count)
+      UpdateBVolumeProc();
+   else
+      vis_flags |= VISF_20000;
+}
+
+//----------------------------
+
+                              //not 100% (11 bytes): in the sphere center LS3DF loads bbox.min first, we load
+                              // half_size first (same result)
+// LS3DF 0x10054810
+void I3D_singlemesh::UpdateBVolumeProc(){
+   bound_vertex_change_count = vertex_change_count;
+   if(!joints && !(vis_flags & VISF_MIRROR_COPY))
+      DBuild();
+   if(!mesh){
+      bound_volume.bbox.Invalidate();
+      bound_volume.bsphere.radius = 0.0f;
+      vis_flags = (vis_flags & ~VISF_40000) | VISF_20000;
+      return;
+   }
+   const SMeshLod *base_lod = (const SMeshLod*)lods[0];
+   if(!base_lod){
+      bound_volume = (const I3D_bvolume&)mesh->bbox;
+      vis_flags = (vis_flags & ~VISF_40000) | VISF_20000;
+      return;
+   }
+   const S_smesh_joints *joint_data = base_lod->joint_data;
+   if(!joint_data){
+      bound_volume = (const I3D_bvolume&)mesh->bbox;
+      vis_flags = (vis_flags & ~VISF_40000) | VISF_20000;
+      return;
+   }
+   I3D_bbox bbox = joint_data->bbox;
+   if(joints && joint_data->joints){
+                              //add the corners of each joint's box, in the joint's mesh matrix
+      I3D_joint **jnt = joints;
+      const S_smesh_joint *sj = joint_data->joints;
+      for(int i = 0; i < num_joints; i++, jnt++, sj++){
+         if(*jnt && sj->bbox.IsValid()){
+            const S_vector *verts = BBoxVertices(sj->bbox);
+            const S_matrix &m = (*jnt)->GetMeshMatrix();
+            for(int j = 8; j--; verts++){
+               S_vector v = *verts * m;
+               AbsorbVertex(bbox, v);
+            }
+         }
+      }
+   }
+   bound_volume.bbox = bbox;
+   S_vector half_size = (bbox.max - bbox.min) * .5f;
+   bound_volume.bsphere.pos = bbox.min + half_size;
+   vis_flags = (vis_flags & ~VISF_40000) | VISF_20000;
+   bound_volume.bsphere.radius = (float)sqrt(half_size.Square());
+   DiscardHRBoundVol();
+}
+
+//----------------------------
+
+                              //joints found by DBuild (CollectJoints)
+static I3D_joint *found_joints[SMESH_MAX_JOINTS];
+static int num_found_joints;
+
+                              //add the joints in the subtree of frm to found_joints (stop when it is full);
+                              // LS3DF inlines the first level into DBuild, so it is defined before DBuild (its
+                              // out-of-line copy still comes after DBuild; name is ours)
+// LS3DF 0x10054d80
+static inline void CollectJoints(I3D_frame *frm){
+   for(I3D_frame *child = frm->GetFirstChild(); child; child = child->GetNextSibling()){
+      if(child->GetType() == FRAME_JOINT){
+         if(num_found_joints >= SMESH_MAX_JOINTS)
+            return;
+         found_joints[num_found_joints++] = (I3D_joint*)child;
+      }
+      CollectJoints(child);
+   }
+}
+
+//----------------------------
+
+// LS3DF 0x10054c20
+bool I3D_singlemesh::DBuild(){
+   for(int i = 0; i < num_joints; i++){
+      if(joints[i])
+         joints[i]->smesh = NULL;
+   }
+   num_joints = 0;
+   delete[] joints;
+   joints = NULL;
+   if(!mesh)
+      return false;
+   num_found_joints = 0;
+   CollectJoints(this);
+   if(!num_found_joints)
+      return false;
+   joints = new I3D_joint*[num_found_joints];
+   if(!joints){
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return false;
+   }
+   num_joints = num_found_joints;
+                              //put each joint at its joint_index
+   for(i = 0; i < num_joints; i++){
+      I3D_joint **jnt = found_joints;
+      for(int j = num_joints; j--; jnt++){
+         if((*jnt)->joint_index == i){
+            joints[i] = *jnt;
+            joints[i]->smesh = this;
+            break;
+         }
+      }
+   }
+   UpdateBVolumeProc();
+   if(!(vis_flags & VISF_0040))
+      vis_flags &= ~VISF_40000;
+   return true;
 }
 
 //----------------------------

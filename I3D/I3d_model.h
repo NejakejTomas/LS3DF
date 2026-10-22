@@ -23,7 +23,9 @@ class I3D_model: public I3D_frame{
 protected:
    C_list<I3D_frame*> frames; //+0x140, frames owned by the model
    I3D_IPolSet *ipol_set;     //+0x150, NULL = none
-   int unknown_154;           //meaning not known; set to 0 by the constructor
+                              //+0x154, name of the loaded file (LS3D: m_fileName), NULL = none; reference
+                              // counted: the count is the int before the text
+   char *file_name;
 
 private:
    I3D_model();
@@ -37,8 +39,17 @@ public:
 private:
    virtual ~I3D_model();      //LS3D: ??_GI3D_model@@EAEPAXI@Z
 public:
+//----------------------------
+// Close the model, then load its frames from the file (LoadHierarchy), keep the file name and give the frames
+// the model name.
    virtual LS3D_RESULT I3DAPI Open(const char *name, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context);
+
+//----------------------------
+// Delete the animations, release all owned frames and forget the file name.
    virtual void I3DAPI Close();
+
+//----------------------------
+// Take a reference to the frame, remove it from its old owner and add it to the owned frames.
    virtual void I3DAPI AddFrame(I3D_frame *frm);
    virtual LS3D_RESULT I3DAPI DeleteFrame(I3D_frame *frm);
    virtual LS3D_RESULT I3DAPI SetAnimation(I3D_animation_set *set, unsigned int stage, float blend,

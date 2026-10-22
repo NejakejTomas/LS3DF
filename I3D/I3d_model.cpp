@@ -1,4 +1,10 @@
+#include <string.h>
 #include "I3D\I3d_model.h"
+#include "I3D\I3d_driver.h"
+#include "I3D\I3d_singlemesh.h"
+#include "I3D\I3d_target.h"
+#include "I3D\I3d_shadow.h"
+#include "I3D\Load.h"
 
 //----------------------------
 
@@ -6,9 +12,68 @@
 I3D_model::I3D_model():
    frames(32)
 {
-   unknown_154 = 0;
+   file_name = NULL;
    ipol_set = NULL;
    type = FRAME_MODEL;
+}
+
+//----------------------------
+
+// LS3DF 0x10033500
+void I3D_model::Close(){
+   delete ipol_set;
+   ipol_set = NULL;
+   I3D_frame **frms = frames.begin();
+   for(int i = frames.size(); i; i--, frms++){
+      (*frms)->owner = NULL;
+      (*frms)->Release();
+   }
+   frames.reset();
+   if(file_name){
+      int *ref = (int*)file_name - 1;
+      if(--*ref <= 0)
+         delete ref;
+      file_name = NULL;
+   }
+   DiscardHRBoundVol();
+}
+
+//----------------------------
+
+// LS3DF 0x100335a0
+LS3D_RESULT I3D_model::Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context){
+   Close();
+                              //frames of a named model get the model name later (SetName), they don't go
+                              // into the fast-find tree under their own names
+   int save_ff_tree_enabled = ff_tree_enabled;
+   if(*GetName())
+      ff_tree_enabled = false;
+   LS3D_RESULT ret = LoadHierarchy(fname, flags, cb, context, this);
+   ff_tree_enabled = save_ff_tree_enabled;
+   if(I3D_FAIL(ret))
+      return ret;
+                              //keep the file name: reference count, then the text
+   int *ref = (int*)new char[sizeof(int) + strlen(fname) + 1];
+   if(!ref){
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return I3DERR_OUTOFMEM;
+   }
+   *ref = 1;
+   file_name = (char*)(ref + 1);
+   strcpy(file_name, fname);
+   if(!*GetName())
+      return I3D_OK;
+   return SetName();
+}
+
+//----------------------------
+
+// LS3DF 0x10033680
+void I3D_model::AddFrame(I3D_frame *frm){
+   ++frm->ref;
+   frm->DeleteFromOwner();
+   frames.push_back(frm);
+   frm->owner = this;
 }
 
 //----------------------------
@@ -140,6 +205,150 @@ bool I3D_model::AnimIsOn(unsigned int stage) const{
    if(!ipol_set)
       return false;
    return ipol_set->stages[stage].is_on;
+}
+
+//----------------------------
+
+// LS3DF 0x10033ac0
+LS3D_RESULT I3D_model::SetName(){
+   const char *model_name = GetName();
+   I3D_frame **frms = frames.begin();
+   int i = frames.size();
+   if(*model_name){
+      for(; i > 0; i--, frms++){
+         LS3D_RESULT ir = (*frms)->SetModelName(model_name);
+         if(I3D_FAIL(ir))
+            return ir;
+      }
+   }else{
+      for(; i > 0; i--, frms++){
+         LS3D_RESULT ir = (*frms)->ResetModelName();
+         if(I3D_FAIL(ir))
+            return ir;
+      }
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10033b30
+LS3D_RESULT I3D_model::SetName(const char *new_name){
+   LS3D_RESULT ir = I3D_frame::SetName(new_name);
+   if(!I3D_FAIL(ir))
+      ir = SetName();
+   return ir;
+}
+
+//----------------------------
+
+                              //frame copied by duplicateChildren that is in a target's list (name is ours)
+struct S_dupl_target{
+   I3D_frame *frm;            //the copy
+   I3D_target *target;        //target of the original frame (its copy is found by name)
+};
+
+                              //state of DuplicateHierarchy, filled by duplicateChildren (names are ours)
+static C_list<S_dupl_target> dupl_targets(16);
+static S_dupl_target dupl_target;
+static C_list<I3D_shadow*> dupl_shadows(32); //copied shadows
+static I3D_model *dupl_src_model;   //written, not read
+static I3D_model *dupl_model; //the model which gets the copied frames
+
+//----------------------------
+
+                              //copy the children of src (and their subtrees) to dst, except models; the copies
+                              // are added to dupl_model, targets and shadows are kept for DuplicateHierarchy
+// LS3DF 0x10033bf0
+LS3D_RESULT __fastcall duplicateChildren(I3D_frame *dst, I3D_frame *src){
+   for(I3D_frame *child = src->first_child; child; child = child->next_sibling){
+      I3D_frame *dup;
+      if(child->type == FRAME_VISUAL)
+         dup = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)((I3D_visual*)child)->unknown_1d4);
+      else
+      if(child->type == FRAME_MODEL)
+         continue;
+      else
+         dup = pI3DDriver->CreateFrame(child->type);
+      if(!dup)
+         return I3DERR_OUTOFMEM;
+      LS3D_RESULT ir = dup->Duplicate(child);
+      if(I3D_FAIL(ir))
+         return ir;
+      if(child->frm_flags & FRMF_TARGET){
+         dupl_target.target = I3D_target::GetTarget(child);
+         dupl_target.frm = dup;
+         dupl_targets.push_back(dupl_target);
+      }
+      if(dup->type == FRAME_SHADOW)
+         dupl_shadows.push_back((I3D_shadow*)dup);
+      dst->AddChild(dup);
+      dupl_model->AddFrame(dup);
+      dup->Release();
+      ir = duplicateChildren(dup, child);
+      if(child->type == FRAME_VISUAL){
+         I3D_VISUAL_TYPE vis_type = (I3D_VISUAL_TYPE)((I3D_visual*)child)->unknown_1d4;
+         if(vis_type == I3D_VISUAL_SINGLEMESH || vis_type == I3D_VISUAL_SINGLEMORPH){
+                              //the joints are copied now
+            ((I3D_singlemesh*)dup)->DBuild();
+         }
+      }
+      if(I3D_FAIL(ir))
+         return ir;
+   }
+   return I3D_OK;
+}
+
+//----------------------------
+
+// LS3DF 0x10033e10
+LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const src){
+   if(!src)
+      return I3DERR_INVALIDPARAMS;
+   Close();
+   if(src->file_name){
+      file_name = src->file_name;
+      ++((int*)file_name)[-1];
+   }
+                              //the copies get the model name later (SetName), they don't go into the
+                              // fast-find tree under their own names
+   int save_ff_tree_enabled = ff_tree_enabled;
+   ff_tree_enabled = false;
+   dupl_targets.reset();
+   dupl_shadows.reset();
+   dupl_model = this;
+   dupl_src_model = src;
+   LS3D_RESULT ir = duplicateChildren(this, src);
+   ff_tree_enabled = save_ff_tree_enabled;
+   if(I3D_FAIL(ir))
+      return ir;
+   ir = SetName();
+                              //add the copied frames to the copies of their targets
+   S_dupl_target *dt = dupl_targets.begin();
+   for(int i = dupl_targets.size(); i; i--, dt++){
+      const I3D_target *target = dt->target;
+      const char *target_name = target->orig_name ? target->orig_name : "";
+      I3D_frame **frms = frames.begin();
+      for(int j = frames.size(); j--; frms++){
+         const I3D_frame *frm = *frms;
+         if(!strcmp(frm->orig_name ? frm->orig_name : "", target_name)){
+                              //(the original checks for NULL after reading the name)
+            if(*frms)
+               ((I3D_target*)*frms)->AddToTarget(dt->frm);
+            break;
+         }
+      }
+   }
+                              //the copied shadows find their meshes again
+   I3D_shadow **shd = dupl_shadows.begin();
+   for(i = dupl_shadows.size(); i; i--, shd++){
+      if((*shd)->parent)
+         (*shd)->SetTo((*shd)->parent);
+   }
+   Update();
+   if(src->ipol_set)
+      SetAnimation(src->ipol_set->stages[0].anim_set, 0, 1.0f, (I3D_ANIMOPTIONS)0);
+   return ir;
 }
 
 //----------------------------

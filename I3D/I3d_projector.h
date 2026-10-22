@@ -52,6 +52,9 @@ protected:
 private:
    I3D_projector();
 public:
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual void I3DAPI SetOrthogonal(bool on);
    virtual void I3DAPI SetColor(const S_vector &color);
    virtual void I3DAPI SetTexture(ITexture *const tex);

@@ -87,6 +87,10 @@ public:
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
 
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+
 //----------------------------
 // Build the occluder from a mesh (faces: 3 vertex indices each).
    virtual LS3D_RESULT I3DAPI Build(const S_vector *verts, unsigned int num_verts, const unsigned short *faces,

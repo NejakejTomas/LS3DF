@@ -167,7 +167,7 @@ class I3D_frame{
    friend void __fastcall FindVisualsR(I3D_frame*);
    friend class I3D_interpolator;   //Update: flags and callback of the animated frame
    friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
-   friend class I3D_model;    //DeleteFrame: owner and ref of the deleted frame
+   friend class I3D_model;    //AddFrame, DeleteFrame: owner and ref of the frame
    friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
    friend class I3D_occluder; //UpdateShadow reads the parent's type and flags
    friend void __fastcall HideFrames(I3D_frame*);   //marks hidden frames as not rendered
@@ -181,6 +181,9 @@ class I3D_frame{
                               //links the loaded frames to the root, sets the root's flags
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //marks the frames of loaded targets
+   friend class I3D_joint;    //GetMeshMatrix: parent, type and local matrix of the parents
+                              //copies the children of a model (I3D_model::DuplicateHierarchy)
+   friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
 protected:
    int ref;                   //+0x04
    int unknown_08;
@@ -319,6 +322,10 @@ public:
                               //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
    I3D_frame *GetFFLeft() const{ return ff_left; }
    I3D_frame *GetParent() const{ return parent; }
+                              //children list and type (names are ours)
+   I3D_frame *GetFirstChild() const{ return first_child; }
+   I3D_frame *GetNextSibling() const{ return next_sibling; }
+   I3D_FRAME_TYPE GetType() const{ return type; }
                               //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
                               // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)
                               //the byte read of frm_flags and the store through f_matrix() give

@@ -112,6 +112,9 @@ class I3D_morph: public I3D_object, public morphBase{
 
    I3D_morph();
 public:
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual int I3DAPI NumLevels() const;
    virtual int I3DAPI NumRegions() const;
    virtual LS3D_RESULT I3DAPI SetWeight(int region, int level, float weight);

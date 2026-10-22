@@ -15,7 +15,7 @@ I3D_joint::I3D_joint(){
    box_matrix(0, 0) = box_matrix(1, 1) = box_matrix(2, 2) = .01f;
    box_world_matrix = box_matrix;
    jnt_flags = 0;
-   unknown_180 = 0;
+   joint_index = 0;
    smesh = NULL;
 }
 
@@ -45,7 +45,7 @@ LS3D_RESULT I3D_joint::Duplicate(I3D_frame *const src){
    if(jnt->type == FRAME_JOINT){
       box_matrix = jnt->box_matrix;
       jnt_flags = jnt->jnt_flags & JNTF_0001;
-      unknown_180 = jnt->unknown_180;
+      joint_index = jnt->joint_index;
    }
    return I3D_frame::Duplicate(src);
 }
@@ -55,6 +55,6 @@ LS3D_RESULT I3D_joint::Duplicate(I3D_frame *const src){
 // LS3DF 0x1001ef10
 void I3D_joint::LoadImage(){
    I3D_frame::LoadImage();
-   dtaRead(LoadImageHandle, &box_matrix, sizeof(box_matrix) + sizeof(unknown_180));
+   dtaRead(LoadImageHandle, &box_matrix, sizeof(box_matrix) + sizeof(joint_index));
    jnt_flags = JNTF_0001;
 }

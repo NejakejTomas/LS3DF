@@ -20,6 +20,15 @@ I3D_object::I3D_object(){
 
 //----------------------------
 
+// LS3DF 0x10036840
+I3D_object::~I3D_object(){
+   DeleteLods();
+   if(mesh)
+      mesh->Release();
+}
+
+//----------------------------
+
 // LS3DF 0x100368e0
 void I3D_object::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
    if(new_mesh == mesh){
@@ -96,7 +105,7 @@ lod::lod():
    unknown_08(-1),
    unknown_0c(-1)
 {
-   unknown_10.Clear();
+   vertices.Clear();
    vertices_dirty = false;
    unknown_2d = false;
    unknown_2e = 0xff;

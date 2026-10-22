@@ -172,6 +172,14 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 
 //----------------------------
 
+                              //mock: computes no lightmaps
+// LS3DF mock 0x10021bb0
+LS3D_RESULT I3D_lit_object::Construct(I3D_scene*, S_vector&, float, unsigned int, I3D_LIT_CALLBACK*, void*){
+   return I3DERR_GENERIC;
+}
+
+//----------------------------
+
 // LS3DF 0x10026930
 LS3D_RESULT I3D_lit_object::Destruct(unsigned int){
 
@@ -182,6 +190,14 @@ LS3D_RESULT I3D_lit_object::Destruct(unsigned int){
       level.lods[i] = NULL;
    }
    return I3D_OK;
+}
+
+//----------------------------
+
+                              //mock: loads no lightmaps
+// LS3DF mock 0x10026980
+LS3D_RESULT I3D_lit_object::Load(int){
+   return I3DERR_GENERIC;
 }
 
 //----------------------------

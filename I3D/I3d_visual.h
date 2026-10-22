@@ -62,6 +62,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);   //sets view_depth
    friend void __fastcall objEnumProc(I3D_frame*);   //reads the type and view_depth
    friend class I3D_driver;   //Render: flags, world bound volume
+   friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //reads unknown_1d4
 protected:
    S_matrix unknown_144;      //+0x144, identity after construction; meaning not known
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)

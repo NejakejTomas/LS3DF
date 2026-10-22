@@ -167,7 +167,7 @@ class I3D_mesh_object{
    friend class I3D_object;
    friend class I3D_billboard;
    friend class I3D_emitor;
-   friend class I3D_singlemesh;  //LoadImage: num_lods
+   friend class I3D_singlemesh;  //LoadImage: num_lods; UpdateBVolumeProc: bounding volume
    friend I3D_mesh_object *LoadMeshImage();
 protected:
    int ref;                   //+0x04

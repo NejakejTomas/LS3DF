@@ -5,6 +5,7 @@
 #define __I3D_OBJECT_H
 
 #include "I3D\I3d_visual.h"
+#include "I3D\VBManager.h"
 
 #ifndef GHIDRA_TYPES
 
@@ -17,10 +18,7 @@ class lod{
    int unknown_04;            //set to -1 by the constructor
    int unknown_08;            //set to -1 by the constructor
    int unknown_0c;            //set to -1 by the constructor
-   struct S_unknown_10{
-      int unknown_00, unknown_04, unknown_08;
-      inline void Clear(){ memset(this, 0, sizeof(S_unknown_10)); }
-   } unknown_10;
+   COMPLETE_VB_STRUCT vertices;  //+0x10 (name is a guess)
    int unknown_1c;
    int unknown_20;
    int unknown_24;
@@ -32,7 +30,12 @@ private:
    unsigned char unknown_2e;  //set to 0xff by the constructor
 public:
    lod();
-   virtual ~lod();
+                              //inline (the scalar deleting destructor inlines it)
+// LS3DF 0x10036cb0 lod::`scalar deleting destructor'
+// LS3DF 0x10036ce0
+   virtual ~lod(){
+      cVBMan.m_Free(vertices);
+   }
 };
 
 //----------------------------
@@ -53,7 +56,8 @@ protected:
    float unknown_218;         //set to 1.0 by the constructor
 
    I3D_object();
-   virtual ~I3D_object();     //LS3D: ??_GI3D_object@@MAEPAXI@Z; LS3DF 0x10036840, not decompiled yet
+// LS3DF 0x10036820 I3D_object::`scalar deleting destructor'
+   virtual ~I3D_object();     //LS3D: ??_GI3D_object@@MAEPAXI@Z
 
 //----------------------------
 // Read the frame and the mesh (LoadMeshImage).
@@ -65,6 +69,9 @@ protected:
       memset(lods, 0, sizeof(lods));
    }
 public:
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
                               //vtable slots 0x70..0x8c (LS3DF 0x1009bd70, I3D_lit_object's vtable)
                               //set the mesh; keep_lods: keep the levels of detail if the new mesh is
                               // compatible with the old one

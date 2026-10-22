@@ -72,6 +72,9 @@ protected:
 public:
 // LS3DF 0x10040740 I3D_part_element_base::`scalar deleting destructor'
    virtual ~I3D_part_element_base();
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual void I3DAPI SetSector(I3D_sector *sct);
    virtual I3D_sector *I3DAPI GetSector();
 public:
@@ -111,6 +114,10 @@ class I3D_part_element: public I3D_part_element_base{
    int unknown_30c;
 
    I3D_part_element();
+public:
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 };
 
 //----------------------------

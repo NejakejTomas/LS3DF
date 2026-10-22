@@ -84,6 +84,9 @@ class I3D_lensflare: public I3D_object{
 public:
 //----------------------------
 // Draw the lens flare; visible = seen in this frame (mock: draws nothing).
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual void I3DAPI Draw(bool visible);
 private:
 //----------------------------

@@ -7,6 +7,8 @@
 #include "I3D\I3d_object.h"
 #include "I3D\VBManager.h"
 
+#define SMESH_MAX_JOINTS 64   //joints of a single mesh found by DBuild (more are ignored)
+
 #ifndef GHIDRA_TYPES
 
 //----------------------------
@@ -82,13 +84,24 @@ class I3D_singlemesh: public I3D_object{
    friend class I3D_driver;   //CreateVisual
 protected:
    int num_joints;            //+0x21c
-   I3D_joint **joints;        //+0x220, [num_joints]
-   int unknown_224;           //set to -300 by the constructor; incremented by I3D_singlemorph::SetWeight
-   int unknown_228;           //set to -400 by the constructor
+   I3D_joint **joints;        //+0x220, [num_joints], ordered by I3D_joint::joint_index
+                              //+0x224, incremented when the vertices change (set to -300 by the constructor;
+                              // name is a guess)
+   int vertex_change_count;
+                              //+0x228, vertex_change_count when the bounding volume was made (set to -400 by
+                              // the constructor; name is a guess)
+   int bound_vertex_change_count;
 
    I3D_singlemesh();
 
+//----------------------------
+// Make the bounding volume again if the vertices changed since it was made.
    virtual void I3DAPI UpdateBoundProc();   //LS3D: ?UpdateBoundProc@I3D_singlemesh@@MAGXXZ
+
+//----------------------------
+// Make the bounding volume: the joints' boxes (first level of detail) in the joints' mesh matrices; the
+// mesh's bounding volume if there are no joint data. Finds the joints first (DBuild) if needed.
+   void UpdateBVolumeProc();  //LS3D: ?UpdateBVolumeProc@I3D_singlemesh@@IAEXXZ
 
 //----------------------------
 // Read the object, then the joint data of each level of detail.
@@ -97,11 +110,11 @@ protected:
 //----------------------------
 // Mark the skinned vertices as changed (name is a guess).
    inline void SetJointsChanged(){
-      ++unknown_224;
+      ++vertex_change_count;
       vis_flags &= ~(VISF_40000 | VISF_20000);
    }
 public:
-                              //overloads (reverse vtable order); also count the change in unknown_224
+                              //overloads (reverse vtable order); also count the change in vertex_change_count
    virtual void I3DAPI UpdateVertices();
    virtual void I3DAPI UpdateVertices(int lod_index);
                               //bounding box of a joint (joint < 0: of the whole mesh); NULL if not available
@@ -109,6 +122,14 @@ public:
 //----------------------------
                               //joint which owns a vertex of a level of detail; NULL if not found
    virtual I3D_joint *I3DAPI GetVertexJoint(int vertex, int lod_index);
+                              //not decompiled yet (declared so that a call breaks instead of running
+                              // I3D_frame::Duplicate)
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+
+//----------------------------
+// Find the joints in the subtree (at most SMESH_MAX_JOINTS) and order them by their joint_index, then make
+// the bounding volume. Returns false if there is no mesh or no joint.
+   bool DBuild();             //LS3D: ?DBuild@I3D_singlemesh@@QAE_NXZ
 public:
                               //render list (mock, see the .cpp)
    virtual void m_AddFGroups();
