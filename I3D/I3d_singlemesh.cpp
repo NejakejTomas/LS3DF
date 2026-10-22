@@ -294,6 +294,7 @@ I3D_joint *I3D_singlemesh::GetVertexJoint(int vertex, int lod_index){
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10055930
 void I3D_singlemesh::m_AddFGroups(){
+   OutputDebugString("void I3D_singlemesh::m_AddFGroups()\n");
 }
 
 //----------------------------

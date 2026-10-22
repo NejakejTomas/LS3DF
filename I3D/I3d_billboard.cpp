@@ -119,6 +119,7 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
                               //mock: adds nothing to the render list
 // LS3DF mock 0x100073c0
 void I3D_billboard::m_AddFGroups(){
+   OutputDebugString("void I3D_billboard::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -126,6 +127,7 @@ void I3D_billboard::m_AddFGroups(){
                               //mock: draws nothing
 // LS3DF mock 0x100083b0
 void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }
 
 //----------------------------
@@ -217,6 +219,7 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
                               //mock: draws nothing
 // LS3DF mock 0x10009890
 void I3D_lensflare::Draw(bool visible){
+   OutputDebugString("void I3D_lensflare::Draw(bool visible)\n");
 }
 
 //----------------------------

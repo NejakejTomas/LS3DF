@@ -1,17 +1,20 @@
 #include "I3d_animation.h"
+#include "I3D\Load.h"
 #include <stddef.h>
 #include <string.h>
 
                               //key tables of animation data (see ANIMF_*); key_size in bytes
                               //macros, not inline functions: inline functions give other address
                               // arithmetic (operand order, folded offsets)
-                              //skip the key table at p
-#define SKIP_KEYS(p, key_size){\
-   unsigned short num = *(const unsigned short*)p;\
+                              //skip the key table at p; count_type: type of the key count variable (it
+                              // changes the register use: Open has unsigned int, the others unsigned short)
+#define SKIP_KEYS_T(p, key_size, count_type){\
+   count_type num = *(const unsigned short*)p;\
    p += 2 + num * (2 + key_size);\
    if(!(num&1))\
       p += 2;\
 }
+#define SKIP_KEYS(p, key_size) SKIP_KEYS_T(p, key_size, unsigned short)
                               //move p to key i of the key table at p; time in ms
 #define GET_KEY(p, i, key_size, time){\
    unsigned int num = *(const unsigned short*)p;\
@@ -20,6 +23,15 @@
    p += num * 2 + i * key_size;\
    if(!(num&1))\
       p += 2;\
+}
+
+//----------------------------
+
+// LS3DF 0x10004890
+I3D_animation_set::I3D_animation_set(){
+   ref = 1;
+   unknown_08 = 1;
+   header = NULL;
 }
 
 //----------------------------
@@ -34,6 +46,48 @@ int I3D_animation_set::Release(){
       return ref;
    delete this;
    return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10004900
+LS3D_RESULT I3D_animation_set::Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb_proc,
+   void *cb_context){
+
+   delete header;
+   header = NULL;
+   LS3D_RESULT ret = LoadAnimation(fname, flags, cb_proc, cb_context, this);
+   if(I3D_FAIL(ret))
+      return ret;
+                              //file offsets to pointers: link and data of each animation
+   unsigned int *offset = (unsigned int*)header->tab;
+   for(unsigned int i = header->num_anims * 2; i--; )
+      *offset++ += (unsigned int)header;
+                              //string notes: offsets from the end of the note table to pointers
+   ANIMSET_TAB *tab = header->tab;
+   for(unsigned int anim_i = header->num_anims; anim_i--; ++tab){
+      const unsigned int *data = (const unsigned int*)tab->data;
+      unsigned int anim_flags = *data;
+      if(!(anim_flags & ANIMF_NOTE_STR))
+         continue;
+      const unsigned char *p = (const unsigned char*)(data + 1);
+      if(anim_flags & ANIMF_ROT)
+         SKIP_KEYS_T(p, sizeof(S_quat), unsigned int);
+      if(anim_flags & ANIMF_POS)
+         SKIP_KEYS_T(p, sizeof(S_vector), unsigned int);
+      if(anim_flags & ANIMF_SCL)
+         SKIP_KEYS_T(p, sizeof(S_vector), unsigned int);
+                              //skip the note times
+      unsigned int num_notes = *(const unsigned short*)p;
+      p += 2 + num_notes * 2;
+      if(!(num_notes&1))
+         p += 2;
+      unsigned int *note = (unsigned int*)p;
+      unsigned int strings = (unsigned int)(note + num_notes);
+      while(num_notes--)
+         *note++ += strings;
+   }
+   return I3D_OK;
 }
 
 //----------------------------

@@ -263,6 +263,7 @@ static C_list<I3D_projector*> projector_list(32);
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10046780
 void I3D_projector::m_AddFGroups(){
+   OutputDebugString("void I3D_projector::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -365,6 +366,7 @@ void I3D_projector::ProcessProjector(){
                               //mock: draws nothing
 // LS3DF mock 0x100485f0
 void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }
 
 //----------------------------
@@ -392,6 +394,7 @@ void I3D_projector::LoadImage(){
                               // function
 // LS3DF mock 0x10046960
 void I3D_projector::ProcessRecList(){
+   OutputDebugString("void I3D_projector::ProcessRecList()\n");
 }
 
 //----------------------------

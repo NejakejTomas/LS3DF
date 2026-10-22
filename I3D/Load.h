@@ -10,10 +10,12 @@
 
 #ifndef GHIDRA_TYPES
 
+class I3D_animation_set;
 class I3D_frame;
 class I3D_material;
 class I3D_mesh_object;
 class I3D_target;
+class ShadowDef;
 
                               //array sizes from the space between the variables in LS3DF (names are guesses)
 #define LOAD_MAX_FRAMES       10000 //LoadFramy
@@ -42,6 +44,17 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    I3D_frame *root);
 
 //----------------------------
+// Load the .5ds file (the name with its extension changed to .5ds) into the header of the animation set; its
+// offsets are not relocated yet (I3D_animation_set::Open does that).
+LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context,
+   I3D_animation_set *as);
+
+//----------------------------
+// Load the .6ds file (the name with its extension changed to .6ds) into def.
+LS3D_RESULT LoadShadow(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context,
+   ShadowDef *def);
+
+//----------------------------
 // load4ds.cpp
 
                               //rw_data.dll (LS3D: _dtaRead@12); used by the LoadImage methods
@@ -68,6 +81,19 @@ LS3D_RESULT LoadImage(const char *fname, const _FILETIME *ftime);
 // Read a mesh (or take the shared mesh of an earlier frame) from LoadImageHandle. NULL = none or error
 // (ImageErrFlg).
 I3D_mesh_object *LoadMeshImage();
+
+//----------------------------
+// Read the shadow mesh of a .6ds file into def. ftime: if not NULL, the file time stored in the file must be
+// the same (LS3DF always passes NULL).
+LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *fname, const _FILETIME *ftime);
+
+//----------------------------
+// Load5ds.cpp
+
+//----------------------------
+// Read the data of a .5ds file into a new buffer (*data). ftime: if not NULL, the file time stored in the
+// file must be the same (LS3DF always passes NULL).
+LS3D_RESULT LoadAnimation5ds(const char *fname, void **data, const _FILETIME *ftime);
 
 #endif   //!GHIDRA_TYPES
 

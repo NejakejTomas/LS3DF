@@ -312,6 +312,7 @@ copy_mesh:
                               //mock: adds nothing to the render list
 // LS3DF mock 0x100354f0
 void I3D_morph::m_AddFGroups(){
+   OutputDebugString("void I3D_morph::m_AddFGroups()\n");
 }
 
 //----------------------------

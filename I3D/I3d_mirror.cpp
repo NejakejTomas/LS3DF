@@ -281,6 +281,7 @@ void FindVisualsR(I3D_frame *frm){
                               //mock: draws nothing; the real code makes the mirrored copies of the visuals
 // LS3DF mock 0x10032730
 int I3D_mirror::ProcessMirror(){
+   OutputDebugString("int I3D_mirror::ProcessMirror()\n");
    return 0;
 }
 

@@ -38,6 +38,7 @@ I3D_particle_element_render::~I3D_particle_element_render(){
                               //mock: adds nothing to the render list
 // LS3DF mock 0x1003cd40
 void I3D_particle_element_render::m_AddFGroups(){
+   OutputDebugString("void I3D_particle_element_render::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -45,6 +46,7 @@ void I3D_particle_element_render::m_AddFGroups(){
                               //mock: draws nothing
 // LS3DF mock 0x1003d0e0
 void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }
 
 //----------------------------
@@ -510,6 +512,7 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10040820
 void I3D_part_element_base::m_AddFGroups(){
+   OutputDebugString("void I3D_part_element_base::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -517,6 +520,7 @@ void I3D_part_element_base::m_AddFGroups(){
                               //mock: draws nothing
 // LS3DF mock 0x10041320
 void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }
 
 //----------------------------

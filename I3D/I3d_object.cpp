@@ -217,6 +217,7 @@ void I3D_object::ResetLodLighting(){
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10038020
 void I3D_object::m_AddFGroups(){
+   OutputDebugString("void I3D_object::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -224,6 +225,7 @@ void I3D_object::m_AddFGroups(){
                               //mock: draws nothing
 // LS3DF mock 0x10039280
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }
 
 //----------------------------

@@ -42,6 +42,7 @@ I3D\IBManager.cpp
 I3D\lightmap.cpp
 I3D\Load.cpp
 I3D\load4ds.cpp
+I3D\Load5ds.cpp
 I3D\RADIX_S.cpp
 I3D\render.cpp
 I3D\T&l.cpp

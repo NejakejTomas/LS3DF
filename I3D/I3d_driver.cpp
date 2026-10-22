@@ -25,6 +25,7 @@
 #include "I3D\I3d_projector.h"
 #include "I3D\I3d_mirror.h"
 #include "I3D\I3d_pose.h"
+#include "I3D\I3d_animation.h"
 #include "IGraph\IGraph.h"
 #include "IGraph\IGraph_i.h"
 #include "ISnd\IS_driver.h"
@@ -1064,6 +1065,13 @@ I3D_mesh_level *I3D_driver::CreateMeshLevel(){
 // LS3DF 0x10019260
 I3D_mesh_object *I3D_driver::CreateMesh(){
    return new I3D_mesh_object;
+}
+
+//----------------------------
+
+// LS3DF 0x100192c0
+I3D_animation_set *I3D_driver::CreateAnimationSet(){
+   return new I3D_animation_set;
 }
 
 //----------------------------

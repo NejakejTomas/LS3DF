@@ -25,6 +25,7 @@ void *LoadCbContext;
 static float progress_reported;  //last progress sent to the callback (name is a guess)
 static float progress_current;   //copy of the last reported progress (name is a guess)
 static bool loading;          //a LoadHierarchy runs (name is a guess)
+static bool loading_anim;     //a LoadAnimation runs (name is a guess)
 
 //----------------------------
 
@@ -158,5 +159,117 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
       return ret;
    }
    EndLoad();
+   return ret;
+}
+
+//----------------------------
+
+// LS3DF 0x10060840
+LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context,
+   I3D_animation_set *as){
+
+   if(!as || !fname || !*fname){
+      dbgPrintf("!! INVALIDPARAMS  load.cpp  ?::Open()  %s", fname ? fname : "fName:NULL");
+      return I3DERR_INVALIDPARAMS;
+   }
+                              //wait for another load to end
+   if(loading_anim){
+      DWORD start_time = timeGetTime();
+      do{
+         pGlobalIGraph->ProcessWinMessages();
+         if(timeGetTime() - start_time > LOAD_WAIT_TIME){
+            dbgPrintf("!! Load deadlock. Terminating anim. load...  %s", fname);
+            return I3DERR_GENERIC;
+         }
+      }while(loading_anim);
+   }
+   loading_anim = true;
+   pGlobalIGraph->ProcessWinMessages();
+   LoadCbContext = context;
+   pLoadCallback = cb;
+   LoadCBflags = flags;
+   if(!cb)
+      LoadCBflags &= 1;
+                              //the file name with the extension .5ds
+   char name[MAX_PATH + 16];
+   strncpy(name, fname, MAX_PATH + 9);
+   name[MAX_PATH + 9] = 0;
+   int i = strlen(name) - 1;
+   char *ext = name + i;
+   while(i--){
+      if(*ext == '.')
+         break;
+      --ext;
+   }
+   if(i <= 0 || !_strcmpi(ext, ".5ds") || *ext == '\\'){
+      dbgPrintf("!! Bad file name: %s  I3D_animation_set::Open()", fname);
+      loading_anim = false;
+      return I3DERR_INVALIDPARAMS;
+   }
+   strcpy(ext, ".5ds");
+
+   LS3D_RESULT ret = LoadAnimation5ds(name, (void**)&as->header, NULL);
+   switch(ret){
+   case I3D_OK:
+   case I3DERR_USERBREAK:
+      break;
+   case I3DERR_FILESYSTEM:
+      dbgPrintf("!! Filesystem error while loading %s, deleting this file I3D_animation_set::Open()", name);
+      dtaDelete(name);
+      break;
+   default:
+      dbgPrintf("!! %s  load.cpp  I3D_animation_set::Open()  %s", I3DGetResultMessage(ret), fname);
+   }
+   loading_anim = false;
+   return ret;
+}
+
+//----------------------------
+
+// LS3DF 0x10060a50
+LS3D_RESULT LoadShadow(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context,
+   ShadowDef *def){
+
+   if(!def || !fname || !*fname){
+      dbgPrintf("!! INVALIDPARAM  I3D_shadow::Open()   no fName");
+      return I3DERR_INVALIDPARAMS;
+   }
+                              //wait for another load to end
+   if(loading){
+      DWORD start_time = timeGetTime();
+      do{
+         pGlobalIGraph->ProcessWinMessages();
+         if(timeGetTime() - start_time > LOAD_WAIT_TIME){
+            dbgPrintf("!! Load deadlock. Terminating load...  %s", fname);
+            return I3DERR_GENERIC;
+         }
+      }while(loading);
+   }
+   loading = true;
+   LoadCbContext = context;
+   pLoadCallback = cb;
+   LoadCBflags = flags;
+                              //the file name with the extension .6ds
+   char name[MAX_PATH + 16];
+   strncpy(name, fname, MAX_PATH + 9);
+   name[MAX_PATH + 9] = 0;
+   int i = strlen(name) - 1;
+   char *ext = name + i;
+   while(i--){
+      if(*ext == '.')
+         break;
+      --ext;
+   }
+   if(i <= 0 || !_strcmpi(ext, ".6ds") || *ext == '\\'){
+      dbgPrintf("!! Bad file name: %s  I3D_shadow::Open()", fname);
+      loading = false;
+      return I3DERR_INVALIDPARAMS;
+   }
+   strcpy(ext, ".6ds");
+
+   LS3D_RESULT ret = LoadShadowImage(def, name, NULL);
+   if(ret == I3DERR_BADVERSION)
+      dbgPrintf("!! Bad file version  I3D_shadow::Open() %s", fname);
+   loading = false;
    return ret;
 }

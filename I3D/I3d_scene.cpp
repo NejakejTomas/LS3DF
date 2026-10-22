@@ -927,6 +927,7 @@ DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies(){
                               // the elements and the vertex colors
 // LS3DF mock 0x1004bce0
 void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
+   OutputDebugString("void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value)\n");
 }
 
 //----------------------------
@@ -966,6 +967,7 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
                               //mock: does nothing; the real code moves the weather elements
 // LS3DF mock 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
+   OutputDebugString("void I3D_scene::m_UpdateWeatherSystem()\n");
 }
 
 //----------------------------
@@ -973,6 +975,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //mock: does nothing; the real code draws the weather elements
 // LS3DF mock 0x1004ddd0
 void I3D_scene::m_RenderWeatherSystem(){
+   OutputDebugString("void I3D_scene::m_RenderWeatherSystem()\n");
 }
 
 //----------------------------

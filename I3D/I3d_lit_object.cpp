@@ -175,6 +175,8 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
                               //mock: computes no lightmaps
 // LS3DF mock 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene*, S_vector&, float, unsigned int, I3D_LIT_CALLBACK*, void*){
+   OutputDebugString("LS3D_RESULT I3D_lit_object::Construct(I3D_scene*, S_vector&, float, unsigned int, "
+      "I3D_LIT_CALLBACK*, void*)\n");
    return I3DERR_GENERIC;
 }
 
@@ -197,6 +199,7 @@ LS3D_RESULT I3D_lit_object::Destruct(unsigned int){
                               //mock: loads no lightmaps
 // LS3DF mock 0x10026980
 LS3D_RESULT I3D_lit_object::Load(int){
+   OutputDebugString("LS3D_RESULT I3D_lit_object::Load(int)\n");
    return I3DERR_GENERIC;
 }
 
@@ -322,6 +325,7 @@ unsigned int I3D_lit_object::GetTotalLMMemory(){
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10027880
 void I3D_lit_object::m_AddFGroups(){
+   OutputDebugString("void I3D_lit_object::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -329,4 +333,5 @@ void I3D_lit_object::m_AddFGroups(){
                               //mock: draws nothing
 // LS3DF mock 0x10028d40
 void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }

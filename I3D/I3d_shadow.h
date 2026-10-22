@@ -46,6 +46,17 @@ public:
    C_list<unsigned short> indices;  //+0x14, 3 per face
    C_list<S_shadow_mesh> meshes;    //+0x24
 
+                              //LS3D has it out of line (??0ShadowDef@@QAE@XZ); inlined in LS3DF's I3D_shadow::Open
+   ShadowDef():
+      vertices(10),
+      indices(64),
+      meshes(10)
+   {
+      ref = 1;
+      meshes.reserve(20);
+      vertices.reserve(160);
+      indices.reserve(240);
+   }
                               //throw(): LS3DF has no exception frame for the member destructors
    ~ShadowDef() throw();
 

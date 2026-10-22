@@ -8,12 +8,14 @@
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_object.h"
 #include "I3D\I3d_target.h"
+#include "I3D\I3d_shadow.h"
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaClose@4)
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
 extern "C" void __stdcall dtaClose(int handle);
 
 #define IMAGE_VERSION         0x1d  //version of the .4ds files LS3DF reads (name is a guess)
+#define SHADOW_VERSION        2     //version of the .6ds files LS3DF reads (name is a guess)
 #define NUM_FRAME_TYPES       (FRAME_EMITOR + 1)
                               //vertex count of a mesh level that has only texture coordinates; the
                               // positions are those of the first level (name is a guess)
@@ -44,6 +46,15 @@ LS3D_RESULT ImageErrFlg;
 int LoadImageHandle = -1;
 const char *ImageFileName;
 C_list<I3D_target*> LoadTargetList;
+
+                              //counts in a .6ds file, after the header (names are guesses); static, not
+                              // local: LoadShadowImage counts num_meshes down in it (as in LS3D)
+struct S_shadow_counts{
+   unsigned short num_vertices;
+   unsigned short num_indices;
+   unsigned short num_meshes;
+};
+static S_shadow_counts shadow_counts;
 
 //----------------------------
 
@@ -281,4 +292,71 @@ I3D_mesh_object *LoadMeshImage(){
       level->Release();
    }
    return mesh;
+}
+
+//----------------------------
+
+// LS3DF 0x10061450
+LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *fname, const _FILETIME *ftime){
+
+   if(!fname || !*fname)
+      return I3DERR_INVALIDPARAMS;
+   LoadImageHandle = dtaOpen(fname, 0);
+   if(LoadImageHandle < 0)
+      return I3DERR_NOFILE;
+                              //header: "6DS", version, file time
+   char file_id[4];
+   file_id[0] = 0;
+   dtaRead(LoadImageHandle, file_id, sizeof(file_id));
+   if(strcmp(file_id, "6DS")){
+      dtaClose(LoadImageHandle);
+      return I3DERR_FILECORRUPTED;
+   }
+   int version = 0;
+   dtaRead(LoadImageHandle, &version, 2);
+   if(version != SHADOW_VERSION){
+      dtaClose(LoadImageHandle);
+      return I3DERR_BADVERSION;
+   }
+   _FILETIME file_time;
+   dtaRead(LoadImageHandle, &file_time, sizeof(file_time));
+   if(ftime && CompareFileTime(ftime, &file_time)){
+      dtaClose(LoadImageHandle);
+      return I3DERR_BADTIMESTAMP;
+   }
+
+   dtaRead(LoadImageHandle, &shadow_counts, sizeof(shadow_counts));
+   if(shadow_counts.num_vertices){
+      def->vertices.reserve(shadow_counts.num_vertices);
+      dtaRead(LoadImageHandle, def->vertices.begin(), shadow_counts.num_vertices * sizeof(S_vector));
+      def->vertices.set_count(shadow_counts.num_vertices);
+   }
+   if(shadow_counts.num_indices){
+      def->indices.reserve(shadow_counts.num_indices);
+      dtaRead(LoadImageHandle, def->indices.begin(), shadow_counts.num_indices * sizeof(unsigned short));
+      def->indices.set_count(shadow_counts.num_indices);
+   }
+   if(shadow_counts.num_meshes){
+      def->meshes.reserve(shadow_counts.num_meshes);
+      def->meshes.set_count(shadow_counts.num_meshes);
+      S_shadow_mesh *mesh = def->meshes.begin();
+      while(shadow_counts.num_meshes--){
+         dtaRead(LoadImageHandle, &mesh->num_vertices, sizeof(mesh->num_vertices) + sizeof(mesh->num_faces));
+         int name_len = 0;
+         dtaRead(LoadImageHandle, &name_len, 1);
+         mesh->name = new char[name_len + 1];
+         if(!mesh->name){
+            dbgPrintf("!! Out of memory  LoadShadowImage()  %s", fname);
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+         if(name_len)
+            dtaRead(LoadImageHandle, mesh->name, name_len);
+         mesh->name[name_len] = 0;
+         ++mesh;
+      }
+   }
+   dtaClose(LoadImageHandle);
+   LoadImageHandle = -1;
+   return I3D_OK;
 }

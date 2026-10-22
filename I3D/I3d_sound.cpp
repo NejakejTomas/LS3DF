@@ -388,6 +388,7 @@ void I3D_sound::SetOn(bool on, bool update){
                               //mock: does nothing; the real code updates the voice (volume, position, ...)
 // LS3DF mock 0x10058540
 void I3D_sound::m_UpdateSound(){
+   OutputDebugString("void I3D_sound::m_UpdateSound()\n");
 }
 
 //----------------------------

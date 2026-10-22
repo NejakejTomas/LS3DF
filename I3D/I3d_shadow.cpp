@@ -6,6 +6,7 @@
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_camera.h"
 #include "IGraph\IGraph.h"
+#include "I3D\Load.h"
 #include <string.h>
 #include <math.h>
 
@@ -298,6 +299,23 @@ void I3D_shadow::Close(){
    shadow_flags = 0;
    follow_change_count = -1;
    light_change_count = -1;
+}
+
+//----------------------------
+
+// LS3DF 0x100515e0
+LS3D_RESULT I3D_shadow::Open(const char *name, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context){
+
+   Close();
+   shadow_def = new ShadowDef;
+   if(!shadow_def)
+      return I3DERR_OUTOFMEM;
+   LS3D_RESULT ret = LoadShadow(name, flags, cb, context, shadow_def);
+   if(I3D_FAIL(ret))
+      return ret;
+   if(parent)
+      SetTo(parent);
+   return I3D_OK;
 }
 
 //----------------------------
@@ -767,6 +785,7 @@ static C_list<ShadowVisual*> shadow_visual_list(32);
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10052f80
 void ShadowVisual::m_AddFGroups(){
+   OutputDebugString("void ShadowVisual::m_AddFGroups()\n");
 }
 
 //----------------------------
@@ -807,6 +826,7 @@ void __fastcall ProcessShadows(){
                               //mock: does nothing; the real code builds the shadow geometry
 // LS3DF mock 0x10053280
 void ShadowVisual::ProcessShadow(){
+   OutputDebugString("void ShadowVisual::ProcessShadow()\n");
 }
 
 //----------------------------
@@ -816,4 +836,5 @@ void ShadowVisual::ProcessShadow(){
                               //mock: draws nothing
 // LS3DF mock 0x10053ee0
 void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   OutputDebugString("void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
 }
