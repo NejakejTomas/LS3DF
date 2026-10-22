@@ -52,11 +52,11 @@ LS3D_RESULT I3D_model::Open(const char *fname, unsigned int flags, LS3D_CALLBACK
    Close();
                               //frames of a named model get the model name later (SetName), they don't go
                               // into the fast-find tree under their own names
-   int save_ff_tree_enabled = ff_tree_enabled;
+   int save_ff_tree = renderState[RS_FF_TREE];
    if(*GetName())
-      ff_tree_enabled = false;
+      renderState[RS_FF_TREE] = false;
    LS3D_RESULT ret = LoadHierarchy(fname, flags, cb, context, this);
-   ff_tree_enabled = save_ff_tree_enabled;
+   renderState[RS_FF_TREE] = save_ff_tree;
    if(I3D_FAIL(ret))
       return ret;
                               //keep the file name: reference count, then the text
@@ -336,14 +336,14 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const src){
    }
                               //the copies get the model name later (SetName), they don't go into the
                               // fast-find tree under their own names
-   int save_ff_tree_enabled = ff_tree_enabled;
-   ff_tree_enabled = false;
+   int save_ff_tree = renderState[RS_FF_TREE];
+   renderState[RS_FF_TREE] = false;
    dupl_targets.reset();
    dupl_shadows.reset();
    dupl_model = this;
    dupl_src_model = src;
    LS3D_RESULT ir = duplicateChildren(this, src);
-   ff_tree_enabled = save_ff_tree_enabled;
+   renderState[RS_FF_TREE] = save_ff_tree;
    if(I3D_FAIL(ir))
       return ir;
    ir = SetName();

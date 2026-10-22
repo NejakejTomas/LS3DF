@@ -28,7 +28,6 @@ int OFFD_ListUsed;            //LS3DF 0x100bfd9c
 
 I3D_frame *pFFRoot;           //LS3DF 0x100bfc68
 int ff_tree_changes;          //LS3DF 0x100c0044
-int ff_tree_enabled;          //LS3DF 0x100bfd64
 I3D_frame *enum_deleted_frame;   //LS3DF 0x100c0028
                               //true while Update runs the targets of UpdateTargetList (name is a guess)
 bool updating_targets;        //LS3DF 0x100c0048
@@ -395,7 +394,7 @@ LS3D_RESULT I3D_frame::SetName(const char *new_name){
    }
    strcpy(name, new_name);
    orig_name = name;
-   if(ff_tree_enabled)
+   if(renderState[RS_FF_TREE])
       AddToFFTree();
    return I3D_OK;
 }
@@ -420,7 +419,7 @@ LS3D_RESULT I3D_frame::SetModelName(const char *model_name){
    delete[] name;
    name = new_name;
    orig_name = new_name + strlen(model_name) + 1;
-   if(ff_tree_enabled)
+   if(renderState[RS_FF_TREE])
       AddToFFTree();
    return I3D_OK;
 }
@@ -449,7 +448,7 @@ LS3D_RESULT I3D_frame::ResetModelName(){
    delete[] name;
    name = new_name;
    orig_name = new_name;
-   if(ff_tree_enabled)
+   if(renderState[RS_FF_TREE])
       AddToFFTree();
    return I3D_OK;
 }
@@ -899,7 +898,7 @@ LS3D_RESULT I3D_frame::Duplicate(I3D_frame *const src){
          return I3DERR_OUTOFMEM;
       }
       strcpy(name, src->name);
-      if(ff_tree_enabled)
+      if(renderState[RS_FF_TREE])
          AddToFFTree();
       orig_name = name + (src->orig_name - src->name);
    }
@@ -1147,7 +1146,7 @@ void I3D_frame::LoadImage(){
       orig_name = name;
       dtaRead(LoadImageHandle, name, len);
       name[len] = 0;
-      if(ff_tree_enabled)
+      if(renderState[RS_FF_TREE])
          AddToFFTree();
    }
    dtaRead(LoadImageHandle, &len, 1);

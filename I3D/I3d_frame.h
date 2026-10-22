@@ -147,7 +147,6 @@ extern I3D_frame *enum_deleted_frame;
 extern I3D_frame *pFFRoot;
 extern I3D_frame *pFFLastUp_; //parent of the last frame found by I3D_driver::FindFrameFast_
 extern int ff_tree_changes;   //incremented by AddToFFTree (name is a guess)
-extern int ff_tree_enabled;   //true = named frames are put into the fast-find tree (name is a guess)
 
 typedef I3DENUMRET I3DAPI I3D_ENUMPROC(I3D_frame*, unsigned int user);
 typedef unsigned int I3DAPI I3D_FRAME_CALLBACK_PROC(I3D_frame*, LS3D_CALLBACK_MESSAGE, unsigned int, unsigned int);

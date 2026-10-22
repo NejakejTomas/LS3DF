@@ -69,6 +69,7 @@ enum I3D_RENDERSTATE{
    RS_LOD_SCALE = 20,         //float
    RS_UNKNOWN_38 = 38,        //copied by Render (meaning not known)
    RS_USESHADOWS = 43,
+   RS_FF_TREE = 49,           //put named frames into the fast-find tree (name is a guess)
    RS_ICON_SIZE = 50,         //in 1/100
    RS_UNKNOWN_51 = 51,        //projectors are rendered only when set
    RS_NONORTHO_TESSELLATION = 53,   //1 / value = RsNonOrthoTessellation
