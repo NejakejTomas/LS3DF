@@ -189,6 +189,7 @@ class I3D_frame{
    friend class I3D_joint;    //GetMeshMatrix: parent, type and local matrix of the parents
                               //copies the children of a model (I3D_model::DuplicateHierarchy)
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
+   friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace
    friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
 protected:

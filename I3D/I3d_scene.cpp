@@ -643,6 +643,36 @@ void I3D_scene::MakeReadySectors(){
 
 //----------------------------
 
+static bool space_world;      //LS3DF 0x101b4e5c, parameter of SetSpace for SetSpaceR (name is a guess)
+
+//----------------------------
+// Call SetSpace(space_world) on the objects and lit objects in the hierarchy of frm. Frames with FRMF_TARGET or
+// FRMF_INTERPOLATED, models and volumes are skipped with their children. Name is a guess.
+// LS3DF 0x1004a950
+inline void __fastcall SetSpaceR(I3D_frame *frm){
+   if(frm->frm_flags & (FRMF_TARGET | FRMF_INTERPOLATED))
+      return;
+   if(frm->type == FRAME_VOLUME || frm->type == FRAME_MODEL)
+      return;
+                              //original bug: the lit object test doesn't check that frm is a visual
+   I3D_visual *vis = (I3D_visual*)frm;
+   if((frm->type == FRAME_VISUAL && vis->unknown_1d4 == I3D_VISUAL_OBJECT) ||
+      vis->unknown_1d4 == I3D_VISUAL_LIT_OBJECT)
+      vis->SetSpace(space_world);
+   for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
+      SetSpaceR(child);
+}
+
+//----------------------------
+
+// LS3DF 0x1004a8d0
+void I3D_scene::SetSpace(bool world){
+   space_world = world;
+   SetSpaceR(primary_sector);
+}
+
+//----------------------------
+
 // LS3DF 0x1004a9c0
 LS3D_RESULT I3D_scene::SetViewport(unsigned int l, unsigned int t, unsigned int r, unsigned int b){
    viewport_l = l;
