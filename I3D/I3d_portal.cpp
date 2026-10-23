@@ -564,34 +564,7 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
    }
    if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
       return;
-   if(!(prt->clip_flags & PRTCLIP_SOME_BEHIND)){
-                              //all in front: the box of the projected vertices
-      int i = prt->num_vertices - 1;
-      prt->rect_min = proj[0];
-      prt->rect_max = proj[0];
-      p = proj;
-      if(i){
-         float min_x = prt->rect_min.x;
-         float max_y = prt->rect_max.y;
-         float min_y = prt->rect_min.y;
-         float max_x = prt->rect_max.x;
-         do{
-            ++p;
-            if(p->x < min_x)
-               min_x = p->x;
-            if(p->y < min_y)
-               min_y = p->y;
-            if(max_x < p->x)
-               max_x = p->x;
-            if(max_y < p->y)
-               max_y = p->y;
-         }while(--i);
-         prt->rect_max.y = max_y;
-         prt->rect_min.x = min_x;
-         prt->rect_min.y = min_y;
-         prt->rect_max.x = max_x;
-      }
-   }else{
+   if(prt->clip_flags & PRTCLIP_SOME_BEHIND){
                               //some behind: the box of the vertices in front; a side that goes behind the camera
                               // opens the box to the screen border
       int n = prt->num_vertices;
@@ -643,6 +616,33 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
          prt->rect_max.y = 1.01f;
       if(in_dy <= 0.0f || out_dy <= 0.0f)
          prt->rect_min.y = -1.01f;
+   }else{
+                              //all in front: the box of the projected vertices
+      int i = prt->num_vertices - 1;
+      prt->rect_min = proj[0];
+      prt->rect_max = proj[0];
+      p = proj;
+      if(i){
+         float min_x = prt->rect_min.x;
+         float max_y = prt->rect_max.y;
+         float min_y = prt->rect_min.y;
+         float max_x = prt->rect_max.x;
+         do{
+            ++p;
+            if(p->x < min_x)
+               min_x = p->x;
+            if(p->y < min_y)
+               min_y = p->y;
+            if(max_x < p->x)
+               max_x = p->x;
+            if(max_y < p->y)
+               max_y = p->y;
+         }while(--i);
+         prt->rect_max.y = max_y;
+         prt->rect_min.x = min_x;
+         prt->rect_min.y = min_y;
+         prt->rect_max.x = max_x;
+      }
    }
    if(!prev_prt){
                               //clip to the screen
@@ -670,18 +670,30 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
          return;
    }else{
                               //clip to the portal we look through
-      if(prev_prt->clip_min.x > prt->rect_max.x)
+      if(!(prev_prt->clip_min.x <= prt->rect_max.x))
          return;
-      if(prev_prt->clip_max.x < prt->rect_min.x)
+      if(!(prev_prt->clip_max.x >= prt->rect_min.x))
          return;
-      if(prev_prt->clip_min.y > prt->rect_max.y)
+      if(!(prev_prt->clip_min.y <= prt->rect_max.y))
          return;
-      if(prev_prt->clip_max.y < prt->rect_min.y)
+      if(!(prev_prt->clip_max.y >= prt->rect_min.y))
          return;
-      prt->clip_min.x = (prev_prt->clip_min.x <= prt->rect_min.x) ? prt->rect_min.x : prev_prt->clip_min.x;
-      prt->clip_max.x = (prt->rect_max.x <= prev_prt->clip_max.x) ? prt->rect_max.x : prev_prt->clip_max.x;
-      prt->clip_min.y = (prev_prt->clip_min.y <= prt->rect_min.y) ? prt->rect_min.y : prev_prt->clip_min.y;
-      prt->clip_max.y = (prt->rect_max.y <= prev_prt->clip_max.y) ? prt->rect_max.y : prev_prt->clip_max.y;
+      if(prev_prt->clip_min.x <= prt->rect_min.x)
+         prt->clip_min.x = prt->rect_min.x;
+      else
+         prt->clip_min.x = prev_prt->clip_min.x;
+      if(!(prev_prt->clip_max.x < prt->rect_max.x))
+         prt->clip_max.x = prt->rect_max.x;
+      else
+         prt->clip_max.x = prev_prt->clip_max.x;
+      if(prev_prt->clip_min.y <= prt->rect_min.y)
+         prt->clip_min.y = prt->rect_min.y;
+      else
+         prt->clip_min.y = prev_prt->clip_min.y;
+      if(!(prev_prt->clip_max.y < prt->rect_max.y))
+         prt->clip_max.y = prt->rect_max.y;
+      else
+         prt->clip_max.y = prev_prt->clip_max.y;
    }
 parse:
    ParsePortalsInSector(sct, prt);

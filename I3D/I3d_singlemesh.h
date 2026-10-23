@@ -69,7 +69,7 @@ struct S_smesh_joints{
 
 //----------------------------
                               //level of detail of a single mesh (stand-in: only what GetJointBBox,
-                              // LoadImage and GetVertices use)
+                              // LoadImage, GetVertices and m_AddFGroups use)
 class SMeshLod: public lod{
 public:
    S_smesh_joints *joint_data;   //+0x30
@@ -174,8 +174,26 @@ public:
 // Find the joints in the subtree (at most SMESH_MAX_JOINTS) and order them by their joint_index, then make
 // the bounding volume. Returns false if there is no mesh or no joint.
    bool DBuild();             //LS3D: ?DBuild@I3D_singlemesh@@QAE_NXZ
+protected:
+//----------------------------
+// Copy the positions of the vertices of no joint (untransformed, from the mesh level) into dst, a vertex buffer
+// with vertices of dst_stride bytes (at the same index). A mirrored copy uses the data of its source.
+   void UpdateVBPos0(void *dst, unsigned int dst_stride, int lod_index);   //LS3D: ?UpdateVBPos0@I3D_singlemesh@@IAEXPAXIH@Z
+
+//----------------------------
+// Copy the skinned positions of the joints' vertices (made by UpdateLod) into dst, a vertex buffer with vertices
+// of dst_stride bytes. A mirrored copy uses the data of its source.
+   void UpdateVBPos(void *dst, unsigned int dst_stride, int lod_index);   //LS3D: ?UpdateVBPos@I3D_singlemesh@@IAEXPAXIH@Z
+
+//----------------------------
+// Size of a vertex of a level of detail: LVERTEX (LVERTEX2 with an env texture) with hardware T&L, else TLVERTEX
+// (TLVERTEX2). Name is ours.
+   static inline unsigned int GetLodVertexSize(const I3D_mesh_level *mlevel);
 public:
-                              //render list (mock, see the .cpp)
+//----------------------------
+// Add the face groups of the current level of detail to the render list. Makes the vertices of the level first:
+// positions from the skinned vertices (UpdateLod) when the joints or the frame changed, then lighting, alpha,
+// env UVs and the software transform as I3D_object::m_AddFGroups.
    virtual void m_AddFGroups();
 };
 

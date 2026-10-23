@@ -423,11 +423,11 @@ void UpdateSoundManagement(){
    if(!snd_num_channels || !(pISndDriver->flags&ISNDF_SOUND_MANAGEMENT))
       return;
    DWORD time = timeGetTime();
+   DWORD status;
                               //free the channels of sounds that ended (a looping sound never ends)
    for(int i = snd_playing.size(); i--; ){
       if(snd_playing[i].loop)
          continue;
-      DWORD status;
       snd_playing[i].lpDSB8->GetStatus(&status);
       if(status&DSBSTATUS_PLAYING){
          if(time - snd_playing[i].start_time < snd_playing[i].snd->GetSource()->GetPlayTime())

@@ -6,7 +6,11 @@
 #include "I3D\Load.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_particle.h"
+#include "I3D\I3d_sector.h"
+#include "I3D\I3d_scene.h"
 #include "I3D\render.h"
+#include "IGraph\IGraph_i.h"
+#include "IGraph\ITexture.h"
 
 //----------------------------
 
@@ -179,8 +183,9 @@ void I3D_singlemesh::UpdateBoundProc(){
 // LS3DF 0x10054810
 void I3D_singlemesh::UpdateBVolumeProc(){
    bound_vertex_change_count = vertex_change_count;
-   if(!joints && !(vis_flags & VISF_MIRROR_COPY))
-      DBuild();
+   if(!joints)
+      if(!(vis_flags & VISF_MIRROR_COPY))
+         DBuild();
    if(!mesh){
       bound_volume.bbox.Invalidate();
       bound_volume.bsphere.radius = 0.0f;
@@ -323,12 +328,15 @@ POS_NORM *I3D_singlemesh::GetVertices(int lod_index){
 
 //----------------------------
 
-//not 100%: other inline decisions (LS3DF calls the second GetMeshMatrix and C_list::push_back in the 2nd and 4th
-// C_VBuffer::m_Lock out of line; we inline them all, also with /Ob2); the calls and their order are the same
+//not 100%: other inline decisions (LS3DF calls C_list::push_back in the 2nd and 4th C_VBuffer::m_Lock out of line,
+// we only in the 4th); the calls of the joint loop and their order are the same. The nested if and
+// 'src = src + n; dst = dst + n;' (not +=, src first) are needed for LS3DF's out-of-line second GetMeshMatrix
+// (inline budget)
 // LS3DF 0x10054f60
 void I3D_singlemesh::UpdateLod(int lod_index){
-   if(!joints && !(vis_flags & VISF_MIRROR_COPY))
-      DBuild();
+   if(!joints)
+      if(!(vis_flags & VISF_MIRROR_COPY))
+         DBuild();
    SMeshLod *mesh_lod = (SMeshLod*)lods[lod_index];
    if(!mesh_lod)
       return;
@@ -378,8 +386,8 @@ void I3D_singlemesh::UpdateLod(int lod_index){
       }
       if(sj->num_verts){
          TransformProcess(dst, src, sj->num_verts, m, m_rot);
-         dst += sj->num_verts;
-         src += sj->num_verts;
+         src = src + sj->num_verts;
+         dst = dst + sj->num_verts;
       }
       if(sj->num_verts_2){
          if(!sj->blend_joint){
@@ -391,18 +399,295 @@ void I3D_singlemesh::UpdateLod(int lod_index){
             blend_m_rot.SetRot(blend_m);
          }
          TransformProcessW(dst, src, sj->num_verts_2, m, m_rot, sj->weights, blend_m, blend_m_rot);
-         dst += sj->num_verts_2;
-         src += sj->num_verts_2;
+         src = src + sj->num_verts_2;
+         dst = dst + sj->num_verts_2;
       }
    }
 }
 
 //----------------------------
 
-                              //mock: adds nothing to the render list
-// LS3DF mock 0x10055930
+// LS3DF 0x10055640
+void I3D_singlemesh::UpdateVBPos0(void *dst, unsigned int dst_stride, int lod_index){
+   I3D_singlemesh *smesh = this;
+   while(smesh->vis_flags & VISF_MIRROR_COPY)
+      smesh = (I3D_singlemesh*)smesh->unknown_08;
+   if(!smesh->joints)
+      smesh->DBuild();
+   const SMeshLod *mesh_lod = (const SMeshLod*)smesh->lods[lod_index];
+   if(!mesh_lod)
+      return;
+   const S_smesh_joints *joint_data = mesh_lod->joint_data;
+   if(!joint_data)
+      return;
+   int num_free_verts = joint_data->num_free_verts;
+   if(!num_free_verts)
+      return;
+   const I3D_mesh_level *mlevel = smesh->mesh->lods[lod_index];
+   if(!mlevel)
+      return;
+                              //the vertices of no joint are at the end of the level
+   int first = mlevel->num_vertices - num_free_verts;
+   const I3D_vertex_mesh *src = (const I3D_vertex_mesh*)mlevel->vertices.vbuf->m_Lock(
+      mlevel->vertices.base_index + first, 0);
+   unsigned char *dst_vert = (unsigned char*)dst + first * dst_stride;
+   for(int i = num_free_verts; i; i--, dst_vert += dst_stride, src++)
+      *(S_vector*)dst_vert = src->pos;
+}
+
+//----------------------------
+
+// LS3DF 0x100557c0
+void I3D_singlemesh::UpdateVBPos(void *dst, unsigned int dst_stride, int lod_index){
+   I3D_singlemesh *smesh = this;
+   while(smesh->vis_flags & VISF_MIRROR_COPY)
+      smesh = (I3D_singlemesh*)smesh->unknown_08;
+   if(!smesh->joints)
+      smesh->DBuild();
+   const SMeshLod *mesh_lod = (const SMeshLod*)smesh->lods[lod_index];
+   if(!mesh_lod)
+      return;
+   const S_smesh_joints *joint_data = mesh_lod->joint_data;
+   if(!joint_data)
+      return;
+   const I3D_mesh_level *mlevel = smesh->mesh->lods[lod_index];
+   if(!mlevel)
+      return;
+                              //all vertices but those of no joint
+   int num_verts = mlevel->num_vertices - joint_data->num_free_verts;
+   if(num_verts <= 0)
+      return;
+   const POS_NORM *src = (const POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index, 0);
+   unsigned char *dst_vert = (unsigned char*)dst;
+   for(int i = num_verts; i; i--, dst_vert += dst_stride, src++)
+      *(S_vector*)dst_vert = src->pos;
+}
+
+//----------------------------
+
+inline unsigned int I3D_singlemesh::GetLodVertexSize(const I3D_mesh_level *mlevel){
+   if(m_HardwareCaps & 1)
+      return (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) : sizeof(LVERTEX);
+   return (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX);
+}
+
+//----------------------------
+
+//not 100%: other register use (we keep mlevel in a register and 'this' in ebp, LS3DF keeps mlevel on the stack)
+// and other inline decisions (LS3DF calls C_list::push_back out of line in the m_Lock of the skinned vertices, we
+// inline it); the calls and their order are the same
+// LS3DF 0x10055930
 void I3D_singlemesh::m_AddFGroups(){
-   OutputDebugString("void I3D_singlemesh::m_AddFGroups()\n");
+   if(!mesh)
+      return;
+   if(vis_flags & VISF_MIRROR_COPY){
+                              //mirrored copy: add the groups of the source in the sector of the source and draw
+                              // them by this visual
+      I3D_visual *src_vis = (I3D_visual*)unknown_08;
+      for(I3D_frame *frm = src_vis->parent; ; frm = frm->parent){
+         if(!frm){
+            AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+            break;
+         }
+         if(frm->type == FRAME_SECTOR){
+            AddFGHlpStruct.sector = (I3D_sector*)frm;
+            break;
+         }
+      }
+      int first = AddFGHlpStruct.fgroups.count;
+      src_vis->m_AddFGroups();
+      for(int i = first; i < AddFGHlpStruct.fgroups.count; i++)
+         AddFGHlpStruct.fgroups.data[i].vis = this;
+      return;
+   }
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   int lod_index = GetObjectLOD(this, dist_2);
+   I3D_mesh_level *mlevel = mesh->lods[lod_index];
+   if(!mlevel)
+      return;
+   if(!mlevel->fgroups)
+      return;
+   unsigned int num_verts = mlevel->num_vertices;
+   if(!num_verts)
+      return;
+   lod *lp = lods[lod_index];
+   if(!lp)
+      return;
+   if(lp->vertices_dirty){
+      lp->vertices_dirty = false;
+      ++vertex_change_count;
+   }
+   unsigned char *src = mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index, 0);
+   if(!lp->vertices.vb){
+                              //the positions are copied later (UpdateVBPos0, UpdateVBPos)
+      if(!lp->Create(((mlevel->level_flags & MLF_ENV_TEXTURE) ? LODC_UV2 : LODC_UV1) | LODC_STATIC,
+         mlevel->num_vertices, NULL, 0, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh), NULL, 0,
+         mesh->u_offset, mesh->v_offset)){
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return;
+      }
+      lp->light_change_count = -1;
+      lp->unknown_0c = -1;
+      lp->frame_change_count = -1;
+   }
+                              //the last level of detail fades out at the end of its range
+                              //original bug (probably): unlike I3D_object::m_AddFGroups the range of the level
+                              // before is not halved (see docs/original-bugs.md)
+   if(lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f){
+      float fade_start = mlevel->lod_range * .5f;
+      if(mesh->num_lods > 1)
+         fade_start += mesh->lods[lod_index - 1]->lod_range;
+      float scale = RSLodQuality * unknown_114;
+      float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
+      if(fade > 1.0f)
+         fade = 1.0f;
+      m_SetLastLodDistTransparency(fade);
+   }else
+      m_SetLastLodDistTransparency(1.0f);
+
+   bool changed;
+   if(lp->frame_change_count != change_count){
+      changed = true;
+      lp->frame_change_count = change_count;
+   }else
+      changed = false;
+   unsigned int base_index = lp->vertices.base_index;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+                              //locked when needed
+   unsigned char *dst = NULL;
+                              //(never true here: a mirrored copy returned above)
+   if(vis_flags & VISF_MIRROR_COPY)
+      vertex_change_count = ((I3D_singlemesh*)unknown_08)->vertex_change_count;
+                              //skin the vertices again if the joints moved, copy the positions
+   SMeshLod *mesh_lod = (SMeshLod*)lp;
+   if(mesh_lod->vertex_change_count != vertex_change_count){
+      UpdateLod(lod_index);
+      lp->frame_change_count = change_count;
+      changed = true;
+   }
+   if(changed){
+      dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      UpdateVBPos0(dst, GetLodVertexSize(mlevel), lod_index);
+      UpdateVBPos(dst, GetLodVertexSize(mlevel), lod_index);
+   }
+                              //skinned positions and normals
+   if(!mesh_lod->vertices.vbuf)
+      return;
+   POS_NORM *skinned = (POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index, 0);
+                              //lighting
+   if(changed || lp->light_change_count != AddFGHlpStruct.sector->sct_change_count){
+      lp->light_change_count = AddFGHlpStruct.sector->sct_change_count;
+      LightingSetSector(AddFGHlpStruct.sector);
+      if(!dst)
+         dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      if(m_HardwareCaps & 1){
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            LightingProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, skinned, sizeof(POS_NORM),
+               this, GetInvGeoMatrix(), 1, changed, lp);
+         else
+            LightingProcess(dst + offsetof(LVERTEX, diffuse), sizeof(LVERTEX), mlevel, skinned, sizeof(POS_NORM),
+               this, GetInvGeoMatrix(), 1, changed, lp);
+      }else{
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            LightingProcess(dst + offsetof(TLVERTEX2, diffuse), sizeof(TLVERTEX2), mlevel, skinned,
+               sizeof(POS_NORM), this, GetInvGeoMatrix(), 1, changed, lp);
+         else
+            LightingProcess(dst + offsetof(TLVERTEX, diffuse), sizeof(TLVERTEX), mlevel, skinned,
+               sizeof(POS_NORM), this, GetInvGeoMatrix(), 1, changed, lp);
+      }
+   }
+   if(lp->alpha_dirty){
+      if(!dst)
+         dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      if(m_HardwareCaps & 1){
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            TransparencyProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, this, lp);
+         else
+            TransparencyProcess(dst + offsetof(LVERTEX, diffuse), sizeof(LVERTEX), mlevel, this, lp);
+      }else{
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            TransparencyProcess(dst + offsetof(TLVERTEX2, diffuse), sizeof(TLVERTEX2), mlevel, this, lp);
+         else
+            TransparencyProcess(dst + offsetof(TLVERTEX, diffuse), sizeof(TLVERTEX), mlevel, this, lp);
+      }
+   }
+   if(renderCameraChanged || last_render != RenderNumberMinus1 || changed){
+                              //env map UVs
+      if(mlevel->level_flags & MLF_ENV_TEXTURE){
+         if(!dst)
+            dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+         if(m_HardwareCaps & 1){
+            EnvProcess(dst + offsetof(LVERTEX2, u2), sizeof(LVERTEX2), skinned, sizeof(POS_NORM), num_verts,
+               AddFGHlpStruct.cam_pos, GetMatrix(), mlevel->env_scale, lp->env_u_offset, lp->env_v_offset,
+               mlevel->level_flags & MLF_ENV_MODE_MASK, NULL);
+         }else{
+            EnvProcess(dst + offsetof(TLVERTEX2, u2), sizeof(TLVERTEX2), skinned, sizeof(POS_NORM), num_verts,
+               AddFGHlpStruct.cam_pos, GetMatrix(), mlevel->env_scale, lp->env_u_offset, lp->env_v_offset,
+               mlevel->level_flags & MLF_ENV_MODE_MASK, NULL);
+         }
+      }
+                              //software T&L: transform the skinned vertices
+      if(!(m_HardwareCaps & 1)){
+         if(frm_flags & FRMF_CLIP){
+            m_pD3DDevice8->SetStreamSource(0, mesh_lod->vertices.vb, mesh_lod->vertices.vbuf->m_Stride);
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+            mesh_lod->vertices.vbuf->m_Unlock();
+            SetVertexFormat(VF_TRANS);
+            setNewClipState((CLIP_STATE)1);
+         }else{
+            m_pD3DDevice8->SetStreamSource(0, mesh_lod->vertices.vb, mesh_lod->vertices.vbuf->m_Stride);
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+            mesh_lod->vertices.vbuf->m_Unlock();
+            SetVertexFormat(VF_TRANS);
+            setNewClipState((CLIP_STATE)0);
+         }
+         m_pD3DDevice8->ProcessVertices(mesh_lod->vertices.base_index, base_index, num_verts, vb,
+            D3DPV_DONOTCOPYDATA);
+                              //vertex fog when the device has no table fog
+         if(!(m_HardwareCaps & 4)){
+            if(!dst)
+               dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), num_verts,
+               AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         }
+      }
+   }
+                              //add the face groups to the render list
+   RENDER_FG_HELP_STRUCT rfg;
+   rfg.sector = AddFGHlpStruct.sector;
+   rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.vis = this;
+   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
+      rfg.fgroup = fg;
+      I3D_material *mat = fg->material;
+      if(mat && (mat->mat_flags & MATF_TEXTURE))
+         rfg.texture = mat->GetTexture();
+      else
+         rfg.texture = NULL;
+      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+         rfg.env_texture = mat->GetEnvTexture();
+      else
+         rfg.env_texture = NULL;
+                              //opaque groups are sorted by texture, transparent ones by depth
+      if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
+         rfg.sort_key = 0;
+         ++AddFGHlpStruct.num_opaque;
+      }else
+      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && mat->alpha * lod_fade * transparency >= 1.0f){
+         if(mat->mat_flags & MATF_CKEY)
+            rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
+         else
+            rfg.sort_key = (rfg.texture ? rfg.texture->uid : 0) & 0x7fff;
+         ++AddFGHlpStruct.num_opaque;
+      }else{
+         rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
+         ++AddFGHlpStruct.num_alpha;
+      }
+      AddFGHlpStruct.fgroups.push_back(rfg);
+   }
 }
 
 //----------------------------

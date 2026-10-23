@@ -521,17 +521,8 @@ void I3D_object::ResetLodLighting(){
 
 //----------------------------
 
-// LS3DF 0x10037f30
-void *I3D_object::GetLodVertices(int lod_index, unsigned int unused){
-   lod *lp = lods[lod_index];
-   if(!lp)
-      return NULL;
-   return lp->vertices.vbuf->m_Lock(lp->vertices.base_index, 0);
-}
-
-//----------------------------
-
-inline void I3D_object::m_SetLastLodDistTransparency(float fade){
+// LS3DF 0x10037ea0
+void I3D_object::m_SetLastLodDistTransparency(float fade){
    if(!mesh)
       return;
    if(FloatToInt(lod_fade * 255.0f) == FloatToInt(fade * 255.0f)){
@@ -547,7 +538,18 @@ inline void I3D_object::m_SetLastLodDistTransparency(float fade){
 
 //----------------------------
 
-//not 100%: other inline decisions (LS3DF inlines the lod constructor, as with /Ob2, and calls
+// LS3DF 0x10037f30
+void *I3D_object::GetLodVertices(int lod_index, unsigned int unused){
+   lod *lp = lods[lod_index];
+   if(!lp)
+      return NULL;
+   return lp->vertices.vbuf->m_Lock(lp->vertices.base_index, 0);
+}
+
+//----------------------------
+
+//not 100%: other inline decisions (LS3DF inlines the lod constructor and m_SetLastLodDistTransparency, as with
+// /Ob2, and calls
 // C_list::push_back out of line in the first 4 C_VBuffer::m_Lock; we inline it in all 6) and other register
 // use (we need ebp); the calls and their order are the same
 // LS3DF 0x10038020
@@ -818,9 +820,9 @@ void I3D_object::m_AddFGroups(){
                               //env type of a material (ENV_TYPE_...)
 #define MAT_ENV_TYPE(mat) (((mat)->mat_flags >> MATF_ENV_TYPE_SHIFT) & 7)
 
-//not 100%: other register use and stack layout; our build runs out of inline budget earlier in the multipass
-// part (LS3DF still inlines setNewCullState, the two setNewColorOp after it and switch cases 1-3 there); the calls
-// and their order are the same
+//not 100%: other register use and stack layout; other inline decisions in the multipass part (before
+// SetVertexFormat LS3DF calls setNewColorOp twice, we three times and setNewAlphaState once); the case order of
+// the single pass switches and the order of the multipass if/else blocks are the ones closest to LS3DF
 // LS3DF 0x10039280
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    I3D_face_group *fgroup = fg->fgroup;
@@ -867,12 +869,12 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                   setNewColorOp1(D3DTOP_BLENDFACTORALPHA);
                   m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
                   break;
+               case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
                case ENV_TYPE_CURRENT_ALPHA:
                   op = D3DTOP_BLENDCURRENTALPHA;
                case ENV_TYPE_ADD:
                   setNewColorOp1(op);
                   break;
-               case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp1(m_Modulate2X); break;
                default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
@@ -889,8 +891,8 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                case ENV_TYPE_ADD:
                   setNewColorOp(op);
                   break;
-               case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
+               case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
                default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
                m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
@@ -953,11 +955,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       C_VBuffer *vbuf = lp->vertices.vbuf;
       if(m_CurrFogState == 1)
          m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
-      if(!mat){
-         setNewColorOp(m_Modulate2X);
-         setNewAlphaState((ALPHA_STATE)0);
-         m_pD3DDevice8->SetTexture(0, NULL);
-      }else{
+      if(mat){
          if(mat->mat_flags & MATF_CLAMP_U){
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
             reset |= RFG_RESET_ADDRESSU;
@@ -991,16 +989,13 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          }else
                               //m_ProblemFlags 0x10, 0x20, 0x40: the device has no BLENDFACTORALPHA,
                               // BLENDCURRENTALPHA, ADD
-         if(!fg->env_texture ||
-            ((m_ProblemFlags & 0x10) &&
-            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_FACTOR_ALPHA << MATF_ENV_TYPE_SHIFT)) ||
-            ((m_ProblemFlags & 0x20) &&
-            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_CURRENT_ALPHA << MATF_ENV_TYPE_SHIFT)) ||
-            ((m_ProblemFlags & 0x40) &&
+         if(fg->env_texture &&
+            !((m_ProblemFlags & 0x10) &&
+            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_FACTOR_ALPHA << MATF_ENV_TYPE_SHIFT)) &&
+            !((m_ProblemFlags & 0x20) &&
+            (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_CURRENT_ALPHA << MATF_ENV_TYPE_SHIFT)) &&
+            !((m_ProblemFlags & 0x40) &&
             (mat->mat_flags & MATF_ENV_TYPE_MASK) == (ENV_TYPE_ADD << MATF_ENV_TYPE_SHIFT))){
-            setNewColorOp(m_Modulate2X);
-            m_pD3DDevice8->SetTexture(0, NULL);
-         }else{
                               //only the env texture: on stage 0 with the second UV set
             switch(MAT_ENV_TYPE(mat)){
             case ENV_TYPE_FACTOR_ALPHA:
@@ -1016,7 +1011,14 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
             reset |= RFG_RESET_TEXCOORDINDEX;
+         }else{
+            setNewColorOp(m_Modulate2X);
+            m_pD3DDevice8->SetTexture(0, NULL);
          }
+      }else{
+         setNewColorOp(m_Modulate2X);
+         setNewAlphaState((ALPHA_STATE)0);
+         m_pD3DDevice8->SetTexture(0, NULL);
       }
       SetVertexFormat(vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, vbuf->m_Stride);

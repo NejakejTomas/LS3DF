@@ -288,6 +288,16 @@ void I3D_sound::SetFrequency(float freq){
 
 //----------------------------
 
+// LS3DF 0x10058120
+void I3D_sound::SetVelocity(const S_vector &v){
+   if(IsAbsMrgZero(velocity.x - v.x) && IsAbsMrgZero(velocity.y - v.y) && IsAbsMrgZero(velocity.z - v.z))
+      return;
+   velocity = v;
+   snd_flags |= SNDF_UPDATEVELOCITY;
+}
+
+//----------------------------
+
 // LS3DF 0x100581d0
 void I3D_sound::GetRange(float &r1, float &r2, float &r3, float &r4) const{
    r1 = range_1;
@@ -407,6 +417,13 @@ void I3D_sound::SetOn(bool on, bool update){
       snd_flags &= ~SNDF_PLAYING;
       sound_state = SNDSTATE_STOPPED;
    }
+}
+
+//----------------------------
+
+// LS3DF 0x10058530
+void I3D_sound::UpdateSound(){
+   m_UpdateSound();
 }
 
 //----------------------------
@@ -622,6 +639,20 @@ LS3D_RESULT I3D_sound::Duplicate(I3D_frame *const src){
 // LS3DF 0x10059360
 void I3D_sound::m_SetState(unsigned char state){
    sound_state = state;
+}
+
+//----------------------------
+                              //LS3DF has no own code: folded with the other empty functions (linker)
+// LS3DF 0x10088540
+void I3D_sound::SaveImage(){
+}
+
+//----------------------------
+                              //LS3DF has no own code: folded with I3D_area::LoadImage (same code)
+// LS3DF 0x10005ce0
+void I3D_sound::LoadImage(){
+   dbgPrintf("** nepodporovany typ:%s  LoadImage()  %s", pI3DDriver->FrameType2String(type),
+      name ? name : "");
 }
 
 //----------------------------

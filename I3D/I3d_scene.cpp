@@ -936,8 +936,8 @@ void I3D_scene::WeatherSystemReset(){
 
                               //not 100%: the code order matches, but VC6's inline budget comes out differently:
                               // LS3DF calls GetNormal, Dot, operator-, Magnitude and the S_vector constructor
-                              // out of line and inlines Normalize and Square; our build does other ones (1078
-                              // bytes)
+                              // out of line and inlines Normalize and Square; our build does other ones (1504
+                              // bytes, LS3DF 1697)
 // LS3DF 0x1004b510
 void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
    S_matrix m = dmy->GetMatrix();
@@ -947,12 +947,17 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
                               //corners of the box in world space
    S_vector p_max = bb.max * m;
    S_vector p_min = bb.min * m;
-   S_vector p2 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
-   S_vector p3 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
-   S_vector p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
-   S_vector half = (p_max - p_min) * .5f;
-   ds->center = half + p_min;
-   ds->radius_2 = half.Square();
+   S_vector p2;
+   p2 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
+   S_vector p3;
+   p3 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
+   S_vector p4;
+   p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
+   {
+      S_vector half = (p_max - p_min) * .5f;
+      ds->center = half + p_min;
+      ds->radius_2 = half.Square();
+   }
                               //side planes
    S_plane pl;
    pl.normal.GetNormal(p4, p3, p2);

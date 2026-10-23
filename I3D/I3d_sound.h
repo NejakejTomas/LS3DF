@@ -1,6 +1,6 @@
 // Sound frames (LS3DF.dll, game 1.2). The file name is a guess.
 // Virtual methods in LS3DF vtable order (I3D_sound 0x1009ce78, 37 entries). Differences to LS3D: no AddRef and
-// DebugDraw; IsPlaying takes a bool; SetVelocity takes a reference; slot 36 is new.
+// DebugDraw; IsPlaying takes a bool; SetVelocity takes a reference; slot 36 (UpdateSound) is new.
 
 #ifndef __I3D_SOUND_H
 #define __I3D_SOUND_H
@@ -154,7 +154,9 @@ public:
    virtual void I3DAPI SetOn(bool on);
    virtual void I3DAPI SetOn(bool on, bool);
    virtual void I3DAPI SetVelocity(const S_vector&);
-   virtual void I3DAPI unknown_vfunc_36();     //LS3DF 0x10058530; name not known
+                              //update the voice now (m_UpdateSound); the game calls it after SetCurrTime and
+                              // Update (name is a guess)
+   virtual void I3DAPI UpdateSound();
 };
 
 #endif   //!GHIDRA_TYPES

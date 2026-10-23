@@ -56,6 +56,7 @@ class I3D_material{
    friend class I3D_driver;      //DrawSprite
    friend class I3D_object;      //m_AddFGroups: mat_flags, alpha
    friend class I3D_lit_object;  //m_AddFGroups: mat_flags
+   friend class I3D_singlemesh;  //m_AddFGroups: mat_flags, alpha
    friend void __fastcall TransparencyProcess(void*, unsigned int, class I3D_mesh_level*, class I3D_object*,
       class lod*);
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
