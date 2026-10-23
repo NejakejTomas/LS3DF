@@ -93,6 +93,8 @@ class I3D_face_group{
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
    friend int __fastcall FindLevel(class I3D_mesh_object*, float);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);
+   friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);
 protected:
    I3D_material *material;    //+0x04
    unsigned int num_faces;    //+0x08
@@ -189,6 +191,7 @@ class I3D_mesh_object{
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;
    friend class I3D_lit_object;
+   friend class litLod;       //Create: UV offset
    friend class I3D_object;
    friend class I3D_billboard;
    friend class I3D_emitor;

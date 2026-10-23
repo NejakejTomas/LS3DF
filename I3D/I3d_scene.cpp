@@ -20,11 +20,6 @@
 #include "I3D\VBManager.h"
 #include "I3D\IBManager.h"
 
-                              //stand-in until it is in I3d_math.h: vector with w (Insanity3D: S_vectorw)
-struct S_vector4: public S_vector{
-   float w;
-};
-
                               //LS3D publics (defined elsewhere)
 extern const S_matrix *pViewProjMatrix;
 

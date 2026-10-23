@@ -6,6 +6,7 @@
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_object.h"
 #include "I3D\I3d_dummy.h"
+#include "I3D\I3d_sector.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\render.h"
 
@@ -27,16 +28,470 @@ void LightingSetSector(I3D_sector *sct){
 }
 
 //----------------------------
-                              //mock: writes white diffuse colors with the alpha of the level of detail (the real
-                              // code lights the vertices by the lights of pCurrentSector)
-// LS3DF mock 0x10065a70
+
+S_vector4 GlobalAmbientEmissive; //LS3DF 0x101c4d30, ambient light + emissive color of the lit object (LS3D name)
+S_vector *pCurrentVert;       //LS3DF 0x101c4d40, mesh vertex being lit (position, normal; LS3D name)
+unsigned int AlphaDWord;      //LS3DF 0x101c4d70, alpha of the lit object in the top byte (LS3D name)
+unsigned int GlobalLightCount;   //LS3DF 0x101c5000, used entries of the vertex lights (LS3D name)
+
+                              //LightingProcess state (LS3D has them static; names are guesses)
+static int light_index;       //LS3DF 0x101c4d20, entry of the vertex lights for current_light
+static S_vector object_diffuse;  //LS3DF 0x101c4d50, lightness * diffuse color of the material
+static float light_power;     //LS3DF 0x101c4d5c, how much current_light lights the object
+static I3D_light *current_light; //LS3DF 0x101c4d60
+
+#define MAX_VERTEX_LIGHTS     8     //the strongest lights light the vertices of an object
+
+                              //light prepared for the vertices of one object, in the object's space (name is
+                              // a guess)
+struct S_vertex_light{
+   S_vector pos;              //+0x00, point and spot lights
+   float unused_0c;
+   S_vector dir;              //+0x10, spot and directional lights: direction to the light
+   float unused_1c;
+   S_vector color;            //+0x20, light color * object_diffuse
+   float unused_2c;
+   float range_n;             //+0x30
+   float range_f;             //+0x34
+   float range_f_2;           //+0x38, range_f squared
+   float r_range_delta;       //+0x3c, 1 / (range_f - range_n), or the difference if not positive
+   I3D_light *light;          //+0x40
+   float power;               //+0x44, how much the light lights the object
+   unsigned char unknown_48[8];
+};
+
+static S_vertex_light vertex_lights[MAX_VERTEX_LIGHTS];  //LS3DF 0x101c4d80
+
+                              //entry of vertex_lights for a light of the given power: a free one, the first
+                              // weaker one, or -1
+static inline int GetLightIndex(float power){
+   if(GlobalLightCount < MAX_VERTEX_LIGHTS)
+      return ++GlobalLightCount - 1;
+   for(unsigned int i = 0; i < GlobalLightCount; i++){
+      if(vertex_lights[i].power < power)
+         return i;
+   }
+   return -1;
+}
+
+//----------------------------
+
+                              //__asm: LS3DF's vertex loop is hand-written (FPU stack, sign tests on the
+                              // float's bytes, float compares as integers, aligned labels); inlined twice
+                              // with the color in eax
+#pragma warning(disable:4035)
+                              //color of the vertex at pCurrentVert lit by vertex_lights and the ambient light
+static inline unsigned int LightVertex(){
+   float tmp;
+   __asm{
+      mov ecx, GlobalLightCount
+      lea esi, vertex_lights
+      mov edi, pCurrentVert
+      fld dword ptr GlobalAmbientEmissive
+      fld dword ptr GlobalAmbientEmissive+4
+      fld dword ptr GlobalAmbientEmissive+8
+      cmp ecx, 0
+      jnz l_loop
+      jmp l_done
+      ALIGN 16
+   l_loop:
+      mov edx, [esi+40h]
+      mov eax, [edx+154h]
+      cmp al, 3
+      je l_dir
+      cmp al, 1
+      je l_point
+      cmp al, 2
+      je l_spot
+      jmp l_next
+      ALIGN 16
+   l_dir:
+                              //directional: normal . dir
+      fld dword ptr [esi+10h]
+      fmul dword ptr [edi+0Ch]
+      fld dword ptr [esi+14h]
+      fmul dword ptr [edi+10h]
+      faddp st(1), st
+      fld dword ptr [esi+18h]
+      fmul dword ptr [edi+14h]
+      faddp st(1), st
+      fst tmp
+      test byte ptr tmp+3, 80h
+      jz l_add
+      fstp tmp
+      jmp l_next
+      ALIGN 16
+   l_point:
+                              //point: normal . to the light / distance, fading out from range_n to range_f
+      sub esp, 0Ch
+      fld dword ptr [esi]
+      fsub dword ptr [edi]
+      fstp dword ptr [esp]
+      fld dword ptr [esi+4]
+      fsub dword ptr [edi+4]
+      fstp dword ptr [esp+4]
+      fld dword ptr [esi+8]
+      fsub dword ptr [edi+8]
+      fstp dword ptr [esp+8]
+      fld dword ptr [esp]
+      fmul dword ptr [edi+0Ch]
+      fld dword ptr [esp+4]
+      fmul dword ptr [edi+10h]
+      faddp st(1), st
+      fld dword ptr [esp+8]
+      fmul dword ptr [edi+14h]
+      faddp st(1), st
+      fst tmp
+      test byte ptr tmp+3, 80h
+      jnz l_point_out
+      fld dword ptr [esp]
+      fmul st(0), st
+      fld dword ptr [esp+4]
+      fmul st(0), st
+      faddp st(1), st
+      fld dword ptr [esp+8]
+      fmul st(0), st
+      faddp st(1), st
+      fst tmp
+      mov eax, [esi+38h]
+      cmp eax, tmp
+      jl l_point_far
+      fsqrt
+      fst tmp
+      mov eax, [esi+30h]
+      cmp eax, tmp
+      jge l_point_near
+      fld dword ptr [esi+34h]
+      fsub st, st(1)
+      fmul dword ptr [esi+3Ch]
+      fmulp st(2), st
+   l_point_near:
+      fdivp st(1), st
+      add esp, 0Ch
+      jmp l_add
+   l_point_far:
+      fstp st(0)
+   l_point_out:
+      fstp tmp
+      add esp, 0Ch
+      jmp l_next
+      ALIGN 16
+   l_spot:
+                              //spot: as point, times the cone factor
+      sub esp, 10h
+      fld dword ptr [esi]
+      fsub dword ptr [edi]
+      fstp dword ptr [esp]
+      fld dword ptr [esi+4]
+      fsub dword ptr [edi+4]
+      fstp dword ptr [esp+4]
+      fld dword ptr [esi+8]
+      fsub dword ptr [edi+8]
+      fstp dword ptr [esp+8]
+      fld dword ptr [esp]
+      fmul dword ptr [edi+0Ch]
+      fld dword ptr [esp+4]
+      fmul dword ptr [edi+10h]
+      faddp st(1), st
+      fld dword ptr [esp+8]
+      fmul dword ptr [edi+14h]
+      faddp st(1), st
+      fst tmp
+      test byte ptr tmp+3, 80h
+      jnz l_spot_out3
+      fld dword ptr [esp]
+      fmul st(0), st
+      fld dword ptr [esp+4]
+      fmul st(0), st
+      faddp st(1), st
+      fld dword ptr [esp+8]
+      fmul st(0), st
+      faddp st(1), st
+      fst tmp
+      mov eax, [esi+38h]
+      cmp eax, tmp
+      jl l_spot_out2
+      fsqrt
+      fst tmp
+      mov eax, [esi+30h]
+      cmp eax, tmp
+      jge l_spot_near
+      fld dword ptr [esi+34h]
+      fsub st, st(1)
+      fmul dword ptr [esi+3Ch]
+      fmulp st(2), st
+   l_spot_near:
+                              //cos of the angle between the light's direction and the vertex
+      fld Float1
+      fdiv st, st(1)
+      fstp dword ptr [esp+0Ch]
+      fld dword ptr [esi+10h]
+      fmul dword ptr [esp]
+      fld dword ptr [esi+14h]
+      fmul dword ptr [esp+4]
+      faddp st(1), st
+      fld dword ptr [esi+18h]
+      fmul dword ptr [esp+8]
+      faddp st(1), st
+      fmul dword ptr [esp+0Ch]
+      fst tmp
+      test byte ptr tmp+3, 80h
+      jnz l_spot_out1
+      mov eax, [edx+1A0h]
+      cmp eax, tmp
+      jae l_spot_out1
+      mov eax, [edx+1B0h]
+      cmp eax, tmp
+      jle l_spot_in
+      fld st(0)
+      fsub dword ptr [edx+1A0h]
+      fmul dword ptr [edx+1C0h]
+      fmulp st(3), st
+   l_spot_in:
+      fstp st(0)
+      fstp tmp
+      fmul dword ptr [esp+0Ch]
+      add esp, 10h
+      jmp l_add
+   l_spot_out1:
+      fstp st(0)
+   l_spot_out2:
+      fstp st(0)
+   l_spot_out3:
+      fstp tmp
+      add esp, 10h
+      jmp l_next
+      ALIGN 16
+   l_add:
+                              //add color * intensity if the intensity is not about 0
+      fst tmp
+      cmp tmp, MRG_ZERO_BITMASK
+      jl l_add_skip
+      fld dword ptr [esi+20h]
+      fmul st, st(1)
+      faddp st(4), st
+      fld dword ptr [esi+24h]
+      fmul st, st(1)
+      faddp st(3), st
+      fld dword ptr [esi+28h]
+      fmul st, st(1)
+      faddp st(2), st
+   l_add_skip:
+      fstp tmp
+   l_next:
+      dec ecx
+      cmp ecx, 0
+      jz l_done
+      add esi, SIZE S_vertex_light
+      jmp l_loop
+   l_done:
+                              //the color: alpha, then b, g, r clamped to 255
+      mov eax, AlphaDWord
+      fmul Float128
+      xor edx, edx
+      fistp tmp
+      mov ecx, tmp
+      test ecx, 0FFFFFF00h
+      jz l_b
+      mov ecx, 0FFh
+   l_b:
+      or eax, ecx
+      fmul Float128
+      xor edx, edx
+      fistp tmp
+      mov ecx, tmp
+      test ecx, 0FFFFFF00h
+      jz l_g
+      mov ecx, 0FFh
+   l_g:
+      shl ecx, 8
+      or eax, ecx
+      fmul Float128
+      xor edx, edx
+      fistp tmp
+      mov ecx, tmp
+      test ecx, 0FFFFFF00h
+      jz l_r
+      mov ecx, 0FFh
+   l_r:
+      shl ecx, 10h
+      or eax, ecx
+   }
+}
+#pragma warning(default:4035)
+
+//----------------------------
+
+
+// LS3DF 0x10065a70
 bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, void *src, unsigned int src_stride,
-   I3D_object *obj, const S_matrix &m, unsigned int unknown, bool changed, lod *lp){
-   OutputDebugString("bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, void *src, "
-      "unsigned int src_stride, I3D_object *obj, const S_matrix &m, unsigned int unknown, bool changed, lod *lp)\n");
-   unsigned int color = (lp->alpha << 24) | 0xffffff;
-   for(unsigned int i = mlevel->num_vertices; i; i--, dst = (unsigned char*)dst + dst_stride)
-      *(unsigned int*)dst = color;
+   I3D_object *obj, const S_matrix &m, unsigned int light_mode, bool changed, lod *lp){
+
+   if(!mlevel || !mlevel->fgroups)
+      return false;
+   GlobalAmbientEmissive.x = 0.0f;
+   GlobalAmbientEmissive.y = 0.0f;
+   GlobalAmbientEmissive.z = 0.0f;
+                              //LS3DF (and LS3D) has an unused function-local static object here: a guard bit and
+                              // an empty destructor registered with atexit; its type and name are not known
+   struct S_unknown{ ~S_unknown(){} };
+   static S_unknown unknown_static;
+   object_diffuse.z = object_diffuse.y = object_diffuse.x = obj->lightness;
+   I3D_material *mat = mlevel->fgroups->material;
+   if(mat){
+      AlphaDWord = FloatToInt(obj->lod_fade * obj->transparency * mat->alpha * 255.0f) << 24;
+      if(!(mlevel->level_flags & MLF_TEXTURE) || (mlevel->level_flags & MLF_MAT_08000000)){
+         object_diffuse.x *= mat->diffuse.x;
+         object_diffuse.y *= mat->diffuse.y;
+         object_diffuse.z *= mat->diffuse.z;
+      }
+   }else
+      AlphaDWord = FloatToInt(obj->lod_fade * obj->transparency * 255.0f) << 24;
+
+   if(!(obj->vis_flags & VISF_40000))
+      obj->UpdateWBoundProc();
+   S_vector obj_pos = obj->unknown_184.bsphere.pos;
+   float obj_radius = obj->unknown_184.bsphere.radius;
+   float scale = m.GetUScale();
+                              //choose the strongest lights; sum the ambient lights
+   int num_lights = pCurrentSector->lights.size();
+   GlobalLightCount = 0;
+   I3D_light *const *lights = pCurrentSector->lights.begin();
+   unsigned int change_sum = 0;
+   for(; num_lights; num_lights--, lights++){
+      current_light = *lights;
+      if(!(current_light->mode & light_mode) || !(current_light->frm_flags & FRMF_ON))
+         continue;
+      if(IsAbsMrgZero(current_light->power))
+         continue;
+      switch(current_light->ltype){
+      case I3DLIGHT_AMBIENT:
+         GlobalAmbientEmissive += current_light->scaled_color * obj->lightness;
+         change_sum += current_light->change_count;
+         break;
+
+      case I3DLIGHT_SPOT:
+         {
+            float dist_2 = (obj_pos - current_light->spot_pos).Square();
+            float range = obj_radius + current_light->spot_radius_scaled;
+            if(range * range <= dist_2)
+               break;
+            light_power = current_light->GetPower() / (float)sqrt(dist_2);
+            light_index = GetLightIndex(light_power);
+            if(light_index < 0)
+               break;
+            vertex_lights[light_index].light = current_light;
+            vertex_lights[light_index].power = light_power;
+            vertex_lights[light_index].dir = -current_light->world_dir.RotateByMatrix(m);
+            vertex_lights[light_index].dir.Normalize();
+            vertex_lights[light_index].pos = current_light->world_pos * m;
+            vertex_lights[light_index].range_n = scale * current_light->range_n_scaled;
+            vertex_lights[light_index].range_f = scale * current_light->range_f_scaled;
+            vertex_lights[light_index].r_range_delta = vertex_lights[light_index].range_f -
+               vertex_lights[light_index].range_n;
+            if(vertex_lights[light_index].r_range_delta > 0.0f)
+               vertex_lights[light_index].r_range_delta = 1.0f / vertex_lights[light_index].r_range_delta;
+            vertex_lights[light_index].color = object_diffuse * current_light->scaled_color;
+            vertex_lights[light_index].range_f_2 = vertex_lights[light_index].range_f *
+               vertex_lights[light_index].range_f;
+         }
+         break;
+
+      case I3DLIGHT_POINT:
+         {
+            const S_matrix &lm = current_light->GetMatrix();
+            float dist_2 = (obj_pos - lm(3)).Square();
+            float range = obj_radius + current_light->range_f_scaled;
+            if(range * range <= dist_2)
+               break;
+            light_power = current_light->GetPower() / (float)sqrt(dist_2);
+            light_index = GetLightIndex(light_power);
+            if(light_index < 0)
+               break;
+            vertex_lights[light_index].light = current_light;
+            vertex_lights[light_index].power = light_power;
+            vertex_lights[light_index].pos = current_light->world_pos * m;
+            vertex_lights[light_index].range_n = scale * current_light->range_n_scaled;
+            vertex_lights[light_index].range_f = scale * current_light->range_f_scaled;
+            vertex_lights[light_index].r_range_delta = vertex_lights[light_index].range_f -
+               vertex_lights[light_index].range_n;
+            if(vertex_lights[light_index].r_range_delta > 0.0f)
+               vertex_lights[light_index].r_range_delta = 1.0f / vertex_lights[light_index].r_range_delta;
+            vertex_lights[light_index].color = object_diffuse * current_light->scaled_color;
+            vertex_lights[light_index].range_f_2 = vertex_lights[light_index].range_f *
+               vertex_lights[light_index].range_f;
+         }
+         break;
+
+      case I3DLIGHT_DIRECTIONAL:
+         light_power = current_light->GetPower();
+         light_index = GetLightIndex(light_power);
+         if(light_index < 0)
+            break;
+         vertex_lights[light_index].light = current_light;
+         vertex_lights[light_index].power = light_power;
+         vertex_lights[light_index].dir = -current_light->world_dir.RotateByMatrix(m);
+         vertex_lights[light_index].dir.Normalize();
+         vertex_lights[light_index].color = object_diffuse * current_light->scaled_color;
+         break;
+      }
+   }
+                              //light the vertices again only if the lights changed
+   if(GlobalLightCount > 0){
+      for(unsigned int i = GlobalLightCount; i--; )
+         change_sum += vertex_lights[i].light->change_count;
+      change_sum *= GlobalLightCount;
+   }
+   int &lights_hash = ((obj->vis_flags & VISF_0010) ? obj->lods[0] : obj->lods[obj->unknown_20c])->unknown_0c;
+   if(!((changed && (GlobalLightCount || change_sum <= 0)) || change_sum != (unsigned int)lights_hash))
+      return false;
+   lights_hash = change_sum;
+   if(mat){
+      if(!(mlevel->level_flags & MLF_TEXTURE) || (mlevel->level_flags & MLF_MAT_08000000)){
+         GlobalAmbientEmissive.x *= mat->ambient.x;
+         GlobalAmbientEmissive.y *= mat->ambient.y;
+         GlobalAmbientEmissive.z *= mat->ambient.z;
+      }
+      GlobalAmbientEmissive.x += mat->emissive.x;
+      GlobalAmbientEmissive.y += mat->emissive.y;
+      GlobalAmbientEmissive.z += mat->emissive.z;
+   }
+   unsigned int num_verts = mlevel->num_vertices;
+   pCurrentVert = (S_vector*)src;
+   if(obj->vis_flags & VISF_LIGHT_AVERAGE){
+                              //one color for all vertices: the average
+      unsigned int sum_r = 0, sum_g = 0, sum_b = 0;
+      for(; num_verts; num_verts--){
+         unsigned int color = LightVertex();
+         sum_r += ((unsigned char*)&color)[2];
+         sum_g += ((unsigned char*)&color)[1];
+         sum_b += ((unsigned char*)&color)[0];
+         pCurrentVert = (S_vector*)((unsigned char*)pCurrentVert + src_stride);
+      }
+      num_verts = mlevel->num_vertices;
+      unsigned int r = 255, g = 255, b = 255;
+      if(sum_r / num_verts <= 255)
+         r = sum_r / num_verts;
+      if(sum_g / num_verts <= 255)
+         g = sum_g / num_verts;
+      if(sum_b / num_verts <= 255)
+         b = sum_b / num_verts;
+      unsigned int color = (((r << 8) | g) << 8) | b | AlphaDWord;
+      for(; num_verts; num_verts--){
+         *(unsigned int*)dst = color;
+         dst = (unsigned char*)dst + dst_stride;
+      }
+   }else{
+      for(; num_verts; num_verts--){
+         *(unsigned int*)dst = LightVertex();
+         dst = (unsigned char*)dst + dst_stride;
+         pCurrentVert = (S_vector*)((unsigned char*)pCurrentVert + src_stride);
+      }
+   }
+   if(lp){
+      lp->alpha = ((unsigned char*)&AlphaDWord)[3];
+      lp->alpha_dirty = false;
+   }
    return true;
 }
 

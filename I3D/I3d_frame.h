@@ -163,6 +163,8 @@ class I3D_frame{
    friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
    friend class I3D_projector;   //ProcessProjector reads change_count of the receivers
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
+   friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //lights' flags and matrix
    friend class I3D_area;     //LinkTo, Duplicate: owner, parent and type of other frames
    friend class I3D_target;   //UpdateFrames changes the frames in the target
    friend class I3D_mirror;   //Tick: ref and parent of the copied visuals
@@ -188,6 +190,7 @@ class I3D_frame{
                               //copies the children of a model (I3D_model::DuplicateHierarchy)
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
    friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
+   friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
 protected:
    int ref;                   //+0x04
                               //+0x08, mirrored copy of a visual (VISF_MIRROR_COPY): its source visual

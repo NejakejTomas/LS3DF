@@ -33,6 +33,8 @@ class I3D_light: public I3D_frame{
    friend class I3D_scene;    //GetLightness
    friend class I3D_shadow;   //UpdateShadowBox
    friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
+   friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);
 protected:
    C_list<I3D_sector*> light_sectors;  //+0x140, sectors the light is in (member names from Insanity3D)
    unsigned int mode;         //+0x150

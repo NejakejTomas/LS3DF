@@ -56,7 +56,7 @@ struct RENDER_FG_HELP_STRUCT{
    I3D_visual *vis;           //+0x00, visual that draws the entry (m_RenderFGroup)
    unsigned int sort_key;     //+0x04, entries with bit 31 are drawn after the others (alpha)
    int clip;                  //+0x08, not 0 = draw with D3D clipping
-   int unknown_0c;
+   int unknown_0c;            //I3D_lit_object: first index of the group (3 * faces of the groups before it)
    class I3D_face_group *fgroup; //+0x10, drawn face group (I3D_object)
    I3D_sector *sector;        //+0x14, its fog light is used
    class ITexture *texture;   //+0x18

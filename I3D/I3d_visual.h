@@ -10,6 +10,7 @@
 
                               //vis_flags; names not known
 #define VISF_0040             0x00000040  //mesh vertices are in world space (I3D_object::SetSpace)
+#define VISF_LIGHT_AVERAGE    0x00000080  //LightingProcess gives all vertices their average color (name is a guess)
 #define VISF_20000            0x00020000  //bound_volume valid (else UpdateBoundProc makes it; SetJointsChanged
                                           // clears it)
 #define VISF_1000             0x00001000  //meaning not known; TCF_SKIP_VISF_1000 skips such visuals
@@ -76,6 +77,8 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);   //sets view_depth
    friend void __fastcall objEnumProc(I3D_frame*);   //reads the type and view_depth
    friend class I3D_driver;   //Render: flags, world bound volume
+   friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //flags, world bound volume
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //reads unknown_1d4
 protected:
    S_matrix inv_geo_matrix;   //+0x144, inverse of the world matrix (GetInvGeoMatrix; name is a guess)

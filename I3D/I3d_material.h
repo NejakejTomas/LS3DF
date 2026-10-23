@@ -55,8 +55,11 @@ class I3D_material{
    friend class I3D_lensflare;   //LoadImage: ref
    friend class I3D_driver;      //DrawSprite
    friend class I3D_object;      //m_AddFGroups: mat_flags, alpha
+   friend class I3D_lit_object;  //m_AddFGroups: mat_flags
    friend void __fastcall TransparencyProcess(void*, unsigned int, class I3D_mesh_level*, class I3D_object*,
       class lod*);
+   friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //sets mat_flags
 protected:
    int ref;                   //+0x04

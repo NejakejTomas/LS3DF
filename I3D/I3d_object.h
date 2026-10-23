@@ -88,6 +88,8 @@ class I3D_object: public I3D_visual{
    friend class I3D_projector;   //ProcessProjector reads unknown_20c
    friend int __fastcall GetObjectLOD(I3D_object*, const float&);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, I3D_object*, lod*);
+   friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int, I3D_object*,
+      const S_matrix&, unsigned int, bool, lod*);
 protected:
    I3D_mesh_object *mesh;     //+0x1e0
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4

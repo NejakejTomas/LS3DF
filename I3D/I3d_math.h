@@ -164,10 +164,18 @@ struct S_vector{
    S_vector operator +(const S_vector &v) const{ return S_vector(x + v.x, y + v.y, z + v.z); }
 // LS3DF 0x1000dd80
    S_vector operator -(const S_vector &v) const{ return S_vector(x - v.x, y - v.y, z - v.z); }
-   S_vector operator *(const S_vector&) const;
+   inline S_vector operator -() const{ return S_vector(-x, -y, -z); }
+                              //component-wise product (LS3D: out-of-line copy in T&l.obj)
+   inline S_vector operator *(const S_vector &v) const{ return S_vector(x * v.x, y * v.y, z * v.z); }
 // LS3DF 0x100112a0
    S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
-   S_vector &operator +=(const S_vector&);
+                              //LS3D: out-of-line copy in T&l.obj
+   inline S_vector &operator +=(const S_vector &v){
+      x += v.x;
+      y += v.y;
+      z += v.z;
+      return *this;
+   }
 // LS3DF 0x10056e60
    inline S_vector &operator *=(const float &f){
       x *= f;
@@ -184,6 +192,12 @@ struct S_vector{
    I3D_EXPORT float I3DAPI AngleTo(const S_vector&) const;
    I3D_EXPORT float I3DAPI CosAngleTo(const S_vector&) const;
 #endif
+};
+
+//----------------------------
+                              //vector with w (LS3D name; Insanity3D: S_vectorw)
+struct S_vector4: public S_vector{
+   float w;
 };
 
 //----------------------------

@@ -11,6 +11,7 @@
 #define LIT_NUM_LEVELS        6     //lightmap levels (SetActiveLevel)
 #define LIT_DEFAULT_MODE      2     //S_lit_level::mode after construction
                               //S_lit_level::mode flags (names are guesses)
+#define LITM_COLORS           1     //litLod::Create: the loaded vertex colors
 #define LITM_LIGHTMAP         2     //lightmaps (else vertex colors)
 #define LITM_NUM_VERTS        4     //Load: the number of vertex colors is in the file
 
@@ -78,6 +79,12 @@ public:
    }
 // LS3DF 0x10029f60 litLod::`scalar deleting destructor'
    virtual ~litLod();
+
+//----------------------------
+// Make the vertices of the level of detail: the mesh vertices with the loaded colors (LITM_COLORS), the lit
+// vertices with the mesh UVs and the lightmap UVs, or only the mesh vertices if nothing was loaded; false = out
+// of memory. mode: S_lit_level::mode.
+   bool Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned int mode);
 
 //----------------------------
 // After the lit vertices, rectangles and face rectangles are set: make the lightmap texture and the lightmap UVs;
@@ -172,7 +179,7 @@ public:
                               //lock the index block of one LOD and level; returns 0, or -1 without the LOD
    virtual unsigned int I3DAPI GetRectInfoFlags(int lod, int level, int);
 public:
-                              //render list (mocks, see the .cpp)
+                              //render list (m_RenderFGroup is a mock, see the .cpp)
    virtual void m_AddFGroups();
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };

@@ -72,6 +72,8 @@ class I3D_sector: public I3D_frame{
    friend class I3D_light;
    friend class I3D_scene;
    friend class I3D_driver;
+   friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
+      class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //reads the lights
    friend void __fastcall UOL_EnumProc(I3D_frame*);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
                               //the occlusion code in I3d_occluder.cpp
@@ -96,6 +98,7 @@ class I3D_sector: public I3D_frame{
    friend class I3D_projector;   //ProcessProjector reads group_bits
    friend void __fastcall FindReceiversR(I3D_frame*);   //reads group_bits
    friend class I3D_object;   //m_AddFGroups: sct_change_count, fog_light
+   friend class I3D_lit_object;  //m_AddFGroups: sct_change_count, fog_light
    friend void __fastcall UpdatePortalInterconnection(class I3D_scene*);
                               //adds the loaded frames to the scene
    friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
