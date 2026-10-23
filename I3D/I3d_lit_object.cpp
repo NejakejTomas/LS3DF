@@ -891,10 +891,306 @@ void I3D_lit_object::m_AddFGroups(){
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x10028d40
+                              //m_RenderFGroup: texture stage states set back at the end (names are guesses)
+#define LRFG_RESET_TEXCOORDINDEX 0x01  //stage 0
+#define LRFG_RESET_ADDRESSU   0x02  //stage of the texture
+#define LRFG_RESET_ADDRESSV   0x04  //stage of the texture
+#define LRFG_RESET_COLORARG2  0x08  //stage 0
+#define LRFG_RESET_COLORARG1  0x10  //stage 0
+
+                              //color of the groups of a level without lightmaps (D3DRS_TEXTUREFACTOR)
+#define LIT_NOT_CONSTRUCTED_COLOR 0xff00ffff
+
+//not 100%: esi and edi swapped ('level' / 'lp'); in the single pass lightmap part LS3DF still inlines
+// setNewBlendState(1) and setNewCullState there, but calls setNewColorOp1(m_Modulate2X) (our build runs out of
+// inline budget at setNewCullState); the calls and their order are the same
+// LS3DF 0x10028d40
 void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
-   OutputDebugString("void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+                              //lightmap level; a mirrored copy uses the level and LOD of its source
+   const litLod *lp;
+   S_lit_level *level;
+   int lod_index;
+   if(vis_flags & VISF_MIRROR_COPY){
+      I3D_lit_object *src = (I3D_lit_object*)unknown_08;
+      level = &src->levels[src->active_level];
+      lod_index = src->unknown_20c;
+   }else{
+      lod_index = unknown_20c;
+      level = &levels[active_level];
+   }
+   lp = level->lods[lod_index];
+   unsigned int num_verts = mesh->lods[lod_index]->num_vertices;
+   I3D_face_group *fgroup = fg->fgroup;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+   I3D_material *mat = fgroup->material;
+   unsigned int reset = 0;    //LRFG_RESET_...
+   setNewAlphaOp(D3DTOP_SELECTARG1);
+
+   if(!level->constructed){
+                              //no lightmaps made: the texture modulated by LIT_NOT_CONSTRUCTED_COLOR
+      m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, LIT_NOT_CONSTRUCTED_COLOR);
+      setNewColorOp1(D3DTOP_DISABLE);
+      setNewColorOp(D3DTOP_MODULATE);
+      if(!mat){
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
+         setNewColorOp(D3DTOP_SELECTARG1);
+         setNewAlphaState((ALPHA_STATE)0);
+         m_pD3DDevice8->SetTexture(0, NULL);
+         reset = LRFG_RESET_COLORARG1;
+      }else{
+         if(mat->mat_flags & MATF_CLAMP_U){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+            reset = LRFG_RESET_ADDRESSU;
+         }
+         if(mat->mat_flags & MATF_CLAMP_V){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+            reset |= LRFG_RESET_ADDRESSV;
+         }
+         if(mat->mat_flags & MATF_80000000){
+            setNewAlphaState((ALPHA_STATE)1);
+            setNewBlendState((BLEND_STATE)1);
+         }else
+         if(mat->mat_flags & MATF_TXT_ALPHA){
+            setNewAlphaState((ALPHA_STATE)1);
+                              //additive with an emissive color (tested by its bits)
+            if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+               setNewBlendState((BLEND_STATE)0);
+            else
+               setNewBlendState((BLEND_STATE)1);
+         }else
+         if(mat->mat_flags & MATF_CKEY){
+            setNewAlphaState((ALPHA_STATE)3);
+            setNewBlendState((BLEND_STATE)0);
+         }else
+            setNewAlphaState((ALPHA_STATE)0);
+         setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
+
+         if(fg->texture){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+            m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+            reset |= LRFG_RESET_COLORARG2;
+         }else{
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
+            setNewColorOp(D3DTOP_SELECTARG1);
+            setNewAlphaState((ALPHA_STATE)0);
+            m_pD3DDevice8->SetTexture(0, NULL);
+            reset |= LRFG_RESET_COLORARG1;
+         }
+      }
+      if(m_HardwareCaps & 1)
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+      SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+      m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+      m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
+         fgroup->num_faces);
+      if(reset & LRFG_RESET_COLORARG2)
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+      if(reset & LRFG_RESET_COLORARG1)
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+      if(reset & LRFG_RESET_ADDRESSU)
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+      if(reset & LRFG_RESET_ADDRESSV)
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   }else
+   if(level->mode & LITM_COLORS){
+                              //vertex colors (made by litLod::Create): the mesh vertices and faces
+      setNewColorOp1(D3DTOP_DISABLE);
+      setNewColorOp(m_Modulate2X);
+      int num_lverts = lp->num_lverts;
+      if(!mat){
+         setNewAlphaState((ALPHA_STATE)0);
+         m_pD3DDevice8->SetTexture(0, NULL);
+      }else{
+         if(mat->mat_flags & MATF_CLAMP_U){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+            reset = LRFG_RESET_ADDRESSU;
+         }
+         if(mat->mat_flags & MATF_CLAMP_V){
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+            reset |= LRFG_RESET_ADDRESSV;
+         }
+         if(mat->mat_flags & MATF_80000000){
+            setNewAlphaState((ALPHA_STATE)1);
+            setNewBlendState((BLEND_STATE)1);
+         }else
+         if(mat->mat_flags & MATF_TXT_ALPHA){
+            setNewAlphaState((ALPHA_STATE)1);
+            if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+               setNewBlendState((BLEND_STATE)0);
+            else
+               setNewBlendState((BLEND_STATE)1);
+         }else
+         if(mat->mat_flags & MATF_CKEY){
+            setNewAlphaState((ALPHA_STATE)3);
+            setNewBlendState((BLEND_STATE)0);
+         }else
+            setNewAlphaState((ALPHA_STATE)0);
+         setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
+
+         if(fg->texture)
+            m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+         else
+            m_pD3DDevice8->SetTexture(0, NULL);
+      }
+      if(m_HardwareCaps & 1)
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+      SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+      m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+      m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts, fgroup->faces.base_index,
+         fgroup->num_faces);
+      if(reset & LRFG_RESET_ADDRESSU)
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+      if(reset & LRFG_RESET_ADDRESSV)
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   }else{
+                              //lightmap (RENDER_FG_HELP_STRUCT::env_texture, first UV set): the lit vertices
+                              // and their faces; the texture uses the second UV set
+      int num_lverts = lp->num_lverts;
+      if(m_HardwareCaps & 0x80){
+                              //single pass: lightmap + vertex light on stage 0, the texture on stage 1
+         setNewColorOp(D3DTOP_ADD);
+         m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
+         if(!mat){
+            setNewColorOp1(D3DTOP_DISABLE);
+            setNewAlphaState((ALPHA_STATE)0);
+         }else{
+            if(mat->mat_flags & MATF_CLAMP_U){
+               m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+               reset = LRFG_RESET_ADDRESSU;
+            }
+            if(mat->mat_flags & MATF_CLAMP_V){
+               m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+               reset |= LRFG_RESET_ADDRESSV;
+            }
+            if(mat->mat_flags & MATF_80000000){
+               setNewAlphaState((ALPHA_STATE)1);
+               setNewBlendState((BLEND_STATE)1);
+            }else
+            if(mat->mat_flags & MATF_TXT_ALPHA){
+               setNewAlphaState((ALPHA_STATE)1);
+               if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+                  setNewBlendState((BLEND_STATE)0);
+               else
+                  setNewBlendState((BLEND_STATE)1);
+            }else
+            if(mat->mat_flags & MATF_CKEY){
+               setNewAlphaState((ALPHA_STATE)3);
+               setNewBlendState((BLEND_STATE)0);
+            }else
+               setNewAlphaState((ALPHA_STATE)0);
+            setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
+
+            if(fg->texture){
+               setNewColorOp1(m_Modulate2X);
+               m_pD3DDevice8->SetTexture(1, fg->texture->d3d_texture);
+            }else
+               setNewColorOp1(D3DTOP_DISABLE);
+         }
+         if(m_HardwareCaps & 1)
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+         SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+         m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+         m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
+            lp->index_buffer.base_index + fg->unknown_0c, fgroup->num_faces);
+                              //(nothing sets this bit in the single pass)
+         if(reset & LRFG_RESET_TEXCOORDINDEX)
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+      }else{
+                              //multipass: the texture, the lightmap + vertex light blended over it (2x), then
+                              // the fog
+         setNewColorOp1(D3DTOP_DISABLE);
+         if(m_CurrFogState == 1)
+            m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
+         if(!mat){
+            m_pD3DDevice8->SetTexture(0, NULL);
+            setNewAlphaState((ALPHA_STATE)0);
+         }else{
+                              //bug of the original: the clamp is set on stage 1, but the texture is drawn on
+                              // stage 0 here (docs/original-bugs.md)
+            if(mat->mat_flags & MATF_CLAMP_U){
+               m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+               reset = LRFG_RESET_ADDRESSU;
+            }
+            if(mat->mat_flags & MATF_CLAMP_V){
+               m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+               reset |= LRFG_RESET_ADDRESSV;
+            }
+            if(mat->mat_flags & MATF_80000000){
+               setNewAlphaState((ALPHA_STATE)1);
+               setNewBlendState((BLEND_STATE)1);
+            }else
+            if(mat->mat_flags & MATF_TXT_ALPHA){
+               setNewAlphaState((ALPHA_STATE)1);
+               if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+                  setNewBlendState((BLEND_STATE)0);
+               else
+                  setNewBlendState((BLEND_STATE)1);
+            }else
+            if(mat->mat_flags & MATF_CKEY){
+               setNewAlphaState((ALPHA_STATE)3);
+               setNewBlendState((BLEND_STATE)0);
+            }else
+               setNewAlphaState((ALPHA_STATE)0);
+            setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
+
+            if(fg->texture){
+               m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+               m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+               setNewColorOp(D3DTOP_SELECTARG1);
+               reset |= LRFG_RESET_TEXCOORDINDEX;
+            }else{
+               setNewColorOp(D3DTOP_SELECTARG1);
+               m_pD3DDevice8->SetTexture(0, NULL);
+            }
+         }
+         SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+         m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+         m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
+            fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
+         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+                              //lightmap pass; m_ProblemFlags 0x40: the device has no D3DTOP_ADD
+         D3DTEXTUREOP op = D3DTOP_SELECTARG1;
+         if(!(m_ProblemFlags & 0x40))
+            op = D3DTOP_ADD;
+         setNewColorOp(op);
+         if(reset & LRFG_RESET_TEXCOORDINDEX){
+                              //over the texture: dest * src * 2
+            setNewAlphaState((ALPHA_STATE)1);
+            setNewBlendState((BLEND_STATE)4);
+            setNewAlphaOp(D3DTOP_SELECTARG1);
+            m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
+         }else
+            setNewAlphaState((ALPHA_STATE)0);
+         m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
+            fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
+         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+                              //fog pass: the fog color blended by the vertex fog (in the diffuse alpha, see
+                              // m_AddFGroups)
+         if(m_CurrFogState == 1){
+            m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
+            setNewAlphaOp(D3DTOP_SELECTARG2);
+            setNewColorOp(D3DTOP_SELECTARG2);
+            m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, m_CurrFogColor);
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+            setNewAlphaState((ALPHA_STATE)1);
+            setNewBlendState((BLEND_STATE)0);
+            m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
+               fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
+            m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
+            m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+         }
+      }
+      if(reset & LRFG_RESET_ADDRESSU)
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+      if(reset & LRFG_RESET_ADDRESSV)
+         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   }
 }
 
 //----------------------------

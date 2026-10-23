@@ -179,8 +179,10 @@ public:
                               //lock the index block of one LOD and level; returns 0, or -1 without the LOD
    virtual unsigned int I3DAPI GetRectInfoFlags(int lod, int level, int);
 public:
-                              //render list (m_RenderFGroup is a mock, see the .cpp)
+                              //render list
    virtual void m_AddFGroups();
+                              //draw one face group: without lightmaps in a debug color, with vertex colors, or
+                              // with the lightmap (one pass with m_HardwareCaps bit 0x80, else up to three)
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
