@@ -80,6 +80,10 @@ class I3D_mesh_object;
 //----------------------------
 
 class I3D_face_group{
+   friend int __fastcall TestFaceTexel(class I3D_visual*, class I3D_mesh_level*, class I3D_face_group*,
+      const struct I3D_triface*, const struct S_vector&, const S_vector&, const S_vector&, const S_vector&,
+      const S_vector&, float);
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;
    friend class I3D_mesh_level;
    friend class I3D_mesh_object;
@@ -122,6 +126,10 @@ public:
 //----------------------------
 
 class I3D_mesh_level{
+   friend int __fastcall TestFaceTexel(class I3D_visual*, class I3D_mesh_level*, class I3D_face_group*,
+      const struct I3D_triface*, const struct S_vector&, const S_vector&, const S_vector&, const S_vector&,
+      const S_vector&, float);
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;
    friend class I3D_mesh_object;
    friend I3D_mesh_object *LoadMeshImage();
@@ -174,6 +182,7 @@ public:
 //----------------------------
 
 class I3D_mesh_object{
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;
    friend class I3D_lit_object;
    friend class I3D_object;

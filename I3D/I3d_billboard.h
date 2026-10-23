@@ -11,13 +11,22 @@
                               //vis_flags; name not known
 #define VISF_20000            0x00020000
 
+                              //I3D_billboard::bbrd_mode (names are guesses)
+enum BBRD_MODE{
+   BBRD_MODE_EYE,             //turn to the eye position
+   BBRD_MODE_AXIS,            //turn to the eye position only around rot_axis
+   BBRD_MODE_CAMERA,          //rotation of the camera (unknown_224), y and z rows swapped
+   BBRD_MODE_CAMERA_LOCAL,    //local matrix times the camera's matrix (unknown_224)
+};
+
 #ifndef GHIDRA_TYPES
 
 class I3D_billboard: public I3D_object{
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;   //CreateVisual
    friend class I3D_part_element_base;   //derived from it in LS3DF (not in LS3D); sets both modes
-   unsigned int unknown_21c;  //set to 2 by the constructor; 0 .. 2
-   int unknown_220;           //0 .. 3
+   unsigned int rot_axis;     //+0x21c, 0 = x, 1 = y, 2 = z (name from Insanity3D); 2 after construction
+   int bbrd_mode;             //+0x220, BBRD_MODE_... (name is a guess)
    S_matrix unknown_224;      //type is a guess (64 bytes, not set by the constructor)
    int unknown_264;
 
@@ -46,6 +55,10 @@ private:
 // Read the object, then the billboard's two modes (invalid values are reset).
    virtual void LoadImage();
 public:
+//----------------------------
+// Make the world matrix of the billboard (bbrd_mode, rot_axis) for the eye position pos (world space).
+   void ProductBillMatrix(S_vector &pos, S_matrix *mat);
+
                               //render list (mocks, see the .cpp)
    virtual void m_AddFGroups();
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);

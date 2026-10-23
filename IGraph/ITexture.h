@@ -72,6 +72,11 @@ struct CREATED_TEXTURE{
 #ifndef GHIDRA_TYPES
 
 class ITexture{
+   friend int __fastcall TestFaceTexel(class I3D_visual*, class I3D_mesh_level*, class I3D_face_group*,
+      const struct I3D_triface*, const struct S_vector&, const S_vector&, const S_vector&, const S_vector&,
+      const S_vector&, float);
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
+   friend int __stdcall TestColTexel(const struct S_vector&, float, class I3D_frame*, void*, void*);
    unsigned short uid;        //+0x04, from m_TextureUID (IGraph::CreateITexture; name is a guess)
    IDirect3DTexture8 *d3d_texture;  //+0x08
    IDirect3DSurface8 *locked_surface;  //+0x0c, between Lock and Unlock

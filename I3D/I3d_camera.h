@@ -39,6 +39,7 @@ class I3D_camera: public I3D_frame{
    friend class I3D_mirror;   //TestVisibility reads the FOV and the view matrix
    friend class I3D_scene;    //TransformPoints reads view_proj
    friend class I3D_projector;   //AddToRenderList reads the view plane
+   friend class I3D_billboard;   //ProductBillMatrix reads unknown_224
                               //portal culling
    friend void __fastcall ProcessPortals(I3D_scene*);
    friend void __fastcall ParsePortalsInSector(I3D_sector*, class I3D_portal*);

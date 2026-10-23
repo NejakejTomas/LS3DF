@@ -494,8 +494,8 @@ I3D_part_element_base::I3D_part_element_base(){
    unknown_1d4 = I3D_VISUAL_PART_BASE;
    unknown_270 = UnitVector;
    unknown_27c = true;
-   unknown_21c = 0;
-   unknown_220 = 3;
+   rot_axis = 0;
+   bbrd_mode = 3;
    sector = NULL;
    unknown_268 = -1;
    unknown_26c = 0x101;
@@ -515,8 +515,8 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
       (pe->unknown_1d4 == I3D_VISUAL_PART_BASE || pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT)){
       unknown_270 = pe->unknown_270;
       unknown_27c = pe->unknown_27c;
-      unknown_21c = pe->unknown_21c;
-      unknown_220 = pe->unknown_220;
+      rot_axis = pe->rot_axis;
+      bbrd_mode = pe->bbrd_mode;
       sector = pe->sector;
       unknown_268 = pe->unknown_268;
       unknown_26c = pe->unknown_26c;

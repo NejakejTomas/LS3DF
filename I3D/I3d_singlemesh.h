@@ -8,6 +8,8 @@
 #include "I3D\I3d_joint.h"
 #include "I3D\VBManager.h"
 
+struct POS_NORM;
+
 #define SMESH_MAX_JOINTS 64   //joints of a single mesh found by DBuild (more are ignored)
 
 #ifndef GHIDRA_TYPES
@@ -141,6 +143,8 @@ public:
    virtual void I3DAPI UpdateVertices(int lod_index);
                               //bounding box of a joint (joint < 0: of the whole mesh); NULL if not available
    virtual I3D_bbox *I3DAPI GetJointBBox(int joint) const;
+                              //skinned positions and normals of a level of detail (not decompiled yet)
+   virtual POS_NORM *I3DAPI GetVertices(int lod_index);
 //----------------------------
                               //joint which owns a vertex of a level of detail; NULL if not found
    virtual I3D_joint *I3DAPI GetVertexJoint(int vertex, int lod_index);

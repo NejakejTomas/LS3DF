@@ -19,6 +19,7 @@ class I3D_scene;
 struct I3D_triface;
 
 class I3D_mirror: public I3D_visual{
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_scene;    //DeleteMirror clears scene
    friend class I3D_driver;   //CreateVisual
    friend void __fastcall FindVisualsR(I3D_frame*);

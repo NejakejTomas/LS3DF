@@ -10,7 +10,9 @@
 
                               //vis_flags; names not known
 #define VISF_0040             0x00000040  //mesh vertices are in world space (I3D_object::SetSpace)
-#define VISF_20000            0x00020000  //meaning not known (I3D_singlemesh::SetJointsChanged clears it)
+#define VISF_20000            0x00020000  //bound_volume valid (else UpdateBoundProc makes it; SetJointsChanged
+                                          // clears it)
+#define VISF_1000             0x00001000  //meaning not known; TCF_SKIP_VISF_1000 skips such visuals
 #define VISF_40000            0x00040000  //world bound volume valid (UpdateWBoundProc)
 #define VISF_ZBIAS            0x00000100  //drawn with z-bias 2 (Render; names are guesses)
 #define VISF_NO_FOG           0x00008000  //drawn without fog
@@ -56,6 +58,8 @@ public:
 //----------------------------
 
 class I3D_visual: public I3D_frame, public I3D_void_interface{
+   friend void __fastcall TestColGeoFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_frame;    //UpdateChildren
    friend class I3D_emitor;   //Duplicate reads unknown_1d4
    friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source

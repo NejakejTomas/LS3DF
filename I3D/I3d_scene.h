@@ -93,12 +93,59 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy);
 
 enum SCN_CALLBACK_MESSAGE{
 };
+                              //return value of the collision callbacks (values from the collision code; names
+                              // are guesses)
 enum COLL_ENUMRET{
+   COLL_OK,                   //keep the hit, go on
+   COLL_DONE,                 //keep the hit, stop the test
+   COLL_IGNORE,               //ignore the hit, go on
+   COLL_IGNORE_CHILDREN,      //ignore the hit and the frame's children
 };
+
+                              //I3D_scene::TestCol... flags (from the collision code; names are guesses, except
+                              // TCF_COLORKEY, TCF_RAY, TCF_INVISIBLE, TCF_FORCE2SIDE from Insanity3D's I3DCOL_...)
+#define TCF_BOX_ONLY          0x00000001  //test only the bounding boxes of the visuals
+#define TCF_IGNORE_NEARER     0x00010000  //box hits are tested even behind a nearer hit; with a texel callback,
+                                          // the first solid texel ends the texel tests and clears the user data
+#define TCF_COLORKEY          0x00020000  //ask a texel callback for faces with transparent materials
+#define TCF_RAY               0x00040000  //no length limit (the length of dir)
+#define TCF_FORCE2SIDE        0x00100000  //all faces are 2-sided, regardless of the material
+#define TCF_FIRST_HIT         0x01000000  //stop at the first hit
+#define TCF_LOD_FRAME         0x02000000  //the frame parameter uses the level of detail parameter, the others 0
+#define TCF_SKIP_VISF_1000    0x04000000  //skip visuals with vis_flags 0x1000
+#define TCF_INVISIBLE         0x08000000  //test also frames that are off
+#define TCF_EXCLUDE_FRAME     0x10000000  //skip the frame parameter and its children
+#define TCF_EXTRA_SECTOR_2    0x20000000  //TestColGeo: test also extra_sectors[1]
+#define TCF_EXTRA_SECTOR_3    0x40000000  //TestColGeo: test also extra_sectors[2]
+#define TCF_ANY_FACE          0x80000000  //take the first face hit of a visual, not the nearest
+
+class I3D_face_group;
+class I3D_material;
+
+                              //result of I3D_scene::TestColHierarchy (LS3D type name; member names are guesses)
+struct I3D_COLLISION{
+   float distance;            //+0x00
+   S_vector normal;           //+0x04, world space, normalized
+   unsigned short face[3];    //+0x10, vertex indices of the face hit; 0 for a box hit
+   I3D_face_group *fgroup;    //+0x18, face group of the face hit; NULL for a mirror or box hit
+};
+
+                              //texture coordinates of a hit, passed to the texel callback (name is ours)
+struct S_col_texel{
+   float u, v;                //wrapped into 0 .. 1
+   I3D_material *material;
+};
+
+                              //callbacks of the collision tests (LS3D types are without names)
+typedef COLL_ENUMRET I3DAPI COLL_ENUMPROC(const S_vector&, float, I3D_frame*, void*);
+                              //the last parameter is an S_col_texel; returns 0 (solid: as TCF_FIRST_HIT and
+                              // TCF_IGNORE_NEARER say), 1 (solid) or 2 (transparent: ignore the face)
+typedef int I3DAPI COLL_TEXELPROC(const S_vector&, float, I3D_frame*, void*, void*);
 
 typedef unsigned int I3DAPI I3D_SCENE_CALLBACK_PROC(SCN_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
 class I3D_lensflare;
+class I3D_visual;
 
 class I3D_scene: public I3D_frame{
    friend class I3D_area;
@@ -266,18 +313,34 @@ public:
 // Release all frames owned by the scene, the animations and the sounds of the primary sector; reset the
 // sectors and the camera.
    virtual void I3DAPI Close();
-                              //slot 50 (LS3D: TestColGeo1): not declared yet
-   virtual void Unknown50();
+//----------------------------
+// Test the ray (from, dir) against the primary sector (and the extra sectors by TCF_EXTRA_SECTOR_...); fills
+// the hit position and the normal (both can be NULL) and returns the frame hit; NULL = no hit (mock: always
+// NULL). Parameter names are guesses.
+   virtual I3D_frame *I3DAPI TestColGeo1(const S_vector &from, const S_vector &dir, unsigned int flags,
+      S_vector *hit_pos, S_vector *normal, COLL_ENUMPROC *cb, void *user, COLL_TEXELPROC *texel_cb, int lod) const;
+
+//----------------------------
+// Ray test as TestColGeo1, with the distance instead of the hit position; special_frm is skipped (by flags
+// TCF_EXCLUDE_FRAME, TCF_LOD_FRAME) or uses lod (mock: always NULL). Parameter names are guesses.
    virtual I3D_frame *I3DAPI TestColGeo(const S_vector &from, const S_vector &dir, unsigned int flags,
-      float *dist, S_vector *normal, COLL_ENUMRET (I3DAPI *cb)(const S_vector&, float, I3D_frame*, void*),
-      void *user, int (I3DAPI *cb_2)(const S_vector&, float, I3D_frame*, void*, void*), I3D_frame *frm, int)
-      const;
-                              //slots 52..55 (LS3D: TestColHierarchy, TestColSphere, TestColSphereHierarchy,
-                              // TestColSphereVisual): not declared yet
-   virtual void Unknown52();
-   virtual void Unknown53();
-   virtual void Unknown54();
-   virtual void Unknown55();
+      float *dist, S_vector *normal, COLL_ENUMPROC *cb, void *user, COLL_TEXELPROC *texel_cb, I3D_frame *special_frm,
+      int lod) const;
+//----------------------------
+// Test the ray (from, dir) against the hierarchy of frm (flags TCF_...; special_frm and lod as in TestColGeo). Fills
+// col and returns the frame hit; NULL = no hit.
+   virtual I3D_frame *I3DAPI TestColHierarchy(const S_vector &from, const S_vector &dir, I3D_frame *frm,
+      I3D_COLLISION &col, unsigned int flags, I3D_frame *special_frm, int lod, COLL_ENUMPROC *cb) const;
+//----------------------------
+// Sphere tests (radius, moved from from by dir): against the primary sector (and the extra sectors by
+// TCF_EXTRA_SECTOR_...), against the hierarchy of frm, against one visual. Return the frame hit; NULL = no hit
+// (mocks: always NULL). The S_vector* output is not known yet; parameter names are guesses.
+   virtual I3D_frame *I3DAPI TestColSphere(const S_vector &from, const S_vector &dir, float radius, unsigned int flags,
+      S_vector*, I3D_frame *special_frm, COLL_ENUMPROC *cb) const;
+   virtual I3D_frame *I3DAPI TestColSphereHierarchy(const S_vector &from, const S_vector &dir, float radius,
+      I3D_frame *frm, unsigned int flags, S_vector*, I3D_frame *special_frm, COLL_ENUMPROC *cb) const;
+   virtual I3D_frame *I3DAPI TestColSphereVisual(const S_vector &from, const S_vector &dir, float radius,
+      I3D_visual *vis, unsigned int flags, S_vector*) const;
 //----------------------------
 // Time (0..1) when two moving spheres touch: radius1 moves from from1 to to1, radius2 from from2 to to2.
 // 0 = the relative movement is shorter than the radius sum, -1 = no touch.

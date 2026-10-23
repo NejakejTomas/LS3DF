@@ -44,6 +44,11 @@ extern int driverTickTime;
 #ifndef GHIDRA_TYPES
 
 class I3D_material{
+   friend int __fastcall TestFaceTexel(class I3D_visual*, class I3D_mesh_level*, class I3D_face_group*,
+      const struct I3D_triface*, const struct S_vector&, const S_vector&, const S_vector&, const S_vector&,
+      const S_vector&, float);
+   friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
+   friend int __stdcall TestColTexel(const struct S_vector&, float, class I3D_frame*, void*, void*);
    friend class I3D_face_group;  //SetMaterial: ref
    friend class I3D_mesh_level;  //reads mat_flags, alpha (AddFGroup)
    friend class I3D_projector;   //ref (SetMaterial, LoadImage)
