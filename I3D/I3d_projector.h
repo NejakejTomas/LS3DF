@@ -1,6 +1,6 @@
 // Projectors (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_projector.obj.
-// Base I3D_visual, size 0x264 (operator new in I3D_driver::CreateVisual). Only the decompiled methods are declared;
-// the vtable order is not done yet. Signatures from the LS3D mangled names. Member names are guesses unless noted.
+// Base I3D_visual, size 0x264 (operator new in I3D_driver::CreateVisual). The vtable has all 37 slots of LS3DF.
+// Signatures from the LS3D mangled names. Member names are guesses unless noted.
 
 #ifndef __I3D_PROJECTOR_H
 #define __I3D_PROJECTOR_H
@@ -16,6 +16,12 @@
                               //values unknown; empty enums are not valid C (Ghidra parser)
 enum PROJECTOR_MODE{
 };
+
+                              //MakeProjection flags (names are guesses)
+#define MPF_OMNI_SECTOR       0x00000002  //no root: also the scene's "Omni sector" (extra_sectors[1])
+#define MPF_NO_MODELS         0x00000004  //don't go into models
+#define MPF_OWN_SECTOR        0x00000008  //no root: only the projector's sector; never go into other sectors
+#define MPF_NO_CHILDREN       0x00000010  //only the root, not its children
 
 class I3D_projector: public I3D_visual{
    friend class I3D_driver;   //CreateVisual
@@ -64,7 +70,7 @@ public:
 // Copy the frame and the settings of another projector; from an object visual only the material of its
 // first face group.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
-                              //new vtable slots in LS3DF order (vtable 0x1009c818, +0x70 .. +0x8c)
+                              //new vtable slots in LS3DF order (vtable 0x1009c818, +0x70 .. +0x90)
    virtual void I3DAPI SetTexture(ITexture *const tex);
    virtual void I3DAPI SetMaterial(I3D_material *const mat);
    virtual void I3DAPI SetOrthogonal(bool on);
@@ -73,6 +79,11 @@ public:
    virtual void I3DAPI SetColor(const S_vector &color);
    virtual void I3DAPI SetMode(PROJECTOR_MODE mode);
    virtual void I3DAPI SetProjectorLock(I3D_LOCK lock);
+
+//----------------------------
+// Find the visuals in root (NULL = the projector's scene, see MPF_...) that the projector shines on, and project
+// the texture onto them. Locks the projector (projector_lock 3).
+   virtual void I3DAPI MakeProjection(unsigned int flags, I3D_frame *root);
    virtual void UpdateV();
 private:
 //----------------------------

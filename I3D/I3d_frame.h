@@ -167,6 +167,7 @@ class I3D_frame{
    friend class I3D_target;   //UpdateFrames changes the frames in the target
    friend class I3D_mirror;   //Tick: ref and parent of the copied visuals
    friend void __fastcall FindVisualsR(I3D_frame*);
+   friend void __fastcall FindReceiversR(I3D_frame*);   //I3D_projector::MakeProjection
    friend class I3D_interpolator;   //Update: flags and callback of the animated frame
    friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
    friend class I3D_model;    //AddFrame, DeleteFrame: owner and ref of the frame

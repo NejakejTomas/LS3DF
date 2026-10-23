@@ -4,6 +4,7 @@
 #include "I3D\I3d_mesh.h"
 #include "I3D\render.h"
 #include "I3D\I3d_sector.h"
+#include "I3D\I3d_scene.h"
 #include "I3D\I3d_camera.h"
 #include <math.h>
 
@@ -295,9 +296,9 @@ void __fastcall ProcessProjectors(){
 
 #define MAX_PROJECTOR_RECEIVERS  0x200
 
-                              //visuals that the current projector shines on (LS3DF 0x101b4630)
+                              //visuals that the current projector shines on (LS3DF 0x101b4630; LS3D name)
 static int num_receivers;     //LS3DF 0x101b4608
-static I3D_visual *receivers[MAX_PROJECTOR_RECEIVERS];
+static I3D_visual *recList[MAX_PROJECTOR_RECEIVERS];
 
 // LS3DF 0x10048060
 void I3D_projector::ProcessProjector(){
@@ -306,7 +307,7 @@ void I3D_projector::ProcessProjector(){
    if(projector_lock)
       unknown_25c |= 1;
    num_receivers = 0;
-   I3D_visual **receiver = receivers;
+   I3D_visual **receiver = recList;
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
    const unsigned int sector_group_bits = sector->group_bits;
@@ -356,7 +357,7 @@ void I3D_projector::ProcessProjector(){
    }
                               //the projections must be made again if the receivers changed
    int receivers_sum = 0;
-   receiver = receivers;
+   receiver = recList;
    for(int j = num_receivers; j--; receiver++){
       I3D_visual *vis = *receiver;
       int extra = (vis->vis_flags & VISF_0010) ? 0 : ((I3D_object*)vis)->unknown_20c;
@@ -373,6 +374,124 @@ void I3D_projector::ProcessProjector(){
       if(!unknown_210)
          return;
       AddToRenderList();
+   }
+}
+
+//----------------------------
+
+                              //state of MakeProjection for FindReceiversR (names are guesses)
+static unsigned int mp_flags; //LS3DF 0x101b45f8, MPF_...
+static const I3D_bbox *mp_bbox;  //LS3DF 0x101b460c, world box of the projector
+static I3D_sector *mp_sector; //LS3DF 0x101b4610, sector of the projector
+static I3D_visual **mp_receiver; //LS3DF 0x101b4624, next free entry in recList
+static unsigned int mp_group_bits;  //LS3DF 0x101b4628, group bits of mp_sector
+
+void FindReceiversR(I3D_frame *frm);
+
+                              //not 100%: the search of the sector parent is VC6's usual loop with the test at
+                              // the bottom; LS3DF tests at the top and jumps back (as in I3D_shadow::UpdateV)
+// LS3DF 0x100482c0
+void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
+   if(!sector){
+      I3D_frame *frm;
+      for(frm = parent; ; frm = frm->parent){
+         if(!frm)
+            return;
+         if(frm->type == FRAME_SECTOR)
+            break;
+      }
+      sector = (I3D_sector*)frm;
+   }
+   mp_sector = sector;
+   projector_lock = (I3D_LOCK)3;
+   unknown_25c |= 1;
+   num_receivers = 0;
+   mp_receiver = recList;
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+   mp_bbox = &unknown_184.bbox;
+   mp_flags = flags;
+   mp_group_bits = sector->group_bits;
+   if(root)
+      FindReceiversR(root);
+   else
+   if(flags & MPF_OWN_SECTOR)
+      FindReceiversR(sector);
+   else{
+                              //the whole scene
+      I3D_scene *scene = sector->scene;
+      if(!scene){
+         unknown_210 = 0;
+         return;
+      }
+      FindReceiversR(scene->primary_sector);
+      if(flags & MPF_OMNI_SECTOR)
+         FindReceiversR(scene->extra_sectors[1]);
+   }
+   if(!num_receivers){
+      unknown_210 = 0;
+      return;
+   }
+   ProcessRecList();
+}
+
+//----------------------------
+// Add the visuals in frm's subtree that the projector shines on to recList (name is ours).
+// LS3DF 0x100483e0
+void FindReceiversR(I3D_frame *frm){
+                              //byte read as in LS3DF
+   if(!(*(unsigned char*)&frm->frm_flags & FRMF_ON))
+      return;
+   const I3D_bbox &bbox = frm->GetHRBoundVolW().bbox;
+                              //the world boxes must overlap
+   if(bbox.min.x > mp_bbox->max.x || bbox.min.y > mp_bbox->max.y || bbox.min.z > mp_bbox->max.z ||
+      bbox.max.x < mp_bbox->min.x || bbox.max.y < mp_bbox->min.y || bbox.max.z < mp_bbox->min.z)
+      return;
+   switch(frm->type){
+   case FRAME_VISUAL:
+      {
+         I3D_visual *vis = (I3D_visual*)frm;
+         switch(vis->unknown_1d4){
+         case I3D_VISUAL_LIT_OBJECT:
+         case I3D_VISUAL_MORPH:
+         case I3D_VISUAL_SINGLEMESH:
+         case I3D_VISUAL_SINGLEMORPH:
+         case I3D_VISUAL_OBJECT:
+            if(!(vis->vis_flags & VISF_PROJECTOR_1))
+               break;
+            if(!(vis->vis_flags & VISF_40000))
+               vis->UpdateWBoundProc();
+            if(!(vis->unknown_184.bbox.min.x > mp_bbox->max.x) &&
+               !(vis->unknown_184.bbox.min.y > mp_bbox->max.y) &&
+               !(vis->unknown_184.bbox.min.z > mp_bbox->max.z) &&
+               !(vis->unknown_184.bbox.max.x < mp_bbox->min.x) &&
+               !(vis->unknown_184.bbox.max.y < mp_bbox->min.y) &&
+               !(vis->unknown_184.bbox.max.z < mp_bbox->min.z)){
+               *mp_receiver++ = vis;
+               if(++num_receivers >= MAX_PROJECTOR_RECEIVERS)
+                  dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);
+            }
+            break;
+         }
+      }
+      break;
+   case FRAME_SECTOR:
+                              //other sectors only if they share a group bit
+      if(frm != mp_sector){
+         if(mp_flags & MPF_OWN_SECTOR)
+            return;
+         if(!(((I3D_sector*)frm)->group_bits & mp_group_bits))
+            return;
+      }
+      break;
+   case FRAME_MODEL:
+      if(mp_flags & MPF_NO_MODELS)
+         return;
+      break;
+   }
+   if(!(mp_flags & MPF_NO_CHILDREN)){
+      for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
+         FindReceiversR(child);
    }
 }
 
