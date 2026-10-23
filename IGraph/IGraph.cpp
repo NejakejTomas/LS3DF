@@ -21,6 +21,7 @@
 #include "ISnd\IS_driver.h"
 #include <dxerr8.h>
 #include <string.h>
+#include <time.h>
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaSeek@12, _dtaClose@4)
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
@@ -1882,6 +1883,356 @@ short RLE8Encode(unsigned int *src, unsigned char *dst, int num_pixels, unsigned
       }
    }
    return (short)size;
+}
+
+//----------------------------
+                              //byte order of a short / an int: little-endian to big-endian (LS3D has them out
+                              // of line, LS3DF inlines them)
+inline short ShortL2BEndian(short s){
+   return ((s & 0xff) << 8) | ((s >> 8) & 0xff);
+}
+
+inline int IntL2BEndian(int i){
+   return ((i & 0xff) << 24) | ((i & 0xff00) << 8) | ((i & 0xff0000) >> 8) | ((unsigned int)i >> 24);
+}
+
+//----------------------------
+                              //RLE-compress one channel of a line into 'rle' and write its size (big-endian)
+                              // and data to 'f'; uses 'size', 'size_be', 'rle', 'sx', 'f' of SaveShot (a
+                              // macro: an inline function gives other stack slots; name is a guess)
+#define WRITE_RLE_CHANNEL(src, mask, shift)\
+   size = RLE8Encode(src, rle, sx, mask, shift);\
+   size_be = ShortL2BEndian(size);\
+   fwrite(&size_be, 2, 1, f);\
+   fwrite(rle, size, 1, f);
+
+//----------------------------
+                              //header of a Wavefront .rla image (numbers are big-endian; names from the format's
+                              // description)
+struct S_rla_header{
+   short window_left, window_right, window_bottom, window_top;
+   short active_left, active_right, active_bottom, active_top;
+   short frame;
+   short storage_type;
+   short num_chan, num_matte, num_aux;
+   short revision;
+   char gamma[16];
+   char red_pri[24], green_pri[24], blue_pri[24], white_pt[24];
+   int job_num;
+   char name[128];
+   char desc[128];
+   char program[64];
+   char machine[32];
+   char user[32];
+   char date[20];
+   char aspect[24];
+   char aspect_ratio[8];
+   char chan[32];
+   short field;
+   char time[12];
+   char filter[32];
+   short chan_bits;
+   short matte_type, matte_bits;
+   short aux_type, aux_bits;
+   char aux[32];
+   char space[36];
+   int next;                  //offset of the next image
+};
+
+//not 100%: same code shape, but other register use (LS3DF keeps 'name' in its stack slot and 0 in ebp,
+// we keep 'name' in ebp) and the frame is 4 bytes smaller, so stack slots differ
+// LS3DF 0x10070890
+bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_buffer){
+   unsigned int to_memory = (flags&IGSHOT_MEMORY);
+   if(!to_memory && !strstr(name, ".TGA") && !strstr(name, ".tga"))
+      dbgPrintf("!!IGraph::SaveShot() - WARNING! File extension isn't .TGA !! %s", name);
+
+   IDirect3DSurface8 *render_target = NULL, *image = NULL, *z_surface = NULL;
+   if(m_pD3DDevice8->GetRenderTarget(&render_target) < 0)
+      return false;
+   D3DSURFACE_DESC desc;
+   if(render_target->GetDesc(&desc) < 0){
+      render_target->Release();
+      return false;
+   }
+                              //copy the render target (or 'rc' of it) into an image surface
+                              //original bug: the result of CreateImageSurface is not checked; error returns
+                              // below don't release (or unlock) everything
+   if(!rc){
+      m_pD3DDevice8->CreateImageSurface(desc.Width, desc.Height, desc.Format, &image);
+      if(m_pD3DDevice8->CopyRects(render_target, NULL, 0, image, NULL) < 0){
+         render_target->Release();
+         return false;
+      }
+   }else{
+                              //original bug: right and bottom are used as the size (right only for left = 0)
+      desc.Width = rc->right;
+      desc.Height = rc->bottom;
+      desc.Size = 0;
+      m_pD3DDevice8->CreateImageSurface(desc.Width, desc.Height, desc.Format, &image);
+      POINT dst_point = {0, 0};
+      if(m_pD3DDevice8->CopyRects(render_target, rc, 1, image, &dst_point) < 0){
+         render_target->Release();
+         return false;
+      }
+   }
+   D3DLOCKED_RECT lr;
+   if(image->LockRect(&lr, NULL, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
+      render_target->Release();
+      image->Release();
+      return false;
+   }
+
+   if((flags&IGSHOT_ZBUFFER) && !to_memory){
+                              //.rla file with the colors and the z-buffer
+      m_pD3DDevice8->GetDepthStencilSurface(&z_surface);
+      D3DLOCKED_RECT z_lr;
+      if(z_surface->LockRect(&z_lr, rc, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
+         dbgPrintf("!!IGraph::SaveShot() - ERROR! Z-buffer pixel format isn't LOCKABLE !!");
+         return false;
+      }
+      S_rla_header hdr;
+                              //file name: the extension replaced by "rla"
+                              //original bug: a name without '.' leaves rla_name uninitialized
+      char rla_name[252];
+      for(int i = strlen(name) - 1; i >= 0; i--){
+         if(name[i] == '.'){
+            strncpy(rla_name, name, i + 1);
+            rla_name[i + 1] = 'r';
+            rla_name[i + 2] = 'l';
+            rla_name[i + 3] = 'a';
+            rla_name[i + 4] = 0;
+            break;
+         }
+      }
+      int sx, sy;
+      if(!rc){
+         sx = Scrn_sx();
+         sy = Scrn_sy();
+      }else{
+         sx = rc->right;
+         sy = rc->bottom;
+      }
+      FILE *f = fopen(rla_name, "wb");
+      if(!f){
+         z_surface->UnlockRect();
+         z_surface->Release();
+         dbgPrintf("IGraph::SaveShot() - Cannot create file %s !!!", rla_name);
+         return false;
+      }
+      memset(&hdr, 0, sizeof(hdr));
+                              //1, 3, 8, -2 (big-endian)
+      hdr.frame = 0x100;
+      hdr.num_chan = 0x300;
+      hdr.chan_bits = 0x800;
+      hdr.revision = (short)0xfeff;
+      hdr.active_right = hdr.window_right = ShortL2BEndian(sx - 1);
+      hdr.active_top = hdr.window_top = ShortL2BEndian(sy - 1);
+      strcpy(hdr.gamma, "2.2");
+      strcpy(hdr.red_pri, "0.670 0.330");
+      strcpy(hdr.green_pri, "0.210 0.710");
+      strcpy(hdr.blue_pri, "0.140 0.080");
+      strcpy(hdr.white_pt, "0.310 0.316");
+      strcpy(hdr.program, "LS3D engine ( Z )");
+      strncpy(hdr.name, rla_name, sizeof(hdr.name) - 1);
+      strcpy(hdr.desc, "24bit RGB + 16bit Z-channel");
+      strcpy(hdr.machine, "unknown");
+      strcpy(hdr.user, "unknown");
+      char date[16], time[16];
+      _strdate(date);
+      _strtime(time);
+      sprintf(hdr.date, "%s  %s", date, time);
+      sprintf(hdr.aspect, "%0.3f", (double)sx / sy);
+      strcpy(hdr.chan, "rgb");
+      fwrite(&hdr, sizeof(hdr), 1, f);
+                              //file offsets of the lines (big-endian); written again at the end
+      int *line_offsets = new int[sy];
+      if(!line_offsets){
+         z_surface->UnlockRect();
+         z_surface->Release();
+         dbgPrintf("IGraph::SaveShot() - Error saving depth !");
+         fclose(f);
+         return false;
+      }
+      fwrite(line_offsets, sizeof(int), sy, f);
+      unsigned char *rle = new unsigned char[sx * 3];
+      float *depth = new float[sx];
+      unsigned int *rgb32 = new unsigned int[sx];
+                              //lines are written bottom-up; pBits walks the lines
+      lr.pBits = (unsigned char*)lr.pBits + (sy - 1) * lr.Pitch;
+      z_lr.pBits = (unsigned char*)z_lr.pBits + (sy - 1) * z_lr.Pitch;
+      unsigned int *rgb;
+      if(desc.Format != D3DFMT_A8R8G8B8 && desc.Format != D3DFMT_X8R8G8B8){
+         rgb = rgb32;
+         dbgPrintf("!!IGraph::SaveShot() - WARNING! Converting poor quality 16bit frame buffer to 32bit RLA !");
+      }
+      for(int y = 0; y < sy; y++){
+         short size, size_be;
+         line_offsets[y] = IntL2BEndian(ftell(f));
+         int x;
+         switch(desc.Format){
+         case D3DFMT_R5G6B5:
+            for(x = 0; x < sx; x++){
+               unsigned short p = ((unsigned short*)lr.pBits)[x];
+               unsigned char *dst = (unsigned char*)&rgb32[x];
+               dst[2] = (p >> 8) & 0xf8;
+               dst[1] = (p >> 3) & 0xfc;
+               dst[0] = p << 3;
+            }
+            break;
+         case D3DFMT_X1R5G5B5:
+         case D3DFMT_A1R5G5B5:
+            for(x = 0; x < sx; x++){
+               unsigned short p = ((unsigned short*)lr.pBits)[x];
+               unsigned char *dst = (unsigned char*)&rgb32[x];
+               dst[2] = (p >> 7) & 0xf8;
+               dst[1] = (p >> 2) & 0xf8;
+               dst[0] = p << 3;
+            }
+            break;
+         default:
+            rgb = (unsigned int*)lr.pBits;
+         }
+         WRITE_RLE_CHANNEL(rgb, 0xff0000, 16);
+         WRITE_RLE_CHANNEL(rgb, 0xff00, 8);
+         WRITE_RLE_CHANNEL(rgb, 0xff, 0);
+                              //depth: z (or 1 / w with the w-buffer) * 10000, as float
+         for(x = 0; x < sx; x++){
+            float z = 1.0f - ((unsigned short*)z_lr.pBits)[x] * (1.0f / 65535.0f);
+            if(renderState[RS_USEWB])
+               z = 1.0f / z;
+            depth[x] = z * 10000.0f;
+         }
+         WRITE_RLE_CHANNEL((unsigned int*)depth, 0xff000000, 24);
+         WRITE_RLE_CHANNEL((unsigned int*)depth, 0xff0000, 16);
+         WRITE_RLE_CHANNEL((unsigned int*)depth, 0xff00, 8);
+         WRITE_RLE_CHANNEL((unsigned int*)depth, 0xff, 0);
+         lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
+         z_lr.pBits = (unsigned char*)z_lr.pBits - z_lr.Pitch;
+      }
+      fseek(f, sizeof(hdr), SEEK_SET);
+      fwrite(line_offsets, sizeof(int), sy, f);
+      fclose(f);
+      delete[] line_offsets;
+      delete[] rle;
+      delete[] depth;
+      delete[] rgb32;
+      z_surface->UnlockRect();
+      z_surface->Release();
+   }else{
+      S_tga_header tga;
+      memset(&tga, 0, sizeof(tga));
+      tga.image_type = 2;     //uncompressed true color
+      switch(desc.Format){
+      case D3DFMT_R5G6B5:
+      case D3DFMT_X1R5G5B5:
+      case D3DFMT_A1R5G5B5:
+         tga.bpp = 16;
+         break;
+      case D3DFMT_R8G8B8:
+         tga.bpp = 24;
+         break;
+      case D3DFMT_A8R8G8B8:
+      case D3DFMT_X8R8G8B8:
+         tga.bpp = 32;
+         break;
+      }
+      tga.width = (short)desc.Width;
+      tga.height = (short)desc.Height;
+      if(to_memory){
+                              //'name' is the buffer for the pixels, 'z_buffer' for the z-buffer (16 bits)
+         if((flags&IGSHOT_ZBUFFER) && z_buffer){
+            m_pD3DDevice8->GetDepthStencilSurface(&z_surface);
+            D3DLOCKED_RECT z_lr;
+            if(z_surface->LockRect(&z_lr, rc, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
+               dbgPrintf("!!IGraph::SaveShot() - ERROR! Z-buffer pixel format isn't LOCKABLE !!");
+               return false;
+            }
+            z_lr.pBits = (unsigned char*)z_lr.pBits + (tga.height - 1) * z_lr.Pitch;
+            unsigned char *z_dst = (unsigned char*)z_buffer;
+            for(int y = tga.height; y; y--){
+               memcpy(z_dst, z_lr.pBits, tga.width * 2);
+               z_lr.pBits = (unsigned char*)z_lr.pBits - z_lr.Pitch;
+               z_dst += tga.width * 2;
+            }
+            z_surface->UnlockRect();
+            z_surface->Release();
+         }
+                              //pBits walks the lines bottom-up
+         lr.pBits = (unsigned char*)lr.pBits + (tga.height - 1) * lr.Pitch;
+         if((flags&IGSHOT_24BIT) && desc.Format != D3DFMT_R8G8B8){
+            for(int y = tga.height; y; y--){
+               int x;
+               switch(desc.Format){
+               case D3DFMT_R5G6B5:
+                  for(x = 0; x < tga.width; x++){
+                     unsigned short p = ((unsigned short*)lr.pBits)[x];
+                     ((unsigned char*)name)[x * 3 + 2] = (p >> 8) & 0xf8;
+                     ((unsigned char*)name)[x * 3 + 0] = p << 3;
+                     ((unsigned char*)name)[x * 3 + 1] = (p >> 3) & 0xfc;
+                  }
+                  break;
+               case D3DFMT_X1R5G5B5:
+               case D3DFMT_A1R5G5B5:
+                  for(x = 0; x < tga.width; x++){
+                     unsigned short p = ((unsigned short*)lr.pBits)[x];
+                     ((unsigned char*)name)[x * 3 + 2] = (p >> 7) & 0xf8;
+                     ((unsigned char*)name)[x * 3 + 0] = p << 3;
+                     ((unsigned char*)name)[x * 3 + 1] = (p >> 2) & 0xf8;
+                  }
+                  break;
+               case D3DFMT_A8R8G8B8:
+               case D3DFMT_X8R8G8B8:
+                  for(x = 0; x < tga.width; x++){
+                     ((unsigned char*)name)[x * 3 + 0] = ((unsigned char*)lr.pBits)[x * 4 + 0];
+                     ((unsigned char*)name)[x * 3 + 1] = ((unsigned char*)lr.pBits)[x * 4 + 1];
+                     ((unsigned char*)name)[x * 3 + 2] = ((unsigned char*)lr.pBits)[x * 4 + 2];
+                  }
+                  break;
+               }
+               name += tga.width * 3;
+               lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
+            }
+         }else{
+            for(int y = tga.height; y; y--){
+               memcpy((void*)name, lr.pBits, tga.bpp / 8 * tga.width);
+               lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
+               name += tga.bpp / 8 * tga.width;
+            }
+         }
+      }else{
+         FILE *f = fopen(name, "wb");
+         if(!f){
+            render_target->Release();
+            image->Release();
+            dbgPrintf("IGraph::SaveShot() - Cannot create file %s !!!", name);
+            return false;
+         }
+         fwrite(&tga, sizeof(tga), 1, f);
+                              //pBits walks the lines bottom-up
+         lr.pBits = (unsigned char*)lr.pBits + (tga.height - 1) * lr.Pitch;
+         if(desc.Format == D3DFMT_R5G6B5){
+            for(int y = tga.height; y; y--){
+                              //.tga has no 565 format: convert to 555 (in the locked surface)
+               unsigned short *pixels = (unsigned short*)lr.pBits;
+               for(int x = tga.width; x--; )
+                  pixels[x] = ((pixels[x] >> 1) & 0x7fe0) | (pixels[x] & 0x1f);
+               fwrite(lr.pBits, 1, tga.bpp / 8 * tga.width, f);
+               lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
+            }
+         }else{
+            for(int y = tga.height; y; y--){
+               fwrite(lr.pBits, 1, tga.bpp / 8 * tga.width, f);
+               lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
+            }
+         }
+         fclose(f);
+      }
+   }
+   image->UnlockRect();
+   image->Release();
+   render_target->Release();
+   return true;
 }
 
 //----------------------------

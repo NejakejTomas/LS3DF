@@ -91,6 +91,11 @@ enum DX_STATE{
 #define IGKEYB_EXCLUSIVE      1           //DirectInput exclusive mode
 #define IGKEYB_BUFFERED       2           //ReadKey returns the keys of WM_KEYDOWN / WM_CHAR messages
 
+                              //SaveShot flags; names are guesses
+#define IGSHOT_MEMORY         1           //copy the image into memory instead of a file
+#define IGSHOT_24BIT          0x20000     //IGSHOT_MEMORY: convert 16-bit and 32-bit pixels to 24 bits
+#define IGSHOT_ZBUFFER        0x100000    //save the z-buffer too
+
                               //value names not known; DrawPrimitiveList maps them to D3DPRIMITIVETYPE
 enum PRIMITIVE_TYPE{
    PT_POINTLIST,
@@ -152,7 +157,11 @@ public:
                               // at its start (else the file is closed)
    virtual LS3D_RESULT I3DAPI GetImageInfo(const char *name, unsigned short &sx, unsigned short &sy,
       unsigned char &bpp, unsigned int flags, int *file_handle);
-   virtual bool I3DAPI SaveShot(const char *name, RECT *rc, unsigned int);
+                              //save the render target (or 'rc' of it; right and bottom are the size) as a .tga
+                              // file, as a .rla file with the z-buffer (IGSHOT_ZBUFFER; the name's extension is
+                              // replaced), or into memory (IGSHOT_MEMORY: 'name' is the pixel buffer, 'z_buffer'
+                              // gets the z-buffer with IGSHOT_ZBUFFER); 'flags' = IGSHOT_...; LS3D has no 'z_buffer'
+   virtual bool I3DAPI SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_buffer);
    virtual LS3D_RESULT I3DAPI KeyboardInit(unsigned int flags);
    virtual bool I3DAPI IsKeyboardInit();
    virtual void I3DAPI KeyboardClose();
