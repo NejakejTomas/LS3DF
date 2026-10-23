@@ -3,16 +3,13 @@
 #include "I3D\I3d_driver.h"
 #include "IGraph\IGraph_i.h"
 #include "IGraph\ITexture.h"
+#include "I3D\Load.h"
 
 extern int renderState[];     //I3d_driver.cpp
 extern D3DFORMAT m_TrueColorTexturePixelFormat; //IGraph; 0 = no true color texture format
 
-#define RS_LM_TRUECOLOR       34    //renderState index: true color lightmaps (name is a guess)
-
                               //UpdateLMFromRectInfos (names are guesses)
 #define LM_PIXEL_SIZE         4     //bytes per pixel of a true color lightmap texture
-#define LM_RECT_ROTATED_U     2.0f  //RECTANGLE_INFO::u from this value up: stored rotated, u - 2 is used
-#define LM_COLOR_RECT_SIZE    3     //a rectangle of this size has one color in 'data'
 
 //----------------------------
 
@@ -34,7 +31,7 @@ I3D_lit_object::I3D_lit_object(){
 // LS3DF 0x10021600
 I3D_lit_object::~I3D_lit_object(){
    for(int i = 0; i < LIT_NUM_LEVELS; i++){
-      S_lit_lod **lit_lod = levels[i].lods;
+      litLod **lit_lod = levels[i].lods;
       for(int j = 0; j < MESH_MAX_LODS; j++, lit_lod++){
          delete *lit_lod;
          *lit_lod = NULL;
@@ -50,8 +47,8 @@ void I3D_lit_object::UpdateVertices(){
    for(int i = 0; i < LIT_NUM_LEVELS; i++){
       for(int j = 0; j < MESH_MAX_LODS; j++){
          if(levels[i].lods[j]){
-            levels[i].lods[j]->need_update = true;
-            levels[i].lods[j]->unknown_04 = -1;
+            levels[i].lods[j]->vertices_dirty = true;
+            levels[i].lods[j]->light_change_count = -1;
             levels[i].lods[j]->unknown_0c = -1;
          }
       }
@@ -65,8 +62,8 @@ void I3D_lit_object::UpdateVertices(int lod){
 
    for(int i = 0; i < LIT_NUM_LEVELS; i++){
       if(levels[i].lods[lod]){
-         levels[i].lods[lod]->need_update = true;
-         levels[i].lods[lod]->unknown_04 = -1;
+         levels[i].lods[lod]->vertices_dirty = true;
+         levels[i].lods[lod]->light_change_count = -1;
          levels[i].lods[lod]->unknown_0c = -1;
       }
    }
@@ -101,7 +98,7 @@ void *I3D_lit_object::GetRectInfos(int lod, int level){
 // LS3DF 0x10021830
 void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
 
-   if(!renderState[RS_LM_TRUECOLOR] || !m_TrueColorTexturePixelFormat){
+   if(!renderState[RS_LMTRUECOLOR] ||!m_TrueColorTexturePixelFormat){
       dbgPrintf("I3D_lit_object::UpdateLMFromRectInfos() - WARNING!! 16bit realtime LM update isn't "
          "implemented yet ! Use TRUECOLOR LMaps.");
       return;
@@ -176,10 +173,10 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
 // LS3DF 0x10021ad0
 unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 
-   S_lit_lod *lit_lod = levels[level].lods[lod];
+   litLod *lit_lod = levels[level].lods[lod];
    if(!lit_lod)
       return (unsigned int)-1;
-   lit_lod->index_buffer->m_Lock(0, 0);
+   lit_lod->index_buffer.ibuffer->m_Lock(0, 0);
    return 0;
 }
 
@@ -209,11 +206,300 @@ LS3D_RESULT I3D_lit_object::Destruct(unsigned int){
 
 //----------------------------
 
-                              //mock: loads no lightmaps
-// LS3DF mock 0x10026980
-LS3D_RESULT I3D_lit_object::Load(int){
-   OutputDebugString("LS3D_RESULT I3D_lit_object::Load(int)\n");
-   return I3DERR_GENERIC;
+                              //counts of one LOD in the file (name is a guess)
+struct S_lit_lod_header{
+   unsigned short num_rects;
+   unsigned short num_fgroups;
+};
+
+                              //not 100%: register use and stack slots
+// LS3DF 0x10026980
+LS3D_RESULT I3D_lit_object::Load(int handle){
+
+   Destruct(0);
+   if(!mesh){
+      dbgPrintf("!! no mesh   I3D_lit_object::Load()  this:0x%x %s", this, GetName());
+      return I3DERR_INVALIDPARAMS;
+   }
+                              //one bit for each level in the file
+   unsigned char level_bits;
+   dtaRead(handle, &level_bits, 1);
+   if(level_bits){
+      unsigned char num_levels = 0;
+      for(unsigned char bit = 1; bit; bit <<= 1){
+         if(level_bits & bit)
+            num_levels++;
+      }
+      for(int level_i = 0; level_i < num_levels; level_i++){
+         S_lit_level_header header;
+         if(dtaRead(handle, &header, sizeof(header)) != sizeof(header)){
+            dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this, GetName(),
+               handle);
+            return I3DERR_FILECORRUPTED;
+         }
+         if(header.level > LIT_NUM_LEVELS)
+            header.level = 1;
+         S_lit_level &level = levels[header.level - 1];
+         level.mode = header.mode;
+         level.unknown_08 = header.unknown_08;
+         level.unknown_0c = header.unknown_0c;
+         if(header.version != LIT_FILE_VERSION){
+            dbgPrintf("!! bad lightmap version:%d   I3D_lit_object::Load()  this:0x%x %s", header.version, this,
+               GetName());
+            return I3DERR_INVALIDPARAMS;
+         }
+         if(header.num_lods != mesh->num_lods){
+            dbgPrintf("!! bad numLODs  I3D_lit_object::Load()  this:0x%x %s", this, GetName());
+            return I3DERR_INVALIDPARAMS;
+         }
+         for(int lod_i = 0; lod_i < header.num_lods; lod_i++){
+            I3D_mesh_level *mesh_level = mesh->lods[lod_i];
+            unsigned short unknown;
+            if(dtaRead(handle, &unknown, 2) != 2){
+               dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                  GetName(), handle);
+               return I3DERR_FILECORRUPTED;
+            }
+            litLod *lit_lod = level.lods[lod_i];
+            if(!lit_lod){
+               lit_lod = new litLod;
+               if(!lit_lod){
+                  dbgPrintf("!! out of memory  I3D_lit_object::Load()  this:0x%x %s", this, GetName());
+                  ReportError(I3DERR_OUTOFMEM, 3);
+                  return I3DERR_OUTOFMEM;
+               }
+            }
+            if(header.mode & LITM_LIGHTMAP){
+               S_lit_lod_header lod_header;
+               if(dtaRead(handle, &lod_header, sizeof(lod_header)) != sizeof(lod_header)){
+                  dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+               if(lod_header.num_fgroups != mesh_level->num_fgroups){
+                  dbgPrintf("!! bad num_face_groups:%d  mesh num_face_groups:%d  I3D_lit_object::Load()  this:0x%x %s",
+                     lod_header.num_fgroups, mesh_level->num_fgroups, this, GetName());
+                  delete lit_lod;
+                  return I3DERR_INVALIDPARAMS;
+               }
+                              //lightmap rectangles; a 3 x 3 one is a color
+               RECTANGLE_INFO *rect = new RECTANGLE_INFO[lod_header.num_rects];
+               if(!rect){
+                  dbgPrintf("!! out of memory  I3D_lit_object::Load()  this:0x%x %s", this, GetName());
+                  delete lit_lod;
+                  ReportError(I3DERR_OUTOFMEM, 3);
+                  return I3DERR_OUTOFMEM;
+               }
+               memset(rect, 0, lod_header.num_rects * sizeof(RECTANGLE_INFO));
+               lit_lod->rect_infos = rect;
+               lit_lod->num_rect_infos = lod_header.num_rects;
+               for(int rect_i = 0; rect_i < lod_header.num_rects; rect_i++, rect++){
+                  bool is_color;
+                  if(dtaRead(handle, &is_color, 1) != 1){
+                     dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                        GetName(), handle);
+                     delete lit_lod;
+                     return I3DERR_FILECORRUPTED;
+                  }
+                  if(is_color){
+                     rect->size_x = rect->lm_size_x = LM_COLOR_RECT_SIZE;
+                     rect->size_y = rect->lm_size_y = LM_COLOR_RECT_SIZE;
+                     rect->area = LM_COLOR_RECT_SIZE * LM_COLOR_RECT_SIZE;
+                     if(dtaRead(handle, &rect->data, 4) != 4){
+                        dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                           GetName(), handle);
+                        delete lit_lod;
+                        return I3DERR_FILECORRUPTED;
+                     }
+                  }
+                              //mipmap levels; only the first one is kept
+                  unsigned int num_mips;
+                  if(dtaRead(handle, &num_mips, 4) != 4){
+                     dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                        GetName(), handle);
+                     delete lit_lod;
+                     return I3DERR_FILECORRUPTED;
+                  }
+                  for(unsigned int mip = 0; mip < num_mips; mip++){
+                     int size_x, size_y;
+                     if(dtaRead(handle, &size_x, 4) != 4){
+                        dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                           GetName(), handle);
+                        delete lit_lod;
+                        return I3DERR_FILECORRUPTED;
+                     }
+                     if(dtaRead(handle, &size_y, 4) != 4){
+                        dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                           GetName(), handle);
+                        delete lit_lod;
+                        return I3DERR_FILECORRUPTED;
+                     }
+                     if(is_color)
+                        continue;
+                     unsigned char *data = new unsigned char[size_x * size_y * 3];
+                     if(!data){
+                        delete lit_lod;
+                        return I3DERR_OUTOFMEM;
+                     }
+                     if(dtaRead(handle, data, size_x * size_y * 3) != size_x * size_y * 3){
+                        delete data;
+                        dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                           GetName(), handle);
+                        delete lit_lod;
+                        return I3DERR_FILECORRUPTED;
+                     }
+                     if(mip){
+                        delete data;
+                        continue;
+                     }
+                     if(size_x == LM_COLOR_RECT_SIZE && size_y == LM_COLOR_RECT_SIZE){
+                              //bug of the original: 'data' is not freed (docs/original-bugs.md)
+                        dbgPrintf("!! LM size 1x1   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this, GetName(),
+                           handle);
+                        delete lit_lod;
+                        return I3DERR_FILECORRUPTED;
+                     }
+                     rect->data = data;
+                     rect->size_x = rect->lm_size_x = size_x;
+                     rect->size_y = rect->lm_size_y = size_y;
+                     rect->area = size_x * size_y;
+                  }
+               }
+                              //lit vertices: lightmap UVs and mesh vertex + rectangle
+               int num_lverts;
+               if(!dtaRead(handle, &num_lverts, 4)){
+                  dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+               lit_lod->num_lverts = num_lverts;
+               lit_lod->lit_uvs = new S_vector2[num_lverts];
+               if(!lit_lod->lit_uvs){
+                  delete lit_lod;
+                  return I3DERR_OUTOFMEM;
+               }
+               if(!dtaRead(handle, lit_lod->lit_uvs, lit_lod->num_lverts * sizeof(S_vector2))){
+                  dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+               lit_lod->lverts = new S_lit_vertex[num_lverts];
+               if(!lit_lod->lverts){
+                  delete lit_lod;
+                  return I3DERR_OUTOFMEM;
+               }
+               if(!dtaRead(handle, lit_lod->lverts, lit_lod->num_lverts * sizeof(S_lit_vertex))){
+                  dbgPrintf("!! error reading data   I3D_lit_object::load()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+                              //faces as indices into the lit vertices
+               int num_indices;
+               if(!dtaRead(handle, &num_indices, 4)){
+                  dbgPrintf("!! Error reading data   I3D_lit_object::load()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+               if(mesh_level->NumFaces() * 3 != num_indices){
+                  dbgPrintf("!! Error detected [ ( pLevel->FaceCount * 3 ) != FaceNum ]   I3D_lit_object::load()  "
+                     "this:0x%x %s  handle:0x%x", this, GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+               if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, num_indices, lit_lod->index_buffer)){
+                  dbgPrintf("!! Out of memory  I3D_litobject::Load()");
+                  delete lit_lod;
+                  ReportError(I3DERR_OUTOFMEM, 3);
+                  return I3DERR_OUTOFMEM;
+               }
+               unsigned short *indices = lit_lod->index_buffer.ibuffer->m_Lock(lit_lod->index_buffer.base_index, 0);
+               if(!dtaRead(handle, indices, num_indices * 2)){
+                  dbgPrintf("!! Error reading data   I3D_lit_object::read()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+                              //lightmap rectangle of each face, per face group
+               if(!lit_lod->SetNumFGI(lod_header.num_fgroups)){
+                  dbgPrintf("!! Out of memory  I3D_lit_object::Load()  this:0x%x %s", this, GetName());
+                  delete lit_lod;
+                  ReportError(I3DERR_OUTOFMEM, 3);
+                  return I3DERR_OUTOFMEM;
+               }
+               I3D_face_group *fg = mesh_level->fgroups;
+               for(int fg_i = 0; fg_i < lod_header.num_fgroups; fg_i++, fg = fg->next){
+                  int num_faces;
+                  if(dtaRead(handle, &num_faces, 4) != 4){
+                     dbgPrintf("!! Error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                        GetName(), handle);
+                     delete lit_lod;
+                     return I3DERR_FILECORRUPTED;
+                  }
+                  if(num_faces != fg->num_faces){
+                     dbgPrintf("!! Different  num_faces:%d   mesh num_faces:%d   I3D_lit_object::Load() %s", num_faces,
+                        fg->num_faces, GetName());
+                     delete lit_lod;
+                     return I3DERR_FILECORRUPTED;
+                  }
+                  unsigned short *face_rects = new unsigned short[num_faces];
+                  if(!face_rects){
+                     dbgPrintf("!! out of memory   I3D_lit_object::Load()  this:0x%x %s", this, GetName());
+                     delete lit_lod;
+                     ReportError(I3DERR_OUTOFMEM, 3);
+                     return I3DERR_OUTOFMEM;
+                  }
+                  if(dtaRead(handle, face_rects, num_faces * 2) != num_faces * 2){
+                              //(reports "out of memory" too)
+                     dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                        GetName(), handle);
+                     delete lit_lod;
+                     ReportError(I3DERR_OUTOFMEM, 3);
+                     return I3DERR_FILECORRUPTED;
+                  }
+                  lit_lod->AddFGindex(face_rects, fg_i);
+               }
+               if(!lit_lod->postProcess(mesh->lods[lod_i], true)){
+                  dbgPrintf("!! lightmap can't be loaded  %s", GetName());
+                  delete lit_lod;
+                  return I3DERR_GENERIC;
+               }
+            }else{
+                              //vertex colors
+               if(level.mode & LITM_NUM_VERTS){
+                  dtaRead(handle, &lit_lod->num_lverts, 4);
+                  if(lit_lod->num_lverts != mesh_level->num_vertices){
+                     dbgPrintf("!! Different  num_verts:%d   mesh num_verts:%d   I3D_lit_object::Load()  %s",
+                        lit_lod->num_lverts, mesh_level->num_vertices, GetName());
+                     delete lit_lod;
+                     return I3DERR_FILECORRUPTED;
+                  }
+               }else
+                  lit_lod->num_lverts = mesh_level->num_vertices;
+               lit_lod->colors = new unsigned int[lit_lod->num_lverts];
+               if(!lit_lod->colors){
+                  dbgPrintf("!! Out of memory   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+                  delete lit_lod;
+                  ReportError(I3DERR_OUTOFMEM, 3);
+                  return I3DERR_OUTOFMEM;
+               }
+               if(dtaRead(handle, lit_lod->colors, lit_lod->num_lverts * 4) != lit_lod->num_lverts * 4){
+                  dbgPrintf("!! Error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                     GetName(), handle);
+                  delete lit_lod;
+                  return I3DERR_FILECORRUPTED;
+               }
+            }
+            level.lods[lod_i] = lit_lod;
+         }
+         level.constructed = true;
+      }
+   }
+   return I3D_OK;
 }
 
 //----------------------------
@@ -347,4 +633,133 @@ void I3D_lit_object::m_AddFGroups(){
 // LS3DF mock 0x10028d40
 void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    OutputDebugString("void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+}
+
+//----------------------------
+
+                              //not 100%: other inline decisions (LS3DF calls ~lod out of line)
+// LS3DF 0x10029f80
+litLod::~litLod(){
+
+   delete uvs;
+   delete lit_uvs;
+   delete unknown_3c;
+   delete lightmap;
+   if(fg_rects){
+      for(int i = 0; i < num_fgroups; i++)
+         delete fg_rects[i];
+      delete fg_rects;
+   }
+   fg_rects = NULL;
+                              //the pixels of 3 x 3 rectangles are their color
+   RECTANGLE_INFO *rect = rect_infos;
+   while(num_rect_infos--){
+      if(rect->lm_size_x > LM_COLOR_RECT_SIZE){
+         if(rect->data)
+            delete rect->data;
+         if(rect->lm_data)
+            delete rect->lm_data;
+      }
+      rect++;
+   }
+   delete rect_infos;
+   cIBMan.m_Free(index_buffer);
+   delete lverts;
+   if(lm_memory > 0)
+      cVBMan.m_Free(lit_vertices);
+   else
+      delete colors;
+   lm_memory = 0;
+}
+
+//----------------------------
+
+inline unsigned short litLod::m_GetLVertex(unsigned short &vertex, unsigned short &rect){
+
+   S_lit_vertex *lv = lverts;
+   for(int i = 0; i < num_lverts; i++, lv++){
+      if(lv->vertex == vertex && lv->rect == rect)
+         return i;
+   }
+   dbgPrintf("!! vertex not found GetLVertex() vertex:%d rectangle:%d", vertex, rect);
+   return 0;
+}
+
+//----------------------------
+
+                              //not 100%: register use in the index buffer part
+// LS3DF 0x1002a790
+bool litLod::postProcess(I3D_mesh_level *mesh_level, bool loaded){
+
+   lightmap = new LightMap;
+   if(!lightmap){
+      dbgPrintf("!! out of memory  litLod::postLoadProcess()  this:0x%x", this);
+      ReportError(I3DERR_OUTOFMEM, 3);
+      return false;
+   }
+   unsigned short *indices = new unsigned short[num_rect_infos];
+   for(int i = 0; i < num_rect_infos; i++)
+      indices[i] = i;
+   lm_memory = 0;
+   if(!lightmap->m_CreateLM(indices, rect_infos, num_rect_infos, &lm_memory)){
+      dbgPrintf("!! can't create LM  litLod::postLoadProcess()  this:0x%x", this);
+      delete indices;
+      return false;
+   }
+   delete indices;
+   uvs = new S_vector2[num_lverts];
+   if(!loaded){
+      if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, mesh_level->NumFaces() * 3, index_buffer)){
+         dbgPrintf("!! Out of memory  litLod::postLoadProcess");
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return false;
+      }
+   }
+   if(!uvs || !lit_uvs){
+      dbgPrintf("!! neklaply kontroly m_pUV:0x%x  m_pLitUV:0x%x  litLod::postLoadProcess()", uvs, lit_uvs);
+      return false;
+   }
+                              //UVs of the mesh, and the lightmap UVs from 0..1 in the rectangle to the texture
+                              // (to the texel centers)
+   S_vector2 *uv = uvs;
+   float *lit_uv = (float*)lit_uvs;
+   S_lit_vertex *lv = lverts;
+   float texel_u = 1.0f / lightmap->texture->size_x;
+   float texel_v = 1.0f / lightmap->texture->size_y;
+   for(int n = num_lverts; n--; lv++, uv++){
+      const I3D_vertex_mesh &vert = mesh_level->LockVertices(0)[lv->vertex];
+      uv->x = vert.u;
+      uv->y = vert.v;
+      if(num_rect_infos <= lv->rect){
+         dbgPrintf("!! corrupted lightmap  litLod::postProcess()  m_numRectangles:%d < pVI->rect:%d", num_rect_infos,
+            lv->rect);
+         return false;
+      }
+      const RECTANGLE_INFO &rect = rect_infos[lv->rect];
+      float u = lit_uv[0], v = lit_uv[1];
+      if(rect.u < LM_RECT_ROTATED_U){
+         *lit_uv++ = (float)((rect.lm_size_x - 1) * u * texel_u + rect.u + texel_u * .5);
+         *lit_uv++ = (float)((rect.lm_size_y - 1) * v * texel_v + rect.v + texel_v * .5);
+      }else{
+         *lit_uv++ = (float)((rect.lm_size_y - 1) * v * texel_u + rect.u - LM_RECT_ROTATED_U + texel_u * .5);
+         *lit_uv++ = (float)((rect.lm_size_x - 1) * u * texel_v + rect.v + texel_v * .5);
+      }
+   }
+   if(!loaded){
+                              //the faces as indices into the lit vertices
+      unsigned short *dst = index_buffer.ibuffer->m_Lock(index_buffer.base_index, 0);
+      int fg_i = 0;
+      for(I3D_face_group *fg = mesh_level->fgroups; fg; fg = fg->next, fg_i++){
+         unsigned short *face_rect = fg_rects[fg_i];
+         unsigned int num_faces = fg->num_faces;
+         I3D_triface *face = fg->GetFaces();
+         for(; num_faces; num_faces--, face++, face_rect++, dst += 3){
+            unsigned short rect = *face_rect;
+            dst[0] = m_GetLVertex(face->vertex[0], rect);
+            dst[1] = m_GetLVertex(face->vertex[1], rect);
+            dst[2] = m_GetLVertex(face->vertex[2], rect);
+         }
+      }
+   }
+   return true;
 }

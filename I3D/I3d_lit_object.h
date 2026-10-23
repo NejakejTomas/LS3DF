@@ -9,31 +9,104 @@
 #include "I3D\lightmap.h"
 
 #define LIT_NUM_LEVELS        6     //lightmap levels (SetActiveLevel)
-#define LIT_DEFAULT_MODE      2     //S_lit_level::mode after construction (meaning not known)
+#define LIT_DEFAULT_MODE      2     //S_lit_level::mode after construction
+                              //S_lit_level::mode flags (names are guesses)
+#define LITM_LIGHTMAP         2     //lightmaps (else vertex colors)
+#define LITM_NUM_VERTS        4     //Load: the number of vertex colors is in the file
 
-                              //lightmap of one mesh LOD (name is a guess; LS3D message: "litLod")
-struct S_lit_lod{
+                              //header of one lightmap level in the file (name is a guess)
+#pragma pack(push, 1)
+struct S_lit_level_header{
+   unsigned char version;     //LIT_FILE_VERSION
+   unsigned char mode;        //S_lit_level::mode
+   int num_lods;              //must be the mesh's
+   float unknown_08;          //S_lit_level::unknown_08
+   float unknown_0c;          //S_lit_level::unknown_0c
+   unsigned char level;       //1 .. LIT_NUM_LEVELS
+};
+#pragma pack(pop)
+#define LIT_FILE_VERSION      '!'
+
 #ifdef GHIDRA_TYPES
-   void *vtbl;
+struct litLod;
 #else
-   virtual ~S_lit_lod();
-#endif
-   int unknown_04;
-   int unknown_08;
-   int unknown_0c;
-   unsigned char unknown_10[0x2c - 0x10];
-   bool need_update;          //+0x2c
-   unsigned char unknown_2d[0x50 - 0x2d];
-   RECTANGLE_INFO *rect_infos;   //+0x50, lightmap rectangles
-   int num_rect_infos;        //+0x54
-   LightMap *lightmap;        //+0x58
-   int unknown_5c;
-   int unknown_60;
-   C_IBuffer *index_buffer;   //+0x64 (name is a guess)
-   unsigned char unknown_68[0x70 - 0x68];
-   unsigned int lm_memory;    //+0x70, size of the lightmap data
+                              //vertex of a lit LOD: a mesh vertex in one lightmap rectangle (type name is a
+                              // guess; LS3D message: "pVI->rect")
+struct S_lit_vertex{
+   unsigned short vertex;     //index into the vertices of the mesh level
+   unsigned short rect;       //index into litLod::rect_infos
 };
 
+                              //lightmap of one mesh LOD (LS3D name; member names are guesses)
+class litLod: public lod{
+   friend class I3D_lit_object;
+public:
+   int num_lverts;            //+0x30, number of lit vertices
+   S_vector2 *uvs;            //+0x34, UV of each lit vertex, from the mesh (LS3D: m_pUV)
+   S_vector2 *lit_uvs;        //+0x38, lightmap UV of each lit vertex (LS3D: m_pLitUV)
+   void *unknown_3c;          //only deleted
+   S_lit_vertex *lverts;      //+0x40
+   union{
+      unsigned int *colors;   //+0x44, without lightmap (lm_memory = 0): color of each mesh vertex
+      COMPLETE_VB_STRUCT lit_vertices; //with lightmap
+   };
+   RECTANGLE_INFO *rect_infos;   //+0x50, lightmap rectangles
+   int num_rect_infos;        //+0x54 (LS3D: m_numRectangles)
+   LightMap *lightmap;        //+0x58
+   int num_fgroups;           //+0x5c
+   unsigned short **fg_rects; //+0x60, per face group: lightmap rectangle of each face
+   COMPLETE_IB_STRUCT index_buffer; //+0x64, faces as indices into the lit vertices
+   unsigned int lm_memory;    //+0x70, memory used by the lightmap texture data
+
+                              //inline (I3D_lit_object::Load inlines it)
+   litLod(){
+      num_lverts = 0;
+      uvs = NULL;
+      lit_uvs = NULL;
+      unknown_3c = NULL;
+      frame_change_count = 0;
+      lightmap = NULL;
+      num_fgroups = 0;
+      fg_rects = NULL;
+      rect_infos = NULL;
+      num_rect_infos = 0;
+      index_buffer.Clear();
+      lverts = NULL;
+      lit_vertices.Clear();
+      lm_memory = 0;
+      vertices_dirty = true;
+   }
+// LS3DF 0x10029f60 litLod::`scalar deleting destructor'
+   virtual ~litLod();
+
+//----------------------------
+// After the lit vertices, rectangles and face rectangles are set: make the lightmap texture and the lightmap UVs;
+// without 'loaded' also allocate the index buffer and fill it from the face groups of mesh_level.
+   bool postProcess(I3D_mesh_level *mesh_level, bool loaded);
+
+//----------------------------
+// Index of the lit vertex of mesh vertex 'vertex' in rectangle 'rect'; 0 if there is none.
+   inline unsigned short m_GetLVertex(unsigned short &vertex, unsigned short &rect);
+
+                              //inline (I3D_lit_object::Load inlines it); allocate the face rectangle lists of
+                              // 'num' face groups; false = out of memory
+   bool SetNumFGI(int num){
+      fg_rects = new unsigned short*[num];
+      if(!fg_rects)
+         return false;
+      num_fgroups = num;
+      memset(fg_rects, 0, num * sizeof(unsigned short*));
+      return true;
+   }
+                              //inline (I3D_lit_object::Load inlines it); set the face rectangles of face group i
+   void AddFGindex(unsigned short *face_rects, int i){
+      if(i < num_fgroups)
+         fg_rects[i] = face_rects;
+      else
+         dbgPrintf("!! Illegal order:%d  m_numPIndex:%d   litLod::AddFGindex()", i, num_fgroups);
+   }
+};
+#endif   //!GHIDRA_TYPES
                               //one lightmap level
 struct S_lit_level{
    bool constructed;          //+0x00, cleared by Destruct (name is a guess)
@@ -41,7 +114,7 @@ struct S_lit_level{
    unsigned int mode;         //+0x04, set by SetMode
    float unknown_08;          //5.0 after construction
    float unknown_0c;          //45.0 after construction
-   S_lit_lod *lods[MESH_MAX_LODS];  //+0x10, per mesh LOD
+   litLod *lods[MESH_MAX_LODS];  //+0x10, per mesh LOD
 };
 
                               //vertex used by Construct (LS3D type name; size 0x2c from C_list<VERTEX_STRUCT>,

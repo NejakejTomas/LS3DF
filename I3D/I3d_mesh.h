@@ -86,6 +86,8 @@ class I3D_face_group{
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;
    friend class I3D_mesh_level;
+   friend class litLod;       //postProcess reads the faces
+   friend class I3D_lit_object;  //Load reads num_faces, next
    friend class I3D_mesh_object;
    friend class I3D_object;   //m_AddFGroups
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
@@ -133,6 +135,8 @@ class I3D_mesh_level{
    friend class I3D_driver;
    friend class I3D_mesh_object;
    friend I3D_mesh_object *LoadMeshImage();
+   friend class litLod;       //postProcess reads fgroups
+   friend class I3D_lit_object;  //Load reads num_vertices, num_fgroups, fgroups
    friend class I3D_object;   //m_AddFGroups
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
    friend int __fastcall FindLevel(class I3D_mesh_object*, float);

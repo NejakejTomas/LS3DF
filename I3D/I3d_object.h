@@ -32,9 +32,11 @@ class I3D_object;
                               // member names are guesses)
 class lod{
    friend class I3D_object;
+   friend class I3D_lit_object;
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, I3D_object*, lod*);
    friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int, I3D_object*,
       const S_matrix&, unsigned int, bool, lod*);
+protected:
                               //sct_change_count of the sector when the vertices were lit; -1 = light again
    int light_change_count;
                               //change_count of the object when the vertices were lit

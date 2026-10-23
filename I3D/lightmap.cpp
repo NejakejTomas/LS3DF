@@ -1,15 +1,185 @@
 #include "I3D\lightmap.h"
+#include "I3D\I3d_driver.h"
+#include "I3D\I3d_math.h"
 #include "IGraph\IGraph.h"
+#include "IGraph\IGraph_i.h"
+#include "IGraph\ITexture.h"
+#include <math.h>
+
+                              //16-bit pixel with alpha 1 from 8-bit color channels
+#define RGB_TO_1555(r, g, b)  (unsigned short)(0x8000 | ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3))
+#define RGB_TO_565(r, g, b)   (unsigned short)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))
+
+//----------------------------
+
+                              //not 100%: other register use (LS3DF keeps size_x in a register)
+// LS3DF 0x1005d090
+bool LightMap::m_ConvertRGB(unsigned short size_x, unsigned short size_y, void *src, void **dst){
+
+   if(size_x == LM_COLOR_RECT_SIZE && size_y == LM_COLOR_RECT_SIZE)
+      return true;
+   D3DFORMAT format;
+   if(renderState[RS_LMTRUECOLOR] && m_TrueColorTexturePixelFormat)
+      format = m_TrueColorTexturePixelFormat;
+   else
+      format = m_Alpha1TexturePixelFormat;
+                              //dithering: color errors of the current and the next line, with one more
+                              // pixel on each side
+   S_vector *errors = NULL;
+   if((format == D3DFMT_X1R5G5B5 || format == D3DFMT_A1R5G5B5) && renderState[RS_LMDITHER]){
+      int num_errors = (size_x + 2) * (size_y + 1);
+      errors = new S_vector[num_errors];
+      memset(errors, 0, num_errors * sizeof(S_vector));
+   }
+   unsigned char *pixel = (unsigned char*)src;
+   switch(format){
+   case D3DFMT_X1R5G5B5:
+   case D3DFMT_A1R5G5B5:
+      {
+         *dst = new unsigned short[size_x * size_y];
+         if(renderState[RS_LMDITHER]){
+            for(int y = 0; y < size_y; y++){
+               for(int x = 0; x < size_x; x++){
+                  S_vector *err = &errors[(size_x + 2) * y + x + 1];
+                  S_vector *err_below = &errors[(size_x + 2) * (y + 1) + x];
+                  float r = (float)*pixel++ + err->x;
+                  float g = (float)*pixel++ + err->y;
+                  float b = (float)*pixel++ + err->z;
+                              //Floyd-Steinberg: the 3 lost bits go 7/16 to the right, 3/16, 5/16 and 1/16
+                              // to the pixels below
+                  S_vector e;
+                  e.x = (float)(fmod(r, 8.0) / 16.0);
+                  e.y = (float)(fmod(g, 8.0) / 16.0);
+                  e.z = (float)(fmod(b, 8.0) / 16.0);
+                  err[1].x += e.x * 7.0f;
+                  err[1].y += e.y * 7.0f;
+                  err[1].z += e.z * 7.0f;
+                  err_below[0].x += e.x * 3.0f;
+                  err_below[0].y += e.y * 3.0f;
+                  err_below[0].z += e.z * 3.0f;
+                  err_below[1].x += e.x * 5.0f;
+                  err_below[1].y += e.y * 5.0f;
+                  err_below[1].z += e.z * 5.0f;
+                  err_below[2].x += e.x;
+                  err_below[2].y += e.y;
+                  err_below[2].z += e.z;
+                  if(r > 255.0f) r = 255.0f;
+                  if(g > 255.0f) g = 255.0f;
+                  if(b > 255.0f) b = 255.0f;
+                  unsigned char ir = FloatToInt(r), ig = FloatToInt(g), ib = FloatToInt(b);
+                  ((unsigned short*)*dst)[y * size_x + x] = RGB_TO_1555(ir, ig, ib);
+               }
+            }
+         }else{
+            for(int y = 0; y < size_y; y++){
+               for(int x = 0; x < size_x; x++){
+                  ((unsigned short*)*dst)[y * size_x + x] = RGB_TO_1555(pixel[0], pixel[1], pixel[2]);
+                  pixel += 3;
+               }
+            }
+         }
+      }
+      break;
+   case D3DFMT_R8G8B8:
+   case D3DFMT_A8R8G8B8:
+   case D3DFMT_X8R8G8B8:
+   case D3DFMT_L8:
+      *dst = new unsigned char[size_x * size_y * 3];
+      memcpy(*dst, pixel, size_x * size_y * 3);
+      break;
+   default:
+                              //LS3D calls dbgExit here
+      delete[] errors;
+      return false;
+   }
+   delete[] errors;
+   return true;
+}
 
 //----------------------------
 
 // LS3DF 0x1005d520
 LightMap::LightMap():
-   unknown_list_04(10),
-   unknown_list_18(64)
+   offsets(10),
+   rect_indices(64)
 {
    texture = NULL;
-   unknown_14 = 0;
+   rect_infos = NULL;
+}
+
+//----------------------------
+
+                              //all lightmap textures, sorted by the free area (rect_area; name is a guess)
+static C_list<TEXBL_STRUCT> tex_blocks(3);
+
+//----------------------------
+
+inline void LightMap::m_EraseRectList(TEXBL_STRUCT *tb){
+
+   tb->offsets.clear();
+   RECT_STRUCT *rs = tb->first_rect;
+   while(rs){
+      RECT_STRUCT *next = rs->next;
+      tb->rect_area -= rs->area;
+      delete rs;
+      rs = next;
+   }
+}
+
+//----------------------------
+
+                              //not 100%: other inline decisions (LS3DF inlines TEXBL_STRUCT::operator= in the
+                              // insert loop and the vector deleting destructor in push_back)
+// LS3DF 0x1005d550
+LightMap::~LightMap(){
+
+   if(!texture)
+      return;
+   if(texture->Release() <= 0){
+                              //the texture is deleted: remove its block
+      pI3DDriver->lm_textures.fast_pop(texture);
+      pI3DDriver->m_RecomputeUsedVRAM();
+      for(int i = 0; i < tex_blocks.size(); i++){
+         if(tex_blocks[i].texture == texture){
+            m_EraseRectList(&tex_blocks[i]);
+            tex_blocks.remove(i);
+            break;
+         }
+      }
+      return;
+   }
+                              //give the rectangles back to the block and sort it into the list again
+   int i;
+   for(i = tex_blocks.size(); i--; ){
+      if(tex_blocks[i].texture == texture)
+         break;
+   }
+   if(i <= -1)
+      return;
+                              //tb shares offsets.data with the list element; it is always empty (m_CreateLM
+                              // clears it), so remove() frees nothing that tb uses
+   TEXBL_STRUCT tb;
+   memcpy(&tb, &tex_blocks[i], sizeof(tb));
+   tex_blocks.remove(i);
+   for(int j = 0; j < rect_indices.size(); j++){
+      const OFFSET_STRUCT &os = offsets[j];
+      RECT rc;
+      if(os.rotated)
+         SetRect(&rc, os.x, os.y, rect_infos[rect_indices[j]].lm_size_y, rect_infos[rect_indices[j]].lm_size_x);
+      else
+         SetRect(&rc, os.x, os.y, rect_infos[rect_indices[j]].lm_size_x, rect_infos[rect_indices[j]].lm_size_y);
+      m_AddRectToRectList(&tb, &rc);
+      rc.right += rc.left;
+      rc.bottom += rc.top;
+      texture->Fill(&rc, 0xffffffff, 0);
+   }
+   for(i = 0; i < tex_blocks.size(); i++){
+      if(tex_blocks[i].rect_area >= tb.rect_area){
+         tex_blocks.insert(i, tb);
+         return;
+      }
+   }
+   tex_blocks.push_back(tb);
 }
 
 //----------------------------
@@ -134,6 +304,170 @@ bool LightMap::m_DuplicateRectList(TEXBL_STRUCT *src, TEXBL_STRUCT *dst){
 
 //----------------------------
 
+inline void LightMap::m_RemoveRectFromRectList(TEXBL_STRUCT *tb, RECT_STRUCT *rs){
+
+   tb->rect_area -= rs->area;
+   if(rs->prev)
+      rs->prev->next = rs->next;
+   else
+      tb->first_rect = rs->next;
+   if(rs->next)
+      rs->next->prev = rs->prev;
+   else
+      tb->last_rect = rs->prev;
+   delete rs;
+}
+
+//----------------------------
+
+                              //not 100%: other block order and register use
+// LS3DF 0x1005dd40
+ADDTEX_RESULT LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri){
+
+   int size_y = ri->lm_size_y;
+   int size_x = ri->lm_size_x;
+   if(!tb->first_rect){
+                              //empty block: one free rectangle of the whole texture
+      RECT rc;
+      rc.left = 0;
+      rc.top = 0;
+      rc.right = tb->size_x;
+      rc.bottom = tb->size_y;
+      m_AddRectToRectList(tb, &rc);
+   }
+                              //the rectangles store x, y, width, height; the smallest one that fits is used
+   RECT_STRUCT *rs;
+   int num_ways;
+   bool rotated = false;
+   OFFSET_STRUCT os;
+   for(rs = tb->first_rect; rs; rs = rs->next){
+      if(rs->rc.right >= size_x && rs->rc.bottom >= size_y){
+                              //fits; rotated is better when it fills the width or the height exactly
+         if(rs->rc.bottom >= size_x && (rs->rc.right == size_y || (rs->rc.bottom == size_x && rs->rc.right >= size_y))){
+            rotated = true;
+            break;
+         }
+         num_ways = (rs->rc.bottom >= size_x && rs->rc.right >= size_y) ? 2 : 1;
+         os.x = rs->rc.left;
+         os.y = rs->rc.top;
+         os.rotated = false;
+         tb->offsets.push_back(os);
+         if(rs->rc.right == size_x && rs->rc.bottom == size_y){
+            m_RemoveRectFromRectList(tb, rs);
+            return ADDTEX_OK;
+         }
+         break;
+      }
+      if(rs->rc.bottom >= size_x && rs->rc.right >= size_y){
+         rotated = true;
+         break;
+      }
+   }
+   if(!rs)
+      return ADDTEX_NO_ROOM;
+   if(rotated){
+                              //fits rotated
+      os.x = rs->rc.left;
+      os.y = rs->rc.top;
+      os.rotated = true;
+      tb->offsets.push_back(os);
+      if(rs->rc.right == size_y && rs->rc.bottom == size_x){
+         m_RemoveRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      tb->rect_area -= rs->area;
+      int w = rs->rc.right, h = rs->rc.bottom;
+      if(w == size_y){
+         rs->area = (h - size_x) * w;
+         rs->rc.top += size_x;
+         rs->rc.bottom = h - size_x;
+         m_ReplaceRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      if(h == size_x){
+         rs->rc.left += size_y;
+         rs->rc.right = w - size_y;
+         rs->area = (w - size_y) * h;
+         m_ReplaceRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      int area_below = (h - size_x) * w;
+      int area_right = (w - size_y) * h;
+      int max_area = max(area_below, area_right);
+      RECT rc = rs->rc;
+      rc.top += size_x;
+      rs->rc.left += size_y;
+      rc.bottom -= size_x;
+      if(max_area == area_below){
+         rc.right = size_y;
+         rs->rc.right = w - size_y;
+      }else{
+         rs->rc.bottom = size_x;
+         rs->rc.right = w - size_y;
+      }
+      rs->area = rs->rc.bottom * rs->rc.right;
+      m_ReplaceRectFromRectList(tb, rs);
+      m_AddRectToRectList(tb, &rc);
+      return ADDTEX_OK;
+   }
+                              //fits normally
+   tb->rect_area -= rs->area;
+   int w = rs->rc.right, h = rs->rc.bottom;
+   if(w == size_x){
+      rs->area = (h - size_y) * w;
+      rs->rc.top += size_y;
+      rs->rc.bottom = h - size_y;
+      m_ReplaceRectFromRectList(tb, rs);
+      return ADDTEX_OK;
+   }
+   if(h == size_y){
+      rs->rc.left += size_x;
+      rs->rc.right = w - size_x;
+      rs->area = (w - size_x) * h;
+      m_ReplaceRectFromRectList(tb, rs);
+      return ADDTEX_OK;
+   }
+                              //split the rest into two rectangles, keep the largest piece whole
+   int area_right = (w - size_x) * h;
+   int area_below = (h - size_y) * w;
+   int area_below_rot = (h - size_x) * w;
+   int area_right_rot = (w - size_y) * h;
+   int max_area = max(area_right, max(area_below, max(area_below_rot, area_right_rot)));
+   RECT rc = rs->rc;
+   if(num_ways == 1 || max_area == area_right || max_area == area_below){
+      rc.top += size_y;
+      rs->rc.left += size_x;
+      rc.bottom -= size_y;
+      if(max_area == area_right){
+         rc.right = size_x;
+         rs->rc.right = w - size_x;
+      }else{
+         rs->rc.bottom = size_y;
+         rs->rc.right = w - size_x;
+      }
+   }else{
+                              //rotated leaves the largest piece
+      rc.top += size_x;
+      rs->rc.left += size_y;
+      rc.bottom -= size_x;
+      if(max_area == area_below_rot){
+         rc.right = size_y;
+         rs->rc.right = w - size_y;
+      }else{
+         rs->rc.bottom = size_x;
+         rs->rc.right = w - size_y;
+      }
+      tb->offsets.pop_back();
+      os.rotated = true;
+      tb->offsets.push_back(os);
+   }
+   rs->area = rs->rc.bottom * rs->rc.right;
+   m_ReplaceRectFromRectList(tb, rs);
+   m_AddRectToRectList(tb, &rc);
+   return ADDTEX_OK;
+}
+//----------------------------
+
 // LS3DF 0x1005e330
 void LightMap::m_FillLineRGB(unsigned char **src, unsigned char **dst, int num, unsigned int dst_pitch){
 
@@ -154,6 +488,390 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int size_x, int size_y, unsigned cha
 
    pGlobalIGraph->ResizeImage(ri->size_x, ri->size_y, ri->size_x * 3, ri->data, size_x, size_y, size_x * 3, dst,
       3, 1);
+   return true;
+}
+
+//----------------------------
+
+                              //not 100%: other inline decisions (LS3DF calls TEXBL_STRUCT::operator= and the
+                              // vector deleting destructor where we inline them) and register use
+// LS3DF 0x1005e3f0
+bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_indices, unsigned int *lm_memory){
+
+   rect_indices.reset();
+   total_area = 0;
+   rect_infos = ri;
+                              //sort the rectangles by area, largest first (u = 0: not taken yet)
+   for(;;){
+      int max_area = 0;
+      unsigned short max_index = 0;
+      for(unsigned short i = 0; i < num_indices; i++){
+         unsigned short index = indices[i];
+         if(ri[index].u == 0.0f && ri[index].area >= max_area){
+            max_area = ri[index].area;
+            max_index = index;
+         }
+      }
+      if(max_area < 1)
+         break;
+      ri[max_index].u = 666.0f;
+      rect_indices.push_back(max_index);
+   }
+   unsigned short i;
+   for(i = 0; i < rect_indices.size(); i++)
+      total_area += ri[rect_indices[i]].area;
+   for(i = 0; i < rect_indices.size(); i++){
+      RECTANGLE_INFO &rect = ri[rect_indices[i]];
+      m_ConvertRGB(rect.lm_size_x, rect.lm_size_y, rect.data, &rect.lm_data);
+   }
+                              //find an existing texture block with room for all rectangles
+   TEXBL_STRUCT tb;
+   TEXBL_STRUCT *best = NULL;
+   for(int block_i = 0; block_i < tex_blocks.size(); block_i++){
+      if(tex_blocks[block_i].rect_area < total_area)
+         continue;
+      memcpy(&tb, &tex_blocks[block_i], sizeof(tb));
+      tb.first_rect = NULL;
+      tb.last_rect = NULL;
+      if(!m_DuplicateRectList(&tex_blocks[block_i], &tb))
+         return false;
+      bool failed = false;
+      for(unsigned short j = 0; j < rect_indices.size(); j++){
+         if(tb.rect_area < ri[rect_indices[j]].area){
+            m_EraseRectList(&tb);
+            failed = true;
+            break;
+         }
+         ADDTEX_RESULT result = m_AddTexture(&tb, &ri[rect_indices[j]]);
+         if(result == ADDTEX_ERROR){
+            m_EraseRectList(&tb);
+            return false;
+         }
+         if(result == ADDTEX_NO_ROOM){
+            m_EraseRectList(&tb);
+            j = (unsigned short)rect_indices.size();
+            failed = true;
+         }
+      }
+      if(failed)
+         continue;
+                              //tb replaces the block; it is sorted into the list again at the end
+      m_EraseRectList(&tex_blocks[block_i]);
+      tex_blocks.remove(block_i);
+      best = &tb;
+      break;
+   }
+                              //no room: try new textures of all sizes, take the one with the least free area
+   C_list<TEXBL_STRUCT> new_blocks(3);
+   unsigned int max_size_y = m_MaxTextureHeight;
+   if(max_size_y > 512)
+      max_size_y = 512;
+   unsigned int max_size_x = m_MaxTextureWidth;
+   if(max_size_x > 512)
+      max_size_x = 512;
+   if(!best){
+      for(;;){
+         for(int size_y = 128; size_y <= (int)max_size_y; size_y *= 2){
+            for(int size_x = 128; size_x <= (int)max_size_x; size_x *= 2){
+               if(size_x * size_y < total_area)
+                  continue;
+               TEXBL_STRUCT new_tb;
+               new_tb.size_y = size_y;
+               new_tb.first_rect = NULL;
+               new_tb.last_rect = NULL;
+               new_tb.size_x = size_x;
+               new_tb.rect_area = 0;
+               new_tb.small_area = 0;
+               new_tb.texture = NULL;
+               bool failed = false;
+               for(unsigned short j = 0; j < rect_indices.size(); j++){
+                  ADDTEX_RESULT result = m_AddTexture(&new_tb, &ri[rect_indices[j]]);
+                  if(result == ADDTEX_ERROR)
+                     return false;
+                  if(result == ADDTEX_NO_ROOM){
+                     m_EraseRectList(&new_tb);
+                     j = (unsigned short)rect_indices.size();
+                     failed = true;
+                  }
+               }
+               if(!failed)
+                  new_blocks.push_back(new_tb);
+            }
+         }
+         for(i = 0; i < new_blocks.size(); i++){
+            if(!best)
+               best = &new_blocks[i];
+            else if(new_blocks[i].rect_area < best->rect_area){
+               m_EraseRectList(best);
+               best = &new_blocks[i];
+            }else
+               m_EraseRectList(&new_blocks[i]);
+         }
+         if(best)
+            break;
+                              //nothing fits: make the lightmaps 4 times smaller (not below 4 x 4)
+         dbgPrintf("m_CreateLM() - !! NEVESLO !! => zmensuji %i LM na ctvrtinu.", rect_indices.size());
+         int old_total_area = total_area;
+         for(int j = 0; j < rect_indices.size(); j++){
+            RECTANGLE_INFO *rect = &ri[rect_indices[j]];
+            if(rect->lm_size_x < 4 || rect->lm_size_y < 4)
+               continue;
+            total_area -= rect->area;
+            unsigned short new_size_x = (rect->lm_size_x >> 1) < 4 ? 4 : rect->lm_size_x >> 1;
+            unsigned short new_size_y = (rect->lm_size_y >> 1) < 4 ? 4 : rect->lm_size_y >> 1;
+            unsigned char *resized = NULL;
+            pGlobalIGraph->ResizeImage(rect->size_x, rect->size_y, rect->size_x * 3, rect->data, new_size_x,
+               new_size_y, new_size_x * 3, &resized, 3, 1);
+            rect->area = new_size_y * new_size_x;
+            rect->lm_size_x = new_size_x;
+            rect->lm_size_y = new_size_y;
+            total_area += new_size_y * new_size_x;
+            delete rect->lm_data;
+            rect->lm_data = NULL;
+            m_ConvertRGB(rect->lm_size_x, rect->lm_size_y, resized, &rect->lm_data);
+            delete resized;
+         }
+         if(total_area == old_total_area){
+            dbgPrintf("LightMap::m_CreateLM() - ERROR!! There are no LMs for RESIZE !!");
+            return false;
+         }
+      }
+   }
+                              //the texture of the block, or a new one
+   if(best->texture){
+      texture = best->texture;
+      texture->AddRef();
+   }else{
+      texture = pGlobalIGraph->CreateITexture();
+      if(!texture){
+         m_EraseRectList(best);
+         return false;
+      }
+      if(renderState[RS_LMTRUECOLOR] && m_TrueColorTexturePixelFormat){
+         if(texture->Create(NULL, NULL, ITC_UNKNOWN_80000 | ITC_EMPTY | ITC_TRUECOLOR, best->size_x, best->size_y, 0)
+            < I3D_OK){
+            m_EraseRectList(best);
+            return false;
+         }
+      }else{
+         if(texture->Create(NULL, NULL, ITC_UNKNOWN_80000 | ITC_EMPTY | ITC_COLORKEY, best->size_x, best->size_y, 0)
+            < I3D_OK){
+            m_EraseRectList(best);
+            return false;
+         }
+      }
+   }
+   switch(texture->format){
+   case D3DFMT_R8G8B8:
+   case D3DFMT_L8:
+      *lm_memory += total_area * 3;
+      break;
+   case D3DFMT_A8R8G8B8:
+   case D3DFMT_X8R8G8B8:
+      *lm_memory += total_area * 4;
+      break;
+   case D3DFMT_R5G6B5:
+   case D3DFMT_X1R5G5B5:
+   case D3DFMT_A1R5G5B5:
+      *lm_memory += total_area * 2;
+      break;
+   }
+   if(!best->texture)
+      texture->Fill(NULL, 0xffffffff, 0);
+   unsigned int pitch;
+   unsigned char *bits = (unsigned char*)texture->Lock(NULL, pitch, 0);
+   if(!bits){
+      m_EraseRectList(best);
+      return false;
+   }
+                              //copy the rectangles into the texture
+   for(i = 0; i < rect_indices.size(); i++){
+      RECTANGLE_INFO &rect = ri[rect_indices[i]];
+      const OFFSET_STRUCT &os = best->offsets[i];
+      int x = os.x, y = os.y;
+      bool rotated = os.rotated;
+      switch(texture->format){
+      case D3DFMT_A8R8G8B8:
+      case D3DFMT_X8R8G8B8:
+         {
+            unsigned char *src = (unsigned char*)rect.lm_data;
+            unsigned char *dst = bits + x * 4 + y * pitch;
+            if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
+               rect.u = (float)x / (float)best->size_x;
+               rect.v = (float)y / (float)best->size_y;
+               unsigned int color = (unsigned int)rect.data;
+               for(int row = LM_COLOR_RECT_SIZE; row; row--){
+                  for(int col = LM_COLOR_RECT_SIZE; col; col--){
+                     dst[0] = (unsigned char)color;
+                     dst[1] = (unsigned char)(color >> 8);
+                     dst[2] = (unsigned char)(color >> 16);
+                     dst += 4;
+                  }
+                  dst += pitch - LM_COLOR_RECT_SIZE * 4;
+               }
+            }else if(!rotated){
+               rect.u = (float)x / (float)best->size_x;
+               rect.v = (float)y / (float)best->size_y;
+               for(int row = 0; row < rect.lm_size_y; row++){
+                  for(int col = rect.lm_size_x; col; col--){
+                     dst[0] = src[2];
+                     dst[1] = src[1];
+                     dst[2] = src[0];
+                     dst += 4;
+                     src += 3;
+                  }
+                  dst += pitch - rect.lm_size_x * 4;
+               }
+            }else{
+                              //the lines go down the columns
+               rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
+               rect.v = (float)y / (float)best->size_y;
+               for(int row = 0; row < rect.lm_size_y; row++){
+                  unsigned char *column = dst;
+                  for(int col = rect.lm_size_x; col; col--){
+                     column[0] = src[2];
+                     column[1] = src[1];
+                     column[2] = src[0];
+                     column += pitch;
+                     src += 3;
+                  }
+                  dst += 4;
+               }
+            }
+         }
+         break;
+      case D3DFMT_R5G6B5:
+      case D3DFMT_X1R5G5B5:
+      case D3DFMT_A1R5G5B5:
+         {
+            unsigned short *src = (unsigned short*)rect.lm_data;
+            unsigned int pitch16 = pitch / 2;
+            unsigned short *dst = (unsigned short*)bits + pitch16 * y + x;
+            if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
+               rect.u = (float)x / (float)best->size_x;
+               rect.v = (float)y / (float)best->size_y;
+               unsigned int color = (unsigned int)rect.data;
+               unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8), b = (unsigned char)color;
+               unsigned short pixel;
+               if(texture->format == D3DFMT_R5G6B5)
+                  pixel = RGB_TO_565(r, g, b);
+               else
+                  pixel = RGB_TO_1555(r, g, b);
+               for(int row = LM_COLOR_RECT_SIZE; row; row--){
+                  for(int col = LM_COLOR_RECT_SIZE; col; col--)
+                     *dst++ = pixel;
+                  dst += pitch16 - LM_COLOR_RECT_SIZE;
+               }
+            }else if(!rotated){
+               rect.u = (float)x / (float)best->size_x;
+               rect.v = (float)y / (float)best->size_y;
+               for(int row = 0; row < rect.lm_size_y; row++){
+                  for(int col = rect.lm_size_x; col; col--)
+                     *dst++ = *src++;
+                  dst += pitch16 - rect.lm_size_x;
+               }
+            }else{
+               rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
+               rect.v = (float)y / (float)best->size_y;
+               for(int row = 0; row < rect.lm_size_y; row++){
+                  unsigned short *column = dst;
+                  for(int col = rect.lm_size_x; col; col--){
+                     *column = *src++;
+                     column += pitch16;
+                  }
+                  dst++;
+               }
+            }
+         }
+         break;
+      case D3DFMT_L8:
+         {
+                              //three planes of size_x * size_y bytes: R, G, B
+            unsigned char *src = (unsigned char*)rect.lm_data;
+            unsigned int plane_size = texture->size_x * texture->size_y;
+            unsigned char *dst_r = bits + texture->size_x * y + x;
+            unsigned char *dst_g = dst_r + plane_size;
+            unsigned char *dst_b = dst_r + plane_size * 2;
+            if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
+               int skip = best->size_x - LM_COLOR_RECT_SIZE;
+               rect.u = (float)x / (float)best->size_x;
+               rect.v = (float)y / (float)best->size_y;
+               unsigned int color = (unsigned int)rect.data;
+               for(int row = LM_COLOR_RECT_SIZE; row; row--){
+                  for(int col = LM_COLOR_RECT_SIZE; col; col--){
+                     *dst_r++ = (unsigned char)(color >> 16);
+                     *dst_g++ = (unsigned char)(color >> 8);
+                     *dst_b++ = (unsigned char)color;
+                  }
+                  dst_r += skip;
+                  dst_g += skip;
+                  dst_b += skip;
+               }
+            }else if(!rotated){
+               rect.u = (float)x / (float)best->size_x;
+               rect.v = (float)y / (float)best->size_y;
+               int skip = best->size_x - rect.lm_size_x;
+               for(int row = 0; row < rect.lm_size_y; row++){
+                  for(int col = rect.lm_size_x; col; col--){
+                     *dst_r++ = src[0];
+                     *dst_g++ = src[1];
+                     *dst_b++ = src[2];
+                     src += 3;
+                  }
+                  dst_r += skip;
+                  dst_g += skip;
+                  dst_b += skip;
+               }
+            }else{
+               rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
+               rect.v = (float)y / (float)best->size_y;
+               for(int row = 0; row < rect.lm_size_y; row++){
+                  int step = texture->size_x;
+                  unsigned char *column = dst_g;
+                  for(int col = rect.lm_size_x; col; col--){
+                     column[dst_r - dst_g] = src[0];
+                     column[0] = src[1];
+                     column[dst_b - dst_g] = src[2];
+                     column += step;
+                     src += 3;
+                  }
+                  dst_r++;
+                  dst_g++;
+                  dst_b++;
+               }
+            }
+         }
+         break;
+      }
+   }
+   texture->Unlock();
+   if(!best->texture){
+      pI3DDriver->lm_textures.push_back(texture);
+      pI3DDriver->m_RecomputeUsedVRAM();
+      best->texture = texture;
+   }
+   for(i = 0; i < best->offsets.size(); i++)
+      offsets.push_back(best->offsets[i]);
+   best->offsets.clear();
+                              //sort the block into the list by its free area
+   for(i = 0; i < tex_blocks.size(); i++){
+      if(tex_blocks[i].rect_area >= best->rect_area)
+         break;
+   }
+   if(i < tex_blocks.size())
+      tex_blocks.insert(i, *best);
+   else
+      tex_blocks.push_back(*best);
+                              //free the pixels, except the color of 3 x 3 rectangles
+   for(i = 0; i < rect_indices.size(); i++){
+      if(ri[rect_indices[i]].area > LM_COLOR_RECT_SIZE * LM_COLOR_RECT_SIZE){
+         delete ri[rect_indices[i]].data;
+         ri[rect_indices[i]].data = NULL;
+         delete ri[rect_indices[i]].lm_data;
+         ri[rect_indices[i]].lm_data = NULL;
+      }
+   }
+   texture->d3d_texture->AddDirtyRect(NULL);
    return true;
 }
 

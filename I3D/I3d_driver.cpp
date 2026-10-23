@@ -65,7 +65,7 @@ static I3D_material *font_material;  //LS3DF 0x100c000c
 
 // LS3DF 0x10015620
 I3D_driver::I3D_driver():
-   unknown_list_08(0x20),
+   lm_textures(0x20),
    landscapes(0x20),
    sound_fade_sectors(0x20),
    sounds(0x20),

@@ -75,6 +75,8 @@ enum I3D_RENDERSTATE{
    RS_DRAWVISUALS = 18,       //setting it makes the renderer recompute all geometry
    RS_FOG = 19,               //can't be set with m_ProblemFlags 0x80
    RS_LOD_SCALE = 20,         //float
+   RS_LMTRUECOLOR = 34,       //true color lightmaps
+   RS_LMDITHER = 35,          //dither 16-bit lightmaps
    RS_UNKNOWN_38 = 38,        //copied by Render (meaning not known)
    RS_USESHADOWS = 43,
    RS_FF_TREE = 49,           //put named frames into the fast-find tree (name is a guess)
@@ -139,8 +141,9 @@ class I3D_driver{
    friend class ISND_driver;  //SetVolume reads sounds
    friend class I3D_sound;    //destructor removes itself from sounds
    friend class I3D_dummy;    //destructor reads scenes
+   friend class LightMap;     //destructor removes its texture from lm_textures
    int unknown_04;
-   C_list<void*> unknown_list_08;
+   C_list<ITexture*> lm_textures;   //+0x08, lightmap textures (name is a guess)
    C_list<I3D_landscape*> landscapes;   //+0x18, all landscapes; drawn by Render (names are guesses)
    C_list<I3D_sector*> sound_fade_sectors;   //+0x28, sectors whose sound properties fade in or out (Render)
    C_list<I3D_sound*> sounds; //+0x38, I3D_sound frames made by CreateFrame

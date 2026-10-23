@@ -26,6 +26,7 @@ public:
       count = 0;
       reserved = 0;
    }
+// LS3DF 0x10034350
    void clear(){
       delete[] data;
       data = NULL;
@@ -96,6 +97,34 @@ public:
    void fast_remove(int i){
       if(--count)
          data[i] = data[count];
+   }
+                              //remove the last element (name not known)
+   void pop_back(){
+      if(count)
+         --count;
+   }
+                              //remove element i, the following ones move down (name not known)
+   void remove(int i){
+      if(i == count - 1){
+         if(count)
+            --count;
+      }else{
+         for(int j = 0; j < count - i - 1; j++)
+            data[i + j] = data[i + j + 1];
+         if(count)
+            --count;
+      }
+   }
+                              //insert t before element i (name not known)
+   void insert(int i, const T &t){
+      if(i == count){
+         push_back(t);
+         return;
+      }
+      push_back();
+      for(int j = count - i - 1; j; j--)
+         data[i + j] = data[i + j - 1];
+      data[i] = t;
    }
                               //set the number of elements; call reserve first (name is a guess)
    void set_count(int n){ count = n; }

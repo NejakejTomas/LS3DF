@@ -38,6 +38,7 @@
 #define ITC_FILL              0x4000      //ITC_EMPTY: fill the texture with 0
 #define ITC_EMPTY             0x8000      //no image, only the texture
 #define ITC_NO_ROW_PADDING    0x40000     //LoadImage: .bmp rows are not padded to 4 bytes
+#define ITC_UNKNOWN_80000     0x80000     //set for lightmap textures (LightMap::m_CreateLM; meaning not known)
 #define ITC_NOT_SHARED        0x200000    //CreateITexture makes a new texture (doesn't share one)
 #define ITC_KEEP_SIZE         0x400000    //files: keep the size (no scaling, no power of two)
 
@@ -125,6 +126,8 @@ class ITexture{
    friend class I3D_landscape;   //reads d3d_texture (m_Render)
    friend class I3D_projector;   //reads d3d_texture (m_RenderFGroup)
    friend class IShow;           //reads size_x, size_y (m_PrepareVerts)
+   friend class LightMap;        //m_CreateLM reads format, size_x, d3d_texture
+   friend class litLod;          //postProcess reads size_x, size_y
                               //read format (IShow.cpp)
    friend D3DFORMAT __cdecl CreateRegions(int size_x, int size_y, IShow *show);
    friend void __cdecl CopyFrameToAllTextures(IShow *show);
