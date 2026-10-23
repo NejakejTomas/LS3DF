@@ -86,6 +86,104 @@ void morphBase::NormalizeWeights(){
 
 //----------------------------
 
+                              //not 100%: two float products have their operands swapped (initial normal,
+                              // weighted position in the level loop)
+// LS3DF 0x10034570
+void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh){
+   if(!(flags & MORPHF_WEIGHTS_CHANGED) || !(flags & MORPHF_HAS_DEF))
+      return;
+   NormalizeWeights();
+   if(!m_pMorphDef || lod >= m_pMorphDef->num_lods)
+      return;
+   morph_region *region = &m_pMorphDef->regions[m_pMorphDef->num_regions * lod];
+   if(!region || !mesh)
+      return;
+   I3D_mesh_level *mesh_level = mesh->GetLOD(lod);
+   if(!mesh_level)
+      return;
+                              //the vertices are taken as I3D_vertex_mesh, whatever the buffer's stride
+   I3D_vertex_mesh *mesh_verts = (I3D_vertex_mesh*)mesh_level->vertices.vbuf->m_Lock(
+      mesh_level->vertices.base_index, 0);
+   const float *region_weights = norm_weights;
+   for(int i = m_numRegions; i--; region++){
+                              //original bug: indices can be NULL (see LoadImageB), they are not checked
+                              // (see docs/original-bugs.md)
+      const unsigned short *index = region->indices;
+      const S_morph_vertex *morph_vert = region->vertices;
+      for(int j = region->num_vertices; j--; ){
+                              //assigned, not initialized: the sums stay on the stack, as in LS3DF
+         S_vector pos, normal;
+         pos = morph_vert->pos * region_weights[0];
+         normal = morph_vert->normal * region_weights[0];
+         ++morph_vert;
+         const float *weight = region_weights + 1;
+         for(int k = m_numLevels - 1; k--; weight++, morph_vert++){
+            if(*weight > MRG_ZERO){
+               pos += morph_vert->pos * *weight;
+               normal += morph_vert->normal * *weight;
+            }
+         }
+         I3D_vertex_mesh &vertex = mesh_verts[*index++];
+         vertex.pos = pos;
+         vertex.normal = normal;
+      }
+      region_weights += m_numLevels;
+   }
+   flags &= ~MORPHF_WEIGHTS_CHANGED;
+}
+
+//----------------------------
+
+                              //not 100%: one float product has its operands swapped (weighted position in
+                              // the level loop)
+// LS3DF 0x10034810
+void morphBase::UpdateMorphLod(void *dst, unsigned int stride, int lod, I3D_mesh_object *const mesh){
+   if(!(flags & MORPHF_WEIGHTS_CHANGED) || !(flags & MORPHF_HAS_DEF))
+      return;
+   NormalizeWeights();
+   if(!m_pMorphDef || lod >= m_pMorphDef->num_lods)
+      return;
+   morph_region *region = &m_pMorphDef->regions[m_pMorphDef->num_regions * lod];
+   if(!region || !mesh)
+      return;
+   I3D_mesh_level *mesh_level = mesh->GetLOD(lod);
+   if(!mesh_level)
+      return;
+                              //the vertices are taken as I3D_vertex_mesh, whatever the buffer's stride
+   I3D_vertex_mesh *mesh_verts = (I3D_vertex_mesh*)mesh_level->vertices.vbuf->m_Lock(
+      mesh_level->vertices.base_index, 0);
+   const float *region_weights = norm_weights;
+   for(int i = m_numRegions; i--; region++){
+                              //original bug: indices can be NULL (see LoadImageB), they are not checked
+                              // (see docs/original-bugs.md)
+      const unsigned short *index = region->indices;
+      const S_morph_vertex *morph_vert = region->vertices;
+      for(int j = region->num_vertices; j--; ){
+                              //assigned, not initialized: the sums stay on the stack, as in LS3DF
+         S_vector pos, normal;
+         pos = morph_vert->pos * region_weights[0];
+         normal = morph_vert->normal * region_weights[0];
+         ++morph_vert;
+         const float *weight = region_weights + 1;
+         for(int k = m_numLevels - 1; k--; weight++, morph_vert++){
+            if(*weight > MRG_ZERO){
+               pos += morph_vert->pos * *weight;
+               normal += morph_vert->normal * *weight;
+            }
+         }
+         I3D_vertex_mesh &vertex = mesh_verts[*index];
+         vertex.pos = pos;
+         vertex.normal = normal;
+         *(S_vector*)((BYTE*)dst + *index * stride) = pos;
+         ++index;
+      }
+      region_weights += m_numLevels;
+   }
+   flags &= ~MORPHF_WEIGHTS_CHANGED;
+}
+
+//----------------------------
+
 // LS3DF 0x10034ad0
 LS3D_RESULT morphBase::DuplicateMorphDef(morphBase *const src){
    if(!src->m_pMorphDef){
@@ -125,33 +223,34 @@ void morphBase::LoadImageB(){
    if(!m_numLevels)
       return;
    dtaRead(LoadImageHandle, &m_numRegions, 1);
-   int num_def_regions = 0;
-   dtaRead(LoadImageHandle, &num_def_regions, 1);
-   m_pMorphDef = new MorphDef(num_def_regions, m_numRegions);
+   int num_lods = 0;
+   dtaRead(LoadImageHandle, &num_lods, 1);
+   m_pMorphDef = new MorphDef(num_lods, m_numRegions);
    if(!m_pMorphDef){
       LOAD_IMAGE_OUT_OF_MEMORY;
    }
-   morph_region *rg = (m_pMorphDef->num_regions > 0) ? m_pMorphDef->regions : NULL;
-   for(int i = m_numRegions * num_def_regions; i--; rg++){
-      rg->unknown_00 = 0;
-      dtaRead(LoadImageHandle, &rg->unknown_00, 2);
-      if(!rg->unknown_00)
+   morph_region *rg = (m_pMorphDef->num_lods > 0) ? m_pMorphDef->regions : NULL;
+   for(int i = m_numRegions * num_lods; i--; rg++){
+      rg->num_vertices = 0;
+      dtaRead(LoadImageHandle, &rg->num_vertices, 2);
+      if(!rg->num_vertices)
          continue;
-      rg->unknown_08 = _aligned_malloc(rg->unknown_00 * m_numLevels * 24, 16);
-      if(!rg->unknown_08){
+      rg->vertices = (S_morph_vertex*)_aligned_malloc(rg->num_vertices * m_numLevels * sizeof(S_morph_vertex),
+         16);
+      if(!rg->vertices){
          LOAD_IMAGE_OUT_OF_MEMORY;
       }
-      dtaRead(LoadImageHandle, rg->unknown_08, rg->unknown_00 * m_numLevels * 24);
+      dtaRead(LoadImageHandle, rg->vertices, rg->num_vertices * m_numLevels * sizeof(S_morph_vertex));
       bool has_indices;
       dtaRead(LoadImageHandle, &has_indices, 1);
       if(has_indices){
-         rg->unknown_04 = new short[rg->unknown_00];
-         if(!rg->unknown_04){
+         rg->indices = new unsigned short[rg->num_vertices];
+         if(!rg->indices){
             LOAD_IMAGE_OUT_OF_MEMORY;
          }
-         dtaRead(LoadImageHandle, rg->unknown_04, rg->unknown_00 * 2);
+         dtaRead(LoadImageHandle, rg->indices, rg->num_vertices * sizeof(unsigned short));
       }else
-         rg->unknown_04 = NULL;
+         rg->indices = NULL;
    }
                               //weights and norm_weights in one block; weight 1 for level 0
    weights = new float[m_numRegions * m_numLevels * 2];
@@ -353,25 +452,25 @@ morph_buildinfo::~morph_buildinfo(){
 //----------------------------
 
 // LS3DF 0x10036580
-MorphDef::MorphDef(int num_regions, int num_levels):
+MorphDef::MorphDef(int num_lods, int num_regions):
    ref(1)
 {
-   if(num_regions <= 0 || num_levels <= 0){
+   if(num_lods <= 0 || num_regions <= 0){
       dbgPrintf("!! Invalid parameter  MorphDef constructor");
+      this->num_lods = 0;
       this->num_regions = 0;
-      this->num_levels = 0;
       regions = NULL;
       return;
    }
-   regions = new morph_region[num_regions * num_levels];
+   regions = new morph_region[num_lods * num_regions];
    if(!regions){
       dbgPrintf("!! Out of memory  MorphDef constructor");
+      this->num_lods = 0;
       this->num_regions = 0;
-      this->num_levels = 0;
       return;
    }
+   this->num_lods = num_lods;
    this->num_regions = num_regions;
-   this->num_levels = num_levels;
    bound_volume.bbox.Invalidate();
    bound_volume.bsphere.pos = S_vector(0, 0, 0);
    bound_volume.bsphere.radius = 0;

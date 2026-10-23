@@ -19,18 +19,26 @@
 #define MORPHF_HAS_DEF        0x0002  //the morph data were loaded or copied (LoadImageB, Duplicate)
 #define MORPHF_0004           0x0004  //set by the constructor, cleared by LoadImage (meaning not known)
 
-                              //one morphed region of one level (LS3D name); member names are not known
+                              //one morph level of a vertex (name is a guess)
+struct S_morph_vertex{
+   S_vector pos;
+   S_vector normal;
+};
+
+//----------------------------
+                              //one morphed region in one LOD (LS3D name); member names are guesses
 struct morph_region{
-   int unknown_00;
-   void *unknown_04;          //freed with delete
-   void *unknown_08;          //freed with _aligned_free
+   int num_vertices;          //read as 2 bytes
+   unsigned short *indices;   //[num_vertices], vertex indices in the mesh level; freed with delete
+                              //[num_vertices][morphBase::m_numLevels]; freed with _aligned_free
+   S_morph_vertex *vertices;
 // LS3DF 0x10036710
-   morph_region(): unknown_00(0), unknown_04(NULL), unknown_08(NULL){}
+   morph_region(): num_vertices(0), indices(NULL), vertices(NULL){}
 // LS3DF 0x10036720
    ~morph_region(){
-      delete[] (char*)unknown_04;
-      if(unknown_08)
-         _aligned_free(unknown_08);
+      delete[] indices;
+      if(vertices)
+         _aligned_free(vertices);
    }
 };
 
@@ -38,15 +46,15 @@ struct morph_region{
                               //morph data shared by morph objects (LS3D name); ref-counted
 class MorphDef{
    friend class morphBase;    //LoadImageB
-   int num_regions;           //+0x00 (names of the counts are guesses)
-   int num_levels;            //+0x04
-   morph_region *regions;     //+0x08, [num_regions * num_levels]
+   int num_lods;              //+0x00, LODs of the mesh (names of the counts are guesses)
+   int num_regions;           //+0x04
+   morph_region *regions;     //+0x08, [num_lods][num_regions]
    int ref;                   //+0x0c
    I3D_bvolume bound_volume;  //+0x10, bounding volume of the morphed mesh (LS3D SetBBox sets the box)
    friend class I3D_morph;    //LoadImage takes the bounding volume
    friend class I3D_singlemorph;
 public:
-   MorphDef(int num_regions, int num_levels);
+   MorphDef(int num_lods, int num_regions);
                               //out of line in LS3D (??1MorphDef@@QAE@XZ), inlined in LS3DF
    ~MorphDef(){
       delete[] regions;
@@ -102,6 +110,16 @@ public:
    void Clear();
 
    void NormalizeWeights();
+
+//----------------------------
+// If the weights changed: normalize them and write the morphed positions and normals into the vertex buffer
+// of the mesh's LOD 'lod' (as I3D_vertex_mesh). Each vertex is the sum of its morph levels times the weights
+// of its region; levels after the first are used only with a weight above MRG_ZERO.
+   void UpdateMorphLod(int lod, I3D_mesh_object *mesh);
+
+//----------------------------
+// The same, and also copy each morphed position to dst (vertex index * stride bytes).
+   void UpdateMorphLod(void *dst, unsigned int stride, int lod, I3D_mesh_object *const mesh);
 
 //----------------------------
 // Share the morph data of src and copy its weights.
