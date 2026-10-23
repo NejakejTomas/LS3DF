@@ -141,6 +141,7 @@ class I3D_mesh_level{
    friend class I3D_lit_object;  //Load reads num_vertices, num_fgroups, fgroups
    friend class I3D_object;   //m_AddFGroups
    friend class morphBase;    //UpdateMorphLod
+   friend class I3D_singlemesh;  //GetVertices reads num_vertices
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
    friend int __fastcall FindLevel(class I3D_mesh_object*, float);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);

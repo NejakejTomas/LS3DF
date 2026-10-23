@@ -209,6 +209,17 @@ void I3D_singlemorph::UpdateBoundProc(){
 
 //----------------------------
 
+// LS3DF 0x10057590
+void I3D_singlemorph::UpdateLod(int lod_index){
+   if(flags & MORPHF_WEIGHTS_CHANGED){
+      UpdateMorphLod(lod_index, mesh);
+      UpdateVertices(lod_index);
+   }
+   I3D_singlemesh::UpdateLod(lod_index);
+}
+
+//----------------------------
+
 // LS3DF 0x100575d0
 void I3D_singlemorph::LoadImage(){
    flags &= ~MORPHF_0004;

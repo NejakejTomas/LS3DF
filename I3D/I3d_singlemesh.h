@@ -60,19 +60,21 @@ struct S_smesh_joints{
 };
 
 //----------------------------
-                              //level of detail of a single mesh (stand-in: only what GetJointBBox and
-                              // LoadImage use)
+                              //level of detail of a single mesh (stand-in: only what GetJointBBox,
+                              // LoadImage and GetVertices use)
 class SMeshLod: public lod{
 public:
    S_smesh_joints *joint_data;   //+0x30
-   COMPLETE_VB_STRUCT vertices;  //+0x34 (name is a guess)
-   int unknown_40;            //set to -2000 by the constructor
+   COMPLETE_VB_STRUCT vertices;  //+0x34, skinned vertices (POS_NORM), made by UpdateLod (name is a guess)
+                              //+0x40, I3D_singlemesh::vertex_change_count when the vertices were made (set to
+                              // -2000 by the constructor; name is a guess)
+   int vertex_change_count;
 
                               //out of line in LS3D (??0SMeshLod@@QAE@XZ), inlined in LS3DF
    SMeshLod(){
       joint_data = NULL;
       vertices.Clear();
-      unknown_40 = -2000;
+      vertex_change_count = -2000;
    }
 // LS3DF 0x10056ad0 SMeshLod::`scalar deleting destructor'
    virtual ~SMeshLod();
@@ -143,11 +145,17 @@ public:
    virtual void I3DAPI UpdateVertices(int lod_index);
                               //bounding box of a joint (joint < 0: of the whole mesh); NULL if not available
    virtual I3D_bbox *I3DAPI GetJointBBox(int joint) const;
-                              //skinned positions and normals of a level of detail (not decompiled yet)
+                              //skinned positions and normals of a level of detail (made again by UpdateLod if
+                              // the vertices changed); NULL if the level has no vertices
    virtual POS_NORM *I3DAPI GetVertices(int lod_index);
 //----------------------------
                               //joint which owns a vertex of a level of detail; NULL if not found
    virtual I3D_joint *I3DAPI GetVertexJoint(int vertex, int lod_index);
+protected:
+//----------------------------
+// Make the skinned vertices of a level of detail (not decompiled yet).
+   virtual void UpdateLod(int lod_index);   //LS3D: ?UpdateLod@I3D_singlemesh@@MAEXH@Z
+public:
 //----------------------------
 // Copy the frame, the mesh of a visual (the joint data too from another single mesh) or of an emitor, the
 // flags and bound volumes. The joints are found again later (DBuild).

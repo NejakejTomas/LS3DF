@@ -33,6 +33,10 @@ public:
    virtual void I3DAPI SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods);
 private:
    virtual void I3DAPI UpdateBoundProc();
+//----------------------------
+// If the weights changed: morph the vertices of the level of detail and mark them as changed. Then make the
+// skinned vertices.
+   virtual void UpdateLod(int lod_index);   //LS3D: ?UpdateLod@I3D_singlemorph@@EAEXH@Z
 public:
 //----------------------------
 // Read the single mesh and the morph data; take the morph data's bounding volume.

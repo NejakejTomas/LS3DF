@@ -303,6 +303,25 @@ I3D_joint *I3D_singlemesh::GetVertexJoint(int vertex, int lod_index){
 
 //----------------------------
 
+// LS3DF 0x10054e30
+POS_NORM *I3D_singlemesh::GetVertices(int lod_index){
+   const I3D_mesh_level *mlevel = mesh->lods[lod_index];
+   if(!mlevel)
+      return NULL;
+   if(!mlevel->num_vertices)
+      return NULL;
+   SMeshLod *mesh_lod = (SMeshLod*)lods[lod_index];
+   if(!mesh_lod)
+      return NULL;
+   if(mesh_lod->vertex_change_count != vertex_change_count)
+      UpdateLod(lod_index);
+   if(!mesh_lod->vertices.vbuf)
+      return NULL;
+   return (POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index, 0);
+}
+
+//----------------------------
+
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10055930
 void I3D_singlemesh::m_AddFGroups(){
