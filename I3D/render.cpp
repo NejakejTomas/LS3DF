@@ -78,10 +78,6 @@ ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0, dynamic initializer L
 
 //----------------------------
 
-static int curr_z_bias;       //LS3DF 0x101c52fc, last value given to D3DRS_ZBIAS
-
-//----------------------------
-
 // LS3DF 0x10061da0
 ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT(){
    sort_list.Free();
@@ -824,14 +820,4 @@ ADD_FG_HELP_STRUCT::ADD_FG_HELP_STRUCT(){
 ADD_PRTE_HELP_STRUCT::ADD_PRTE_HELP_STRUCT(){
    elements.Init(0x2000);
    sort_list.Init();
-}
-
-//----------------------------
-
-// LS3DF 0x100659f0
-void setNewZBias(int bias){
-   if(curr_z_bias != bias){
-      curr_z_bias = bias;
-      m_pD3DDevice8->SetRenderState(D3DRS_ZBIAS, bias);
-   }
 }

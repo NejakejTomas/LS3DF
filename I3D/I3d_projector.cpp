@@ -6,6 +6,8 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_camera.h"
+#include "IGraph\IGraph_i.h"
+#include "IGraph\ITexture.h"
 #include <math.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
@@ -33,13 +35,13 @@ I3D_projector::I3D_projector(){
    range = 100.0f;
    alpha = 1.0f;
    reverse_factor = .5f;
-   unknown_208 = NULL;
+   vertices = NULL;
    unknown_20c = 0;
-   unknown_210 = 0;
-   unknown_214 = NULL;
+   num_vertices = 0;
+   indices = NULL;
    unknown_230 = 0;
-   unknown_234 = 0;
-   unknown_238 = 0;
+   num_faces[0] = 0;
+   num_faces[1] = 0;
    render_fg = NULL;
    projector_lock = (I3D_LOCK)0;
                               //sphere around the box
@@ -52,9 +54,9 @@ I3D_projector::I3D_projector(){
    last_num_receivers = 0;
    last_receivers_sum = 0;
    sector = 0;
-   unknown_25c = 0;
+   prj_flags = 0;
                               //both buffers in one memset (two Clear calls give other code)
-   memset(&unknown_218, 0, sizeof(unknown_218) + sizeof(unknown_224));
+   memset(&vb, 0, sizeof(vb) + sizeof(ib));
 }
 
 //----------------------------
@@ -65,11 +67,11 @@ I3D_projector::~I3D_projector(){
       texture->Release();
    if(material)
       material->Release();
-   delete[] (char*)unknown_208;
-   delete[] (char*)unknown_214;
+   delete[] vertices;
+   delete[] indices;
    delete[] render_fg;
-   cVBMan.m_Free(unknown_218);
-   cIBMan.m_Free(unknown_224);
+   cVBMan.m_Free(vb);
+   cIBMan.m_Free(ib);
 }
 
 //----------------------------
@@ -152,7 +154,7 @@ void I3D_projector::SetMaterial(I3D_material *const mat){
 // LS3DF 0x100462a0
 void I3D_projector::SetOrthogonal(bool on){
    orthogonal = on;
-   unknown_25c = 0;
+   prj_flags = 0;
    last_receivers_sum = 0;
 }
 
@@ -176,7 +178,7 @@ void I3D_projector::SetColor(const S_vector &c){
    else
    if(color.z > 1.0f)
       color.z = 1.0f;
-   unknown_25c = 0;
+   prj_flags = 0;
    last_receivers_sum = 0;
 }
 
@@ -187,7 +189,7 @@ void I3D_projector::SetAlpha(float a){
    alpha = a;
    if(a < 0.0f)
       alpha = 0.0f;
-   unknown_25c = 0;
+   prj_flags = 0;
    last_receivers_sum = 0;
 }
 
@@ -201,7 +203,7 @@ void I3D_projector::SetReverseFactor(float factor){
    else
    if(factor > 1.0f)
       reverse_factor = 1.0f;
-   unknown_25c = 0;
+   prj_flags = 0;
    last_receivers_sum = 0;
 }
 
@@ -210,7 +212,7 @@ void I3D_projector::SetReverseFactor(float factor){
 // LS3DF 0x10046460
 void I3D_projector::SetMode(PROJECTOR_MODE m){
    mode = m;
-   unknown_25c = 0;
+   prj_flags = 0;
    last_receivers_sum = 0;
 }
 
@@ -219,7 +221,7 @@ void I3D_projector::SetMode(PROJECTOR_MODE m){
 // LS3DF 0x10046480
 void I3D_projector::SetProjectorLock(I3D_LOCK lock){
    projector_lock = lock;
-   unknown_25c = 0;
+   prj_flags = 0;
    last_receivers_sum = 0;
 }
 
@@ -239,7 +241,7 @@ void I3D_projector::UpdateV(){
 
 // LS3DF 0x100464d0
 void I3D_projector::AddToRenderList(){
-   if(unknown_234){
+   if(num_faces[0]){
       render_fg[0].sector = AddFGHlpStruct.sector;
       ITexture *tex;
       if(texture)
@@ -251,7 +253,7 @@ void I3D_projector::AddToRenderList(){
       AddFGHlpStruct.fgroups.push_back(render_fg[0]);
       ++AddFGHlpStruct.num_alpha;
    }
-   if(unknown_238){
+   if(num_faces[1]){
       render_fg[1].sector = AddFGHlpStruct.sector;
       ITexture *tex;
       if(texture)
@@ -270,16 +272,51 @@ void I3D_projector::AddToRenderList(){
    }
 }
 
-                              //projectors to process this frame (LS3DF 0x101b4614; the original adds to it in
-                              // I3D_projector::m_AddFGroups, LS3DF 0x10046780, not decompiled yet)
+                              //projectors to process this frame (LS3DF 0x101b4614; filled by m_AddFGroups)
 static C_list<I3D_projector*> projector_list(32);
 
 //----------------------------
 
-                              //mock: adds nothing to the render list
-// LS3DF mock 0x10046780
+                              //not 100%: the search of the sector parent, as in MakeProjection; the rest is the
+                              // same
+// LS3DF 0x10046780
 void I3D_projector::m_AddFGroups(){
-   OutputDebugString("void I3D_projector::m_AddFGroups()\n");
+   if(!(frm_flags & FRMF_ON))
+      return;
+                              //nothing to project without a texture
+   if(!texture){
+      if(!material || !material->GetTexture())
+         return;
+   }
+   if(!sector){
+      I3D_frame *frm;
+      for(frm = parent; ; frm = frm->parent){
+         if(!frm)
+            return;
+         if(frm->type == FRAME_SECTOR)
+            break;
+      }
+      sector = (I3D_sector*)frm;
+   }
+                              //only near the camera
+   float max_dist = FOVDistCorrection * range;
+   const S_vector &cam_pos = pCurrentCamera->GetMatrix()(3);
+   const S_vector &pos = GetMatrix()(3);
+   S_vector dir = pos - cam_pos;
+   if((dir.x * dir.x + dir.z * dir.z) + dir.y * dir.y > max_dist * max_dist)
+      return;
+   if(prj_flags & PRJF_USE_BUFFERS){
+      if(!num_vertices)
+         return;
+      if(vb.vb){
+                              //locked projection: draw the projection made before
+         AddToRenderList();
+         return;
+      }
+                              //the vertex buffer is gone: project again
+      prj_flags &= ~PRJF_USE_BUFFERS;
+   }
+   projector_list.push_back(this);
 }
 
 //----------------------------
@@ -305,7 +342,7 @@ void I3D_projector::ProcessProjector(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
       ++change_count;
    if(projector_lock)
-      unknown_25c |= 1;
+      prj_flags |= PRJF_USE_BUFFERS;
    num_receivers = 0;
    I3D_visual **receiver = recList;
    if(!(vis_flags & VISF_40000))
@@ -352,7 +389,7 @@ void I3D_projector::ProcessProjector(){
       }
    }
    if(!num_receivers){
-      unknown_210 = 0;
+      num_vertices = 0;
       return;
    }
                               //the projections must be made again if the receivers changed
@@ -371,7 +408,7 @@ void I3D_projector::ProcessProjector(){
       ProcessRecList();
       AddToRenderList();
    }else{
-      if(!unknown_210)
+      if(!num_vertices)
          return;
       AddToRenderList();
    }
@@ -404,7 +441,7 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
    }
    mp_sector = sector;
    projector_lock = (I3D_LOCK)3;
-   unknown_25c |= 1;
+   prj_flags |= PRJF_USE_BUFFERS;
    num_receivers = 0;
    mp_receiver = recList;
    if(!(vis_flags & VISF_40000))
@@ -421,7 +458,7 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
                               //the whole scene
       I3D_scene *scene = sector->scene;
       if(!scene){
-         unknown_210 = 0;
+         num_vertices = 0;
          return;
       }
       FindReceiversR(scene->primary_sector);
@@ -429,7 +466,7 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
          FindReceiversR(scene->extra_sectors[1]);
    }
    if(!num_receivers){
-      unknown_210 = 0;
+      num_vertices = 0;
       return;
    }
    ProcessRecList();
@@ -497,10 +534,50 @@ void FindReceiversR(I3D_frame *frm){
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x100485f0
+// LS3DF 0x100485f0
 void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
-   OutputDebugString("void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+   if(!num_vertices)
+      return;
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewColorOp1(D3DTOP_DISABLE);
+   setNewAlphaState((ALPHA_STATE)1);
+   if(mode == 0 || mode == 4 || mode == 8)
+      setNewBlendState((BLEND_STATE)2);
+   else{
+      setNewBlendState((BLEND_STATE)0);
+      setNewAlphaOp(D3DTOP_MODULATE);
+   }
+   setNewCullState(D3DCULL_CCW);
+   setNewClipState((CLIP_STATE)1);
+   if(texture)
+      m_pD3DDevice8->SetTexture(0, texture->d3d_texture);
+   else
+      m_pD3DDevice8->SetTexture(0, material->GetTexture()->d3d_texture);
+   pGlobalIGraph->SetWorldMatrix(GetMatrix());
+   setNewZBias(projector_rs54);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+                              //part 0 is the entry with a texture (AddToRenderList sets only render_fg[0].texture)
+   if(prj_flags & PRJF_USE_BUFFERS){
+      SetVertexFormat(VF_LVERTEX);
+      if(fg->texture){
+         m_pD3DDevice8->SetStreamSource(0, vb.vb, sizeof(LVERTEX));
+         m_pD3DDevice8->SetIndices(ib.ib, vb.base_index);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, ib.base_index, num_faces[0]);
+      }else{
+                              //unlike the other path, part 1 moves the base vertex, not the first index
+         m_pD3DDevice8->SetStreamSource(0, vb.vb, sizeof(LVERTEX));
+         m_pD3DDevice8->SetIndices(ib.ib, vb.base_index + num_faces[0] * 3);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, ib.base_index, num_faces[1]);
+      }
+   }else{
+      if(fg->texture)
+         pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, indices, num_faces[0], vertices,
+            ST_LVERTEX);
+      else
+         pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, indices + num_faces[0] * 3,
+            num_faces[1], vertices, ST_LVERTEX);
+   }
+   m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
 //----------------------------

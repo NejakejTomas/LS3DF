@@ -247,6 +247,16 @@ inline void setNewColorOp1(D3DTEXTUREOP op){
 }
 
 //----------------------------
+                              //set D3DRS_ZBIAS if it changed
+// LS3DF 0x100659f0
+inline void setNewZBias(int bias){
+   if(m_CurrZBias != bias){
+      m_CurrZBias = bias;
+      m_pD3DDevice8->SetRenderState(D3DRS_ZBIAS, bias);
+   }
+}
+
+//----------------------------
 
                               //FOG_STATE: 0 = off, 1 = on; FOG_TYPE: 0 = linear, 1 = exp, 2 = exp2 (D3D values
                               // 3, 1, 2; enum value names not known)

@@ -13,6 +13,8 @@
 
 #ifndef GHIDRA_TYPES
 
+struct LVERTEX;
+
                               //values unknown; empty enums are not valid C (Ghidra parser)
 enum PROJECTOR_MODE{
 };
@@ -22,6 +24,11 @@ enum PROJECTOR_MODE{
 #define MPF_NO_MODELS         0x00000004  //don't go into models
 #define MPF_OWN_SECTOR        0x00000008  //no root: only the projector's sector; never go into other sectors
 #define MPF_NO_CHILDREN       0x00000010  //only the root, not its children
+
+                              //prj_flags (names are guesses)
+                              //draw from vb and ib (set by a projector lock and by MakeProjection), else
+                              // from vertices and indices
+#define PRJF_USE_BUFFERS      0x00000001
 
 class I3D_projector: public I3D_visual{
    friend class I3D_driver;   //CreateVisual
@@ -34,16 +41,17 @@ protected:
    I3D_LOCK projector_lock;   //+0x1f8
    ITexture *texture;         //+0x1fc
    I3D_material *material;    //+0x200
-   PROJECTOR_MODE mode;       //+0x204
-   void *unknown_208;         //freed by the destructor
+   PROJECTOR_MODE mode;       //+0x204; 0, 4, 8: drawn additive
+                              //the projection: triangle lists of 2 parts (render_fg[0] and [1]); the faces
+                              // of part 1 follow those of part 0 (names are guesses)
+   LVERTEX *vertices;         //+0x208, freed by the destructor
    int unknown_20c;
-   int unknown_210;
-   void *unknown_214;         //freed by the destructor
-   COMPLETE_VB_STRUCT unknown_218;
-   COMPLETE_IB_STRUCT unknown_224;
+   int num_vertices;          //+0x210, 0 = nothing to draw
+   unsigned short *indices;   //+0x214, freed by the destructor
+   COMPLETE_VB_STRUCT vb;     //+0x218, copy of vertices (drawn with PRJF_USE_BUFFERS)
+   COMPLETE_IB_STRUCT ib;     //+0x224, copy of indices
    int unknown_230;
-   int unknown_234;           //render_fg[0] is added to the render list when not 0
-   int unknown_238;           //render_fg[1] is added to the render list when not 0
+   int num_faces[2];          //+0x234, faces of each part; render_fg[i] is added to the render list when not 0
                               //+0x23c, [2] render list entries of the projections (freed by the destructor;
                               // name as in ShadowVisual)
    RENDER_FG_HELP_STRUCT *render_fg;
@@ -52,7 +60,7 @@ protected:
    int last_num_receivers;    //number of receivers found by the last ProcessProjector
    int last_receivers_sum;    //sum of the change counts of the receivers (0 when the projector changes)
    I3D_sector *sector;        //+0x258, first sector parent (name is a guess); cleared by UpdateV
-   int unknown_25c;           //set to 0 when the projector changes
+   unsigned int prj_flags;    //+0x25c, PRJF_...; set to 0 when the projector changes
    float reverse_factor;      //+0x260, 0 - 1
 
 private:
@@ -102,8 +110,13 @@ private:
                               //read the projector from LoadImageHandle (after the frame data)
    virtual void LoadImage();
 public:
-                              //render list (mocks, see the .cpp)
+//----------------------------
+// Add the projector if it is on, has a texture and is near the camera: a locked projection that still has its
+// vertex buffer goes straight to the render list, else the projector goes to the list of ProcessProjectors.
    virtual void m_AddFGroups();
+
+//----------------------------
+// Draw one part of the projection (fg is render_fg[0] or [1]) over the receivers, without writing the z-buffer.
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 

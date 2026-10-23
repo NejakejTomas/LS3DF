@@ -112,8 +112,6 @@ extern bool renderCameraChanged;   //the camera or its sector changed since the 
 class I3D_frame;
                               //add a visible visual to the render lists
 void __fastcall objEnumProc(I3D_frame *frm);
-                              //set D3DRS_ZBIAS if it changed
-void setNewZBias(int bias);
 
 class I3D_object;
 class I3D_mesh_level;
