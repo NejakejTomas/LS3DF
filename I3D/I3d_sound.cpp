@@ -20,14 +20,14 @@ I3D_sound::I3D_sound():
    type = FRAME_SOUND;
    snd_flags = 0x208f;        //SNDF_* (most names not known)
    volume = 1.0f;
-   unknown_190 = 1.0f;
+   voice_volume = 1.0f;
    frequency = 1.0f;
    range_1 = 1.0f;
-   unknown_16c = 1.0f;
+   scaled_range_1 = 1.0f;
    range_2 = 10.0f;
-   unknown_174 = 10.0f;
+   scaled_range_2 = 10.0f;
    range_3 = 1.0f;
-   unknown_1c0 = S_vector(0.0f, 0.0f, 0.0f);
+   velocity = S_vector(0.0f, 0.0f, 0.0f);
    unknown_14c = 0;
    pause_time = 0;
    start_time = 0;
@@ -37,15 +37,15 @@ I3D_sound::I3D_sound():
    loop = false;
    out_vol = 0.0f;
    voice_flags = 0;
-   unknown_180 = 0;
+   scaled_range_3 = 0.0f;
    range_4 = 0.0f;
    sound_type = I3DSOUND_NULL;
    fade_sector = NULL;
    area_switch_time = 0;
    area_fade_time = 0;
-   unknown_148 = 0;
+   priority = 0;
    sound_state = SNDSTATE_STOPPED;
-   unknown_178 = 100.0f;
+   scaled_range_2_2 = 100.0f;
    cone_in = PI / 3.0f;
    cone_out = PI * .5f;
    area_fade = -1.0f;
@@ -324,6 +324,19 @@ unsigned int I3D_sound::GetPlayTime() const{
 
 //----------------------------
 
+inline void I3D_sound::m_Pause(){
+   if(sound_state == SNDSTATE_3)
+      return;
+   sound_state = SNDSTATE_3;
+   snd_flags &= ~SNDF_PLAYING;
+   pause_time = timeGetTime();
+   play_offset = GetCurrTime();
+   if(voice)
+      voice->Stop();
+}
+
+//----------------------------
+
 // LS3DF 0x10058280
 void I3D_sound::SetOn(bool on, bool update){
    I3D_frame::SetOn(on);
@@ -349,14 +362,7 @@ void I3D_sound::SetOn(bool on, bool update){
                break;
          }
          if(i < 0){
-            if(sound_state == SNDSTATE_3)
-               return;
-            sound_state = SNDSTATE_3;
-            snd_flags &= ~SNDF_PLAYING;
-            pause_time = timeGetTime();
-            play_offset = GetCurrTime();
-            if(voice)
-               voice->Stop();
+            m_Pause();
             return;
          }
          snd_flags |= SNDF_IN_SECTOR;
@@ -372,14 +378,7 @@ void I3D_sound::SetOn(bool on, bool update){
             }
          }
          if(!in_area){
-            if(sound_state == SNDSTATE_3)
-               return;
-            sound_state = SNDSTATE_3;
-            snd_flags &= ~SNDF_PLAYING;
-            pause_time = timeGetTime();
-            play_offset = GetCurrTime();
-            if(voice)
-               voice->Stop();
+            m_Pause();
             return;
          }
          snd_flags = (snd_flags & ~SNDF_OUT_AREA) | SNDF_IN_AREA;
@@ -412,10 +411,179 @@ void I3D_sound::SetOn(bool on, bool update){
 
 //----------------------------
 
-                              //mock: does nothing; the real code updates the voice (volume, position, ...)
-// LS3DF mock 0x10058540
+// LS3DF 0x10058540
 void I3D_sound::m_UpdateSound(){
-   OutputDebugString("void I3D_sound::m_UpdateSound()\n");
+   if(sound_state == SNDSTATE_STOPPED)
+      return;
+   if(!(frm_flags & FRMF_ON))
+      return;
+   if(!pCurrentCamera)
+      return;
+   if(!voice)
+      return;
+   if(sound_state == SNDSTATE_NO_CAMERA)
+      SetOn(true);
+                              //3D processing of the voice by the sound type
+   if(snd_flags & SNDF_UPDATETYPE){
+      snd_flags &= ~SNDF_UPDATETYPE;
+      switch(sound_type){
+      case I3DSOUND_NULL:
+         if(voice_flags & SNDVF_3D)
+            voice->lpDSB3D8->SetMode(DS3DMODE_DISABLE, DS3D_IMMEDIATE);
+         SetOn(false);
+         return;
+      case I3DSOUND_AMBIENT:
+         if(voice_flags & SNDVF_3D)
+            voice->lpDSB3D8->SetMode(DS3DMODE_DISABLE, DS3D_IMMEDIATE);
+         break;
+      case I3DSOUND_POINT:
+      case I3DSOUND_SPOT:
+         voice->lpDSB3D8->SetMode(DS3DMODE_NORMAL, DS3D_IMMEDIATE);
+         break;
+      }
+   }
+   if(sound_type == I3DSOUND_NULL){
+      SetOn(false);
+      return;
+   }
+   if(!IsPlaying(false)){
+      sound_state = SNDSTATE_STOPPED;
+      snd_flags &= ~SNDF_PLAYING;
+      return;
+   }
+   if(snd_flags & (SNDF_UPDATERANGE | SNDF_UPDATESCALE)){
+      scaled_range_1 = range_1 * unknown_114;
+      scaled_range_2 = range_2 * unknown_114;
+      scaled_range_2_2 = scaled_range_2 * scaled_range_2;
+      if(scaled_range_1 >= scaled_range_2 - MRG_ZERO)
+         scaled_range_1 = scaled_range_2 - MRG_ZERO;
+      snd_flags &= ~(SNDF_UPDATERANGE | SNDF_UPDATESCALE);
+      scaled_range_3 = (scaled_range_2 - scaled_range_1) * range_3 + scaled_range_1;
+   }
+   S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
+   S_vector dir = cam_pos - GetMatrix()(3);
+   float dist_2 = dir.Square();
+                              //out of range: count the time without the voice
+   if(sound_type != I3DSOUND_AMBIENT && dist_2 >= scaled_range_2_2){
+      m_Pause();
+      return;
+   }
+   if(sound_state == SNDSTATE_3){
+                              //back in range: play when the camera is in the sound's sector and area
+      if((snd_flags & SNDF_IN_SECTOR || !sound_sectors.size()) &&
+         (snd_flags & SNDF_IN_AREA || (snd_flags & SNDF_OUT_AREA && !IsMrgZeroLess(area_fade)) ||
+         !sound_areas.size()))
+         sound_state = SNDSTATE_4;
+      if(sound_state == SNDSTATE_3)
+         return;
+   }
+   float dist = (float)sqrt(dist_2);
+                              //original bug: other sound types leave vol not set (see docs/original-bugs.md)
+   float vol;
+   switch(sound_type){
+   case I3DSOUND_POINT:
+      vol = m_GetRangeVolume(dist);
+      break;
+   case I3DSOUND_SPOT:
+      {
+                              //cone volume by the angle between the sound's direction and the camera
+         dir.Normalize();
+         S_vector snd_dir = GetMatrix()(2);
+         snd_dir.Normalize();
+         float cos_angle = snd_dir.Dot(dir);
+         float cone_vol;
+         if(cos_angle <= cos_cone_out){
+            if(IsAbsMrgZero(out_vol)){
+               m_Pause();
+               return;
+            }
+            cone_vol = out_vol;
+         }else
+         if(cos_angle > cos_cone_in)
+            cone_vol = 1.0f;
+         else
+            cone_vol = (1.0f - out_vol) * (1.0 - (cos_angle - cos_cone_in) / (cos_cone_out - cos_cone_in)) +
+               out_vol;
+         vol = m_GetRangeVolume(dist) * cone_vol;
+      }
+      break;
+   case I3DSOUND_AMBIENT:
+      vol = 1.0f;
+      break;
+   }
+   vol *= volume;
+                              //sector entered or left by the camera: fade by the sector's sound blend
+   if(fade_sector){
+      if((fade_sector->sct_flags & SCTF_SOUND_FADE_OUT) && IsMrgZeroLess(fade_sector->sound_blend)){
+         fade_sector = NULL;
+         m_Pause();
+         return;
+      }
+      if(!(fade_sector->sct_flags & SCTF_SOUND_FADE_OUT) && IsMrgZeroLess(1.0 - fade_sector->sound_blend)){
+         fade_sector = NULL;
+         return;
+      }
+      vol *= fade_sector->sound_blend;
+   }
+                              //area entered or left by the camera: fade in or out in area_fade_time
+                              //(VC6 multiplies the (float) time difference as a signed int: fimul, as LS3DF)
+   if(sound_areas.size() > 0){
+      if(area_fade >= 0.0f){
+         if((snd_flags & SNDF_IN_AREA) && !IsMrgZeroLess(1.0 - area_fade)){
+            DWORD time = timeGetTime();
+            double fade = area_fade + (1.0 / area_fade_time) * (float)(time - area_switch_time);
+            if(!(fade < 1.0))
+               fade = 1.0;
+            area_fade = (float)fade;
+            area_switch_time = time;
+            vol *= (float)fade;
+         }else
+         if((snd_flags & SNDF_OUT_AREA) && !IsMrgZeroLess(area_fade)){
+            DWORD time = timeGetTime();
+            double fade = area_fade - (1.0 / area_fade_time) * (float)(time - area_switch_time);
+            if(!(fade > 0.0))
+               fade = 0.0;
+            area_fade = (float)fade;
+            area_switch_time = time;
+            vol *= (float)fade;
+         }
+      }
+      if(!(snd_flags & SNDF_IN_AREA) && IsMrgZeroLess(area_fade)){
+                              //faded out
+         snd_flags &= ~SNDF_OUT_AREA;
+         area_fade = -1.0f;
+         m_Pause();
+         return;
+      }
+      if(!(snd_flags & SNDF_OUT_AREA) && IsMrgZeroLess(1.0 - area_fade))
+         area_fade = -1.0f;
+   }
+   if((snd_flags & SNDF_UPDATEVOLUME) || fabs(voice_volume - vol) > .01f){
+      voice_volume = vol;
+      voice->SetVolume(vol);
+   }
+   if(snd_flags & SNDF_UPDATEFREQ)
+      voice->SetFrequency(frequency);
+   if(snd_flags & SNDF_UPDATEPOS)
+      voice->SetPos(GetMatrix()(3));
+   if(snd_flags & SNDF_UPDATEDIR)
+      voice->SetDir(GetWorldDir());
+   if(snd_flags & SNDF_UPDATEVELOCITY)
+      voice->SetVelocity(velocity);
+   snd_flags &= ~(SNDF_UPDATEPOS | SNDF_UPDATEDIR | SNDF_UPDATERANGE | SNDF_UPDATEVOLUME | SNDF_UPDATEOUTVOL |
+      SNDF_UPDATEFREQ | SNDF_UPDATECONE | SNDF_UPDATEVELOCITY);
+   if(sound_state == SNDSTATE_4)
+      SetOn(true);
+                              //SetOn started the sound: play the voice
+   if(snd_flags & SNDF_PLAYING){
+      voice->SetVolume(voice_volume);
+                              //continue from play_offset (SetOn set the voice's time)
+      if(play_offset > 0)
+         voice->Play(voice_flags | ISND_NOREWIND, priority);
+      else
+         voice->Play(voice_flags, priority);
+      snd_flags &= ~SNDF_PLAYING;
+   }
 }
 
 //----------------------------

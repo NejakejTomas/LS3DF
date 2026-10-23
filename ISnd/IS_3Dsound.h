@@ -10,6 +10,7 @@
 #ifndef GHIDRA_TYPES
 
 class ISND_3Dsound: public ISND_sound{
+   friend class I3D_sound;    //m_UpdateSound sets the 3D mode of lpDSB3D8
    bool is_3d_init;           //+0x1c, returned by Is3DInit (name is a guess)
    IDirectSound3DBuffer8 *lpDSB3D8; //+0x20 (name from Insanity3D)
 public:

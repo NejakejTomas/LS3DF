@@ -13,7 +13,9 @@
                               //empty enums are not valid C (Ghidra parser)
 enum I3D_SOUNDTYPE{
    I3DSOUND_NULL = 0,         //name and value are a guess (allowed for sounds that are not 3D)
-   I3DSOUND_AMBIENT = 3,      //name from Insanity3D, value from the SetSoundType warnings
+   I3DSOUND_POINT = 1,        //names from Insanity3D; volume by the distance (m_UpdateSound)
+   I3DSOUND_SPOT = 2,         //volume by the distance and the cone
+   I3DSOUND_AMBIENT = 3,      //value from the SetSoundType warnings; always full volume
 };
 
 class ISND_3Dsound;
@@ -22,16 +24,20 @@ class I3D_sector;
 class I3D_area;
 
                               //snd_flags; names from Insanity3D (other values there), meaning from the code
+#define SNDF_UPDATEPOS     1  //Render: the frame changed
+#define SNDF_UPDATEDIR     2
 #define SNDF_UPDATERANGE   4  //name is a guess; set by SetRange
 #define SNDF_UPDATEVOLUME  8  //names of the following ones are a guess
 #define SNDF_UPDATEOUTVOL  0x10
 #define SNDF_UPDATEFREQ    0x20
 #define SNDF_UPDATECONE    0x40
+#define SNDF_UPDATESCALE   0x80     //Render: the frame changed (world scale)
 #define SNDF_UPDATETYPE    0x100
 #define SNDF_IN_SECTOR     0x200    //SetOn: the camera is in one of the sound's sectors (name is a guess)
 #define SNDF_IN_AREA       0x400    //SetOn: one of the sound's areas is active (name is a guess)
 #define SNDF_OUT_AREA      0x800    //cleared with SNDF_IN_AREA (meaning not known)
 #define SNDF_PLAYING       0x1000   //SetOn: the voice plays (name is a guess)
+#define SNDF_UPDATEVELOCITY 0x2000  //set by SetVelocity (name is a guess)
 #define SNDF_OPEN          0x21ff   //set by Open: all SNDF_UPDATE* and more (meaning of the rest not known)
 
                               //voice_flags (names are a guess)
@@ -52,25 +58,27 @@ class I3D_sound: public I3D_frame{
 protected:
    unsigned int snd_flags;    //+0x140, SNDF_* (member names from Insanity3D)
    unsigned char sound_state; //+0x144, SNDSTATE_*
-   int unknown_148;           //+0x148, meaning of the unknown members not known
-   int unknown_14c;
+   unsigned int priority;     //+0x148, priority of the voice's Play (name is a guess)
+   int unknown_14c;           //meaning of the unknown members not known
    unsigned int start_time;   //+0x150, timeGetTime() at play start minus the start offset
    unsigned int pause_time;   //+0x154, timeGetTime() at SetCurrTime in SNDSTATE_3/4
    unsigned int play_offset;  //+0x158, play time set by SetCurrTime
    ISND_3Dsound *voice;       //+0x15c, NULL if no voice
    ISND_source *snd_src;      //+0x160
    bool loop;                 //+0x164
-   float range_1;             //+0x168, SetRange/GetRange values; meaning not known
-   float unknown_16c;
+                              //SetRange/GetRange values: full volume up to range_1, volume range_4 at
+                              // range_3 (0 = range_1, 1 = range_2), silent at range_2
+   float range_1;             //+0x168
+   float scaled_range_1;      //+0x16c, range_1 times the world scale (names of the scaled_* are guesses)
    float range_2;             //+0x170
-   float unknown_174;
-   float unknown_178;
+   float scaled_range_2;      //+0x174
+   float scaled_range_2_2;    //+0x178, scaled_range_2 squared
    float range_3;             //+0x17c
-   int unknown_180;
+   float scaled_range_3;      //+0x180, distance from the frame where the volume is range_4
    float range_4;             //+0x184
    float out_vol;             //+0x188
    float volume;              //+0x18c
-   float unknown_190;
+   float voice_volume;        //+0x190, volume set to the voice (name is a guess)
    float frequency;           //+0x194
    unsigned int voice_flags;  //+0x198, SNDVF_*
    I3D_SOUNDTYPE sound_type;  //+0x19c
@@ -83,7 +91,7 @@ protected:
    float area_fade;           //+0x1b4, -1 = none
    unsigned int area_switch_time;   //+0x1b8, timeGetTime() when the camera entered or left an area
    unsigned int area_fade_time;     //+0x1bc, switch fade time of the area
-   S_vector unknown_1c0;      //+0x1c0
+   S_vector velocity;         //+0x1c0, set by SetVelocity
    C_list<I3D_sector*> sound_sectors;  //+0x1cc, sectors the sound is in (name from Insanity3D)
    C_list<I3D_area*> sound_areas;      //+0x1dc, areas the sound is in (name is a guess)
 
@@ -92,7 +100,24 @@ private:
    I3D_sound();
 
 //----------------------------
-// Update the voice from the sound's settings (mock: does nothing).
+// Pause: stop the voice and count the play time by pause_time and play_offset (inline in LS3DF; name is
+// ours; defined inline in I3d_sound.cpp).
+   void m_Pause();
+
+//----------------------------
+// Volume by the distance from the camera, see range_1 .. range_4 (inline in LS3DF; name is ours).
+   float m_GetRangeVolume(float dist) const{
+      if(dist <= scaled_range_1)
+         return 1.0f;
+      if(dist <= scaled_range_3)
+         return (1.0 - range_4) * (1.0 - (dist - scaled_range_1) / (scaled_range_3 - scaled_range_1)) +
+            range_4;
+      return (1.0 - (dist - scaled_range_3) / (scaled_range_2 - scaled_range_3)) * range_4;
+   }
+
+//----------------------------
+// Update the voice from the sound's settings and the camera: volume by distance, cone, sector and area
+// fades, position, direction; pause the sound when it can't be heard.
    void m_UpdateSound();
 
 public:

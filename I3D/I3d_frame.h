@@ -364,6 +364,13 @@ public:
          UpdateWMatrixProc();
       return matrix;
    }
+                              //normalized world direction (z axis); name from Insanity3D, there it returns
+                              // a reference
+   S_vector GetWorldDir(){
+      S_vector dir = GetMatrix()(2);
+      dir.Normalize();
+      return dir;
+   }
                               //local matrix, updated first if needed (name from Insanity3D)
    const S_matrix &GetLocalMatrix(){
       UpdateMatrix();
