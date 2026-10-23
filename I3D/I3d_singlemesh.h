@@ -17,10 +17,16 @@ struct POS_NORM;
 //----------------------------
                               //per-joint data of a single mesh level; member names are not known
 struct S_smesh_joint{
-   unsigned char unknown_00[0x40];
+                              //from mesh space into the joint's space; times the joint's mesh matrix it
+                              // transforms the joint's vertices (name is a guess)
+   S_matrix matrix;
    int num_verts;             //+0x40, vertices of this joint (names are guesses)
-   int num_verts_2;           //+0x44, more vertices of this joint, after num_verts (LS3D message: m_vertNum)
-   int unknown_48;
+                              //+0x44, more vertices of this joint, after num_verts, blended with blend_joint
+                              // by weights (LS3D message: m_vertNum)
+   int num_verts_2;
+                              //+0x48, joint blended with the num_verts_2 vertices: index in joints + 1, 0 = the
+                              // mesh itself (name is a guess)
+   int blend_joint;
    I3D_bbox bbox;             //+0x4c, returned by I3D_singlemesh::GetJointBBox
    float *weights;            //+0x64, [num_verts_2] (type and name are guesses)
 };
@@ -32,14 +38,16 @@ struct S_smesh_joints{
    int ref;
    int num_joints;            //+0x04
    S_smesh_joint *joints;     //+0x08
-   int unknown_0c;
+                              //+0x0c, vertices of no joint, at the end of the mesh level; not transformed
+                              // (name is a guess)
+   int num_free_verts;
    I3D_bbox bbox;             //+0x10, bounding box of the whole mesh
 
    S_smesh_joints():
       ref(1),
       num_joints(0),
       joints(NULL),
-      unknown_0c(0)
+      num_free_verts(0)
    {
       bbox.Invalidate();
    }
@@ -153,7 +161,8 @@ public:
    virtual I3D_joint *I3DAPI GetVertexJoint(int vertex, int lod_index);
 protected:
 //----------------------------
-// Make the skinned vertices of a level of detail (not decompiled yet).
+// Make the skinned vertices of a level of detail: each joint's vertices transformed by the joint, the blended
+// vertices by two joints. A mirrored copy makes those of its source.
    virtual void UpdateLod(int lod_index);   //LS3D: ?UpdateLod@I3D_singlemesh@@MAEXH@Z
 public:
 //----------------------------

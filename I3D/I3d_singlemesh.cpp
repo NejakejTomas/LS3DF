@@ -6,6 +6,7 @@
 #include "I3D\Load.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_particle.h"
+#include "I3D\render.h"
 
 //----------------------------
 
@@ -322,6 +323,82 @@ POS_NORM *I3D_singlemesh::GetVertices(int lod_index){
 
 //----------------------------
 
+//not 100%: other inline decisions (LS3DF calls the second GetMeshMatrix and C_list::push_back in the 2nd and 4th
+// C_VBuffer::m_Lock out of line; we inline them all, also with /Ob2); the calls and their order are the same
+// LS3DF 0x10054f60
+void I3D_singlemesh::UpdateLod(int lod_index){
+   if(!joints && !(vis_flags & VISF_MIRROR_COPY))
+      DBuild();
+   SMeshLod *mesh_lod = (SMeshLod*)lods[lod_index];
+   if(!mesh_lod)
+      return;
+                              //light the vertices again
+   mesh_lod->light_change_count = -700;
+   mesh_lod->frame_change_count = -600;
+   mesh_lod->vertex_change_count = vertex_change_count;
+   I3D_mesh_level *mlevel = mesh->lods[lod_index];
+   if(!mlevel)
+      return;
+   S_smesh_joints *joint_data = mesh_lod->joint_data;
+   if(!joint_data)
+      return;
+   if(!mesh_lod->vertices.vbuf){
+      if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_NORMAL, D3DUSAGE_SOFTWAREPROCESSING, sizeof(POS_NORM),
+         mlevel->num_vertices, mesh_lod->vertices, VF_TRANS, false)){
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return;
+      }
+                              //the vertices of no joint are copied only once
+      int num_free_verts = joint_data->num_free_verts;
+      if(num_free_verts){
+         int first = mlevel->num_vertices - num_free_verts;
+         LS3DVERTEX *src = (LS3DVERTEX*)mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index + first, 0);
+         POS_NORM *dst = (POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index + first, 0);
+         for(int i = num_free_verts; i; i--, src++, dst++)
+            *dst = *(POS_NORM*)src;
+      }
+   }
+   if(vis_flags & VISF_MIRROR_COPY){
+      ((I3D_singlemesh*)unknown_08)->UpdateLod(lod_index);
+      return;
+   }
+   const S_smesh_joint *sj = joint_data->joints;
+   I3D_joint **jnt = joints;
+   POS_NORM *dst = (POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index, 0);
+   LS3DVERTEX *src = (LS3DVERTEX*)mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index, 0);
+                              //LS3DF aligns the stack frame to 16 bytes (and esp, -16); only an aligned local
+                              // gives that
+   __declspec(align(16)) S_matrix m;
+   S_matrix m_rot;
+   S_matrix blend_m, blend_m_rot;
+   for(int i = num_joints; i; i--, jnt++, sj++){
+      if(sj->num_verts_2 || sj->num_verts){
+         m = sj->matrix * (*jnt)->GetMeshMatrix();
+         m_rot.SetRot(m);
+      }
+      if(sj->num_verts){
+         TransformProcess(dst, src, sj->num_verts, m, m_rot);
+         dst += sj->num_verts;
+         src += sj->num_verts;
+      }
+      if(sj->num_verts_2){
+         if(!sj->blend_joint){
+            blend_m.Identity();
+            blend_m_rot.Identity();
+         }else{
+            blend_m = joints[sj->blend_joint - 1]->GetMeshMatrix();
+            blend_m = joint_data->joints[sj->blend_joint - 1].matrix * blend_m;
+            blend_m_rot.SetRot(blend_m);
+         }
+         TransformProcessW(dst, src, sj->num_verts_2, m, m_rot, sj->weights, blend_m, blend_m_rot);
+         dst += sj->num_verts_2;
+         src += sj->num_verts_2;
+      }
+   }
+}
+
+//----------------------------
+
                               //mock: adds nothing to the render list
 // LS3DF mock 0x10055930
 void I3D_singlemesh::m_AddFGroups(){
@@ -364,7 +441,7 @@ void I3D_singlemesh::LoadImage(){
             goto out_of_memory;
          sl->joint_data = jd;
       }
-      dtaRead(LoadImageHandle, &jd->unknown_0c, sizeof(jd->unknown_0c) + sizeof(jd->bbox));
+      dtaRead(LoadImageHandle, &jd->num_free_verts, sizeof(jd->num_free_verts) + sizeof(jd->bbox));
       jd->num_joints = num_joints;
       S_smesh_joint *jnt = new S_smesh_joint[num_joints];
       if(!jnt)

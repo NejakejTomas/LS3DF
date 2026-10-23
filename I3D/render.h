@@ -146,6 +146,14 @@ void __fastcall FogProcess(unsigned char *fog, float *depth, unsigned int stride
                               // swaps, mode 1 swaps back
 void __fastcall SwapBytes(unsigned char *buf0, unsigned char *buf1, unsigned int stride, unsigned short *indices,
    unsigned int num_faces, int mode);
+struct POS_NORM;
+struct LS3DVERTEX;
+                              //transform num vertices: positions by m, normals by m_rot (rotation only)
+void __fastcall TransformProcess(POS_NORM *dst, LS3DVERTEX *src, int num, const S_matrix &m,
+   const S_matrix &m_rot);
+                              //transform num vertices, blended by a weight per vertex between m0 and m1
+void __fastcall TransformProcessW(POS_NORM *dst, LS3DVERTEX *src, int num, const S_matrix &m0,
+   const S_matrix &m0_rot, float *weights, const S_matrix &m1, const S_matrix &m1_rot);
 #endif
 
 #endif

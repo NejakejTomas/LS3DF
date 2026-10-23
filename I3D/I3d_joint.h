@@ -43,6 +43,7 @@ public:
 // mesh_matrix, made first if needed: multiply the local matrices of this joint and its parents, up to
 // the first visual, sector or model, or up to a joint with a valid mesh_matrix (inline in LS3DF, called by
 // I3D_singlemesh::UpdateBVolumeProc; name is ours).
+// LS3DF 0x10056ba0
    const S_matrix &GetMeshMatrix(){
       if(!(jnt_flags & JNTF_MESH_MATRIX_VALID)){
          jnt_flags |= JNTF_MESH_MATRIX_VALID;
