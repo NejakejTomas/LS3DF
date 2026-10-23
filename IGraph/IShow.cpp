@@ -101,6 +101,7 @@ public:
       texture_format = D3DFMT_UNKNOWN;
       sound_renderer = NULL;
    }
+// LS3DF 0x100753e0 CTextureRenderer::`scalar deleting destructor'
    ~CTextureRenderer();
 
    HRESULT CheckMediaType(const CMediaType *media_type);

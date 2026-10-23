@@ -9,6 +9,8 @@
 #include "I3D\I3d_visual.h"
 #include "C_list.h"
 #include "I3D\render.h"
+#include "I3D\VBManager.h"
+#include "I3D\IBManager.h"
 
 #ifdef GHIDRA_TYPES
 struct I3D_frame;             //the C parser knows no class (only a pointer is needed here)
@@ -37,6 +39,7 @@ class I3D_sector;
 class I3D_scene;
 class ITexture;
 struct I3D_triface;
+struct LVERTEX;
 
                               //shared shadow data, reference counted (name from LS3DF's debug message)
 class ShadowDef{
@@ -190,20 +193,28 @@ class ShadowVisual: public I3D_visual{
    friend class I3D_shadow;   //constructor sets shadow
 protected:
    I3D_shadow *shadow;        //+0x1e0
-   int unknown_1e4;
-   int unknown_1e8;
-   int unknown_1ec;           //nothing is rendered when 0
-   int unknown_1f0;
-   int unknown_1f4;
+                              //+0x1e4, shadow geometry made by ProcessShadow: in system memory (vertices,
+                              // indices), or in vb and ib when the shadow is locked (3); names are guesses
+   LVERTEX *vertices;
+   int max_vertices;          //+0x1e8, allocated size of vertices or vb
+   int num_vertices;          //+0x1ec, nothing is rendered when 0
+   unsigned short *indices;   //+0x1f0
+   int max_faces;             //+0x1f4, allocated size of indices or ib, in faces
    int unknown_1f8;           //render_fg[0] is added when not 0
    int unknown_1fc;           //render_fg[1] is added when not 0
-   int unknown_200[6];
+   COMPLETE_VB_STRUCT vb;     //+0x200
+   COMPLETE_IB_STRUCT ib;     //+0x20c
    RENDER_FG_HELP_STRUCT render_fg[2];  //+0x218
    S_vector unknown_258;
    int unknown_264;
    int unknown_268;
 public:
    ShadowVisual();
+
+//----------------------------
+// Free the shadow geometry.
+// LS3DF 0x10052e70 ShadowVisual::`scalar deleting destructor'
+   ~ShadowVisual();
 
 //----------------------------
 // Add render_fg to the render list.
@@ -213,8 +224,11 @@ public:
 // Build the shadow geometry (mock: does nothing).
    void ProcessShadow();
 public:
-                              //render list (mocks, see the .cpp)
+//----------------------------
+// Locked shadow (3) whose geometry is ready: add it to the render list. Else add the visual to the shadow visuals
+// to process this frame (ProcessShadows) if the shadow texture is valid.
    virtual void m_AddFGroups();
+                              //render list (mock, see the .cpp)
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 

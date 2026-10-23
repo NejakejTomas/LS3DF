@@ -31,6 +31,9 @@ static IDirect3DVertexBuffer8 *land_vb;
 static S_land_vertex *land_verts;   //locked vertex buffer
 static int num_land_verts;
 static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
+                              //set by I3D_land_patch::m_Tessellate, not used (LS3DF 0x101b42dc; ROAM's
+                              // gFrameVariance)
+static int land_frame_variance;
                               //render frame counter (render code; LS3DF 0x100afc24; name is a guess)
 extern unsigned int RenderNumber;
 
@@ -209,7 +212,7 @@ void I3D_land_patch::m_Init(int height_x, int height_y, int world_x, int world_y
    bbox.min = S_vector(0.0f, min_height, 0.0f);
    bbox.max = S_vector((float)LAND_PATCH_SIZE, max_height, (float)LAND_PATCH_SIZE);
    S_vector half_size = (bbox.max - bbox.min) * 0.5f;
-   is_visible = 0;
+   texture = NULL;
    bound_volume.bbox = bbox;
    bound_volume.bsphere.pos = bbox.min + half_size;
    bound_volume.bsphere.radius = half_size.Magnitude();
@@ -257,6 +260,45 @@ void I3D_land_patch::m_ComputeVariance(){
       1);
 
    variance_dirty = false;
+}
+
+//----------------------------
+
+// LS3DF 0x1001f9b0
+void I3D_land_patch::m_Tessellate(){
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+                              //frame variance from the distance (in x, z) of the camera to the bounding sphere
+   float radius = unknown_184.bsphere.radius;
+   S_vector pos = unknown_184.bsphere.pos;
+   float dx = land_eye_pos.x - pos.x;
+   float dz = land_eye_pos.z - pos.z;
+   float dist = (float)sqrt(dx * dx + dz * dz);
+   if(radius > dist)
+      dist = radius;
+   land_frame_variance = (int)(512.0f / ((dist - radius) * (1.0f / 300.0f) + 1.0f));
+
+   current_variance = variance_left;
+   m_RecursTessellate(&base_left, world_x, world_y + LAND_PATCH_SIZE, world_x + LAND_PATCH_SIZE, world_y,
+      world_x, world_y, 1);
+   current_variance = variance_right;
+   m_RecursTessellate(&base_right, world_x + LAND_PATCH_SIZE, world_y, world_x, world_y + LAND_PATCH_SIZE,
+      world_x + LAND_PATCH_SIZE, world_y + LAND_PATCH_SIZE, 1);
+}
+
+//----------------------------
+
+// LS3DF 0x1001fac0
+void I3D_land_patch::m_Render(){
+   num_land_verts = 0;
+   if(FAILED(land_vb->Lock(0, 0, (BYTE**)&land_verts, D3DLOCK_NOSYSLOCK)))
+      dbgPrintf("nepodaril se LOCK !");
+   m_RecursRender(&base_left, 0, LAND_PATCH_SIZE, LAND_PATCH_SIZE, 0, 0, 0);
+   m_RecursRender(&base_right, LAND_PATCH_SIZE, 0, 0, LAND_PATCH_SIZE, LAND_PATCH_SIZE, LAND_PATCH_SIZE);
+   land_vb->Unlock();
+   pGlobalIGraph->SetWorldMatrix(GetMatrix());
+   m_pD3DDevice8->SetTexture(0, texture ? texture->d3d_texture : NULL);
+   m_pD3DDevice8->DrawPrimitive(D3DPT_TRIANGLELIST, 0, num_land_verts / 3);
 }
 
 //----------------------------

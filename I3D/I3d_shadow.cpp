@@ -758,11 +758,11 @@ static S_vector shadow_visual_vector(0.0f, 0.0f, 0.0f);
 
 // LS3DF 0x10052ce0
 ShadowVisual::ShadowVisual():
-   unknown_1e4(0),
-   unknown_1e8(0),
-   unknown_1ec(0),
-   unknown_1f0(0),
-   unknown_1f4(0),
+   vertices(NULL),
+   max_vertices(0),
+   num_vertices(0),
+   indices(NULL),
+   max_faces(0),
    unknown_1f8(0),
    unknown_1fc(0)
 {
@@ -781,30 +781,50 @@ ShadowVisual::ShadowVisual():
    shadow = NULL;
    unknown_264 = 0;
    unknown_268 = 0;
-   memset(unknown_200, 0, sizeof(unknown_200));
+                              //vb and ib cleared as one block
+   memset(&vb, 0, sizeof(vb) + sizeof(ib));
    bound_volume.bbox = I3D_bbox(S_vector(-1.0f, -1.0f, 0.0f), S_vector(1.0f, 1.0f, 1.0f));
                               //half size of the box is (1, 1, .5)
    bound_volume.bsphere.radius = (float)sqrt(1.0 * 1.0 + 1.0 * 1.0 + .5 * .5);
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
 }
 
-                              //shadow visuals to process this frame (LS3DF 0x101b4f3c; filled by
-                              // ShadowVisual::m_AddFGroups, LS3DF 0x10052f80, not decompiled yet)
+//----------------------------
+
+// LS3DF 0x10052e90
+ShadowVisual::~ShadowVisual(){
+   delete[] vertices;
+   delete[] indices;
+   cVBMan.m_Free(vb);
+   cIBMan.m_Free(ib);
+}
+
+                              //shadow visuals to process this frame (LS3DF 0x101b4f3c; filled by m_AddFGroups)
 static C_list<ShadowVisual*> shadow_visual_list(32);
 
 //----------------------------
 
-                              //mock: adds nothing to the render list
-// LS3DF mock 0x10052f80
+// LS3DF 0x10052f80
 void ShadowVisual::m_AddFGroups(){
-   OutputDebugString("void ShadowVisual::m_AddFGroups()\n");
+   I3D_shadow *shd = shadow;
+   if(shd->shadow_lock == 3 && (shd->shadow_flags & SHDF_2000)){
+      if(!num_vertices)
+         return;
+      if(vb.vb){
+         AddToRenderList();
+         return;
+      }
+      shd->shadow_flags &= ~SHDF_2000;
+   }
+   if(shadow->shadow_flags & SHDF_TEXTURE_VALID)
+      shadow_visual_list.push_back(this);
 }
 
 //----------------------------
 
 // LS3DF 0x10053060
 void ShadowVisual::AddToRenderList(){
-   if(!unknown_1ec)
+   if(!num_vertices)
       return;
    if(unknown_1f8){
       render_fg[0].sector = shadow->sector;

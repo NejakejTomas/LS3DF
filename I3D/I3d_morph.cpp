@@ -234,6 +234,17 @@ float I3D_morph::GetWeight(int region, int level) const{
 
 //----------------------------
 
+// LS3DF 0x10035130
+void I3D_morph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
+   I3D_object::SetMesh(new_mesh, keep_lods);
+   if(m_pMorphDef)
+      bound_volume = m_pMorphDef->bound_volume;
+   if(!(vis_flags & VISF_0040))
+      vis_flags &= ~VISF_40000;
+}
+
+//----------------------------
+
                               //not 100%: LS3DF inlines Clear (but calls ~morph_buildinfo and MorphDef::Release
                               // in it) and ~morph_buildinfo for both 'delete unknown_18'; we call them. Also
                               // not 100% with /Ob2 (see docs/todo-after-matching.md, "Inlining flag")

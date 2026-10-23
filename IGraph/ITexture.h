@@ -124,6 +124,7 @@ class ITexture{
    friend class I3D_driver;      //reads size_x, size_y (m_CreateShadowTexture)
    friend class I3D_lit_object;  //reads size_x, size_y (UpdateLMFromRectInfos), uid (m_AddFGroups)
    friend class I3D_landscape;   //reads d3d_texture (m_Render)
+   friend class I3D_land_patch;  //reads d3d_texture (m_Render)
    friend class I3D_projector;   //reads d3d_texture (m_RenderFGroup)
    friend class IShow;           //reads size_x, size_y (m_PrepareVerts)
    friend class LightMap;        //m_CreateLM reads format, size_x, d3d_texture

@@ -39,9 +39,6 @@ struct OFFSET_STRUCT{
 
 #ifndef GHIDRA_TYPES
 
-                              //texture block (LS3D type name; size 0x28 from C_list<TEXBL_STRUCT>); operator= is
-                              // compiler-generated
-// LS3DF 0x1005ffd0 TEXBL_STRUCT::operator=
 class ITexture;
 
 enum ADDTEX_RESULT{           //LS3D type name; value names are guesses
@@ -54,6 +51,7 @@ enum ADDTEX_RESULT{           //LS3D type name; value names are guesses
                               // size 0x28 from C_list<TEXBL_STRUCT>); operator= is compiler-generated
 // LS3DF 0x1005ffd0 TEXBL_STRUCT::operator=
 // LS3DF 0x1005da70 TEXBL_STRUCT::~TEXBL_STRUCT
+// LS3DF 0x1005ff70 TEXBL_STRUCT::`vector deleting destructor'
 struct TEXBL_STRUCT{
    short size_x;              //size of the texture
    short size_y;

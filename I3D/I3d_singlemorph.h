@@ -28,6 +28,9 @@ public:
    virtual int I3DAPI NumRegions() const;
    virtual LS3D_RESULT I3DAPI SetWeight(int region, int level, float weight);
    virtual float I3DAPI GetWeight(int region, int level) const;
+//----------------------------
+// Set the mesh (see I3D_object::SetMesh), then take the morph data's bounding volume.
+   virtual void I3DAPI SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods);
 private:
    virtual void I3DAPI UpdateBoundProc();
 public:

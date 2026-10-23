@@ -28,6 +28,8 @@ struct TRI_TREE_NODE{
 
 #ifndef GHIDRA_TYPES
 
+class ITexture;
+
 class I3D_land_patch: public I3D_visual{
    friend class I3D_landscape;   //m_Reset links the patches
    friend class I3D_driver;   //CreateVisual
@@ -40,7 +42,7 @@ class I3D_land_patch: public I3D_visual{
    bool variance_dirty;       //+0x5f0
    TRI_TREE_NODE base_left;   //+0x5f4
    TRI_TREE_NODE base_right;  //+0x608
-   int is_visible;            //+0x61c
+   ITexture *texture;         //+0x61c, drawn by m_Render; m_Init sets NULL (name is ours)
 
 protected:
    I3D_land_patch();
@@ -58,9 +60,11 @@ public:
    virtual void m_Reset();
 
 //----------------------------
+// Split the triangle trees of both base triangles.
    virtual void m_Tessellate();
 
 //----------------------------
+// Write the leaf triangles into the landscape vertex buffer and draw them.
    virtual void m_Render();
 
 //----------------------------

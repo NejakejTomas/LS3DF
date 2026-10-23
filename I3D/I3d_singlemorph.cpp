@@ -61,6 +61,17 @@ float I3D_singlemorph::GetWeight(int region, int level) const{
 
 //----------------------------
 
+// LS3DF 0x100570b0
+void I3D_singlemorph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
+   I3D_singlemesh::SetMesh(new_mesh, keep_lods);
+   if(m_pMorphDef)
+      bound_volume = m_pMorphDef->bound_volume;
+   if(!(vis_flags & VISF_0040))
+      vis_flags &= ~VISF_40000;
+}
+
+//----------------------------
+
                               //not 100% (26 instructions): register use; LS3DF increments vertex_change_count
                               // in memory (inc [mem]) and swaps esi/edi in the emitor branch
 // LS3DF 0x10057100

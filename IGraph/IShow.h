@@ -117,6 +117,7 @@ class IShow{
    friend D3DFORMAT __cdecl CreateRegions(int size_x, int size_y, IShow *show);
    friend void __cdecl CopyFrameToAllTextures(IShow *show);
    friend DWORD WINAPI SoundThreadProc(void *param);
+   friend void __stdcall AC3CallbackFn(unsigned int stream, int event);
 public:
                               //decode the .ogg stream into the sound buffer: all of it ('all'), or the part from
                               // write_pos to the play cursor

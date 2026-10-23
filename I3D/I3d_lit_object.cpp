@@ -44,6 +44,28 @@ I3D_lit_object::~I3D_lit_object(){
 
 //----------------------------
 
+// LS3DF 0x100216a0
+void I3D_lit_object::SetActiveLevel(int level){
+                              //free the vertex buffers of the old level, they are made again when it is used
+   S_lit_level &old_level = levels[active_level];
+   for(int i = 0; i < MESH_MAX_LODS; i++){
+      if(old_level.lods[i]){
+         cVBMan.m_Free(old_level.lods[i]->vertices);
+         old_level.lods[i]->vertices.Clear();
+         if(old_level.lods[i]->lm_memory > 0){
+            cVBMan.m_Free(old_level.lods[i]->lit_vertices);
+            old_level.lods[i]->lit_vertices.Clear();
+         }
+         old_level.lods[i]->vertices_dirty = true;
+         old_level.lods[i]->light_change_count = -1;
+         old_level.lods[i]->unknown_0c = -1;
+      }
+   }
+   active_level = level;
+}
+
+//----------------------------
+
 // LS3DF 0x10021740
 void I3D_lit_object::UpdateVertices(){
 

@@ -153,6 +153,24 @@ void I3D_mirror::DrawFaces(const S_vector &color, unsigned int flags){
 
 //----------------------------
 
+                              //not 100%: the parent loop has another shape, as in UpdateV
+// LS3DF 0x10032000
+LS3D_RESULT I3D_mirror::LinkTo(I3D_frame *frm, unsigned int flags){
+   if(scene)
+      scene->DeleteMirror(this);
+   for(I3D_frame *prnt = frm; prnt; prnt = prnt->parent){
+      if(prnt->type == FRAME_SECTOR){
+         ((I3D_sector*)prnt)->scene->AddMirror(this);
+         break;
+      }
+   }
+   LS3D_RESULT ret = I3D_frame::LinkTo(frm, flags);
+   UpdateV();
+   return ret;
+}
+
+//----------------------------
+
                               //not 100%: the parent loop has another shape, as in I3D_shadow::UpdateV
 // LS3DF 0x10032060
 void I3D_mirror::UpdateV(){

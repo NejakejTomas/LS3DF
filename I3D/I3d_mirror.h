@@ -1,6 +1,6 @@
 // Mirrors (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_mirror.obj.
 // Only partly known: the base class and the layout before +0x288 are not checked (I3D_visual is a stand-in).
-// The vtable order matches LS3DF (SetViewBox before SetColor). Missing: the LinkTo override (LS3DF 0x10032000).
+// The vtable order matches LS3DF (SetViewBox before SetColor).
 
 #ifndef __I3D_MIRROR_H
 #define __I3D_MIRROR_H
@@ -78,6 +78,10 @@ public:
 //----------------------------
 // Copy the frame and, from a mirror, its view box, geometry, color and draw distance.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
+
+//----------------------------
+// Move the mirror to the scene of the new parent's sector (none if not under a sector) and link it.
+   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
 
 //----------------------------
 // When the frame changed: mark the bound volume and the copies as changed. Add the mirror to the scene of

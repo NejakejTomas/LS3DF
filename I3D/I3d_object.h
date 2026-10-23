@@ -142,7 +142,9 @@ public:
                               //the levels of detail must be lit again (as SetLightness does); not in LS3D, name
                               // is a guess
    virtual void I3DAPI ResetLodLighting();
-   virtual void unknown_8c();
+                              //lock the vertex buffer of a level of detail and return its first vertex; NULL
+                              // without it; 'unused' is not used. Not in LS3D, name is a guess
+   virtual void *I3DAPI GetLodVertices(int lod_index, unsigned int unused);
 protected:
 //----------------------------
 // Set lod_fade (fading out of the last level of detail); the levels of detail write their alpha again if it

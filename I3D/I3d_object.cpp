@@ -521,6 +521,16 @@ void I3D_object::ResetLodLighting(){
 
 //----------------------------
 
+// LS3DF 0x10037f30
+void *I3D_object::GetLodVertices(int lod_index, unsigned int unused){
+   lod *lp = lods[lod_index];
+   if(!lp)
+      return NULL;
+   return lp->vertices.vbuf->m_Lock(lp->vertices.base_index, 0);
+}
+
+//----------------------------
+
 inline void I3D_object::m_SetLastLodDistTransparency(float fade){
    if(!mesh)
       return;

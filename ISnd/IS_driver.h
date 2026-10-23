@@ -20,14 +20,27 @@ struct ISND_INIT{
    void *hwnd;
 };
 
+                              //stream callback event: the stream ended (name is a guess; the other events are
+                              // not known)
+#define EAXAC3_EVENT_END      1
+
                               //function table of the EAX-AC3 library (eaxac3.lib); its real name and layout
                               // are not known: only the entries IShow uses are named, after their use. The
                               // pointers have no calling convention, so /Gr makes them __fastcall (LS3DF passes
                               // the arguments in ecx, edx)
 struct S_eaxac3_functions{
-   void *unknown_00[5];
+   void *unknown_00[4];
+   long (*OpenPlaybackDevice)(int device);   //+0x10
    long (*ClosePlaybackDevice)(int device);  //+0x14
-   void *unknown_18[4];
+   void *unknown_18;
+                              //+0x1c, +0x20: stream position (IShow::AC3GetCurrentTime, AC3SetCurrentTime);
+                              // the meaning of 'unknown' (always 0) is not known
+   long (*GetStreamTime)(int stream, int unknown, int *time);
+   long (*SetStreamTime)(int stream, int unknown, int time);
+                              //+0x24, open 'name' on 'device'; 'callback' gets the stream events
+                              // (EAXAC3_EVENT_...); the meaning of 'unknown' (always 0) is not known
+   long (*OpenStream)(int device, int *stream, void (__stdcall *callback)(unsigned int stream, int event),
+      const char *name, int unknown);
    long (*CloseStream)(int stream);          //+0x28
    void *unknown_2c;
    long (*PlayStream)(int stream, int loop); //+0x30
