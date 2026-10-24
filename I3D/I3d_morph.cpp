@@ -2,6 +2,11 @@
 #include "I3D\Load.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_particle.h"
+#include "I3D\I3d_sector.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\render.h"
+#include "IGraph\IGraph_i.h"
+#include "IGraph\ITexture.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -434,10 +439,226 @@ copy_mesh:
 
 //----------------------------
 
-                              //mock: adds nothing to the render list
-// LS3DF mock 0x100354f0
+//not 100%: other inline decisions (LS3DF calls C_list::push_back out of line in the first 4 C_VBuffer::m_Lock,
+// we inline it in all 6) and other register use (we need ebp); the search of the sector loop has the test at
+// the bottom (see docs/codegen.md, "Open problems"); the calls and their order are the same
+// LS3DF 0x100354f0
 void I3D_morph::m_AddFGroups(){
-   OutputDebugString("void I3D_morph::m_AddFGroups()\n");
+   if(!mesh)
+      return;
+   if(vis_flags & VISF_MIRROR_COPY){
+                              //mirrored copy: add the groups of the source in the sector of the source and draw
+                              // them by this visual
+      I3D_visual *src_vis = (I3D_visual*)unknown_08;
+      for(I3D_frame *frm = src_vis->parent; ; frm = frm->parent){
+         if(!frm){
+            AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+            break;
+         }
+         if(frm->type == FRAME_SECTOR){
+            AddFGHlpStruct.sector = (I3D_sector*)frm;
+            break;
+         }
+      }
+      int first = AddFGHlpStruct.fgroups.count;
+      src_vis->m_AddFGroups();
+      for(int i = first; i < AddFGHlpStruct.fgroups.count; i++)
+         AddFGHlpStruct.fgroups.data[i].vis = this;
+      return;
+   }
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   int lod_index = GetObjectLOD(this, dist_2);
+   I3D_mesh_level *mlevel = mesh->lods[lod_index];
+   if(!mlevel)
+      return;
+   if(!mlevel->fgroups)
+      return;
+   unsigned int num_verts = mlevel->num_vertices;
+   if(!num_verts)
+      return;
+   lod *lp = lods[lod_index];
+   if(!lp || lp->vertices_dirty){
+      if(!lp){
+         lp = new lod;
+         if(!lp){
+            dbgPrintf("!! Out of memory  I3D_morph::m_AddFGroups()");
+            return;
+         }
+      }
+                              //vertices_dirty stays set: the vertices are not made again
+      lods[lod_index] = lp;
+   }
+   unsigned char *src = mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index, 0);
+                              //make the vertices of the level of detail
+   if(!lp->vertices.vb){
+      if(!lp->Create(((mlevel->level_flags & MLF_ENV_TEXTURE) ? LODC_UV2 : LODC_UV1) | LODC_COPY_POS | LODC_STATIC,
+         mlevel->num_vertices, src, sizeof(I3D_vertex_mesh), src + offsetof(I3D_vertex_mesh, u),
+         sizeof(I3D_vertex_mesh), NULL, 0, mesh->u_offset, mesh->v_offset)){
+         dbgPrintf("!! Out of memory    renderObject()");
+         return;
+      }
+      lp->light_change_count = -1;
+      lp->unknown_0c = -1;
+   }
+                              //the last level of detail fades out in the second half of its range (unlike
+                              // I3D_object, the whole range of the level before is added)
+   if(lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f){
+      float fade_start = mlevel->lod_range * .5f;
+      if(mesh->num_lods > 1)
+         fade_start += mesh->lods[lod_index - 1]->lod_range;
+      float scale = RSLodQuality * unknown_114;
+      float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
+      if(fade > 1.0f)
+         fade = 1.0f;
+      m_SetLastLodDistTransparency(fade);
+   }else
+      m_SetLastLodDistTransparency(1.0f);
+
+   bool changed;
+   if(lp->frame_change_count != change_count){
+      changed = true;
+      lp->frame_change_count = change_count;
+   }else
+      changed = false;
+   unsigned int base_index = lp->vertices.base_index;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+                              //locked when needed
+   unsigned char *dst = NULL;
+                              //UV animation of the mesh
+   if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
+      lp->UpdateUV((mlevel->level_flags & MLF_ENV_TEXTURE) ? LODC_UV2 : LODC_UV1, mlevel->num_vertices,
+         src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh), mesh->u_offset, mesh->v_offset);
+   }
+   if(changed){
+                              //morph the mesh vertices; the positions also go into the vertices of the level
+      dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      if(m_HardwareCaps & 1){
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            UpdateMorphLod(dst, sizeof(LVERTEX2), lod_index, mesh);
+         else
+            UpdateMorphLod(dst, sizeof(LVERTEX), lod_index, mesh);
+      }else{
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            UpdateMorphLod(dst, sizeof(TLVERTEX2), lod_index, mesh);
+         else
+            UpdateMorphLod(dst, sizeof(TLVERTEX), lod_index, mesh);
+      }
+   }
+                              //lighting
+   if(changed || lp->light_change_count != AddFGHlpStruct.sector->sct_change_count){
+      lp->light_change_count = AddFGHlpStruct.sector->sct_change_count;
+      LightingSetSector(AddFGHlpStruct.sector);
+      if(!dst)
+         dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      if(m_HardwareCaps & 1){
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            LightingProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, src, sizeof(I3D_vertex_mesh),
+               this, GetInvGeoMatrix(), 1, changed, lp);
+         else
+            LightingProcess(dst + offsetof(LVERTEX, diffuse), sizeof(LVERTEX), mlevel, src, sizeof(I3D_vertex_mesh),
+               this, GetInvGeoMatrix(), 1, changed, lp);
+      }else{
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            LightingProcess(dst + offsetof(TLVERTEX2, diffuse), sizeof(TLVERTEX2), mlevel, src,
+               sizeof(I3D_vertex_mesh), this, GetInvGeoMatrix(), 1, changed, lp);
+         else
+            LightingProcess(dst + offsetof(TLVERTEX, diffuse), sizeof(TLVERTEX), mlevel, src,
+               sizeof(I3D_vertex_mesh), this, GetInvGeoMatrix(), 1, changed, lp);
+      }
+   }
+   if(lp->alpha_dirty){
+      if(!dst)
+         dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      if(m_HardwareCaps & 1){
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            TransparencyProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, this, lp);
+         else
+            TransparencyProcess(dst + offsetof(LVERTEX, diffuse), sizeof(LVERTEX), mlevel, this, lp);
+      }else{
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            TransparencyProcess(dst + offsetof(TLVERTEX2, diffuse), sizeof(TLVERTEX2), mlevel, this, lp);
+         else
+            TransparencyProcess(dst + offsetof(TLVERTEX, diffuse), sizeof(TLVERTEX), mlevel, this, lp);
+      }
+   }
+                              //env map UVs
+   if((mlevel->level_flags & MLF_ENV_TEXTURE) &&
+      (last_render != RenderNumberMinus1 || changed || renderCameraChanged ||
+      !IsAbsMrgZero(mesh->env_u_offset - lp->env_u_offset) || !IsAbsMrgZero(mesh->env_v_offset - lp->env_v_offset))){
+      lp->env_u_offset = mesh->env_u_offset;
+      lp->env_v_offset = mesh->env_v_offset;
+      if(!dst)
+         dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      if(m_HardwareCaps & 1){
+         EnvProcess(dst + offsetof(LVERTEX2, u2), sizeof(LVERTEX2), src, sizeof(I3D_vertex_mesh), num_verts,
+            AddFGHlpStruct.cam_pos, GetMatrix(), mlevel->env_scale, lp->env_u_offset, lp->env_v_offset,
+            mlevel->level_flags & MLF_ENV_MODE_MASK, NULL);
+      }else{
+         EnvProcess(dst + offsetof(TLVERTEX2, u2), sizeof(TLVERTEX2), src, sizeof(I3D_vertex_mesh), num_verts,
+            AddFGHlpStruct.cam_pos, GetMatrix(), mlevel->env_scale, lp->env_u_offset, lp->env_v_offset,
+            mlevel->level_flags & MLF_ENV_MODE_MASK, NULL);
+      }
+   }
+                              //software T&L: transform the vertices
+   if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+      if(frm_flags & FRMF_CLIP){
+         m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+         mlevel->vertices.vbuf->m_Unlock();
+         SetVertexFormat(VF_TRANS);
+         setNewClipState((CLIP_STATE)1);
+      }else{
+         m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
+         mlevel->vertices.vbuf->m_Unlock();
+         SetVertexFormat(VF_TRANS);
+         setNewClipState((CLIP_STATE)0);
+      }
+      m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
+                              //vertex fog when the device has no table fog
+      if(!(m_HardwareCaps & 4)){
+         if(!dst)
+            dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+         FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+            (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), num_verts,
+            AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+      }
+   }
+                              //add the face groups to the render list
+   RENDER_FG_HELP_STRUCT rfg;
+   rfg.sector = AddFGHlpStruct.sector;
+   rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.vis = this;
+   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
+      rfg.fgroup = fg;
+      I3D_material *mat = fg->material;
+      if(mat && (mat->mat_flags & MATF_TEXTURE))
+         rfg.texture = mat->GetTexture();
+      else
+         rfg.texture = NULL;
+      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+         rfg.env_texture = mat->GetEnvTexture();
+      else
+         rfg.env_texture = NULL;
+                              //opaque groups are sorted by texture, transparent ones by depth
+      if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
+         rfg.sort_key = 0;
+         ++AddFGHlpStruct.num_opaque;
+      }else
+      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && mat->alpha * lod_fade * transparency >= 1.0f){
+         if(mat->mat_flags & MATF_CKEY)
+            rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
+         else
+            rfg.sort_key = (rfg.texture ? rfg.texture->uid : 0) & 0x7fff;
+         ++AddFGHlpStruct.num_opaque;
+      }else{
+         rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
+         ++AddFGHlpStruct.num_alpha;
+      }
+      AddFGHlpStruct.fgroups.push_back(rfg);
+   }
 }
 
 //----------------------------

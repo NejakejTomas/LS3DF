@@ -34,6 +34,7 @@ class lod{
    friend class I3D_object;
    friend class I3D_lit_object;
    friend class I3D_singlemesh;  //UpdateLod
+   friend class I3D_morph;    //m_AddFGroups
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, I3D_object*, lod*);
    friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int, I3D_object*,
       const S_matrix&, unsigned int, bool, lod*);

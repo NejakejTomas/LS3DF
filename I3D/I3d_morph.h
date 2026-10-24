@@ -162,7 +162,9 @@ protected:
 // Read the object and the morph data; take the morph data's bounding volume.
    virtual void LoadImage();
 public:
-                              //render list (mock, see the .cpp)
+//----------------------------
+// Add the face groups of the current level of detail to the render list (as I3D_object::m_AddFGroups); when
+// the frame changed, morph the mesh vertices first (UpdateMorphLod).
    virtual void m_AddFGroups();
 };
 

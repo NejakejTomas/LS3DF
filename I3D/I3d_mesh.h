@@ -92,6 +92,7 @@ class I3D_face_group{
    friend class I3D_mesh_object;
    friend class I3D_object;   //m_AddFGroups
    friend class I3D_singlemesh;  //m_AddFGroups
+   friend class I3D_morph;    //m_AddFGroups
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
    friend int __fastcall FindLevel(class I3D_mesh_object*, float);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);
@@ -144,6 +145,7 @@ class I3D_mesh_level{
    friend class I3D_lit_object;  //Load reads num_vertices, num_fgroups, fgroups
    friend class I3D_object;   //m_AddFGroups
    friend class morphBase;    //UpdateMorphLod
+   friend class I3D_morph;    //m_AddFGroups
    friend class I3D_singlemesh;  //GetVertices reads num_vertices
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
    friend int __fastcall FindLevel(class I3D_mesh_object*, float);
@@ -200,6 +202,7 @@ class I3D_mesh_object{
    friend class litLod;       //Create: UV offset
    friend class I3D_object;
    friend class I3D_billboard;
+   friend class I3D_morph;    //m_AddFGroups
    friend class I3D_emitor;
    friend class I3D_singlemesh;  //LoadImage: num_lods; UpdateBVolumeProc: bounding volume
    friend I3D_mesh_object *LoadMeshImage();

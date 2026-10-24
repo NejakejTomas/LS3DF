@@ -195,6 +195,7 @@ class I3D_frame{
    friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_singlemesh;  //m_AddFGroups: sector of the source of a mirrored copy
+   friend class I3D_morph;    //m_AddFGroups: sector of the source of a mirrored copy
 protected:
    int ref;                   //+0x04
                               //+0x08, mirrored copy of a visual (VISF_MIRROR_COPY): its source visual
