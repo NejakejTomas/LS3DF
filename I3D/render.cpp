@@ -807,6 +807,70 @@ void __fastcall objEnumProc(I3D_frame *frm){
 
 //----------------------------
 
+                              //not 100%: we keep the address of the bounding sphere in ebx during the LOD loop
+                              // (one more register), LS3DF computes it in each pass; the code does the same
+// LS3DF 0x10065770
+void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
+   for(; frm; frm = frm->next_sibling){
+      if(!(frm->frm_flags & FRMF_ON))
+         continue;
+      if(frm->type == FRAME_VISUAL){
+         I3D_visual *vis = (I3D_visual*)frm;
+         if((vis->vis_flags & VISF_0800) && ((I3D_object*)vis)->mesh){
+            I3D_object *obj = (I3D_object*)vis;
+                              //VISF_0010: only level 0 is drawn
+            int num_lods = 1;
+            if(!(vis->vis_flags & VISF_0010))
+               num_lods = obj->mesh->num_lods;
+                              //the camera is put above the object, between the ranges of the level and of
+                              // the one before it
+            float prev_dist = 0.0f;
+            for(int i = 0; i < num_lods; i++){
+               if(!(vis->vis_flags & VISF_40000))
+                  vis->UpdateWBoundProc();
+               AddFGHlpStruct.cam_pos = vis->unknown_184.bsphere.pos;
+               RSLodQuality = 1.0f / vis->unknown_114;
+               float dist = (float)sqrt(sqrt(obj->mesh->GetLOD(i)->lod_range));
+               AddFGHlpStruct.cam_pos.z += (dist + prev_dist) * .5f;
+               vis->m_AddFGroups();
+               prev_dist = dist;
+            }
+         }else{
+            if(!(vis->vis_flags & VISF_40000))
+               vis->UpdateWBoundProc();
+            AddFGHlpStruct.cam_pos = vis->unknown_184.bsphere.pos;
+            RSLodQuality = 1.0f / vis->unknown_114;
+            vis->m_AddFGroups();
+         }
+                              //the entries are not drawn
+         AddFGHlpStruct.fgroups.Clear();
+      }
+      m_PrecacheFrames(frm->first_child);
+   }
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF has an ebp frame (as Render) and stores 0 from eax, we keep it in
+                              // ebx; tried #pragma optimize("y", off) (frame, still ebx) and an empty __asm
+// LS3DF 0x100658f0
+void I3D_driver::PrecacheScene(I3D_scene *scene){
+                              //sector of the render list entries (its fog light is used)
+   I3D_sector *sct = (I3D_sector*)CreateFrame(FRAME_SECTOR);
+   AddFGHlpStruct.Clear();
+   AddFGHlpStruct.scene = scene;
+   AddFGHlpStruct.sector = sct;
+   AddFGHlpStruct.camera = scene->current_camera;
+   m_PrecacheFrames(scene->primary_sector->first_child);
+   m_PrecacheFrames(scene->extra_sectors[1]->first_child);
+   m_PrecacheFrames(scene->extra_sectors[0]->first_child);
+   m_PrecacheFrames(scene->extra_sectors[2]->first_child);
+   sct->Release();
+   AddFGHlpStruct.Clear();
+}
+
+//----------------------------
+
 // LS3DF 0x100659a0
 ADD_FG_HELP_STRUCT::ADD_FG_HELP_STRUCT(){
    fgroups.Init(0x400);

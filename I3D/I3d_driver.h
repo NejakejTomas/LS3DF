@@ -172,6 +172,8 @@ class I3D_driver{
    static void m_AddSectorFrames(I3D_sector *sct);
    static void m_SortRenderList();
    static void m_DrawRenderList();
+                              //render.cpp; PrecacheScene for frm, its siblings and their children (name is ours)
+   static void m_PrecacheFrames(I3D_frame *frm);
 
                               //create a material with the texture from bitmap resource 'id' of LS3DF.dll
    I3D_material *m_GetSysIconFromRes(int id);
@@ -202,8 +204,10 @@ public:
    virtual LS3D_RESULT I3DAPI DrawTriangles(const void *verts, unsigned int num_verts,
       const unsigned short *indices, unsigned int num_indices, const S_vector &color, unsigned int,
       unsigned int, I3D_text_coor *);
-                              //LS3DF 0x10017580, not in LS3D: draws a filled 2D circle (name not known)
-   virtual void I3DAPI Unknown13();
+                              //not in LS3D (name is ours): draw a circle outline in screen coordinates
+                              // (num_segments lines); low byte of flags = transparency
+   virtual void I3DAPI DrawCircle2D(const S_vector2 &center, float radius, const S_vector &color,
+      int num_segments, unsigned int flags);
    virtual void I3DAPI DrawText(const S_vector &pos, const char *text, unsigned char, float);
    virtual void I3DAPI DrawText2D(int x, int y, const char *text, unsigned char, float);
    virtual void I3DAPI DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char, float);
@@ -232,7 +236,9 @@ public:
    virtual void I3DAPI DeleteFromSceneTickList(I3D_frame *frm);
    virtual void I3DAPI DeleteFromAllShadows(I3D_frame *frm);
    virtual void I3DAPI DeleteFromAllTargets(I3D_frame *frm);
-   virtual void I3DAPI Unknown39();
+                              //render.cpp; not in LS3D (name is ours): build the render data of all objects of
+                              // the scene's sectors in all levels of detail (m_AddFGroups), nothing is drawn
+   virtual void I3DAPI PrecacheScene(I3D_scene *scene);
                               //called after video memory is allocated or freed (textures, vertex and
                               // index buffers); LS3D sums the used video memory here, LS3DF's is empty
    virtual void I3DAPI m_RecomputeUsedVRAM();

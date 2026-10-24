@@ -6,6 +6,8 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_singlemesh.h"
+#include "I3D\clipping.h"
 #include "IGraph\IGraph_i.h"
 #include "IGraph\ITexture.h"
 #include <math.h>
@@ -337,6 +339,325 @@ void __fastcall ProcessProjectors(){
 static int num_receivers;     //LS3DF 0x101b4608
 static I3D_visual *recList[MAX_PROJECTOR_RECEIVERS];
 
+                              //projector vertex: position and texture coordinates of the projection
+#define PRJ_VERTEX_ORTHO() \
+   (S_vector&)vtx->x = *src; \
+   vtx->u = (src->x + 1.0f) * .5f; \
+   vtx->v = .5f - src->y * .5f
+
+                              //(original bug: about z = 0 the second line sets u again instead of v)
+#define PRJ_VERTEX_PERSP() \
+   (S_vector&)vtx->x = *src; \
+   if(IsMrgZeroLess(src->z)){ \
+      vtx->u = (src->x > 0.0f) ? 1.0f : 0.0f; \
+      vtx->u = (src->y > 0.0f) ? 0.0f : 1.0f; \
+   }else{ \
+      float f = .5f / src->z; \
+      vtx->u = f * src->x + .5f; \
+      vtx->v = .5f - f * src->y; \
+   }
+
+                              //fade of the projection: by the depth (modes 4, 5) or toward both ends (8, 9)
+#define PRJ_FADE_DEPTH() \
+   float fade = (1.0f - src->z) * alpha; \
+   if(fade > 1.0f) \
+      fade = 1.0f; \
+   else \
+   if(fade < 0.0f) \
+      fade = 0.0f
+
+#define PRJ_FADE_MIDDLE() \
+   float fade = (.5 - fabs(src->z - .5f)) * alpha * 2.0f; \
+   if(fade > 1.0f) \
+      fade = 1.0f; \
+   else \
+   if(fade < 0.0f) \
+      fade = 0.0f
+
+                              //diffuse color from a, r, g, b (0 - 255); a = 0xffffffff gives alpha 255
+#define PRJ_ARGB(a, r, g, b) (((((a) << 8) | (r)) << 8 | (g)) << 8 | (b))
+
+                              //modes 4, 8: the fade darkens the color (drawn additive)
+#define PRJ_COLOR_FADE() \
+   vtx->diffuse = PRJ_ARGB(0xffffffff, FloatToInt(fade * color.x * 255.0f), FloatToInt(fade * color.y * 255.0f), \
+      FloatToInt(fade * color.z * 255.0f))
+
+                              //modes 5, 9: the fade is the alpha
+#define PRJ_ALPHA_FADE() \
+   vtx->diffuse = PRJ_ARGB(FloatToInt(fade * 255.0f), FloatToInt(color.x * 255.0f), FloatToInt(color.y * 255.0f), \
+      FloatToInt(color.z * 255.0f))
+
+#define PRJ_NORMAL_OFFSET (*(float*)&renderState[60])
+
+//----------------------------
+                              //not 100%: register use, stack slots and one inline decision (LS3DF tests
+                              // VISF_0040 again in GetGeoMatrix where our build knows it); behavior checked
+// LS3DF 0x10046960
+void I3D_projector::ProcessRecList(){
+
+   BeginClipping();
+                              //renderState[60]: offset of the projection off the faces (a float)
+   if(mode == 0 || mode == 4 || mode == 8)
+      SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, PRJ_NORMAL_OFFSET, 0.0f, reverse_factor);
+   else
+      SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, PRJ_NORMAL_OFFSET, PRJ_NORMAL_OFFSET,
+         reverse_factor);
+                              //clip the receivers whose bounding box reaches into the view volume
+   I3D_visual **rec = recList;
+   for(int num_left = num_receivers; num_left; num_left--, rec++){
+      I3D_visual *vis = *rec;
+      if(!(vis->vis_flags & VISF_20000))
+         vis->UpdateBoundProc();
+      const S_vector *corner = BBoxVertices(vis->bound_volume.bbox);
+      S_matrix m = (*rec)->GetMatrix() * GetInvGeoMatrix();
+                              //a bit for each side of each plane of the volume where a corner is
+      unsigned int sides = 0;
+      for(int j = 8; j; j--, corner++){
+         S_vector v = *corner * m;
+         if(v.x < 1.0f)
+            sides |= 1;
+         if(v.x > -1.0f)
+            sides |= 2;
+         if(v.y < 1.0f)
+            sides |= 4;
+         if(v.y > -1.0f)
+            sides |= 8;
+         if(v.z > 0.0f)
+            sides |= 0x10;
+         if(v.z < 1.0f)
+            sides |= 0x20;
+      }
+      if(sides != 0x3f)
+         continue;
+      I3D_object *obj = (I3D_object*)*rec;
+      if(!obj->mesh)
+         continue;
+      I3D_mesh_level *level = obj->mesh->GetLOD((obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c);
+      if(!level)
+         continue;
+      obj = (I3D_object*)*rec;
+      if(obj->unknown_1d4 == I3D_VISUAL_SINGLEMESH || obj->unknown_1d4 == I3D_VISUAL_SINGLEMORPH){
+                              //skinned vertices
+         if(obj->vis_flags & VISF_0040){
+            int lod = (obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c;
+            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
+            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
+               smesh->vis_flags & VISF_PROJECTOR_2);
+         }else{
+            const S_matrix &m_geo = obj->GetGeoMatrix();
+            int lod = ((*rec)->vis_flags & VISF_0010) ? 0 : ((I3D_object*)*rec)->unknown_20c;
+            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
+            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
+               smesh->vis_flags & VISF_PROJECTOR_2, m_geo);
+         }
+      }else{
+         if(obj->vis_flags & VISF_0040)
+            ClipMesh((LS3DVERTEX*)level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
+               obj->vis_flags & VISF_PROJECTOR_2);
+         else
+            ClipMesh((LS3DVERTEX*)level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
+               (*rec)->vis_flags & VISF_PROJECTOR_2, obj->GetGeoMatrix());
+      }
+   }
+   if(!ClippedVertNum){
+      num_vertices = 0;
+      return;
+   }
+                              //the vertices: in vb when locked, else in system memory
+   LVERTEX *vtx;
+   if(projector_lock){
+      if(vertices){
+         delete[] vertices;
+         vertices = NULL;
+         unknown_20c = 0;
+         delete[] indices;
+         indices = NULL;
+         unknown_230 = 0;
+      }
+      if(unknown_20c < ClippedVertNum || !vb.vb){
+         cVBMan.m_Free(vb);
+         unknown_20c = ClippedVertNum + 8;
+         if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING, sizeof(LVERTEX),
+            unknown_20c, vb, VF_LVERTEX, false)){
+            unknown_20c = 0;
+            vb.vbuf = NULL;
+            dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", ClippedVertNum);
+            return;
+         }
+      }
+      vtx = (LVERTEX*)vb.vbuf->m_Lock(vb.base_index, 0);
+   }else{
+      if(vb.vbuf){
+         cVBMan.m_Free(vb);
+         vb.vbuf = NULL;
+         unknown_20c = 0;
+         cIBMan.m_Free(ib);
+         ib.ibuffer = NULL;
+         unknown_230 = 0;
+      }
+      if(unknown_20c < ClippedVertNum){
+         delete[] vertices;
+         unknown_20c = ClippedVertNum + 16;
+         if(unknown_20c < 100)
+            unknown_20c = 100;
+         vertices = new LVERTEX[unknown_20c];
+         if(!vertices){
+            unknown_20c = 0;
+            dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", ClippedVertNum);
+            return;
+         }
+      }
+      vtx = vertices;
+   }
+   num_vertices = ClippedVertNum;
+   const S_vector *src = pClippedVerts;
+   int i;
+   if(orthogonal){
+      switch(mode){
+      case 4:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_ORTHO();
+            PRJ_FADE_DEPTH();
+            PRJ_COLOR_FADE();
+         }
+         break;
+      case 8:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_ORTHO();
+            PRJ_FADE_MIDDLE();
+            PRJ_COLOR_FADE();
+         }
+         break;
+      case 5:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_ORTHO();
+            PRJ_FADE_DEPTH();
+            PRJ_ALPHA_FADE();
+         }
+         break;
+      case 9:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_ORTHO();
+            PRJ_FADE_MIDDLE();
+            PRJ_ALPHA_FADE();
+         }
+         break;
+      default:
+         {
+                              //original bug: alpha under 1 is not scaled to 0 - 255
+            unsigned int diffuse = PRJ_ARGB(FloatToInt((alpha < 1.0f) ? alpha : 255.0f), FloatToInt(color.x * 255.0f),
+               FloatToInt(color.y * 255.0f), FloatToInt(color.z * 255.0f));
+            for(i = num_vertices; i; i--, vtx++, src++){
+               PRJ_VERTEX_ORTHO();
+               vtx->diffuse = diffuse;
+            }
+         }
+         break;
+      }
+   }else{
+      switch(mode){
+      case 4:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_PERSP();
+            PRJ_FADE_DEPTH();
+            PRJ_COLOR_FADE();
+         }
+         break;
+      case 8:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_PERSP();
+            PRJ_FADE_MIDDLE();
+            PRJ_COLOR_FADE();
+         }
+         break;
+      case 5:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_PERSP();
+            PRJ_FADE_DEPTH();
+            PRJ_ALPHA_FADE();
+         }
+         break;
+      case 9:
+         for(i = num_vertices; i; i--, vtx++, src++){
+            PRJ_VERTEX_PERSP();
+            PRJ_FADE_MIDDLE();
+            PRJ_ALPHA_FADE();
+         }
+         break;
+      default:
+         {
+                              //original bug: alpha under 1 is not scaled to 0 - 255
+            unsigned int diffuse = PRJ_ARGB(FloatToInt((alpha < 1.0f) ? alpha : 255.0f), FloatToInt(color.x * 255.0f),
+               FloatToInt(color.y * 255.0f), FloatToInt(color.z * 255.0f));
+            for(i = num_vertices; i; i--, vtx++, src++){
+               PRJ_VERTEX_PERSP();
+               vtx->diffuse = diffuse;
+            }
+         }
+         break;
+      }
+   }
+                              //the faces: part 0 (opaque materials), then part 1 (transparent ones)
+   unsigned short *face_vi;
+   if(projector_lock){
+      if(unknown_230 < ClippedFaceNumA + ClippedFaceNum){
+         unknown_230 = ClippedFaceNumA + ClippedFaceNum + 4;
+         if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, unknown_230 * 3, ib)){
+            unknown_230 = 0;
+            ib.ibuffer = NULL;
+            dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedFaceNum+ClippedFaceNumA:%d",
+               ClippedFaceNum + ClippedFaceNumA);
+            return;
+         }
+      }
+      face_vi = ib.ibuffer->m_Lock(ib.base_index, 0);
+   }else{
+      if(unknown_230 < ClippedFaceNumA + ClippedFaceNum){
+         delete[] indices;
+         unknown_230 = ClippedFaceNumA + ClippedFaceNum + 16;
+         if(unknown_230 < 100)
+            unknown_230 = 100;
+         indices = new unsigned short[unknown_230 * 3];
+         if(!indices){
+            unknown_230 = 0;
+            dbgPrintf("!! Out of memory  I3D_shadow::ProcessRecList()  ClippedFaceNum+ClippedFaceNumA:%d",
+               ClippedFaceNum + ClippedFaceNumA);
+            return;
+         }
+      }
+      face_vi = indices;
+   }
+   memcpy(face_vi, pClippedFaces, ClippedFaceNum * sizeof(I3D_triface));
+   num_faces[0] = ClippedFaceNum;
+   memcpy(face_vi + ClippedFaceNum * 3, pClippedFacesA, ClippedFaceNumA * sizeof(I3D_triface));
+   num_faces[1] = ClippedFaceNumA;
+                              //sort position of part 1 (original bug: ClippedVertACnt is never counted, so this
+                              // is never done)
+   if(ClippedVertACnt > 0){
+      const S_matrix &m_geo = GetGeoMatrix();
+      S_vector center = ClippedVertAPos * (1.0f / (float)ClippedVertACnt);
+      unknown_240 = center * m_geo;
+   }
+   if(!render_fg){
+      render_fg = new RENDER_FG_HELP_STRUCT[2];
+      if(!render_fg){
+                              //original bug: num_vertices stays set (AddToRenderList uses render_fg)
+         unknown_20c = 0;
+         dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()");
+         return;
+      }
+      render_fg[0].clip = 1;
+      render_fg[0].vis = this;
+      render_fg[0].fgroup = NULL;
+      render_fg[1].clip = 1;
+      render_fg[1].vis = this;
+      render_fg[1].fgroup = NULL;
+      render_fg[1].texture = NULL;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x10048060
 void I3D_projector::ProcessProjector(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
@@ -596,16 +917,6 @@ void I3D_projector::LoadImage(){
    }
    material = LoadMaterialy[mat_id - 1];
    ++material->ref;
-}
-
-//----------------------------
-
-                              //mock: does nothing; the real code projects the texture onto the visuals. Out of
-                              // address order: defined before ProcessProjector, VC6 drops the call to the empty
-                              // function
-// LS3DF mock 0x10046960
-void I3D_projector::ProcessRecList(){
-   OutputDebugString("void I3D_projector::ProcessRecList()\n");
 }
 
 //----------------------------

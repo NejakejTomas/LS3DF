@@ -863,6 +863,226 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
    }
    return I3D_OK;
 }
+
+//----------------------------
+
+                              //not 100%: we copy the matrix returned by RotateZMatrix through two temporaries,
+                              // LS3DF builds it in place (as in I3D_scene::WeatherSystemReset); other register
+                              // use, LS3DF keeps the loop counter in the num_segments slot
+// LS3DF 0x10017580
+void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vector &color, int num_segments,
+   unsigned int flags){
+
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   float alpha = FLAGS_ALPHA(flags);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+
+   S_matrix m_step = RotateZMatrix(PI * 2.0f / (float)num_segments);
+   unsigned int num_verts = num_segments + 1;
+   TLVertList.reserve(num_verts);
+   TLVertList.set_count(num_verts);
+   TLVERTEX *v = TLVertList.begin();
+                              //start at the top of the circle
+   S_vector dir(0.0f, -radius, 0.0f);
+   for(unsigned int i = 0; i < num_verts; v++, i++){
+      v->x = dir.x + center.x;
+      v->y = dir.y + center.y;
+      v->z = 0.0f;
+      v->rhw = 1.0f;
+      v->diffuse = diffuse;
+      v->specular = 0;
+      dir = dir.RotateByMatrix(m_step);
+   }
+                              //the last vertex closes the circle
+   TLVertList.begin()[num_segments] = TLVertList.begin()[0];
+   m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_TLVERTEX);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_LINESTRIP, num_segments, TLVertList.begin(), sizeof(TLVERTEX));
+}
+
+//----------------------------
+
+// LS3DF 0x10017890
+void I3D_driver::DrawText(const S_vector &pos, const char *text, unsigned char transparency, float size){
+
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   setNewCullState(D3DCULL_NONE);
+   if(!pCurrentCamera)
+      return;
+                              //the camera's matrix moved to pos: the text faces the camera
+   S_matrix m = pCurrentCamera->GetMatrix();
+   *(S_vector*)m.m[3] = pos;
+   pGlobalIGraph->SetWorldMatrix(m);
+
+   I3D_material *mat = font_material;
+   float alpha = (float)(0xff - transparency) * (1.0f / 255.0f);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 |
+      FloatToInt(mat->diffuse.x * 255.0f)) << 8 | FloatToInt(mat->diffuse.y * 255.0f)) << 8) |
+      FloatToInt(mat->diffuse.z * 255.0f);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   if(mat->texture)
+      m_pD3DDevice8->SetTexture(0, mat->texture->d3d_texture);
+   else
+      m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_LVERTEX);
+
+                              //the font texture has 16 x 16 characters of 16 x 16 texels
+   float char_width = size * 16.0f;
+   float char_height = size * 16.0f;
+   float u_size = 16.0f / (float)font_material->GetTexture()->size_x;
+   float v_size = 16.0f / (float)font_material->GetTexture()->size_y;
+   int len = strlen(text);
+   LVertList.reserve(len * 6);
+   LVertList.set_count(len * 6);
+   LVERTEX *v = LVertList.begin();
+                              //2 triangles per character, from x = 0 to the right
+   for(int i = 0; i < len; v += 6, i++){
+      unsigned char c = text[i];
+      float u0 = (float)(c % 16) * u_size;
+      float v0 = (float)(c >> 4) * v_size;
+      float x0 = (float)i * char_width;
+      v[0].x = x0;
+      v[0].y = 0.0f;
+      v[0].z = 0.0f;
+      v[0].diffuse = diffuse;
+      v[0].u = u0;
+      v[0].v = v0 + v_size;
+      v[1].x = ((float)i + 1.0f) * char_width;
+      v[1].y = char_height;
+      v[1].z = 0.0f;
+      v[1].diffuse = diffuse;
+      v[1].u = u0 + u_size;
+      v[1].v = v0;
+      v[2].x = x0;
+      v[2].y = char_height;
+      v[2].z = 0.0f;
+      v[2].diffuse = diffuse;
+      v[2].u = u0;
+      v[2].v = v0;
+      v[3].x = ((float)i + 1.0f) * char_width;
+      v[3].y = 0.0f;
+      v[3].z = 0.0f;
+      v[3].diffuse = diffuse;
+      v[3].u = u0 + u_size;
+      v[3].v = v0 + v_size;
+      v[4] = v[1];
+      v[5] = v[0];
+   }
+   m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLELIST, len * 2, LVertList.begin(), sizeof(LVERTEX));
+   if(renderState[RS_WIREFRAME])
+      m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+}
+
+//----------------------------
+
+// LS3DF 0x10017d40
+void I3D_driver::DrawText2D(int x, int y, const char *text, unsigned char transparency, float size){
+
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewClipState((CLIP_STATE)1);
+   setNewCullState(D3DCULL_NONE);
+   I3D_material *mat = font_material;
+   if(!mat)
+      return;
+   float alpha = (float)(0xff - transparency) * (1.0f / 255.0f);
+   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 |
+      FloatToInt(mat->diffuse.x * 255.0f)) << 8 | FloatToInt(mat->diffuse.y * 255.0f)) << 8) |
+      FloatToInt(mat->diffuse.z * 255.0f);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   if(IsAbsMrgZero(alpha - 1.0))
+      setNewAlphaState((ALPHA_STATE)0);
+   else
+      setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   if(mat->texture)
+      m_pD3DDevice8->SetTexture(0, mat->texture->d3d_texture);
+   else
+      m_pD3DDevice8->SetTexture(0, NULL);
+   SetVertexFormat(VF_TLVERTEX);
+
+                              //the font texture has 16 x 16 characters of 16 x 16 texels
+   float char_width = size * 16.0f;
+   float char_height = size * 16.0f;
+   float u_size = 16.0f / (float)font_material->GetTexture()->size_x;
+   float v_size = 16.0f / (float)font_material->GetTexture()->size_y;
+   int len = strlen(text);
+   TLVertList.reserve(len * 6);
+   TLVertList.set_count(len * 6);
+   TLVERTEX *v = TLVertList.begin();
+                              //2 triangles per character, from x, y to the right
+   for(int i = 0; i < len; v += 6, i++){
+      unsigned char c = text[i];
+      float u0 = (float)(c % 16) * u_size;
+      float v0 = (float)(c >> 4) * v_size;
+      float x0 = (float)i * char_width + (float)x;
+      v[0].x = x0;
+      v[0].y = (float)y;
+      v[0].z = 1.0f;
+      v[0].rhw = 1.0f;
+      v[0].diffuse = diffuse;
+      v[0].u = u0;
+      v[0].v = v0;
+      v[1].x = ((float)i + 1.0f) * char_width + (float)x;
+      v[1].y = (float)y;
+      v[1].z = 1.0f;
+      v[1].rhw = 1.0f;
+      v[1].diffuse = diffuse;
+      v[1].u = u0 + u_size;
+      v[1].v = v0;
+      v[2].x = x0;
+      v[2].y = char_height + (float)y;
+      v[2].z = 1.0f;
+      v[2].rhw = 1.0f;
+      v[2].diffuse = diffuse;
+      v[2].u = u0;
+      v[2].v = v0 + v_size;
+      v[3].x = ((float)i + 1.0f) * char_width + (float)x;
+      v[3].y = char_height + (float)y;
+      v[3].z = 1.0f;
+      v[3].rhw = 1.0f;
+      v[3].diffuse = diffuse;
+      v[3].u = u0 + u_size;
+      v[3].v = v0 + v_size;
+      v[0].specular = 0;
+      v[1].specular = 0;
+      v[2].specular = 0;
+      v[3].specular = 0;
+      v[4] = v[2];
+      v[5] = v[1];
+   }
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+   m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+   m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLELIST, len * 2, TLVertList.begin(), sizeof(TLVERTEX));
+   if(!renderState[RS_LINEARFILTER]){
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+   }
+   if(renderState[RS_WIREFRAME])
+      m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+                              //ZBufferEnable also when RS_USEZB is off
+   m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, ZBufferEnable);
+}
+
 //----------------------------
 
                               //I3D_material::mat_flags bit used by DrawSprite: additive blending (name is a guess)

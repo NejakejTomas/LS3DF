@@ -66,6 +66,7 @@ class I3D_material{
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);
    friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //sets mat_flags
+   friend bool ClipFacegroups(class I3D_face_group*); //clipping.cpp: mat_flags
 protected:
    int ref;                   //+0x04
    unsigned int mat_flags;    //+0x08

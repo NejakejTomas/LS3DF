@@ -95,7 +95,8 @@ public:
    virtual void UpdateV();
 private:
 //----------------------------
-// Project the texture onto the visuals in range (mock: does nothing).
+// Clip the faces of the receivers (recList) to the view volume of the projector and make the projection from them:
+// vertices with texture coordinates and color (by mode), faces of part 0 and 1, render_fg.
    void ProcessRecList();
 
 //----------------------------
