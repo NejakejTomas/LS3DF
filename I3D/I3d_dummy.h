@@ -8,7 +8,12 @@
 #include "I3D\I3d_frame.h"
 
                               //dmy_flags; names not known
+#define DMYF_NORMALIZED       0x00000001  //Normalize made bbox (0, 0, 0) - (1, 1, 1)
+#define DMYF_CENTERED         0x00000002  //Normalize made bbox (-1, -1, -1) - (1, 1, 1)
 #define DMYF_INV_MATRIX_VALID 0x00000010  //inv_matrix valid (GetWorldMatrixInv); cleared by UpdateV
+
+                              //mode of I3D_dummy::Normalize (name not known; any other value: box from 0)
+#define DMY_NORMALIZE_CENTER  2
 
 #ifndef GHIDRA_TYPES
 
@@ -47,7 +52,10 @@ public:
 private:
    virtual void LoadImage();
 public:
-   virtual void I3DAPI Normalize(unsigned int);
+//----------------------------
+// Move bbox into the frame's position and scale: the box becomes (-1, -1, -1) - (1, 1, 1) around the
+// center for DMY_NORMALIZE_CENTER, else (0, 0, 0) - (1, 1, 1) with the position at bbox.min.
+   virtual void I3DAPI Normalize(unsigned int mode);
 };
 
 #endif   //!GHIDRA_TYPES

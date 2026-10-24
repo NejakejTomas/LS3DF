@@ -44,6 +44,34 @@ void I3D_dummy::UpdateV(){
 
 //----------------------------
 
+                              //not 100%: inline budget; LS3DF calls the S_vector constructors of center
+                              // and of both half operators out of line (we inline them), so the stack
+                              // layout differs too
+// LS3DF 0x1001a350
+void I3D_dummy::Normalize(unsigned int mode){
+   if(mode == DMY_NORMALIZE_CENTER){
+      S_vector center = (bbox.min + bbox.max) * .5f;
+      SetPos(center * GetLocalMatrix());
+      S_vector half = (bbox.max - bbox.min) * .5f;
+      SetScale(S_vector(half.x * scale.x, half.y * scale.y, half.z * scale.z));
+      bbox.min = S_vector(-1.0f, -1.0f, -1.0f);
+      bbox.max = S_vector(1.0f, 1.0f, 1.0f);
+      dmy_flags &= ~(DMYF_INV_MATRIX_VALID | DMYF_NORMALIZED);
+      dmy_flags |= DMYF_CENTERED;
+   }else{
+      S_vector pos = bbox.min;
+      SetPos(pos * GetLocalMatrix());
+      S_vector size(bbox.max.x - bbox.min.x, bbox.max.y - bbox.min.y, bbox.max.z - bbox.min.z);
+      SetScale(S_vector(size.x * scale.x, size.y * scale.y, size.z * scale.z));
+      bbox.min.Zero();
+      bbox.max = S_vector(1.0f, 1.0f, 1.0f);
+      dmy_flags &= ~(DMYF_INV_MATRIX_VALID | DMYF_CENTERED);
+      dmy_flags |= DMYF_NORMALIZED;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1001a6a0
 void I3D_dummy::LoadImage(){
    I3D_frame::LoadImage();

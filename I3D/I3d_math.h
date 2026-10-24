@@ -84,6 +84,8 @@ struct S_vector{
 // LS3DF 0x1000dd60
    S_vector(float x1, float y1, float z1): x(x1), y(y1), z(z1){}
 
+                              //name from Insanity3D
+   inline void Zero(){ x = 0.0f, y = 0.0f, z = 0.0f; }
 // LS3DF 0x1000ddb0
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
    inline float Square() const{ return x*x + y*y + z*z; }
