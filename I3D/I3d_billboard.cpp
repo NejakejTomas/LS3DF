@@ -39,7 +39,8 @@ I3D_billboard::~I3D_billboard(){
 
 //----------------------------
 
-                              //the same empty function is I3D_lensflare::SetSpace (folded by the linker)
+                              //the same empty function is SetSpace of I3D_lensflare, I3D_morph and
+                              // I3D_singlemesh (folded by the linker)
 // LS3DF 0x10005e30
 void I3D_billboard::SetSpace(bool){
 }
@@ -451,6 +452,12 @@ I3D_lensflare::~I3D_lensflare(){
             elem->material->Release();
       }
    }
+}
+
+//----------------------------
+                              //LS3DF has no own code: folded with I3D_billboard::SetSpace (same code)
+// LS3DF 0x10005e30
+void I3D_lensflare::SetSpace(bool){
 }
 
 //----------------------------

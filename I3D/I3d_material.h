@@ -116,7 +116,9 @@ public:
    virtual LS3D_RESULT I3DAPI SetTexture(ITexture *tex);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_material *const src);
    virtual LS3D_RESULT I3DAPI Set2Sided();
+// LS3DF 0x1004e970
    virtual void I3DAPI UpdateTexture(){}
+// LS3DF 0x1004e970
    virtual void I3DAPI UpdateEnvTexture(){}
    virtual LS3D_RESULT I3DAPI SetEnvTexture(ITexture *tex);
    virtual LS3D_RESULT I3DAPI SetEnvTexture(ITexture *tex, unsigned int type, unsigned int mode, float alpha);

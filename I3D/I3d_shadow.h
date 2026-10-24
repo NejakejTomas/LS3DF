@@ -230,6 +230,17 @@ public:
    virtual void m_AddFGroups();
                               //render list (mock, see the .cpp)
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
+private:
+                              //I3D_frame methods that do nothing for a shadow visual (inline as in LS3D); LS3DF
+                              // folds them with the same empty methods of I3D_scene
+// LS3DF 0x1004e980
+   virtual void I3DAPI SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask){}
+// LS3DF 0x10005240
+   virtual void I3DAPI SetOn(bool on){}
+// LS3DF 0x1004e990
+   virtual LS3D_RESULT I3DAPI SetName(const char *name){ return I3D_OK; }
+// LS3DF 0x1004e990
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src){ return I3D_OK; }
 };
 
                               //I3d_shadow.cpp (name from LS3D publics)

@@ -89,6 +89,10 @@ public:
 // Compute the variance of a triangle and its children; stores it in current_variance.
    virtual unsigned char m_RecursComputeVariance(int left_x, int left_y, unsigned char left_z,
       int right_x, int right_y, unsigned char right_z, int apex_x, int apex_y, unsigned char apex_z, int node);
+protected:
+//----------------------------
+// Does nothing: the patch is drawn by m_Render.
+   virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
 //----------------------------

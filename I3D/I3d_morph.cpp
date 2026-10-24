@@ -289,6 +289,12 @@ I3D_morph::~I3D_morph(){
 }
 
 //----------------------------
+                              //LS3DF has no own code: folded with I3D_billboard::SetSpace (same code)
+// LS3DF 0x10005e30
+void I3D_morph::SetSpace(bool){
+}
+
+//----------------------------
 
 // LS3DF 0x10034fe0
 int I3D_morph::NumLevels() const{

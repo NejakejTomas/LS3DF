@@ -72,6 +72,12 @@ I3D_bbox *I3D_singlemesh::GetJointBBox(int joint) const{
 }
 
 //----------------------------
+                              //LS3DF has no own code: folded with I3D_billboard::SetSpace (same code)
+// LS3DF 0x10005e30
+void I3D_singlemesh::SetSpace(bool){
+}
+
+//----------------------------
 
 // LS3DF 0x10054400
 LS3D_RESULT I3D_singlemesh::DuplicateSinglemeshDef(I3D_singlemesh *const src){

@@ -143,6 +143,10 @@ class I3D_morph: public I3D_object, public morphBase{
    virtual ~I3D_morph();      //LS3D: ??_GI3D_morph@@EAEPAXI@Z
 public:
 //----------------------------
+// Does nothing for morphs.
+   virtual void I3DAPI SetSpace(bool);
+
+//----------------------------
 // Copy the frame, the mesh of a visual (from a morph also the morph data, with an own copy of the mesh) or
 // of an emitor, the flags and bound volumes.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

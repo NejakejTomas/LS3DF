@@ -153,6 +153,8 @@ public:
    virtual void I3DAPI UpdateVertices(int lod_index);
                               //bounding box of a joint (joint < 0: of the whole mesh); NULL if not available
    virtual I3D_bbox *I3DAPI GetJointBBox(int joint) const;
+                              //does nothing for single meshes
+   virtual void I3DAPI SetSpace(bool);
                               //skinned positions and normals of a level of detail (made again by UpdateLod if
                               // the vertices changed); NULL if the level has no vertices
    virtual POS_NORM *I3DAPI GetVertices(int lod_index);

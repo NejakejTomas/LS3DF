@@ -302,6 +302,12 @@ void I3D_land_patch::m_Render(){
 }
 
 //----------------------------
+                              //LS3DF has no own code: folded with I3D_driver::m_RecomputeUsedVRAM (same code)
+// LS3DF 0x10087ec0
+void I3D_land_patch::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+}
+
+//----------------------------
 
 // LS3DF 0x1001fbb0
 I3D_landscape::I3D_landscape(){

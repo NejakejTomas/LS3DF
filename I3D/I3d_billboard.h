@@ -104,6 +104,10 @@ class I3D_lensflare: public I3D_object{
    virtual ~I3D_lensflare();  //LS3D: ??_GI3D_lensflare@@EAEPAXI@Z
 public:
 //----------------------------
+// Does nothing for lens flares.
+   virtual void I3DAPI SetSpace(bool);
+
+//----------------------------
 // Copy the frame and, from another lens flare, its settings, flares (materials are shared), flags and bound
 // volumes. From other visuals only VISF_0040 is taken.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
