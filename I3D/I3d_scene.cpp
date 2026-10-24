@@ -1078,6 +1078,45 @@ void I3D_scene::m_RenderWeatherSystem(){
 
 //----------------------------
 
+// LS3DF 0x1004e550
+bool I3D_scene::TestVisibility(I3D_frame *frm, I3D_camera *cam){
+   if(!frm || !cam)
+      return false;
+   const I3D_bvolume *bvol;
+   if(frm->type == FRAME_VISUAL){
+      I3D_visual *vis = (I3D_visual*)frm;
+      if(!(vis->vis_flags & VISF_40000))
+         vis->UpdateWBoundProc();
+      bvol = &vis->unknown_184;
+   }else{
+      if(!(frm->frm_flags & FRMF_HR_BOUND_VALID_W))
+         frm->UpdateHRBoundVolW();
+      bvol = &frm->hr_bound_w;
+   }
+                              //bounding sphere against the near and far clipping planes, then against
+                              // the 4 side planes of the view frustum
+   float radius = bvol->bsphere.radius;
+   const S_vector &pos = bvol->bsphere.pos;
+   const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
+   float dist = ((const S_vector&)fp.normals[0]).Dot(pos) + fp.d[0];
+   if(radius + dist < cam->range_n)
+      return false;
+   if(dist - radius > cam->range_f)
+      return false;
+   radius = -radius;
+   if(fp.normals[1].x * pos.x + fp.normals[1].y * pos.y + fp.normals[1].z * pos.z + fp.d[1] < radius)
+      return false;
+   if(fp.normals[2].x * pos.x + fp.normals[2].y * pos.y + fp.normals[2].z * pos.z + fp.d[2] < radius)
+      return false;
+   if(fp.normals[3].x * pos.x + fp.normals[3].y * pos.y + fp.normals[3].z * pos.z + fp.d[3] < radius)
+      return false;
+   if(fp.normals[4].x * pos.x + fp.normals[4].y * pos.y + fp.normals[4].z * pos.z + fp.d[4] < radius)
+      return false;
+   return true;
+}
+
+//----------------------------
+
 // LS3DF 0x1004e970
 void I3D_scene::Update(){
 }
