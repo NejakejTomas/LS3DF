@@ -1166,6 +1166,7 @@ void I3D_driver::DrawBox(const I3D_bbox &bbox, const S_vector *line_color, const
 }
 //----------------------------
                               //circles in the planes xy, xz and yz (16 points each), for DrawSphere
+// LS3DF 0x100188a0 `dynamic initializer for 'sphere_verts''
 static const S_vector sphere_verts[] = {
    S_vector(1.0f, 0.0f, 0.0f), S_vector(.92f, .39f, 0.0f), S_vector(.71f, .71f, 0.0f), S_vector(.39f, .92f, 0.0f),
    S_vector(0.0f, 1.0f, 0.0f), S_vector(-.39f, .92f, 0.0f), S_vector(-.71f, .71f, 0.0f), S_vector(-.92f, .39f, 0.0f),

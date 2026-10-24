@@ -41,6 +41,8 @@ public:
       free_node = nodes;
       unknown_28 = 0;
    }
+                              //out-of-line copy: called by the unwind funclet of I3D_occluder::Build
+// LS3DF 0x1003cae0
    ~XSBTree(){
       if(nodes)
          delete[] nodes;

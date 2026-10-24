@@ -19,6 +19,8 @@ class C_string{
       char str[1];
 
       static void *operator new(size_t, size_t len){ return ::operator new(sizeof(int) * 2 + len + 1); }
+                              //out-of-line copy: called by the unwind funclets of IGraph::CreateITexture
+// LS3DF 0x1006fed0
       static void operator delete(void *p, size_t){ ::operator delete(p); }
 //----------------------------
 // LS3DF 0x1006fe20
