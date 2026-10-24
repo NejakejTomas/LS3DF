@@ -1282,6 +1282,95 @@ bool ITexture::Draw2D(RECT rc, unsigned int color0, unsigned int color1, unsigne
 
 //----------------------------
 
+// LS3DF 0x10078e40
+bool ITexture::SaveToTGA(const char *name){
+
+   if(format == D3DFMT_DXT1 || format == D3DFMT_DXT2 || format == D3DFMT_DXT3 || format == D3DFMT_DXT4 ||
+      format == D3DFMT_DXT5){
+      dbgPrintf("!! ITexture::SaveToTGA() - Cannot create file %s  Compresed pixel format isn't supported", name);
+      return false;
+   }
+   S_tga_header tga;
+   memset(&tga, 0, sizeof(tga));
+   tga.image_type = 2;        //uncompressed true color
+   switch(format){
+   case D3DFMT_A8R8G8B8:
+   case D3DFMT_X8R8G8B8:
+   case D3DFMT_A4R4G4B4:
+      tga.bpp = 32;
+      break;
+   case D3DFMT_R5G6B5:
+   case D3DFMT_X1R5G5B5:
+   case D3DFMT_A1R5G5B5:
+      tga.bpp = 16;
+      break;
+   case D3DFMT_R8G8B8:
+                              //original bug: L8 has 1 byte per pixel, but 3 bytes per pixel are written
+   case D3DFMT_L8:
+      tga.bpp = 24;
+      break;
+   }
+   tga.width = size_x;
+   tga.height = size_y;
+
+   int file_handle = dtaOpenWrite(name, 0x10000);
+   if(file_handle < 0){
+      dbgPrintf("!! ITexture::SaveToTGA() - Cannot create file %s", name);
+      return false;
+   }
+   dtaWrite(file_handle, &tga, sizeof(tga));
+   unsigned int pitch;
+   unsigned char *src = (unsigned char*)Lock(NULL, pitch, 0);
+   if(!src){
+                              //original bug: the file is not closed
+      dbgPrintf("!! ITexture::SaveToTGA() - Cannot lock texture");
+      return false;
+   }
+                              //the rows of the .tga file go bottom-up
+   src += (tga.height - 1) * pitch;
+   switch(format){
+   case D3DFMT_R5G6B5:{
+                              //write as X1R5G5B5 (the lowest bit of green is lost)
+      unsigned short *line = new unsigned short[tga.width];
+      for(int y = tga.height; y; y--){
+         for(int x = tga.width; x--; ){
+            unsigned short color = ((unsigned short*)src)[x];
+            line[x] = ((color >> 1) & 0x7fe0) | (color & 0x1f);
+         }
+         dtaWrite(file_handle, line, tga.bpp / 8 * tga.width);
+         src -= pitch;
+      }
+      delete[] line;
+   }break;
+
+   case D3DFMT_A4R4G4B4:{
+                              //write as A8R8G8B8 (each 4-bit value in the upper half of its byte)
+      unsigned int *line = new unsigned int[tga.width];
+      for(int y = tga.height; y; y--){
+         for(int x = tga.width; x--; ){
+            unsigned int color = ((unsigned short*)src)[x];
+            line[x] = ((((color & 0xf000) << 4 | (color & 0xf00)) << 4 | (color & 0xf0)) << 4 | (color & 0xf))
+               << 4;
+         }
+         dtaWrite(file_handle, line, tga.bpp / 8 * tga.width);
+         src -= pitch;
+      }
+      delete[] line;
+   }break;
+
+   default:
+      for(int y = tga.height; y; y--){
+         dtaWrite(file_handle, src, tga.bpp / 8 * tga.width);
+         src -= pitch;
+      }
+   }
+   dtaClose(file_handle);
+   Unlock();
+   return true;
+}
+
+//----------------------------
+
 //not 100%: same code shape, other stack layout (LS3DF keeps the .bmp and .tga headers in separate slots: 16
 // bytes more) and register use
 // LS3DF 0x10079150
