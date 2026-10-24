@@ -3,6 +3,10 @@
 #include "I3D\I3d_mesh.h"
 #include "IGraph\IGraph_i.h"         //FloatAsInt
 #include "I3D\Load.h"
+#include "I3D\I3d_sector.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\I3d_material.h"
+#include "I3D\render.h"
 
 I3D_particle_element_render *pPERender;   //LS3DF 0x101b43d8
 
@@ -35,10 +39,74 @@ I3D_particle_element_render::~I3D_particle_element_render(){
 
 //----------------------------
 
-                              //mock: adds nothing to the render list
-// LS3DF mock 0x1003cd40
+                              //particle element at place i of the sorted list (name is ours)
+inline I3D_part_element_base *GetSortedElement(int i){
+   return (I3D_part_element_base*)AddPrtEHlpStruct.elements.data[AddPrtEHlpStruct.sort_list[i]].vis;
+}
+
+//----------------------------
+
+                              //not 100%: other register use; LS3DF keeps 'this' on the stack and needs no
+                              // ebp (i in ebx, the count in edx), we keep 'this' in ebx and i in ebp; the code
+                              // does the same
+// LS3DF 0x1003cd40
 void I3D_particle_element_render::m_AddFGroups(){
-   OutputDebugString("void I3D_particle_element_render::m_AddFGroups()\n");
+                              //sort the elements by their sort key
+   int i = AddPrtEHlpStruct.elements.count;
+   if(!i)
+      return;
+   AddPrtEHlpStruct.sort_list.Reserve(i);
+   while(i--)
+      AddPrtEHlpStruct.sort_list.Add(i, AddPrtEHlpStruct.elements.data[i].sort_key);
+   AddPrtEHlpStruct.sort_list.Sort();
+
+   i = AddPrtEHlpStruct.elements.count - 1;
+   if(i < 0)
+      return;
+                              //one render list entry for each group of elements; from the end of the
+                              // sorted list
+   RENDER_FG_HELP_STRUCT rfg;
+   rfg.vis = this;
+   rfg.clip = 1;
+   I3D_part_element_base *pe;
+   I3D_material *mat;
+   while(true){
+      pe = GetSortedElement(i);
+      rfg.sector = pe->GetSector() ? pe->GetSector() : AddFGHlpStruct.sector;
+      rfg.fgroup = pe->mesh->lods[0]->fgroups;
+      mat = rfg.fgroup->material;
+      rfg.unknown_0c = i;
+      rfg.num_elements = 1;
+      rfg.texture = (mat && (mat->mat_flags & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
+      if(--i < 0)
+         break;
+                              //the following elements with the same id belong to the group; sort key: their
+                              // mean depth
+      float depth = pe->view_depth;
+      int id = (unsigned short)pe->unknown_268;
+      while((unsigned short)GetSortedElement(i)->unknown_268 == id){
+         depth += GetSortedElement(i)->view_depth;
+         ++rfg.num_elements;
+         if(--i < 0)
+            break;
+      }
+      rfg.sort_key = (((unsigned int)FloatToInt(depth) / rfg.num_elements) & 0x3fffffff) | 0x80000000;
+      ++AddFGHlpStruct.num_alpha;
+      AddFGHlpStruct.fgroups.push_back(rfg);
+      if(i < 0)
+         return;
+   }
+                              //the last element alone; only this one can be drawn as opaque
+   if((pe->unknown_26c & 1) && pe->lod_fade * pe->transparency >= 1.0f){
+      rfg.sort_key = 0;
+      if(rfg.texture)
+         rfg.sort_key = rfg.texture->uid & 0x7fff;
+      ++AddFGHlpStruct.num_opaque;
+   }else{
+      rfg.sort_key = (FloatToInt(pe->view_depth) & 0x3fffffff) | 0x80000000;
+      ++AddFGHlpStruct.num_alpha;
+   }
+   AddFGHlpStruct.fgroups.push_back(rfg);
 }
 
 //----------------------------
@@ -61,10 +129,10 @@ I3D_emitor::I3D_emitor():
    type = FRAME_EMITOR;
    mesh = NULL;
    Reset();
-   unknown_15c = 0;
-   unknown_160 = 0;
-   unknown_164 = 0;
-   unknown_168 = 0;
+   out_time_count = 0;
+   next_out_time = 0;
+   num_out = 0;
+   sector = NULL;
    emitor_id = pI3DDriver->unknown_58++;
 }
 
@@ -110,11 +178,11 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
    switch(param){
    case 0:
       out_time = value;
-      unknown_160 = 0;
+      next_out_time = 0;
       return I3D_OK;
    case 1:
       out_time_thresh = value;
-      unknown_160 = (int)(RandFloat() * out_time_thresh + out_time);
+      next_out_time = (int)(RandFloat() * out_time_thresh + out_time);
       return I3D_OK;
    case 2: life_len = value; return I3D_OK;
    case 3: life_len_thresh = value; return I3D_OK;
@@ -135,7 +203,7 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
    case 17: params_16.y = IntAsFloat(value); return I3D_OK;
    case 18: params_16.z = IntAsFloat(value); return I3D_OK;
    case 20:
-      param_20 = value;
+      max_out = value;
       SetOn(true);
       return I3D_OK;
    case 21: param_21 = IntAsBool(value); return I3D_OK;
@@ -155,20 +223,20 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
    case 29:
       if(!value)
          return I3DERR_INVALIDPARAMS;
-      base_dir = *(const S_vector*)value;
+      color_start = *(const S_vector*)value;
                               //keep the members in the range 0 - 1
-      if(base_dir.x < 0.0f) base_dir.x = 0.0f; else if(base_dir.x > 1.0f) base_dir.x = 1.0f;
-      if(base_dir.y < 0.0f) base_dir.y = 0.0f; else if(base_dir.y > 1.0f) base_dir.y = 1.0f;
-      if(base_dir.z < 0.0f) base_dir.z = 0.0f; else if(base_dir.z > 1.0f) base_dir.z = 1.0f;
+      if(color_start.x < 0.0f) color_start.x = 0.0f; else if(color_start.x > 1.0f) color_start.x = 1.0f;
+      if(color_start.y < 0.0f) color_start.y = 0.0f; else if(color_start.y > 1.0f) color_start.y = 1.0f;
+      if(color_start.z < 0.0f) color_start.z = 0.0f; else if(color_start.z > 1.0f) color_start.z = 1.0f;
       break;
    case 30:
       if(!value)
          return I3DERR_INVALIDPARAMS;
-      dest_dir = *(const S_vector*)value;
+      color_end = *(const S_vector*)value;
                               //keep the members in the range 0 - 1
-      if(dest_dir.x < 0.0f) dest_dir.x = 0.0f; else if(dest_dir.x > 1.0f) dest_dir.x = 1.0f;
-      if(dest_dir.y < 0.0f) dest_dir.y = 0.0f; else if(dest_dir.y > 1.0f) dest_dir.y = 1.0f;
-      if(dest_dir.z < 0.0f) dest_dir.z = 0.0f; else if(dest_dir.z > 1.0f) dest_dir.z = 1.0f;
+      if(color_end.x < 0.0f) color_end.x = 0.0f; else if(color_end.x > 1.0f) color_end.x = 1.0f;
+      if(color_end.y < 0.0f) color_end.y = 0.0f; else if(color_end.y > 1.0f) color_end.y = 1.0f;
+      if(color_end.z < 0.0f) color_end.z = 0.0f; else if(color_end.z > 1.0f) color_end.z = 1.0f;
       break;
    case 31: param_31 = (value != 0); return I3D_OK;
    case 19: unknown_144 = value; break;
@@ -205,7 +273,7 @@ unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
    case 16: return FloatAsInt(params_16.x);
    case 17: return FloatAsInt(params_16.y);
    case 18: return FloatAsInt(params_16.z);
-   case 20: return param_20;
+   case 20: return max_out;
    case 21: return BoolAsInt(param_21);
    case 22: return BoolAsInt(param_22);
    case 24: return FloatAsInt(rotation_speed_min);
@@ -215,8 +283,8 @@ unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
    case 28: return param_28;
    case 32: return param_32;
    case 33: return param_33;
-   case 29: return (unsigned int)&base_dir;
-   case 30: return (unsigned int)&dest_dir;
+   case 29: return (unsigned int)&color_start;
+   case 30: return (unsigned int)&color_end;
    case 31: return param_31;
    case 19: return unknown_144;
    }
@@ -246,7 +314,7 @@ void I3D_emitor::Reset(){
    param_7 = 0.0f;
    param_8 = 0;
    param_9 = 0;
-   param_20 = 0;
+   max_out = 0;
    param_21 = false;
    param_22 = false;
    rotation_speed_min = -1.2566371f;
@@ -255,8 +323,8 @@ void I3D_emitor::Reset(){
    param_28 = true;
    param_32 = 0;
    param_33 = 3;
-   base_dir = UnitVector;
-   dest_dir = UnitVector;
+   color_start = UnitVector;
+   color_end = UnitVector;
    param_31 = false;
    unknown_144 = 0x104;
 }
@@ -271,9 +339,9 @@ void I3D_emitor::SetOn(bool on){
       frm_flags &= ~FRMF_ON;
                               //'== true': LS3DF compares with 1 here
    if(on == true){
-      unknown_164 = 0;
-      unknown_160 = 0;
-      unknown_15c = 0;
+      num_out = 0;
+      next_out_time = 0;
+      out_time_count = 0;
    }
 }
 
@@ -282,15 +350,125 @@ void I3D_emitor::SetOn(bool on){
 // LS3DF 0x1003eb10
 void I3D_emitor::UpdateV(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2))
-      unknown_168 = 0;
+      sector = NULL;
 }
 
 //----------------------------
 
-                              //mock: does nothing; the real code creates new elements (particles)
-// LS3DF mock 0x1003eb30
+                              //not 100%: other register use at the loop start (LS3DF keeps FRAME_SECTOR
+                              // in edx), stack frame 8 bytes larger; LS3DF writes r * p - p * .5 as
+                              // r * p + -p * .5 (fchs, same result); the grow range is copied with integer
+                              // moves instead of the FPU
+// LS3DF 0x1003eb30
 void I3D_emitor::Tick(int time){
-   OutputDebugString("void I3D_emitor::Tick(int time)\n");
+   if(!(frm_flags & FRMF_ON))
+      return;
+   out_time_count += time;
+   while(out_time_count >= next_out_time){
+      out_time_count -= next_out_time;
+      ++num_out;
+      if(max_out && num_out > max_out){
+         SetOn(false);
+         return;
+      }
+      if(!sector){
+         for(I3D_frame *frm = parent; frm; frm = frm->GetParent()){
+            if(frm->GetType() == FRAME_SECTOR){
+               sector = (I3D_sector*)frm;
+               break;
+            }
+         }
+         if(!sector)
+            return;
+      }
+      I3D_part_element *elem = new I3D_part_element;
+      if(!elem)
+         return;
+      elem->SetMesh(mesh, false);
+      elem->emitor = this;
+      elements.push_back(elem);
+      elem->unknown_27c = param_28;
+      elem->vis_flags |= VISF_0004;
+      elem->rot_axis = param_32;
+      elem->bbrd_mode = param_33;
+      elem->SetSector(sector);
+      if(unknown_144 & 0x600){
+         elem->unknown_26c &= ~0x600;
+         elem->unknown_26c |= unknown_144 & 0x600;
+         elem->unknown_268 = emitor_id;
+      }
+      elem->unknown_26c &= ~7;
+      elem->unknown_26c |= unknown_144 & 7;
+                              //the local copies give LS3DF's code (factor stays on the FPU stack)
+      float factor = element_scale;
+      S_vector elem_scale = scale;
+      elem->SetScale(elem_scale * factor);
+                              //random position around the emitor
+      S_vector pos = GetMatrix()(3);
+      pos.x += RandFloat() * param_6 - param_6 * .5;
+      pos.y += RandFloat() * param_6 - param_6 * .5;
+      pos.z += RandFloat() * param_6 - param_6 * .5;
+      elem->SetPos(pos);
+
+      I3D_scene *scene = sector->scene;
+      if(!scene)
+         return;
+      if(param_31)
+         elem->LinkTo(scene->extra_sectors[1], 0);
+      else
+         elem->LinkTo(sector, I3DLINK_UPDMATRIX);
+      scene->AddTickFrame(elem);
+      scene->AddFrame(elem);
+      elem->Release();
+                              //directions, in world space unless param_21 / param_22 is set
+      S_matrix m = GetMatrix();
+      if(param_21)
+         elem->unknown_294 = params_13;
+      else
+         elem->unknown_294 = params_13.RotateByMatrix(m);
+      if(param_22)
+         elem->unknown_2a0 = params_16;
+      else
+         elem->unknown_2a0 = params_16.RotateByMatrix(m);
+                              //speeds by the length of the directions
+      elem->unknown_304 = elem->unknown_2c8 = params_13.Magnitude();
+      elem->unknown_2cc = params_16.Magnitude();
+      elem->unknown_294.Normalize();
+      elem->unknown_2a0.Normalize();
+      elem->unknown_2f4 = elem->unknown_294;
+      elem->unknown_2ac = elem->unknown_2a0;
+      elem->unknown_2ac.x += param_7 * .5 - RandFloat() * param_7;
+      elem->unknown_2ac.y += param_7 * .5 - RandFloat() * param_7;
+      elem->unknown_2ac.z += param_7 * .5 - RandFloat() * param_7;
+      elem->unknown_2ac.Normalize();
+      elem->Update();
+
+      elem->unknown_288 = (int)(RandFloat() * life_len_thresh + life_len);
+      elem->unknown_28c = life_len + life_len_thresh;
+      elem->unknown_2b8 = param_8;
+      elem->unknown_2bc = param_9;
+      elem->unknown_308 = (int)(RandFloat() * param_9 + param_8);
+      elem->unknown_2c0 = param_10;
+      elem->unknown_2d0 = (int)(elem->unknown_288 * param_11);
+      elem->unknown_2d4 = (int)(elem->unknown_288 - elem->unknown_288 * param_12);
+      elem->unknown_270 = color_start;
+      elem->vis_flags |= VISF_0004;
+      elem->unknown_2dc = color_start;
+      elem->unknown_2e8 = color_end;
+      elem->unknown_2c4 = (RandFloat() * (rotation_speed_max - rotation_speed_min) + rotation_speed_min) * .001;
+      float grow_min = scale_grow_max > scale_grow_min ? scale_grow_min : scale_grow_max;
+      float grow_max = scale_grow_max < scale_grow_min ? scale_grow_min : scale_grow_max;
+      elem->unknown_2d8 = (RandFloat() * (grow_max - grow_min) + grow_min) * .001;
+
+      next_out_time = (int)(RandFloat() * out_time_thresh + out_time);
+      if(out_time_count > next_out_time){
+                              //more elements are due in this tick: move this one on by the time over
+                              // out_time
+         int late = out_time_count - out_time;
+         if(late > 0)
+            elem->Tick(late);
+      }
+   }
 }
 
 //----------------------------
@@ -320,7 +498,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
       params_13 = emt->params_13;
       params_16 = emt->params_16;
       unknown_144 = emt->unknown_144;
-      param_20 = emt->param_20;
+      max_out = emt->max_out;
       param_21 = emt->param_21;
       param_22 = emt->param_22;
       rotation_speed_min = emt->rotation_speed_min;
@@ -329,8 +507,8 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
       param_32 = emt->param_32;
       param_33 = emt->param_33;
       param_23 = emt->param_23;
-      base_dir = emt->base_dir;
-      dest_dir = emt->dest_dir;
+      color_start = emt->color_start;
+      color_end = emt->color_end;
       param_31 = emt->param_31;
       return I3D_OK;
    }

@@ -97,6 +97,7 @@ class I3D_sector: public I3D_frame{
    friend class I3D_occluder; //UpdateShadow, LinkTo read scene
    friend class I3D_shadow;   //UpdateShadowBox reads the lights
    friend class I3D_mirror;   //UpdateV reads scene
+   friend class I3D_emitor;   //Tick reads scene
    friend class I3D_projector;   //ProcessProjector reads group_bits
    friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend void __fastcall FindReceiversR(I3D_frame*);   //reads group_bits

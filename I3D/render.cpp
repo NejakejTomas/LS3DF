@@ -54,25 +54,6 @@ static bool in_render;        //LS3DF 0x101c4d15, Render is running
 
 bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in the data section not checked)
 
-                              //element of ADD_PRTE_HELP_STRUCT::elements (LS3D name; member names are guesses)
-struct RENDER_PRTE_HELP_STRUCT{
-   I3D_visual *vis;
-   unsigned int sort_key;
-};
-
-struct ADD_PRTE_HELP_STRUCT{
-   S_help_list<RENDER_PRTE_HELP_STRUCT> elements;   //+0x00
-   C_sort_list<unsigned int> sort_list;            //+0x10
-
-   ADD_PRTE_HELP_STRUCT();
-   ~ADD_PRTE_HELP_STRUCT();
-                              //remove all entries (name is ours)
-   void Clear(){
-      elements.Clear();
-      sort_list.Clear();
-   }
-};
-
 ADD_FG_HELP_STRUCT AddFGHlpStruct;     //LS3DF 0x101c4c60, dynamic initializer LS3DF 0x10061d70
 ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0, dynamic initializer LS3DF 0x10061dd0
 

@@ -56,11 +56,18 @@ struct RENDER_FG_HELP_STRUCT{
    I3D_visual *vis;           //+0x00, visual that draws the entry (m_RenderFGroup)
    unsigned int sort_key;     //+0x04, entries with bit 31 are drawn after the others (alpha)
    int clip;                  //+0x08, not 0 = draw with D3D clipping
-   int unknown_0c;            //I3D_lit_object: first index of the group (3 * faces of the groups before it)
+   int unknown_0c;            //I3D_lit_object: first index of the group (3 * faces of the groups before it);
+                              // I3D_particle_element_render: place of the first element in
+                              // AddPrtEHlpStruct.sort_list
    class I3D_face_group *fgroup; //+0x10, drawn face group (I3D_object)
    I3D_sector *sector;        //+0x14, its fog light is used
    class ITexture *texture;   //+0x18
-   class ITexture *env_texture;  //+0x1c
+   union{
+      class ITexture *env_texture;  //+0x1c
+                              //I3D_particle_element_render: number of particle elements of the entry (from
+                              // AddPrtEHlpStruct.sort_list[unknown_0c] down; name is ours)
+      unsigned int num_elements;
+   };
 };
 
 //----------------------------
@@ -88,6 +95,30 @@ struct ADD_FG_HELP_STRUCT{
 };
 
 extern ADD_FG_HELP_STRUCT AddFGHlpStruct;   //render.cpp; render list of the frame
+
+//----------------------------
+                              //element of ADD_PRTE_HELP_STRUCT::elements (LS3D name; member names are guesses)
+struct RENDER_PRTE_HELP_STRUCT{
+   I3D_visual *vis;
+   unsigned int sort_key;
+};
+
+//----------------------------
+                              //particle elements of the frame, drawn by I3D_particle_element_render (LS3D name)
+struct ADD_PRTE_HELP_STRUCT{
+   S_help_list<RENDER_PRTE_HELP_STRUCT> elements;   //+0x00
+   C_sort_list<unsigned int> sort_list;            //+0x10, indexes into elements, sorted by sort_key
+
+   ADD_PRTE_HELP_STRUCT();
+   ~ADD_PRTE_HELP_STRUCT();
+                              //remove all entries (name is ours)
+   void Clear(){
+      elements.Clear();
+      sort_list.Clear();
+   }
+};
+
+extern ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;   //render.cpp
 
 #ifndef GHIDRA_TYPES
 #include "C_list.h"

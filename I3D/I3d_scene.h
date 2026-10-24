@@ -159,6 +159,7 @@ class I3D_scene: public I3D_frame{
    friend class I3D_portal;
    friend class I3D_occluder;
    friend class I3D_shadow;   //UpdateVisual links the shadow visual to extra_sectors[1]
+   friend class I3D_emitor;   //Tick links elements to extra_sectors[1]
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
    friend void __fastcall ProcessOccluders(I3D_scene*);
                               //the portal code in I3d_portal.cpp

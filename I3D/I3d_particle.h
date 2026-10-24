@@ -61,6 +61,7 @@ void CloseParticle();
 class I3D_part_element_base: public I3D_billboard{
    friend class I3D_driver;   //CreateVisual
    friend void __fastcall objEnumProc(I3D_frame*);   //sort key
+   friend class I3D_particle_element_render;   //m_AddFGroups: sort keys, mesh, flags
 protected:
    short unknown_268;         //set to -1 by the constructor
    unsigned int unknown_26c;  //set to 0x101 by the constructor
@@ -145,16 +146,18 @@ protected:
    unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known
    I3D_mesh_object *mesh;     //+0x148 (name is a guess)
    C_list<I3D_part_element*> elements;  //+0x14c (name is a guess)
-   int unknown_15c;
-   int unknown_160;
-   int unknown_164;
-   int unknown_168;           //cleared when the frame changed (UpdateV); meaning not known
+                              //names of +0x15c - +0x168 are ours (meanings from Tick)
+   unsigned int out_time_count;  //+0x15c, time since the last element went out
+   unsigned int next_out_time;   //+0x160, time between the last and the next element
+   int num_out;               //+0x164, number of elements sent out since SetOn(true)
+   I3D_sector *sector;        //+0x168, first sector among the parents; found again after the frame changed
+                              // (UpdateV clears it)
                               //particle params (+0x16c - +0x1f4), index = PARTICLE_PARAM value in
                               // GetParam; names are guesses (from defaults set in Reset)
    unsigned int out_time;     //+0x16c, param 0
    unsigned int out_time_thresh;  //+0x170, param 1
-   int life_len;              //+0x174, param 2
-   int life_len_thresh;       //+0x178, param 3
+   unsigned int life_len;     //+0x174, param 2
+   unsigned int life_len_thresh;  //+0x178, param 3
    float element_scale;       //+0x17c, param 26
    float scale_grow_min;      //+0x180, param 4
    float scale_grow_max;      //+0x184, param 5
@@ -162,20 +165,20 @@ protected:
    float param_7;             //+0x18c
    float param_11;            //+0x190
    float param_12;            //+0x194
-   int param_8;               //+0x198
-   int param_9;               //+0x19c
+   unsigned int param_8;      //+0x198, time between direction changes of the elements
+   unsigned int param_9;      //+0x19c, random part of the time between direction changes
    float param_10;            //+0x1a0
    S_vector params_13;        //+0x1a4, params 13 - 15
    S_vector params_16;        //+0x1b0, params 16 - 18
-   int param_20;              //+0x1bc
+   int max_out;               //+0x1bc, param 20: number of elements to send out, 0 = no limit
    bool param_21;             //+0x1c0
    bool param_22;             //+0x1c1
    float rotation_speed_min;  //+0x1c4, param 24
    float rotation_speed_max;  //+0x1c8, param 25
    int param_23;              //+0x1cc
    bool param_28;             //+0x1d0, param 28 (GetParam returns it for 27 too)
-   S_vector base_dir;         //+0x1d4, param 29
-   S_vector dest_dir;         //+0x1e0, param 30
+   S_vector color_start;      //+0x1d4, param 29: color of the elements at the start of their life
+   S_vector color_end;        //+0x1e0, param 30: color at the end of their life
    bool param_31;             //+0x1ec
    int param_32;              //+0x1f0
    int param_33;              //+0x1f4
@@ -189,6 +192,10 @@ private:
    friend class I3D_morph;    //Duplicate takes the mesh
    I3D_emitor();
 public:
+//----------------------------
+// Send out new elements (I3D_part_element) by the time: each gets the emitor's mesh and params, is put near
+// the emitor's position (random by param_6) and linked to the emitor's sector (or extra_sectors[1] of the
+// scene with param_31). After max_out elements the emitor switches itself off.
    virtual void I3DAPI Tick(int time);
    virtual void I3DAPI SetOn(bool on);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

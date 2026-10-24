@@ -51,7 +51,7 @@ public:
 //----------------------------
 // Make room for at least num entries; the entries are lost when the storage is made again.
    void Reserve(unsigned int num){
-      if(res_num < num){
+      if(num > res_num){
          if(base)
             delete[] base;
          base = new S_sort_entry[num];
