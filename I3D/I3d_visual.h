@@ -77,6 +77,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_billboard;   //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_object;   //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_lensflare;   //Duplicate calls UpdateWBoundProc of the source
+   friend class I3D_part_element_base;   //m_AddFGroups calls UpdateWBoundProc
    friend class I3D_singlemesh;  //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_singlemorph; //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_morph;    //Duplicate calls UpdateWBoundProc of the source

@@ -173,6 +173,7 @@ class I3D_scene: public I3D_frame{
    friend class I3D_object;   //m_AddFGroups: primary_sector
    friend class I3D_lit_object;  //m_AddFGroups: primary_sector
    friend class I3D_singlemesh;  //m_AddFGroups: primary_sector
+   friend class I3D_part_element_base;   //m_AddFGroups: primary_sector
    friend class I3D_morph;    //m_AddFGroups: primary_sector
    friend class I3D_projector;   //MakeProjection: primary_sector, extra_sectors
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)

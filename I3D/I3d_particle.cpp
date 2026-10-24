@@ -957,18 +957,242 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //mock: adds nothing to the render list
-// LS3DF mock 0x10040820
+                              //not 100%: as I3D_object::m_AddFGroups: LS3DF calls C_list::push_back out of line
+                              // in the first C_VBuffer::m_Lock (we inline it) and keeps lp on the stack (we need
+                              // ebp); its sector search loop is not rotated; the calls and their order are the
+                              // same
+// LS3DF 0x10040820
 void I3D_part_element_base::m_AddFGroups(){
-   OutputDebugString("void I3D_part_element_base::m_AddFGroups()\n");
+   if(!mesh)
+      return;
+   if(vis_flags & VISF_MIRROR_COPY){
+                              //mirrored copy: add the groups of the source in its sector and draw them by this
+                              // visual
+      I3D_part_element_base *src = (I3D_part_element_base*)unknown_08;
+      unknown_26c = src->unknown_26c;
+      if(src->GetSector())
+         AddFGHlpStruct.sector = src->GetSector();
+      else{
+         for(I3D_frame *frm = src->parent; ; frm = frm->GetParent()){
+            if(!frm){
+               AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+               break;
+            }
+            if(frm->GetType() == FRAME_SECTOR){
+               AddFGHlpStruct.sector = (I3D_sector*)frm;
+               break;
+            }
+         }
+      }
+      int first = AddFGHlpStruct.fgroups.count;
+      src->m_AddFGroups();
+      for(int i = first; i < AddFGHlpStruct.fgroups.count; i++)
+         AddFGHlpStruct.fgroups.data[i].vis = this;
+      if(src->unknown_27c)
+         ProductBillMatrix(AddFGHlpStruct.cam_pos, &unknown_224);
+      return;
+   }
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   int lod_index = GetObjectLOD(this, dist_2);
+   I3D_mesh_level *mlevel = mesh->lods[lod_index];
+   if(!mlevel)
+      return;
+   if(!mlevel->fgroups)
+      return;
+   unsigned int num_verts = mlevel->num_vertices;
+   if(!num_verts)
+      return;
+   unsigned char *src = mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index, 0);
+                              //make the vertices of the level of detail
+   lod *lp = lods[lod_index];
+   if(!lp || lp->vertices_dirty || !lp->vertices.vb){
+      if(!lp){
+         lp = new lod;
+         if(!lp){
+            dbgPrintf("!! Out of memory    renderObject()");
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return;
+         }
+      }
+      if(!lp->Create(LODC_UV1 | LODC_COPY_POS | LODC_SOFTWARE, mlevel->num_vertices, src, sizeof(I3D_vertex_mesh),
+         src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh), NULL, 0, mesh->u_offset, mesh->v_offset)){
+         dbgPrintf("!! Out of memory    renderObject()");
+         ReportError(I3DERR_OUTOFMEM, 3);
+         return;
+      }
+      lods[lod_index] = lp;
+      lp->light_change_count = -1;
+      lp->unknown_0c = -1;
+   }
+                              //the last level of detail fades out; unlike I3D_object the range of the level
+                              // before it is added whole
+   if(lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f){
+      float fade_start = mlevel->lod_range * .5f;
+      if(mesh->num_lods > 1)
+         fade_start += mesh->lods[lod_index - 1]->lod_range;
+      float scale = RSLodQuality * unknown_114;
+      float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
+      if(fade > 1.0f)
+         fade = 1.0f;
+      m_SetLastLodDistTransparency(fade);
+   }else
+      m_SetLastLodDistTransparency(1.0f);
+
+   bool changed;
+   if(lp->frame_change_count != change_count){
+      changed = true;
+      lp->frame_change_count = change_count;
+   }else
+      changed = false;
+   unsigned int base_index = lp->vertices.base_index;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+                              //locked when needed
+   unsigned char *dst = NULL;
+                              //UV animation of the mesh
+   if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
+      lp->UpdateUV(LODC_UV1, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
+         mesh->u_offset, mesh->v_offset);
+   }
+                              //world matrix; with unknown_27c turned to the camera
+   const S_matrix *m;
+   if(unknown_27c){
+      ProductBillMatrix(AddFGHlpStruct.cam_pos, &unknown_224);
+      m = &unknown_224;
+   }else
+      m = &GetGeoMatrix();
+                              //color and alpha of the element into all vertices
+   if((vis_flags & VISF_0004) || changed || lp->alpha_dirty){
+      lp->alpha_dirty = false;
+      vis_flags &= ~VISF_0004;
+      dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+      unsigned int color = I3D_particle_element_render::GetElementColor(this);
+      unsigned int i;
+      if(m_HardwareCaps & 1){
+         LVERTEX *v = (LVERTEX*)dst;
+         for(i = num_verts; i; i--, v++)
+            v->diffuse = color;
+      }else{
+         TLVERTEX *v = (TLVERTEX*)dst;
+         for(i = num_verts; i; i--, v++)
+            v->diffuse = color;
+      }
+   }
+                              //software T&L: transform the vertices
+   if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+      if(frm_flags & FRMF_CLIP){
+         m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+         mlevel->vertices.vbuf->m_Unlock();
+         SetVertexFormat(VF_TRANS);
+         setNewClipState((CLIP_STATE)1);
+      }else{
+         m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
+         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+         mlevel->vertices.vbuf->m_Unlock();
+         SetVertexFormat(VF_TRANS);
+         setNewClipState((CLIP_STATE)0);
+      }
+      m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
+                              //vertex fog when the device has no table fog
+      if(!(m_HardwareCaps & 4)){
+         if(!dst)
+            dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+         FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)), sizeof(TLVERTEX),
+            num_verts, AddFGHlpStruct.sector->fog_light, 0);
+      }
+   }
+                              //add the face groups to the render list, in the element's sector
+   RENDER_FG_HELP_STRUCT rfg;
+   rfg.vis = this;
+   rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.sector = sector ? sector : AddFGHlpStruct.sector;
+   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
+      rfg.fgroup = fg;
+      I3D_material *mat = fg->material;
+      rfg.texture = (mat && (mat->mat_flags & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
+                              //opaque elements are sorted by texture, the others by depth
+      if((unknown_26c & 1) && lod_fade * transparency >= 1.0f){
+         rfg.sort_key = 0;
+         if(rfg.texture)
+            rfg.sort_key = rfg.texture->uid & 0x7fff;
+         ++AddFGHlpStruct.num_opaque;
+      }else{
+         rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
+         ++AddFGHlpStruct.num_alpha;
+      }
+      AddFGHlpStruct.fgroups.push_back(rfg);
+   }
 }
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x10041320
+// LS3DF 0x10041320
 void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
-   OutputDebugString("void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+   I3D_face_group *fgroup = fg->fgroup;
+   I3D_material *mat = fgroup->material;
+                              //vertices made by m_AddFGroups; a mirrored copy uses the ones of its source
+   lod *lp;
+   unsigned int num_verts;
+   if(vis_flags & VISF_MIRROR_COPY){
+      I3D_part_element_base *src = (I3D_part_element_base*)unknown_08;
+      lp = src->lods[src->unknown_20c];
+      setNewCullState(D3DCULL_NONE);
+      num_verts = mesh->lods[src->unknown_20c]->num_vertices;
+   }else{
+      lp = lods[unknown_20c];
+      setNewCullState((mat && (mat->mat_flags & MATF_2SIDED)) ? D3DCULL_NONE : D3DCULL_CCW);
+      num_verts = mesh->lods[unknown_20c]->num_vertices;
+   }
+   setNewColorOp(m_Modulate2X);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   setNewColorOp1(D3DTOP_DISABLE);
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+                              //an int compared with '> 0' in LS3DF
+   int zwrite_off = 0;
+   if(!mat){
+      if(lod_fade * transparency < 1.0f){
+         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+         zwrite_off = 1;
+         setNewAlphaState((ALPHA_STATE)1);
+         setNewBlendState((BLEND_STATE)0);
+      }else
+         setNewAlphaState((ALPHA_STATE)0);
+      m_pD3DDevice8->SetTexture(0, NULL);
+   }else{
+                              //opaque as in m_AddFGroups
+      if((unknown_26c & 1) && lod_fade * transparency >= 1.0f)
+         setNewAlphaState((ALPHA_STATE)0);
+      else
+      if(unknown_26c & PEF_ALPHA_MASK){
+         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+         zwrite_off = 1;
+         setNewAlphaState((ALPHA_STATE)1);
+         setNewBlendState((BLEND_STATE)0);
+      }else{
+         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+         zwrite_off = 1;
+         setNewAlphaState((ALPHA_STATE)1);
+         setNewBlendState((BLEND_STATE)1);
+      }
+      if(fg->texture)
+         m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+      else
+         m_pD3DDevice8->SetTexture(0, NULL);
+   }
+   if(m_HardwareCaps & 1){
+                              //with unknown_27c the matrix turned to the camera (made by m_AddFGroups)
+      const S_matrix *m = unknown_27c ? &unknown_224 : &GetGeoMatrix();
+      m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+   }
+   SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+   m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+   m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
+   m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
+      fgroup->num_faces);
+   if(zwrite_off > 0)
+      m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
 //----------------------------

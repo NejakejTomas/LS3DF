@@ -39,6 +39,7 @@ class I3D_part_element_base;
                               //renders the particle elements (LS3D name); one instance, pPERender
                               // LS3DF vtables: I3D_frame part 0x1009c4c8, I3D_void_interface part 0x1009c4b8
 class I3D_particle_element_render: public I3D_visual{
+   friend class I3D_part_element_base;   //m_AddFGroups: GetElementColor
                               //buffers; names are ours
    COMPLETE_VB_STRUCT mesh_vertices;   //elements with PEF_MESH, filled for each render list entry
    COMPLETE_IB_STRUCT mesh_indices;
@@ -95,8 +96,14 @@ public:
    virtual void I3DAPI SetSector(I3D_sector *sct);
    virtual I3D_sector *I3DAPI GetSector();
 public:
-                              //render list (mocks, see the .cpp)
+//----------------------------
+// Add the face groups of the current level of detail to the render list (in the element's sector, if set):
+// make its vertices with the element's color and alpha, with software T&L also transform them.
    virtual void m_AddFGroups();
+
+//----------------------------
+// Draw a face group added by m_AddFGroups: opaque, alpha blended or additive (by unknown_26c and the
+// element's alpha), without z writes when not opaque.
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 
