@@ -60,8 +60,11 @@ public:
 
 class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall TestColGeoFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColSphereFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColSphereFaces(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_frame;    //UpdateChildren
+   friend class I3D_scene;    //TestColSphereVisual: flags, type and world bound volume
    friend class I3D_emitor;   //Duplicate reads unknown_1d4
    friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_land_patch;  //m_Tessellate calls UpdateWBoundProc

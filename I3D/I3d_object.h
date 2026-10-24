@@ -83,6 +83,7 @@ class I3D_mesh_object;
 
 class I3D_object: public I3D_visual{
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColSphereFaces(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_emitor;   //Duplicate takes the mesh
    friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
    friend class I3D_driver;   //CreateVisual

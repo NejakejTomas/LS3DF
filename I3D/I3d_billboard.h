@@ -23,6 +23,7 @@ enum BBRD_MODE{
 
 class I3D_billboard: public I3D_object{
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColSphereFaces(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_driver;   //CreateVisual
    friend class I3D_part_element_base;   //derived from it in LS3DF (not in LS3D); sets both modes
    unsigned int rot_axis;     //+0x21c, 0 = x, 1 = y, 2 = z (name from Insanity3D); 2 after construction

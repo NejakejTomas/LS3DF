@@ -153,7 +153,9 @@ typedef unsigned int I3DAPI I3D_FRAME_CALLBACK_PROC(I3D_frame*, LS3D_CALLBACK_ME
 
 class I3D_frame{
    friend void __fastcall TestColGeoFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColSphereFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
+   friend void __fastcall TestColSphereFaces(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_shadow;   //DeleteFromAnyShadow changes other frames' flags
    friend class I3D_scene;    //uses other frames' parent, type and flags
    friend class I3D_driver;   //fast-find tree (FindFrameFast, OFFD_RebuildBranchOfFFTree_)
