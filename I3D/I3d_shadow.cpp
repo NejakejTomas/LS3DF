@@ -1133,8 +1133,43 @@ void ShadowVisual::ProcessShadow(){
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x10053ee0
+// LS3DF 0x10053ee0
 void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
-   OutputDebugString("void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewColorOp1(D3DTOP_DISABLE);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   setNewCullState(D3DCULL_CCW);
+   setNewClipState((CLIP_STATE)1);
+   m_pD3DDevice8->SetTexture(0, shadow->shadow_texture->d3d_texture);
+   pGlobalIGraph->SetWorldMatrix(GetMatrix());
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+   setNewZBias(shadow_rs55);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+                              //part 0 is the entry with a texture (AddToRenderList sets only render_fg[0].texture)
+   if(shadow->shadow_lock == 3){
+      SetVertexFormat(VF_LVERTEX);
+      if(fg->texture){
+         m_pD3DDevice8->SetStreamSource(0, vb.vb, sizeof(LVERTEX));
+         m_pD3DDevice8->SetIndices(ib.ib, vb.base_index);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, ib.base_index, unknown_1f8);
+      }else{
+                              //unlike the other path, part 1 moves the base vertex, not the first index
+         m_pD3DDevice8->SetStreamSource(0, vb.vb, sizeof(LVERTEX));
+         m_pD3DDevice8->SetIndices(ib.ib, vb.base_index + unknown_1f8 * 3);
+         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, ib.base_index, unknown_1fc);
+      }
+   }else{
+      if(fg->texture)
+         pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, indices, unknown_1f8, vertices,
+            ST_LVERTEX);
+      else
+         pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, indices + unknown_1f8 * 3,
+            unknown_1fc, vertices, ST_LVERTEX);
+   }
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }

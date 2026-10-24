@@ -229,7 +229,8 @@ public:
 // Locked shadow (3) whose geometry is ready: add it to the render list. Else add the visual to the shadow visuals
 // to process this frame (ProcessShadows) if the shadow texture is valid.
    virtual void m_AddFGroups();
-                              //render list (mock, see the .cpp)
+//----------------------------
+// Draw part 0 (fg->texture set) or part 1 of the shadow geometry with shadow_texture.
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 private:
                               //I3D_frame methods that do nothing for a shadow visual (inline as in LS3D); LS3DF
