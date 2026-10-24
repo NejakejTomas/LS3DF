@@ -2082,6 +2082,16 @@ bool ITexture::IsAvailable(){
 
 //----------------------------
 
+                              //mock: loads nothing, the thread ends at once; the real code loads the
+                              // requested textures (m_RequestRingArray) into m_CreatedTextureList
+// LS3DF mock 0x1007a9b0
+DWORD WINAPI TextureManagerProc(void *param){
+   OutputDebugString("DWORD WINAPI TextureManagerProc(void *param)\n");
+   return 0;
+}
+
+//----------------------------
+
 // LS3DF 0x1007ad20
 bool AddTextureToTextureManager(ITexture *tex, const char *name, unsigned int flags){
    MANAGED_TEXTURE *mt = new MANAGED_TEXTURE;

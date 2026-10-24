@@ -44,6 +44,10 @@ public:
    }
 };
 
+//not 100%: LS3DF's dynamic initializer has the constructor call and the atexit call
+// in one function; ours calls two helpers (compiler-generated)
+// LS3DF 0x1006b430 `dynamic initializer for 'brebre''
+// LS3DF 0x1006b660 `dynamic atexit destructor for 'brebre''
 static BreBre brebre;         //LS3DF 0x101c5292
 
 //----------------------------
@@ -249,6 +253,13 @@ S_vector *BBoxVertices(const I3D_bbox &bbox){
    }
    return verts;
 }
+
+//----------------------------
+                              //LS3D names (LS3DF 0x101c5188, 0x101c5194)
+// LS3DF 0x1006bca0 `dynamic initializer for 'UnitVector''
+S_vector UnitVector(1.0f, 1.0f, 1.0f);
+// LS3DF 0x1006bcc0 `dynamic initializer for 'ZeroVector''
+S_vector ZeroVector(0.0f, 0.0f, 0.0f);
 
 //----------------------------
                               //error callback, called by ReportError (LS3DF 0x101c55f0; name is a guess,
