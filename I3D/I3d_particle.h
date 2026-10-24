@@ -26,21 +26,33 @@ enum PARTICLE_PARAM{
 class I3D_sector;
 class I3D_mesh_object;
 class I3D_emitor;
+class I3D_part_element_base;
+
+                              //I3D_part_element_base::unknown_26c bits (names are ours)
+#define PEF_ALPHA_MASK        0x0003   //not 0: alpha blending, 0: additive blending
+#define PEF_MESH              0x0200   //drawn with the element's mesh, not as a quad
+
+                              //size of the render buffers (names are ours)
+#define PE_MAX_VERTICES       0x2000
+#define PE_MAX_QUADS          (PE_MAX_VERTICES / 4)
 
                               //renders the particle elements (LS3D name); one instance, pPERender
                               // LS3DF vtables: I3D_frame part 0x1009c4c8, I3D_void_interface part 0x1009c4b8
 class I3D_particle_element_render: public I3D_visual{
-                              //buffers; names are guesses
-   COMPLETE_VB_STRUCT vertices_1e0;
-   COMPLETE_IB_STRUCT faces_1ec;
-   COMPLETE_VB_STRUCT vertices_1f8;
-   COMPLETE_IB_STRUCT faces_204;
+                              //buffers; names are ours
+   COMPLETE_VB_STRUCT mesh_vertices;   //elements with PEF_MESH, filled for each render list entry
+   COMPLETE_IB_STRUCT mesh_indices;
+   COMPLETE_VB_STRUCT quad_vertices;   //quads; UVs and indices are made once
+   COMPLETE_IB_STRUCT quad_indices;
+
+                              //vertex color of a particle element: its color and alpha (name is ours)
+   static inline unsigned int GetElementColor(I3D_part_element_base *pe);
 public:
    I3D_particle_element_render(){
-      vertices_1e0.Clear();
-      faces_1ec.Clear();
-      vertices_1f8.Clear();
-      faces_204.Clear();
+      mesh_vertices.Clear();
+      mesh_indices.Clear();
+      quad_vertices.Clear();
+      quad_indices.Clear();
    }
 // LS3DF 0x1003cc80 I3D_particle_element_render::`scalar deleting destructor'
    virtual ~I3D_particle_element_render();

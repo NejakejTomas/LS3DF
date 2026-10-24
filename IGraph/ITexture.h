@@ -142,7 +142,7 @@ class ITexture{
    friend class I3D_object;      //m_AddFGroups reads uid
    friend class I3D_singlemesh;  //m_AddFGroups reads uid
    friend class I3D_morph;    //m_AddFGroups reads uid
-   friend class I3D_particle_element_render; //m_AddFGroups reads uid
+   friend class I3D_particle_element_render; //m_AddFGroups reads uid, m_RenderFGroup d3d_texture
 public:
                               //not virtual in LS3DF (LS3D had it in the vtable); the materials inline it
    int AddRef(){ return ++ref; }

@@ -7,6 +7,8 @@
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_material.h"
 #include "I3D\render.h"
+#include "I3D\I3d_camera.h"
+#include "IGraph\IGraph.h"
 
 I3D_particle_element_render *pPERender;   //LS3DF 0x101b43d8
 
@@ -31,10 +33,10 @@ void CloseParticle(){
 
 // LS3DF 0x1003cca0
 I3D_particle_element_render::~I3D_particle_element_render(){
-   cVBMan.m_Free(vertices_1e0);
-   cIBMan.m_Free(faces_1ec);
-   cVBMan.m_Free(vertices_1f8);
-   cIBMan.m_Free(faces_204);
+   cVBMan.m_Free(mesh_vertices);
+   cIBMan.m_Free(mesh_indices);
+   cVBMan.m_Free(quad_vertices);
+   cIBMan.m_Free(quad_indices);
 }
 
 //----------------------------
@@ -111,10 +113,185 @@ void I3D_particle_element_render::m_AddFGroups(){
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x1003d0e0
+                              //LS3DF converts blue first, alpha last
+inline unsigned int I3D_particle_element_render::GetElementColor(I3D_part_element_base *pe){
+   int blue = FloatToInt(Float128 * pe->unknown_270.z);
+   int green = FloatToInt(Float128 * pe->unknown_270.y);
+   int red = FloatToInt(Float128 * pe->unknown_270.x);
+   int alpha = FloatToInt(pe->lod_fade * pe->transparency * 255.0f);
+   return (((alpha << 8 | red) << 8 | green) << 8) | blue;
+}
+
+//----------------------------
+
+                              //not 100%: LS3DF has an ebp frame and uses no ebx (as ProductBillMatrix,
+                              // docs/codegen.md), so register use, stack slots and block order differ; the code
+                              // does the same
+// LS3DF 0x1003d0e0
 void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
-   OutputDebugString("void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg)\n");
+                              //the elements of the entry: from place 'first' of the sorted list down
+   int first = fg->unknown_0c;
+   int num_elements = fg->num_elements;
+   int last = first - num_elements + 1;
+                              //all elements of the entry have the same flags
+   unsigned int pe_flags = GetSortedElement(first)->unknown_26c;
+   unsigned int is_mesh = pe_flags & PEF_MESH;
+   unsigned short num_vertices = 0;
+   LVERTEX *verts = NULL;
+   unsigned int num_faces = 0;
+   if(is_mesh){
+      if(!mesh_vertices.vb && !cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
+         D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX), PE_MAX_VERTICES,
+         mesh_vertices, VF_LVERTEX, false))
+         return;
+      if(!mesh_indices.ib && !cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING, PE_MAX_QUADS * 6,
+         mesh_indices))
+         return;
+      verts = (LVERTEX*)mesh_vertices.vbuf->m_Lock(mesh_vertices.base_index, 0);
+      WORD *indices = mesh_indices.ibuffer->m_Lock(mesh_indices.base_index, 0);
+      for(int i = first; i >= last; i--){
+         I3D_part_element_base *pe = GetSortedElement(i);
+         I3D_mesh_level *mlevel = pe->mesh->lods[0];
+                              //world matrix; with unknown_27c turned to the camera (written out twice: in an
+                              // inline function GetGeoMatrix is not inlined, inline budget)
+         S_matrix m;
+         if(pe->unknown_27c){
+            m = pe->GetMatrix() * AddFGHlpStruct.camera->unknown_224;
+            (S_vector&)m.m[3] = pe->GetMatrix()(3);
+         }else
+            m = pe->GetGeoMatrix();
+         unsigned int color = GetElementColor(pe);
+                              //vertices of the first level of detail, transformed
+         const I3D_vertex_mesh *src = mlevel->LockVertices(0);
+         for(int n = mlevel->num_vertices; n; n--){
+            (S_vector&)verts->x = src->pos * m;
+            verts->diffuse = color;
+            verts->u = src->u;
+            verts->v = src->v;
+            ++verts;
+            ++src;
+         }
+                              //faces of its first face group
+         I3D_face_group *fgroup = mlevel->fgroups;
+         num_faces += fgroup->num_faces;
+         const I3D_triface *faces = fgroup->GetFaces();
+         for(n = fgroup->num_faces; n; n--){
+            indices[0] = faces->vertex[0] + num_vertices;
+            indices[1] = faces->vertex[1] + num_vertices;
+            indices[2] = faces->vertex[2] + num_vertices;
+            indices += 3;
+            ++faces;
+         }
+         fgroup->UnlockFaces();
+         num_vertices += mlevel->num_vertices;
+      }
+      mesh_vertices.vbuf->m_Unlock();
+      mesh_indices.ibuffer->m_Unlock();
+   }else{
+      if(!quad_vertices.vb){
+         if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
+            D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX), PE_MAX_VERTICES,
+            quad_vertices, VF_LVERTEX, true))
+            return;
+                              //UVs of all quads
+         verts = (LVERTEX*)quad_vertices.vbuf->m_Lock(quad_vertices.base_index, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);
+         LVERTEX *v = verts;
+         for(int i = PE_MAX_QUADS; i; i--){
+            v[0].u = 0.0f;
+            v[0].v = 1.0f;
+            v[1].u = 1.0f;
+            v[1].v = 1.0f;
+            v[2].u = 1.0f;
+            v[2].v = 0.0f;
+            v[3].u = 0.0f;
+            v[3].v = 0.0f;
+            v += 4;
+         }
+      }
+      if(!quad_indices.ib){
+         if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, PE_MAX_QUADS * 6, quad_indices))
+            return;
+                              //2 triangles for each quad
+         WORD *indices = quad_indices.ibuffer->m_Lock(quad_indices.base_index, 0);
+         WORD vi = 0;
+         for(int i = PE_MAX_QUADS; i; i--){
+            indices[0] = vi + 2;
+            indices[1] = vi;
+            indices[2] = vi + 3;
+            indices[3] = vi + 1;
+            indices[4] = vi;
+            indices[5] = vi + 2;
+            indices += 6;
+            vi += 4;
+         }
+         quad_indices.ibuffer->m_Unlock();
+      }
+      if(!verts)
+         verts = (LVERTEX*)quad_vertices.vbuf->m_Lock(quad_vertices.base_index, 0);
+      for(int i = first; i >= last; i--){
+         I3D_part_element_base *pe = GetSortedElement(i);
+                              //world matrix, as above
+         S_matrix m;
+         if(pe->unknown_27c){
+            m = pe->GetMatrix() * AddFGHlpStruct.camera->unknown_224;
+            (S_vector&)m.m[3] = pe->GetMatrix()(3);
+         }else
+            m = pe->GetGeoMatrix();
+         unsigned int color = GetElementColor(pe);
+                              //unit quad around the element's position
+         (S_vector&)verts[0].x = S_vector(-.5f, -.5f, 0.0f) * m;
+         verts[0].diffuse = color;
+         (S_vector&)verts[1].x = S_vector(.5f, -.5f, 0.0f) * m;
+         verts[1].diffuse = color;
+         (S_vector&)verts[2].x = S_vector(.5f, .5f, 0.0f) * m;
+         verts[2].diffuse = color;
+         (S_vector&)verts[3].x = S_vector(-.5f, .5f, 0.0f) * m;
+         verts[3].diffuse = color;
+         verts += 4;
+      }
+      quad_vertices.vbuf->m_Unlock();
+   }
+
+   setNewColorOp(m_Modulate2X);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   setNewColorOp1(D3DTOP_DISABLE);
+                              //an int compared with '> 0' in LS3DF
+   int zwrite_off = 0;
+   if(!fg->fgroup->material){
+      setNewAlphaState((ALPHA_STATE)0);
+      m_pD3DDevice8->SetTexture(0, NULL);
+   }else{
+      if(pe_flags & PEF_ALPHA_MASK){
+         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+         zwrite_off = 1;
+         setNewAlphaState((ALPHA_STATE)1);
+         setNewBlendState((BLEND_STATE)0);
+      }else{
+         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+         zwrite_off = 1;
+         setNewAlphaState((ALPHA_STATE)1);
+         setNewBlendState((BLEND_STATE)1);
+      }
+      if(fg->texture)
+         m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+      else
+         m_pD3DDevice8->SetTexture(0, NULL);
+   }
+   pGlobalIGraph->SetWorldMatrix(identity_matrix);
+   SetVertexFormat(VF_LVERTEX);
+   if(is_mesh){
+      m_pD3DDevice8->SetStreamSource(0, mesh_vertices.vb, sizeof(LVERTEX));
+      m_pD3DDevice8->SetIndices(mesh_indices.ib, mesh_vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, mesh_indices.base_index, num_faces);
+   }else{
+                              //original bug: 6 vertices for each quad, the quads have 4 (also in LS3D)
+      m_pD3DDevice8->SetStreamSource(0, quad_vertices.vb, sizeof(LVERTEX));
+      m_pD3DDevice8->SetIndices(quad_indices.ib, quad_vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_elements * 6, quad_indices.base_index,
+         num_elements * 2);
+   }
+   if(zwrite_off > 0)
+      m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
 //----------------------------
