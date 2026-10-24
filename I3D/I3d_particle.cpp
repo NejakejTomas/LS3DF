@@ -480,11 +480,87 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //mock: does nothing; the real code moves, turns, scales and fades the element and
-                              // removes it from the emitor at the end of its life
-// LS3DF mock 0x1003fe40
+                              //not 100%: LS3DF converts step to float again for the speed (fimul), our
+                              // build reuses the conversion from the rotation (stack frame 4 bytes smaller);
+                              // two stores of the scale are in another order
+// LS3DF 0x1003fe40
 void I3D_part_element::Tick(int time){
-   OutputDebugString("void I3D_part_element::Tick(int time)\n");
+   if(!(frm_flags & FRMF_ON))
+      return;
+   unknown_300 += time;
+   if(unknown_300 >= unknown_288){
+                              //end of life
+      pI3DDriver->DeleteFromSceneTickList(this);
+      LinkTo(NULL, 0);
+      if(emitor){
+         emitor->elements.fast_pop(this);
+         emitor = NULL;
+      }
+      DeleteFromOwner();
+      return;
+   }
+   while(time > 0){
+      int step = time >= 10 ? 10 : time;
+      time -= 10;
+      if(unknown_308 > 0){
+         unknown_30c += step;
+         if(unknown_30c >= unknown_308){
+                              //new direction: the base direction, randomly changed
+            unknown_30c = 0;
+            unknown_308 = (int)(RandFloat() * unknown_2bc + unknown_2b8);
+            unknown_2f4 = unknown_2ac;
+            unknown_2ac = unknown_2a0;
+            unknown_2ac.x += unknown_2c0 * .5 - RandFloat() * unknown_2c0;
+            unknown_2ac.y += unknown_2c0 * .5 - RandFloat() * unknown_2c0;
+            unknown_2ac.z += unknown_2c0 * .5 - RandFloat() * unknown_2c0;
+            unknown_2ac.Normalize();
+         }
+      }
+                              //turn around z
+      S_quat rot_step;
+      rot_step.Make(S_vector(0.0f, 0.0f, 1.0f), step * unknown_2c4);
+                              //written out, not an inline GetRot: with one more inline call SetPos below
+                              // is not inlined (inline budget)
+      if(!(frm_flags & FRMF_0008)){
+         frm_flags |= FRMF_0008;
+         rot.Make(f_matrix);
+      }
+      SetRot(rot * rot_step);
+                              //grow
+      float scale_grow = step * unknown_2d8 + 1.0;
+      SetScale(scale * scale_grow);
+                              //fade in and out
+      float alpha;
+      if(unknown_300 < unknown_2d0)
+         alpha = (float)unknown_300 / unknown_2d0;
+      else
+      if(unknown_300 > unknown_288 - unknown_2d4)
+         alpha = (float)(unknown_288 - unknown_300) / unknown_2d4;
+      else
+         alpha = 1.0f;
+      if(!IsAbsMrgZero(alpha - transparency)){
+         transparency = alpha;
+         vis_flags |= VISF_0004;
+      }
+                              //speed and color by the age
+      unknown_304 = (unknown_2cc - unknown_2c8) / unknown_288 * unknown_300 + unknown_2c8;
+      S_vector color = (unknown_2e8 - unknown_2dc) / (float)unknown_288 * (float)unknown_300 + unknown_2dc;
+      if(!IsAbsMrgZero(color.x - unknown_270.x) || !IsAbsMrgZero(color.y - unknown_270.y) ||
+         !IsAbsMrgZero(color.z - unknown_270.z)){
+         unknown_270 = color;
+         vis_flags |= VISF_0004;
+      }
+                              //move from the previous to the current direction
+      float dir_ratio;
+      if(unknown_308 > 0){
+         int dir_time = unknown_308 < unknown_28c - unknown_300 ? unknown_308 : unknown_28c - unknown_300;
+         dir_ratio = (float)unknown_30c / dir_time;
+      }else
+         dir_ratio = (float)unknown_300 / unknown_28c;
+      S_vector dir = unknown_2ac * dir_ratio + unknown_2f4 * (1.0f - dir_ratio);
+      SetPos(dir * (unknown_304 * step * .001) + *(S_vector*)f_matrix.m[3]);
+   }
+   Update();
 }
 
 //----------------------------

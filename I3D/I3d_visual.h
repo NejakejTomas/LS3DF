@@ -9,6 +9,8 @@
 #include "I3D\I3d_frame.h"
 
                               //vis_flags; names not known
+#define VISF_0004             0x00000004  //meaning not known; set when a particle element's transparency or
+                                          // color changes (I3D_part_element::Tick)
 #define VISF_0040             0x00000040  //mesh vertices are in world space (I3D_object::SetSpace)
 #define VISF_LIGHT_AVERAGE    0x00000080  //LightingProcess gives all vertices their average color (name is a guess)
 #define VISF_20000            0x00020000  //bound_volume valid (else UpdateBoundProc makes it; SetJointsChanged

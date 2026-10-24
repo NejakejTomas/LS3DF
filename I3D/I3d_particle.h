@@ -64,7 +64,7 @@ class I3D_part_element_base: public I3D_billboard{
 protected:
    short unknown_268;         //set to -1 by the constructor
    unsigned int unknown_26c;  //set to 0x101 by the constructor
-   S_vector unknown_270;      //set to UnitVector by the constructor
+   S_vector unknown_270;      //color (I3D_part_element::Tick); UnitVector after construction
    bool unknown_27c;          //set to true by the constructor
    I3D_sector *sector;        //+0x280
 
@@ -94,28 +94,29 @@ class I3D_part_element: public I3D_part_element_base{
    friend class I3D_emitor;
    friend class I3D_driver;   //CreateVisual
    I3D_emitor *emitor;        //+0x284, owner (name is a guess)
-   int unknown_288;
-   int unknown_28c;
+                              //meanings from Tick; all times in ms
+   unsigned int unknown_288;  //life length
+   int unknown_28c;           //time of the move from unknown_2f4 to unknown_2ac without direction changes
    int unknown_290;
    S_vector unknown_294;
-   S_vector unknown_2a0;
-   S_vector unknown_2ac;
-   int unknown_2b8;
-   int unknown_2bc;
-   int unknown_2c0;
-   int unknown_2c4;
-   int unknown_2c8;
-   int unknown_2cc;
-   int unknown_2d0;
-   int unknown_2d4;
-   int unknown_2d8;
-   S_vector unknown_2dc;      //(1, 1, 1)
-   S_vector unknown_2e8;      //(1, 1, 1)
-   S_vector unknown_2f4;
-   int unknown_300;
-   int unknown_304;
-   int unknown_308;
-   int unknown_30c;
+   S_vector unknown_2a0;      //base direction
+   S_vector unknown_2ac;      //current direction
+   unsigned int unknown_2b8;  //time between direction changes
+   unsigned int unknown_2bc;  //random part of the time between direction changes
+   float unknown_2c0;         //random change of the direction
+   float unknown_2c4;         //rotation speed (around z, per ms)
+   float unknown_2c8;         //speed at the start of the life
+   float unknown_2cc;         //speed at the end of the life
+   unsigned int unknown_2d0;  //fade in time
+   unsigned int unknown_2d4;  //fade out time
+   float unknown_2d8;         //scale grow (per ms)
+   S_vector unknown_2dc;      //color at the start of the life, (1, 1, 1)
+   S_vector unknown_2e8;      //color at the end of the life, (1, 1, 1)
+   S_vector unknown_2f4;      //previous direction
+   int unknown_300;           //age
+   float unknown_304;         //current speed
+   int unknown_308;           //time of the current direction change, 0 = no changes
+   int unknown_30c;           //time since the last direction change
 
    I3D_part_element();
 
@@ -125,7 +126,8 @@ class I3D_part_element: public I3D_part_element_base{
    virtual ~I3D_part_element();  //LS3D: ??_GI3D_part_element@@EAEPAXI@Z
 public:
 //----------------------------
-// Move the element by the time; at the end of its life remove it from the emitor (mock: does nothing).
+// Move, turn, scale and fade the element by the time (in steps of at most 10 ms); at the end of its life
+// remove it from the scene and its emitor.
    virtual void I3DAPI Tick(int time);
 
 //----------------------------

@@ -171,6 +171,11 @@ struct S_vector{
    inline S_vector operator *(const S_vector &v) const{ return S_vector(x * v.x, y * v.y, z * v.z); }
 // LS3DF 0x100112a0
    S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
+                              //from Insanity3D
+   inline S_vector operator /(float f) const{
+      f = 1.0f / f;
+      return S_vector(x * f, y * f, z * f);
+   }
                               //LS3D: out-of-line copy in T&l.obj
    inline S_vector &operator +=(const S_vector &v){
       x += v.x;
