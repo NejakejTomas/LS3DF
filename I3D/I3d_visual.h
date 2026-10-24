@@ -71,6 +71,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateBoundProc
    friend void __fastcall FindReceiversR(I3D_frame*); //I3D_projector::MakeProjection
    friend class I3D_projector;   //ProcessProjector, ProcessRecList: the receivers' flags and bound volumes
+   friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend class I3D_billboard;   //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_object;   //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_lensflare;   //Duplicate calls UpdateWBoundProc of the source

@@ -89,6 +89,7 @@ class I3D_object: public I3D_visual{
    friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
    friend class I3D_driver;   //CreateVisual
    friend class I3D_projector;   //ProcessProjector reads unknown_20c
+   friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend int __fastcall GetObjectLOD(I3D_object*, const float&);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, I3D_object*, lod*);
    friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int, I3D_object*,

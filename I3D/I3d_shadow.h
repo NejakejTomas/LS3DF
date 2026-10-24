@@ -221,7 +221,8 @@ public:
    void AddToRenderList();
 
 //----------------------------
-// Build the shadow geometry (mock: does nothing).
+// Find the visuals the shadow falls on (recList), clip their faces to the shadow volume and make the shadow
+// geometry from them (texture coordinates from x, y; alpha fades with the depth), then add it to the render list.
    void ProcessShadow();
 public:
 //----------------------------

@@ -164,6 +164,7 @@ class I3D_frame{
    friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, class I3D_dummy*);
    friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
    friend class I3D_projector;   //ProcessProjector reads change_count of the receivers
+   friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //lights' flags and matrix

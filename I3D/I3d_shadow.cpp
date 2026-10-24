@@ -5,6 +5,8 @@
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_camera.h"
+#include "I3D\I3d_singlemesh.h"
+#include "I3D\clipping.h"
 #include "IGraph\IGraph.h"
 #include "I3D\Load.h"
 #include <string.h>
@@ -855,13 +857,279 @@ void __fastcall ProcessShadows(){
 
 //----------------------------
 
-                              //mock: does nothing; the real code builds the shadow geometry
-// LS3DF mock 0x10053280
-void ShadowVisual::ProcessShadow(){
-   OutputDebugString("void ShadowVisual::ProcessShadow()\n");
-}
+#define MAX_SHADOW_RECEIVERS  0x200
+
+                              //receivers of the current shadow (LS3D name; I3d_projector.cpp, shared with the
+                              // projectors)
+extern I3D_object *recList[];
+
+                              //renderState[61]: offset of the shadow off the faces (a float)
+#define SHD_NORMAL_OFFSET (*(float*)&renderState[61])
+
+                              //diffuse color from a, r, g, b (0 - 255)
+#define SHD_ARGB(a, r, g, b) (((((a) << 8) | (r)) << 8 | (g)) << 8 | (b))
 
 //----------------------------
+                              //not 100%: register use and stack slots; behavior checked
+// LS3DF 0x10053280
+void ShadowVisual::ProcessShadow(){
+
+   Update();
+                              //find the visuals in the render list that the shadow falls on
+   I3D_visual *vis = NULL;
+   int num_rec = 0;
+   I3D_object **rec = recList;
+   if(!(vis_flags & VISF_40000))
+      UpdateWBoundProc();
+   const unsigned int sector_group_bits = shadow->sector->group_bits;
+   const RENDER_FG_HELP_STRUCT *fg = AddFGHlpStruct.fgroups.data;
+   for(int i = AddFGHlpStruct.fgroups.count; i--; fg++){
+                              //the same visual often comes in a row
+      if(vis == fg->vis)
+         continue;
+      vis = fg->vis;
+      if(!vis)
+         continue;
+      switch(vis->unknown_1d4){
+      case I3D_VISUAL_LIT_OBJECT:
+      case I3D_VISUAL_MORPH:
+      case I3D_VISUAL_SINGLEMESH:
+      case I3D_VISUAL_SINGLEMORPH:
+      case I3D_VISUAL_OBJECT:
+         break;
+      default:
+         continue;
+      }
+      if(!(vis->vis_flags & VISF_SHADOW_1))
+         continue;
+      if(fg->sector != shadow->sector && !(fg->sector->group_bits & sector_group_bits))
+         continue;
+      if(!(vis->vis_flags & VISF_40000))
+         vis->UpdateWBoundProc();
+                              //the world boxes must overlap
+      if(vis->unknown_184.bbox.min.x > unknown_184.bbox.max.x ||
+         vis->unknown_184.bbox.min.y > unknown_184.bbox.max.y ||
+         vis->unknown_184.bbox.min.z > unknown_184.bbox.max.z ||
+         vis->unknown_184.bbox.max.x < unknown_184.bbox.min.x ||
+         vis->unknown_184.bbox.max.y < unknown_184.bbox.min.y ||
+         vis->unknown_184.bbox.max.z < unknown_184.bbox.min.z)
+         continue;
+                              //not the frame that casts the shadow (up to the first model or sector)
+      bool is_caster = false;
+      for(I3D_frame *frm = vis; frm; frm = frm->parent){
+         if(frm == shadow->parent){
+            is_caster = true;
+            break;
+         }
+         if(frm->type == FRAME_MODEL || frm->type == FRAME_SECTOR)
+            break;
+      }
+      if(is_caster)
+         continue;
+      *rec++ = (I3D_object*)vis;
+      if(++num_rec >= MAX_SHADOW_RECEIVERS){
+         dbgPrintf("!! Maximum shadow receivers reached:%d", MAX_SHADOW_RECEIVERS);
+         break;
+      }
+   }
+   if(!num_rec){
+      num_vertices = 0;
+      unknown_1f8 = 0;
+      unknown_1fc = 0;
+      shadow->shadow_flags = (shadow->shadow_flags & ~SHDF_UPDATE_MASK) | SHDF_2000;
+      return;
+   }
+                              //the geometry must be made again if the receivers changed
+   int receivers_sum = 0;
+   rec = recList;
+   for(int j = num_rec; j--; rec++){
+      I3D_object *obj = *rec;
+      int extra = (obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c;
+      receivers_sum += obj->change_count + extra;
+   }
+   if(num_rec != unknown_264 || receivers_sum != unknown_268){
+      unknown_264 = num_rec;
+      unknown_268 = receivers_sum;
+      shadow->shadow_flags |= SHDF_0010;
+   }
+                              //locked and nothing changed: use the geometry made before
+   if((shadow->shadow_flags & SHDF_2000) && !(shadow->shadow_flags & (SHDF_UPDATE_MASK & ~SHDF_0001))){
+      if(!num_vertices)
+         return;
+      AddToRenderList();
+      return;
+   }
+                              //clip the receivers whose bounding box reaches into the view volume
+   const S_matrix &m_inv = GetInvGeoMatrix();
+   BeginClipping();
+   SetClipParams(m_inv, GetGeoMatrix(), shadow->orthogonal, SHD_NORMAL_OFFSET, SHD_NORMAL_OFFSET,
+      shadow->reverse_factor);
+   rec = recList;
+   for(int num_left = num_rec; num_left; num_left--, rec++){
+      I3D_visual *rvis = *rec;
+      if(!(rvis->vis_flags & VISF_20000))
+         rvis->UpdateBoundProc();
+      const S_vector *corner = BBoxVertices(rvis->bound_volume.bbox);
+      S_matrix m = (*rec)->GetMatrix() * m_inv;
+                              //a bit for each side of each plane of the volume where a corner is
+      unsigned int sides = 0;
+      for(int k = 8; k; k--, corner++){
+         S_vector v = *corner * m;
+         if(v.x < 1.0f)
+            sides |= 1;
+         if(v.x > -1.0f)
+            sides |= 2;
+         if(v.y < 1.0f)
+            sides |= 4;
+         if(v.y > -1.0f)
+            sides |= 8;
+         if(v.z > 0.0f)
+            sides |= 0x10;
+         if(v.z < 1.0f)
+            sides |= 0x20;
+      }
+      if(sides != 0x3f)
+         continue;
+      I3D_object *obj = *rec;
+      if(!obj->mesh)
+         continue;
+      I3D_mesh_level *level = obj->mesh->GetLOD((obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c);
+      if(!level)
+         continue;
+      obj = *rec;
+      if(obj->unknown_1d4 == I3D_VISUAL_SINGLEMESH || obj->unknown_1d4 == I3D_VISUAL_SINGLEMORPH){
+                              //skinned vertices
+         if(obj->vis_flags & VISF_0040){
+            int lod = (obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c;
+            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
+            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
+               smesh->vis_flags & VISF_SHADOW_2);
+         }else{
+            const S_matrix &m_geo = obj->GetGeoMatrix();
+            int lod = ((*rec)->vis_flags & VISF_0010) ? 0 : (*rec)->unknown_20c;
+            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
+            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
+               smesh->vis_flags & VISF_SHADOW_2, m_geo);
+         }
+      }else{
+         if(obj->vis_flags & VISF_0040)
+            ClipMesh((LS3DVERTEX*)level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
+               obj->vis_flags & VISF_SHADOW_2);
+         else
+            ClipMesh((LS3DVERTEX*)level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
+               (*rec)->vis_flags & VISF_SHADOW_2, obj->GetGeoMatrix());
+      }
+   }
+   if(!ClippedVertNum){
+      num_vertices = 0;
+      unknown_1f8 = 0;
+      unknown_1fc = 0;
+      shadow->shadow_flags = (shadow->shadow_flags & ~SHDF_UPDATE_MASK) | SHDF_2000;
+      return;
+   }
+                              //the vertices: in vb when locked, else in system memory
+   LVERTEX *vtx;
+   if(shadow->shadow_lock == 3){
+      if(vertices){
+         delete[] vertices;
+         vertices = NULL;
+         max_vertices = 0;
+         delete[] indices;
+         indices = NULL;
+         max_faces = 0;
+      }
+      if(max_vertices < ClippedVertNum || !vb.vb){
+         cVBMan.m_Free(vb);
+         max_vertices = ClippedVertNum + 8;
+         if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING, sizeof(LVERTEX),
+            max_vertices, vb, VF_LVERTEX, false)){
+            vb.vbuf = NULL;
+            max_vertices = 0;
+            dbgPrintf("!! Out of memory  I3D_projector::ProcessShadow()");
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return;
+         }
+      }
+      vtx = (LVERTEX*)vb.vbuf->m_Lock(vb.base_index, 0);
+   }else{
+      if(vb.vbuf){
+         cVBMan.m_Free(vb);
+         vb.vbuf = NULL;
+         max_vertices = 0;
+         cIBMan.m_Free(ib);
+         ib.ibuffer = NULL;
+         max_faces = 0;
+      }
+      if(max_vertices < ClippedVertNum){
+         delete[] vertices;
+         max_vertices = ClippedVertNum + 16;
+         if(max_vertices < 100)
+            max_vertices = 100;
+         vertices = new LVERTEX[max_vertices];
+         if(!vertices){
+            max_vertices = 0;
+            dbgPrintf("!! Out of memory  I3D_projector::ProcessShadow()");
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return;
+         }
+      }
+      vtx = vertices;
+   }
+   num_vertices = ClippedVertNum;
+                              //texture coordinates from x and y; the shadow fades with the depth
+   const S_vector *src = pClippedVerts;
+   for(int n = ClippedVertNum; n; n--, vtx++, src++){
+      (S_vector&)vtx->x = *src;
+      vtx->u = (src->x + 1.0f) * .5f;
+      vtx->v = (src->y + 1.0f) * .5f;
+      vtx->diffuse = SHD_ARGB(FloatToInt((1.0f - src->z) * shadow->intensity * 255.0f),
+         FloatToInt(shadow->color.x * 255.0f), FloatToInt(shadow->color.y * 255.0f),
+         FloatToInt(shadow->color.z * 255.0f));
+   }
+                              //the faces: part 0 (opaque materials), then part 1 (transparent ones)
+   unsigned short *face_vi;
+   if(shadow->shadow_lock == 3){
+      if(max_faces < ClippedFaceNumA + ClippedFaceNum){
+         max_faces = ClippedFaceNumA + ClippedFaceNum + 4;
+         if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, max_faces * 3, ib)){
+            max_faces = 0;
+            ib.ibuffer = NULL;
+            dbgPrintf("!! Out of memory  I3D_projector::ProcessShadow()");
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return;
+         }
+      }
+      face_vi = ib.ibuffer->m_Lock(ib.base_index, 0);
+   }else{
+      if(max_faces < ClippedFaceNumA + ClippedFaceNum){
+         delete[] indices;
+         max_faces = ClippedFaceNumA + ClippedFaceNum + 16;
+         if(max_faces < 100)
+            max_faces = 100;
+         indices = new unsigned short[max_faces * 3];
+         if(!indices){
+            max_faces = 0;
+            dbgPrintf("!! Out of memory  I3D_shadow::ProcessShadow()");
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return;
+         }
+      }
+      face_vi = indices;
+   }
+   memcpy(face_vi, pClippedFaces, ClippedFaceNum * sizeof(I3D_triface));
+   unknown_1f8 = ClippedFaceNum;
+   memcpy(face_vi + ClippedFaceNum * 3, pClippedFacesA, ClippedFaceNumA * sizeof(I3D_triface));
+   unknown_1fc = ClippedFaceNumA;
+                              //sort position of part 1 (original bug: ClippedVertACnt is never counted, so this
+                              // is never done)
+   if(ClippedVertACnt > 0){
+      const S_matrix &m_geo = GetGeoMatrix();
+      S_vector center = ClippedVertAPos * (1.0f / (float)ClippedVertACnt);
+      unknown_258 = center * m_geo;
+   }
+   AddToRenderList();
+   shadow->shadow_flags = (shadow->shadow_flags & ~SHDF_UPDATE_MASK) | SHDF_2000;
+}
 
 //----------------------------
 

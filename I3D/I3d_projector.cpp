@@ -337,7 +337,7 @@ void __fastcall ProcessProjectors(){
 
                               //visuals that the current projector shines on (LS3DF 0x101b4630; LS3D name)
 static int num_receivers;     //LS3DF 0x101b4608
-static I3D_visual *recList[MAX_PROJECTOR_RECEIVERS];
+I3D_object *recList[MAX_PROJECTOR_RECEIVERS];  //LS3D type; also used by ShadowVisual::ProcessShadow
 
                               //projector vertex: position and texture coordinates of the projection
 #define PRJ_VERTEX_ORTHO() \
@@ -403,7 +403,7 @@ void I3D_projector::ProcessRecList(){
       SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, PRJ_NORMAL_OFFSET, PRJ_NORMAL_OFFSET,
          reverse_factor);
                               //clip the receivers whose bounding box reaches into the view volume
-   I3D_visual **rec = recList;
+   I3D_object **rec = recList;
    for(int num_left = num_receivers; num_left; num_left--, rec++){
       I3D_visual *vis = *rec;
       if(!(vis->vis_flags & VISF_20000))
@@ -665,7 +665,7 @@ void I3D_projector::ProcessProjector(){
    if(projector_lock)
       prj_flags |= PRJF_USE_BUFFERS;
    num_receivers = 0;
-   I3D_visual **receiver = recList;
+   I3D_object **receiver = recList;
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
    const unsigned int sector_group_bits = sector->group_bits;
@@ -702,7 +702,7 @@ void I3D_projector::ProcessProjector(){
          !(vis->unknown_184.bbox.max.x < unknown_184.bbox.min.x) &&
          !(vis->unknown_184.bbox.max.y < unknown_184.bbox.min.y) &&
          !(vis->unknown_184.bbox.max.z < unknown_184.bbox.min.z)){
-         *receiver++ = vis;
+         *receiver++ = (I3D_object*)vis;
          if(++num_receivers >= MAX_PROJECTOR_RECEIVERS){
             dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);
             break;
@@ -741,7 +741,7 @@ void I3D_projector::ProcessProjector(){
 static unsigned int mp_flags; //LS3DF 0x101b45f8, MPF_...
 static const I3D_bbox *mp_bbox;  //LS3DF 0x101b460c, world box of the projector
 static I3D_sector *mp_sector; //LS3DF 0x101b4610, sector of the projector
-static I3D_visual **mp_receiver; //LS3DF 0x101b4624, next free entry in recList
+static I3D_object **mp_receiver; //LS3DF 0x101b4624, next free entry in recList
 static unsigned int mp_group_bits;  //LS3DF 0x101b4628, group bits of mp_sector
 
 void FindReceiversR(I3D_frame *frm);
@@ -825,7 +825,7 @@ void FindReceiversR(I3D_frame *frm){
                !(vis->unknown_184.bbox.max.x < mp_bbox->min.x) &&
                !(vis->unknown_184.bbox.max.y < mp_bbox->min.y) &&
                !(vis->unknown_184.bbox.max.z < mp_bbox->min.z)){
-               *mp_receiver++ = vis;
+               *mp_receiver++ = (I3D_object*)vis;
                if(++num_receivers >= MAX_PROJECTOR_RECEIVERS)
                   dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);
             }
