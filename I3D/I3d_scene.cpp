@@ -1123,14 +1123,22 @@ void I3D_scene::Update(){
 
 //----------------------------
 
-                              //LS3DF's SetCallback (I3D_frame version) is the same code (folded by the linker)
+                              //LS3DF's SetCallback (I3D_frame version) and unknown_108 are the same code (folded
+                              // by the linker)
 // LS3DF 0x1004e980
 void I3D_scene::SetDir(const S_vector &dir, float roll){
 }
 
 //----------------------------
-
+                              //LS3DF has no own code: folded with SetDir (same code)
+// LS3DF 0x1004e980
 void I3D_scene::SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask){
+}
+
+//----------------------------
+                              //LS3DF has no own code: folded with I3D_frame::Tick (same code)
+// LS3DF 0x10005240
+void I3D_scene::SetOn(bool on){
 }
 
 //----------------------------
@@ -1142,7 +1150,8 @@ LS3D_RESULT I3D_scene::SetName(const char *name){
 }
 
 //----------------------------
-
+                              //LS3DF has no own code: folded with SetName (same code)
+// LS3DF 0x1004e990
 LS3D_RESULT I3D_scene::Duplicate(I3D_frame *const src){
    return I3D_OK;
 }
@@ -1152,6 +1161,15 @@ LS3D_RESULT I3D_scene::Duplicate(I3D_frame *const src){
 // LS3DF 0x1004e9a0
 LS3D_RESULT I3D_scene::LinkTo(I3D_frame *frm, unsigned int flags){
    return I3DERR_UNSUPPORTED;
+}
+
+//----------------------------
+                              //mock: LS3DF's code is empty (folded with SetDir); we stop in the debugger to see
+                              // who calls it and find its name
+// LS3DF mock 0x1004e980
+void I3D_scene::unknown_108(unsigned int, unsigned int){
+   OutputDebugString("void I3D_scene::unknown_108(unsigned int, unsigned int)\n");
+   DebugBreak();
 }
 
 //----------------------------

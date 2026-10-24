@@ -1,5 +1,6 @@
 // Scene (LS3DF.dll, game 1.2). The file name follows LS3D's I3d_scene.obj.
-// Virtual methods in LS3DF vtable order (I3D_scene 0x1009c8f8): LS3D's order without AddRef and DebugDraw.
+// Virtual methods in LS3DF vtable order (I3D_scene 0x1009c8f8): LS3D's order without AddRef and DebugDraw, with
+// one new last slot (unknown_108).
 // Only the new methods up to the decompiled ones are declared; the overrides of I3D_frame's methods are
 // not declared yet. Signatures from the LS3D mangled names.
 
@@ -240,6 +241,7 @@ class I3D_scene: public I3D_frame{
    virtual void I3DAPI SetDir(const S_vector &dir, float roll);
    virtual void I3DAPI Update();
    virtual void I3DAPI SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask);
+   virtual void I3DAPI SetOn(bool on);
    virtual LS3D_RESULT I3DAPI SetName(const char *name);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
    virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
@@ -360,6 +362,10 @@ public:
    virtual unsigned int I3DAPI WeatherSystemGetDummyCnt();
    virtual DUMMY_STRUCT *I3DAPI WeatherSystemGetDumies();
    virtual LS3D_RESULT I3DAPI SetViewport(unsigned int l, unsigned int t, unsigned int r, unsigned int b);
+
+//----------------------------
+// Not in LS3D; name and parameters not known (empty in LS3DF; mock: stops in the debugger).
+   virtual void I3DAPI unknown_108(unsigned int, unsigned int);
 };
 
 #endif   //!GHIDRA_TYPES

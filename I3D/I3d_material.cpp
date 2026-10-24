@@ -286,10 +286,81 @@ void I3D_anim_material::UpdateEnvTexture(){
 
 //----------------------------
 
-                              //mock: copies nothing
-// LS3DF mock 0x1002b830
+                              //not 100%: other inline decisions (LS3DF inlines I3D_material::Duplicate
+                              // and calls vector::insert(iterator, const T&) out of line for the first
+                              // push_back; see docs/todo-after-matching.md, "Inlining flag")
+// LS3DF 0x1002b830
 LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src){
-   OutputDebugString("LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src)\n");
+   int i;
+   for(i = textures.size(); i--; ){
+      if(textures[i])
+         textures[i]->Release();
+   }
+   textures.clear();
+   for(i = env_textures.size(); i--; ){
+      if(env_textures[i])
+         env_textures[i]->Release();
+   }
+   env_textures.clear();
+   time_accum = 0;
+   last_time = driverTickTime;
+   curr_frame = 0;
+   texture = NULL;
+   env_time_accum = 0;
+   env_last_time = driverTickTime;
+   env_curr_frame = 0;
+   env_texture = NULL;
+
+                              //original bug: the NULL check of I3D_material::Duplicate is ignored,
+                              // src is read below
+   I3D_material::Duplicate(src);
+                              //an I3D_anim_material only with MATF_ANIM; the cast is here because
+                              // mat_flags is protected in I3D_material
+   const I3D_anim_material *anim_src = (I3D_anim_material*)src;
+   if(!(anim_src->mat_flags & MATF_ANIM)){
+                              //one frame: the texture of the source (MATF_ANIM stays cleared)
+      textures.push_back(texture);
+      loop_start = 0;
+      frame_time = 0;
+      env_textures.push_back(env_texture);
+      env_loop_start = 0;
+      env_frame_time = 0;
+      return I3D_OK;
+   }
+   mat_flags |= MATF_ANIM;
+   frame_time = anim_src->frame_time;
+   loop_start = anim_src->loop_start;
+   env_frame_time = anim_src->env_frame_time;
+   env_loop_start = anim_src->env_loop_start;
+                              //the frame lists hold the references; drop the ones of SetTexture and
+                              // SetEnvTexture
+   if(texture)
+      texture->Release();
+   if(env_texture)
+      env_texture->Release();
+
+   if(anim_src->textures.size() > 0){
+      for(unsigned int frame = 0; frame < anim_src->textures.size(); frame++){
+         textures.push_back(anim_src->textures[frame]);
+         if(textures[frame])
+            textures[frame]->AddRef();
+      }
+      texture = textures[0];
+   }else{
+      textures.push_back(NULL);
+      texture = NULL;
+   }
+   if(anim_src->env_textures.size() > 0){
+      for(unsigned int frame = 0; frame < anim_src->env_textures.size(); frame++){
+         env_textures.push_back(anim_src->env_textures[frame]);
+         if(env_textures[frame])
+            env_textures[frame]->AddRef();
+      }
+      env_texture = env_textures[0];
+   }else{
+      env_textures.push_back(NULL);
+      env_texture = NULL;
+   }
    return I3D_OK;
 }
 

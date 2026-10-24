@@ -203,6 +203,12 @@ void I3D_target::UpdateFrames(){
 }
 
 //----------------------------
+                              //LS3DF has no own code: folded with the other empty functions (linker)
+// LS3DF 0x10088540
+void I3D_target::SaveImage(){
+}
+
+//----------------------------
 
 // LS3DF 0x10059f10
 void I3D_target::LoadImage(){

@@ -529,6 +529,12 @@ LS3D_RESULT I3D_sector::Duplicate(I3D_frame *const src){
 }
 
 //----------------------------
+                              //LS3DF has no own code: folded with the other empty functions (linker)
+// LS3DF 0x10088540
+void I3D_sector::SaveImage(){
+}
+
+//----------------------------
 
 // LS3DF 0x100505c0
 void I3D_sector::LoadImage(){

@@ -330,6 +330,12 @@ LS3D_RESULT I3D_light::Duplicate(I3D_frame *const src){
 }
 
 //----------------------------
+                              //LS3DF has no own code: folded with the other empty functions (linker)
+// LS3DF 0x10088540
+void I3D_light::SaveImage(){
+}
+
+//----------------------------
 
 // LS3DF 0x10021530
 void I3D_light::LoadImage(){
