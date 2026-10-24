@@ -9,6 +9,9 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\render.h"
+#include "I3D\I3d_scene.h"
+#include "I3D\I3d_material.h"
+#include "IGraph\ITexture.h"
 
                               //constants for the __asm code of this file (in .data, not compiler constants; LS3D
                               // names)
@@ -515,6 +518,223 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
    unsigned char *p = (unsigned char*)dst + 3;
    for(unsigned int i = mlevel->num_vertices; i; i--, p += dst_stride)
       *p = alpha;
+}
+
+//----------------------------
+                              //texel callback of the shadow rays of VertexLightingProcess (TCF_COLORKEY): a
+                              // transparent face filters the light; user is the light filter (starts as 1, 1, 1),
+                              // multiplied by 1 - alpha and tinted by the texel color (the diffuse color without
+                              // texture pixels); alpha under .1 lets the light through, over .95 stops it
+                              //not 100%: register use, stack layout
+// LS3DF 0x10066be0
+int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
+
+   const S_col_texel *texel = (const S_col_texel*)data;
+   const I3D_material *mat = texel->material;
+   const ITexture *tex = mat->texture;
+   S_vector &filter = *(S_vector*)user;
+   if(tex && tex->pixels){
+      float u = texel->u, v = texel->v;
+      unsigned int x = (int)(u * tex->size_x);
+      if(x >= tex->size_x - 1u)
+         x = tex->size_x - 1;
+      unsigned int y = (int)(v * tex->size_y);
+      if(y >= tex->size_y - 1u)
+         y = tex->size_y - 1;
+      const unsigned char *pixel = (const unsigned char*)&tex->pixels[tex->size_x * y + x];
+      S_vector color(pixel[1] * (1.0f / 255.0f), pixel[2] * (1.0f / 255.0f), pixel[3] * (1.0f / 255.0f));
+      float alpha;
+      if(mat->mat_flags & MATF_80000000){
+                              //brightness
+         alpha = color.z * .1f + color.y * .6f + color.x * .3f;
+      }else
+         alpha = pixel[0] * (1.0f / 255.0f);
+      alpha *= mat->alpha;
+      if(alpha < .1)
+         return COL_TEXEL_TRANSPARENT;
+      if(alpha > .95)
+         return COL_TEXEL_SOLID_END;
+      S_vector f = filter * (float)(1.0 - alpha);
+      S_vector tint = f * color * alpha;
+      filter.x = f.x + tint.x;
+      filter.y = f.y + tint.y;
+      filter.z = f.z + tint.z;
+      return COL_TEXEL_SOLID;
+   }
+   S_vector diffuse = mat->diffuse;
+   float alpha = mat->alpha;
+   if(alpha < .1)
+      return COL_TEXEL_TRANSPARENT;
+   if(alpha > .95)
+      return COL_TEXEL_SOLID_END;
+   filter *= (float)(1.0 - alpha);
+   filter += filter * diffuse * alpha;
+   return COL_TEXEL_SOLID;
+}
+
+//----------------------------
+
+                              //distance of the shadow ray's start from the surface, along the normal
+#define SHADOW_RAY_OFFSET     .0075f
+
+                              //not 100%: register use, stack layout
+// LS3DF 0x10066e90
+void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_material *mat, I3D_scene *scene,
+   unsigned int flags, bool *shadowed, I3D_frame *frm, int lod){
+
+   S_vector mat_ambient, mat_diffuse, mat_emissive;
+   if(mat){
+      mat_emissive = mat->emissive;
+      if(!(mat->mat_flags & MATF_TEXTURE) || (mat->mat_flags & MATF_08000000)){
+         mat_ambient = mat->ambient;
+         mat_diffuse = mat->diffuse;
+      }else
+         mat_diffuse = mat_ambient = S_vector(1.0f, 1.0f, 1.0f);
+   }else{
+      mat_diffuse = mat_ambient = S_vector(1.0f, 1.0f, 1.0f);
+      mat_emissive.Zero();
+   }
+   S_vector light_sum(0.0f, 0.0f, 0.0f);
+   S_vector ambient_sum(0.0f, 0.0f, 0.0f);
+                              //shadow rays tested and the ones that hit something
+   unsigned int num_tests = 0;
+   unsigned int num_hits = 0;
+                              //light of the current light, start and direction of its shadow ray
+   S_vector light_color, from, dir;
+   int num_lights = pCurrentSector->lights.size();
+   I3D_light *const *lights = pCurrentSector->lights.begin();
+   for(; num_lights; num_lights--, lights++){
+      I3D_light *lp = *lights;
+      if(!(lp->mode & I3DLIGHTMODE_LIGHTMAP) || !(lp->frm_flags & FRMF_ON))
+         continue;
+      if(IsAbsMrgZero(lp->power))
+         continue;
+      unsigned int col_flags = (lod > 0) ?
+         (TCF_EXTRA_SECTOR_2 | TCF_LOD_FRAME | TCF_FORCE2SIDE | TCF_COLORKEY | TCF_IGNORE_NEARER) :
+         (TCF_EXTRA_SECTOR_2 | TCF_FORCE2SIDE | TCF_COLORKEY | TCF_IGNORE_NEARER);
+                              //bug of the original: a light type above 7 (I3DLIGHT_8) skips the switch and uses
+                              // the values of the previous light (docs/original-bugs.md)
+      switch(lp->ltype){
+      case 0:
+      case I3DLIGHT_FOG:
+      case I3DLIGHT_FOG_EXP:
+      case I3DLIGHT_FOG_EXP2:
+         continue;
+
+      case I3DLIGHT_POINT:
+         {
+            S_vector light_pos = lp->world_pos;
+            S_vector to_light = light_pos - pos;
+            float dist_2 = to_light.Square();
+            if(dist_2 > lp->range_f_scaled_2)
+               continue;
+            float cos_a = normal.Dot(to_light);
+            if(cos_a <= 0.0f)
+               continue;
+            float dist = (float)sqrt(dist_2);
+            cos_a /= dist;
+            if(dist > lp->range_n_scaled){
+               light_color = lp->scaled_color * cos_a * (lp->range_f_scaled - dist) * (1.0f / lp->range_delta);
+            }else
+               light_color = lp->scaled_color * cos_a;
+            from = pos + normal * SHADOW_RAY_OFFSET;
+            dir = light_pos - from;
+         }
+         break;
+
+      case I3DLIGHT_SPOT:
+         {
+            S_vector light_dir = -lp->world_dir;
+            S_vector light_pos = lp->world_pos;
+            dir = light_pos - pos;
+            float dist_2 = dir.Square();
+            if(dist_2 > lp->range_f_scaled_2)
+               continue;
+            float cos_a = normal.Dot(dir);
+            if(cos_a <= 0.0f)
+               continue;
+            float dist = (float)sqrt(dist_2);
+            if(IsMrgZeroLess(dist))
+               continue;
+            float power = 1.0f;
+            if(dist > lp->range_n_scaled)
+               power = (lp->range_f_scaled - dist) / lp->range_delta;
+            float r_dist = 1.0 / dist;
+                              //cos of the angle between the light's direction and the point
+            float cos_cone = light_dir.Dot(dir) * r_dist;
+            if(cos_cone <= lp->cos_cone_out)
+               continue;
+            if(cos_cone < lp->cos_cone_in)
+               power = (cos_cone - lp->cos_cone_out) * lp->cone_k * power;
+            light_color = lp->scaled_color * power * cos_a * r_dist;
+            from = pos + normal * SHADOW_RAY_OFFSET;
+            dir = light_pos - from;
+         }
+         break;
+
+      case I3DLIGHT_DIRECTIONAL:
+         {
+            S_vector light_dir = lp->world_dir;
+            float cos_a = normal.Dot(light_dir);
+            if(cos_a >= 0.0f)
+               continue;
+            cos_a = -cos_a;
+            light_color = lp->scaled_color * cos_a;
+            from = pos + normal * SHADOW_RAY_OFFSET;
+            dir = -light_dir;
+            col_flags |= TCF_RAY;
+         }
+         break;
+
+      case I3DLIGHT_AMBIENT:
+         ambient_sum += lp->scaled_color;
+         continue;
+      }
+      if(scene && (flags & VLPF_SHADOWS) && (lp->mode & I3DLIGHTMODE_LM_SHADOW)){
+         if(IsAbsMrgZero(light_color.x + light_color.y + light_color.z))
+            continue;
+         num_tests++;
+                              //filtered by transparent faces (TexelCallback)
+         S_vector filter(1.0f, 1.0f, 1.0f);
+         float hit_dist;
+         S_vector hit_normal;
+         I3D_frame *hit = scene->TestColGeo(from, dir, col_flags, &hit_dist, &hit_normal, NULL, &filter,
+            TexelCallback, (lod > 0) ? frm : NULL, lod);
+                              //billboards cast no shadow
+         if(hit && !(hit->type == FRAME_VISUAL && ((I3D_visual*)hit)->unknown_1d4 == I3D_VISUAL_BILLBOARD)){
+            dir.Normalize();
+            if(dir.Dot(hit_normal) >= 0.0f)
+               num_hits++;
+         }
+         light_color.x = filter.x * light_color.x;
+         light_color.y = filter.y * light_color.y;
+         light_color.z = filter.z * light_color.z;
+      }
+      light_sum += light_color;
+   }
+   if(shadowed && num_hits && num_hits == num_tests){
+                              //in full shadow: magenta, filled in by the neighbor pixels
+      color = S_vector(1.0f, 0.0f, 1.0f);
+      *shadowed = true;
+      return;
+   }
+   color = mat_ambient * ambient_sum + mat_diffuse * light_sum + mat_emissive;
+   float max_c = max(color.x, max(color.y, color.z));
+   if(max_c > 2.0){
+                              //keep the hue
+      float r = 1.0f / max_c;
+      color.x = r * color.x * 2.0f;
+      color.y = r * color.y * 2.0f;
+      color.z = r * color.z * 2.0f;
+   }
+   if(color.x < 0.0f)
+      color.x = 0.0f;
+   if(color.y < 0.0f)
+      color.y = 0.0f;
+   if(color.z < 0.0f)
+      color.z = 0.0f;
+   if(shadowed)
+      *shadowed = false;
 }
 
 //----------------------------

@@ -1,6 +1,6 @@
 // Dynamic array template (LS3DF.dll, game 1.2). Name and methods from LS3D's mangled names (C_list<T>::push_back,
 // reserve, fast_pop, exist, size, operator[], clear, operator=); member names and the file name are guesses.
-// Layout from the code: data, allocated size, count, grow step (default 2).
+// Layout from the code: data, allocated size, count, grow step (default 128 / sizeof(T), at least 1).
 
 #ifndef __C_LIST_H
 #define __C_LIST_H
@@ -16,8 +16,11 @@ class C_list{
    int count;
    int grow;
 public:
+                              //default grow step: 128 bytes of elements (LS3DF: 32 for pointers, 64 for shorts, 2
+                              // for 44-byte elements); at least 1 (LS3DF has no list with larger elements, the
+                              // guard is ours)
 // LS3DF 0x1007b040
-   C_list(): data(NULL), reserved(0), count(0), grow(2){}
+   C_list(): data(NULL), reserved(0), count(0), grow(sizeof(T) > 128 ? 1 : 128 / sizeof(T)){}
    C_list(int grow_size): data(NULL), reserved(0), count(0), grow(grow_size){}
 // LS3DF 0x1005fc90
    ~C_list(){

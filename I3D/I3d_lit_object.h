@@ -21,8 +21,8 @@ struct S_lit_level_header{
    unsigned char version;     //LIT_FILE_VERSION
    unsigned char mode;        //S_lit_level::mode
    int num_lods;              //must be the mesh's
-   float unknown_08;          //S_lit_level::unknown_08
-   float unknown_0c;          //S_lit_level::unknown_0c
+   float resolution;          //S_lit_level::resolution
+   float max_angle;           //S_lit_level::max_angle
    unsigned char level;       //1 .. LIT_NUM_LEVELS
 };
 #pragma pack(pop)
@@ -119,15 +119,55 @@ struct S_lit_level{
    bool constructed;          //+0x00, cleared by Destruct (name is a guess)
    unsigned char unknown_01[3];
    unsigned int mode;         //+0x04, set by SetMode
-   float unknown_08;          //5.0 after construction
-   float unknown_0c;          //45.0 after construction
+   float resolution;          //+0x08, lightmap pixels per unit (Construct; 5.0 after construction)
+                              //+0x0c, faces with normals up to this angle (degrees) share a lightmap
+                              // rectangle (45.0 after construction)
+   float max_angle;
    litLod *lods[MESH_MAX_LODS];  //+0x10, per mesh LOD
 };
 
-                              //vertex used by Construct (LS3D type name; size 0x2c from C_list<VERTEX_STRUCT>,
-                              // no constructor in LS3DF; members not known yet)
+                              //Construct flags (names are guesses; LITCF_SHADOWS is VertexLightingProcess's
+                              // VLPF_SHADOWS)
+#define LITCF_SHADOWS         0x01  //shadows of the lights (rays tested in the scene)
+#define LITCF_BLUR            0x04  //blur the lightmaps
+#define LITCF_ONE_RECT        0x10  //all faces into one lightmap rectangle, projected along 'dir'
+#define LITCF_TEST_PATTERN    0x20  //no lighting: a test pattern (borders, checker board)
+
+                              //types used by Construct (LS3D type names, from its C_list members; member
+                              // names are guesses)
+                              //mesh vertex in world space
 struct VERTEX_STRUCT{
-   unsigned char unknown_00[0x2c];
+   S_vector pos;
+   S_vector2 lm_pos;          //+0x0c, position in the lightmap rectangle, in pixels
+   S_vector2 lm_uv;           //+0x14, position in the lightmap rectangle, 0 .. 1
+                              //+0x1c, lightmaps: lm_uv is set and the vertex is not in the lit vertices yet;
+                              // vertex colors: the vertex is lit
+   bool marked;
+   unsigned short index;      //+0x1e, index of the mesh vertex
+   S_vector normal;           //+0x20
+};
+
+                              //face of the mesh level
+struct FACE_STRUCT{
+   class I3D_face_group *fgroup;
+   unsigned short fgroup_index;  //+0x04
+   unsigned short face_index; //+0x06, in the face group
+   I3D_triface face;          //+0x08, indices into the vertices
+   bool is_free;              //+0x0e, not in a lightmap rectangle yet
+   S_vector normal;           //+0x10
+};
+
+                              //lightmap rectangle of a face
+struct NEW_FACE_STRUCT{
+   unsigned short face;       //index in the face group
+   unsigned short rect;
+};
+
+                              //lit vertex: a mesh vertex in one lightmap rectangle
+struct NEW_VERTEX_STRUCT{
+   unsigned short vertex;
+   unsigned short rect;
+   S_vector2 lm_uv;
 };
 
 #ifndef GHIDRA_TYPES
@@ -159,8 +199,12 @@ public:
    virtual void I3DAPI UpdateVertices(int lod);
 
                               //I3D_lit_object part
-   virtual LS3D_RESULT I3DAPI Construct(I3D_scene*, S_vector&, float, unsigned int, I3D_LIT_CALLBACK*,
-      void*);
+                              //compute the lightmaps (LITM_LIGHTMAP) or the vertex colors of the active level
+                              // from the lights of the object's sector; resolution: lightmap pixels per unit;
+                              // dir: projection direction of LITCF_ONE_RECT; flags: LITCF_...; cb gets the
+                              // progress
+   virtual LS3D_RESULT I3DAPI Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
+      I3D_LIT_CALLBACK *cb, void *context);
    virtual LS3D_RESULT I3DAPI Destruct(unsigned int);
    virtual LS3D_RESULT I3DAPI Load(int);
    virtual LS3D_RESULT I3DAPI Save(int);

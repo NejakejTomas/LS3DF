@@ -185,7 +185,14 @@ struct S_vector{
       z *= f;
       return *this;
    }
-   S_vector &operator /=(float);
+                              //LS3D: out-of-line copy in T&l.obj
+   inline S_vector &operator /=(float f){
+      float r = 1.0f / f;
+      x *= r;
+      y *= r;
+      z *= r;
+      return *this;
+   }
 
    I3D_EXPORT S_vector I3DAPI operator *(const S_matrix&) const;
    I3D_EXPORT S_vector &I3DAPI operator *=(const S_matrix&);

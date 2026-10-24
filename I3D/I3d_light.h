@@ -22,6 +22,10 @@ enum I3D_LIGHTTYPE{
    I3DLIGHT_8 = 8,            //name not known; UpdateShadowBox treats it as a point light that casts no shadow
 };
 
+                              //I3D_light::mode flags used by VertexLightingProcess
+#define I3DLIGHTMODE_LIGHTMAP 0x00000002  //lights lightmaps (name and value as in Insanity3D)
+#define I3DLIGHTMODE_LM_SHADOW 0x00000020 //casts shadows on lightmaps (name is a guess)
+
 #ifndef GHIDRA_TYPES
 
 class I3D_sector;
@@ -32,6 +36,8 @@ class I3D_light: public I3D_frame{
    friend class I3D_sector;   //DeleteLight reads ltype and light_sectors
    friend class I3D_scene;    //GetLightness
    friend class I3D_shadow;   //UpdateShadowBox
+   friend void __fastcall VertexLightingProcess(struct S_vector&, struct S_vector, struct S_vector, class I3D_material*,
+      class I3D_scene*, unsigned int, bool*, class I3D_frame*, int);   //lightmap lights
    friend void __fastcall FogProcess(unsigned char*, float*, unsigned int, unsigned int, I3D_light*, int);
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);

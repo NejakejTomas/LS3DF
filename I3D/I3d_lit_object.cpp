@@ -23,8 +23,8 @@ I3D_lit_object::I3D_lit_object(){
    for(int i = 0; i < LIT_NUM_LEVELS; i++){
       levels[i].constructed = false;
       levels[i].mode = LIT_DEFAULT_MODE;
-      levels[i].unknown_08 = 5.0f;
-      levels[i].unknown_0c = 45.0f;
+      levels[i].resolution = 5.0f;
+      levels[i].max_angle = 45.0f;
       memset(levels[i].lods, 0, sizeof(levels[i].lods));
    }
 }
@@ -207,12 +207,853 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 
 //----------------------------
 
-                              //mock: computes no lightmaps
-// LS3DF mock 0x10021bb0
-LS3D_RESULT I3D_lit_object::Construct(I3D_scene*, S_vector&, float, unsigned int, I3D_LIT_CALLBACK*, void*){
-   OutputDebugString("LS3D_RESULT I3D_lit_object::Construct(I3D_scene*, S_vector&, float, unsigned int, "
-      "I3D_LIT_CALLBACK*, void*)\n");
-   return I3DERR_GENERIC;
+                              //Construct: callback message and its stages (3rd parameter; names are guesses)
+#define LIT_CB_MESSAGE        ((LS3D_CALLBACK_MESSAGE)8)
+#define LITCB_START           0     //2nd parameter: 0 (float)
+#define LITCB_PROGRESS        1     //2nd parameter: percent done (float)
+#define LITCB_FILL            3     //filling the empty pixels
+#define LITCB_BLUR            4
+#define LITCB_GROUP           5     //grouping faces; 2nd parameter: faces in the group << 16 | faces left
+#define LITCB_PLANE           6     //fitting the rectangle; 2nd parameter: vertices done << 16 | vertices
+
+#define LIT_MAX_FGROUPS       100   //face groups of a mesh level
+#define LM_MIN_SIZE           4     //size of a lightmap rectangle (pixels)
+#define LM_MAX_SIZE           256
+                              //distance of a sample point moved onto its face from the face's edge
+#define LM_EDGE_OFFSET        .0075f
+
+extern bool m_DisableSleeping;   //IGraph.cpp
+
+                              //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy)
+// LS3DF 0x100268b0
+inline unsigned int FloatBits(const float &f){
+   float tmp = f;
+   return *(unsigned int*)&tmp;
+}
+
+                              //system time in milliseconds (name is ours; LS3DF has an out-of-line copy)
+// LS3DF 0x10026920
+inline DWORD GetTime(){
+   return timeGetTime();
+}
+
+                              //inverse of m (name is ours)
+static inline S_matrix GetInverse(const S_matrix &m){
+   S_matrix inv = m;
+   inv.Inverse(S_matrix(m));
+   return inv;
+}
+
+                              //lightmap pixel not lit yet (magenta)
+static inline bool IsEmptyPixel(const unsigned char *p){
+   return (p[0] == 0xff && !p[1] && p[2] == 0xff);
+}
+
+                              //copy size_x * size_y RGB pixels into the middle of dst (size_x + 2 by size_y + 2),
+                              // with a border of empty pixels
+static inline void CopyWithBorder(unsigned char *dst, const unsigned char *src, int size_x, int size_y){
+   int dst_size_x = size_x + 2, dst_size_y = size_y + 2;
+   for(int y = 0; y < dst_size_y; y++){
+      for(int x = 0; x < dst_size_x; x++, dst += 3){
+         if(!x || x == size_x + 1 || !y || y == size_y + 1){
+            dst[0] = 0xff;
+            dst[1] = 0;
+            dst[2] = 0xff;
+         }else{
+            const unsigned char *p = &src[((y - 1) * size_x + x - 1) * 3];
+            dst[0] = p[0];
+            dst[1] = p[1];
+            dst[2] = p[2];
+         }
+      }
+   }
+}
+
+                              //the smaller of the two bytes
+static inline unsigned char MinByte(unsigned char a, unsigned char b){
+   return (a < b) ? a : b;
+}
+
+                              //weights of the blur
+static const float blur_kernel[3][3] = {
+   1.0f, 2.0f, 1.0f,
+   2.0f, 4.0f, 2.0f,
+   1.0f, 2.0f, 1.0f,
+};
+
+                              //not 100%: inline decisions (LS3DF calls some S_vector and S_vector2 operators and
+                              // the list destructors out of line), register use, stack layout, block order
+// LS3DF 0x10021bb0
+LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
+   I3D_LIT_CALLBACK *cb, void *context){
+
+   Destruct(0);
+   if(!mesh){
+      dbgPrintf("!! no mesh   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+      return I3DERR_INVALIDPARAMS;
+   }
+   m_DisableSleeping = true;
+   if(cb)
+      (*cb)(LIT_CB_MESSAGE, FloatBits(0.0f), LITCB_START, context);
+   S_lit_level *level = &levels[active_level];
+   level->resolution = resolution;
+                              //the lights of the object's sector
+   I3D_frame *sct = parent;
+   while(sct->type != FRAME_SECTOR)
+      sct = sct->parent;
+   LightingSetSector((I3D_sector*)sct);
+   DWORD last_time = GetTime();
+   float done_faces = 0.0f;
+   float total_faces = 0.0f;
+   for(unsigned int i = 0; i < mesh->num_lods; i++)
+      total_faces += mesh->lods[i]->NumFaces();
+   float progress = 0.0f;
+   unsigned int faces_left = (int)total_faces;
+
+   for(unsigned int lod_i = 0; lod_i < mesh->num_lods; lod_i++){
+      litLod *lit_lod = level->lods[lod_i];
+      I3D_mesh_level *mlevel = mesh->lods[lod_i];
+      if(!lit_lod){
+         lit_lod = new litLod;
+         if(!lit_lod){
+                              //bug of the original: m_DisableSleeping stays set (docs/original-bugs.md)
+            dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+      }
+      if(level->mode & LITM_LIGHTMAP){
+         C_list<RECTANGLE_INFO> rects;
+                              //lightmap rectangle of each face, per face group
+         C_list<NEW_FACE_STRUCT> fg_faces[LIT_MAX_FGROUPS];
+         C_list<FACE_STRUCT> faces;
+         C_list<VERTEX_STRUCT> verts;
+         C_list<unsigned short> group_verts;    //vertices of the face group, indices into verts
+         C_list<NEW_VERTEX_STRUCT> lit_verts;
+                              //the vertices in world space
+         S_matrix m = GetGeoMatrix();
+         verts.reserve(mlevel->num_vertices);
+         const I3D_vertex_mesh *mverts = mlevel->LockVertices(1);
+         {
+            const I3D_vertex_mesh *mv = mverts;
+            VERTEX_STRUCT vs;
+            vs.lm_pos.x = 0.0f;
+            vs.lm_pos.y = 0.0f;
+            vs.marked = false;
+            for(unsigned int i = 0; i < mlevel->num_vertices; i++, mv++){
+               vs.pos = mv->pos * m;
+               vs.index = (unsigned short)i;
+               vs.normal = mv->normal.RotateByMatrix(m);
+               vs.normal.Normalize();
+               verts.push_back(vs);
+            }
+         }
+         mlevel->UnlockVertices();
+                              //the faces with their normals
+         faces.reserve(mlevel->NumFaces());
+         I3D_face_group *fg = mlevel->fgroups;
+         for(unsigned int fg_i = 0; fg_i < mlevel->num_fgroups; fg_i++, fg = fg->next){
+            if(fg->material && (fg->material->mat_flags & MATF_2SIDED)){
+               dbgPrintf("I3D_lit_object::Construct() - WARNING!! Obj:%s has TWO_SIDED material. LightMap can not be "
+                  "correct !!", GetName());
+            }
+            FACE_STRUCT face;
+            face.fgroup = fg;
+            face.fgroup_index = (unsigned short)fg_i;
+            face.is_free = true;
+            for(unsigned int j = 0; j < fg->num_faces; j++){
+               face.face_index = (unsigned short)j;
+               face.face = fg->GetFaces()[j];
+               S_vector v0 = verts[face.face.vertex[0]].pos;
+               S_vector v1 = verts[face.face.vertex[1]].pos;
+               S_vector v2 = verts[face.face.vertex[2]].pos;
+                              //scaled up for small faces
+               face.normal = ((v2 - v1) * 10000.0f).Cross((v0 - v1) * 10000.0f);
+               face.normal.Normalize();
+               if(face.normal.Square() < 1e-16f){
+                  dbgPrintf("I3D_lit_object::Construct() - Obj:%s => ZERO normal detected !", GetName());
+                  face.normal = S_vector(0.0f, 0.0f, 1.0f);
+               }
+               faces.push_back(face);
+            }
+         }
+                              //faces of the current group: neighbors with about the same normal, they share one
+                              // lightmap rectangle
+         C_list<unsigned short> group;
+         group.reserve(faces.size());
+         for(;;){
+            S_vector group_normal;
+            if(!(flags & LITCF_ONE_RECT)){
+               group.reset();
+               for(int i = 0; i < faces.size(); i++){
+                  if(!faces[i].is_free)
+                     continue;
+                  if(!group.size()){
+                     group.push_back((unsigned short)i);
+                     group_normal = faces[i].normal;
+                     faces[i].is_free = false;
+                     if(cb)
+                        (*cb)(LIT_CB_MESSAGE, 0x10000 | (unsigned short)--faces_left, LITCB_GROUP, context);
+                     continue;
+                  }
+                  for(int k = 0; k < group.size(); k++){
+                     FACE_STRUCT group_face = faces[group[k]];
+                              //vertices at the same position
+                     unsigned char num_shared = 0;
+                     for(int a = 0; a < 3; a++){
+                        const S_vector &pos = verts[group_face.face.vertex[a]].pos;
+                        for(int b = 0; b < 3; b++){
+                           if((pos - verts[faces[i].face.vertex[b]].pos).Square() <= .000001)
+                              num_shared++;
+                        }
+                     }
+                     if(num_shared > 1 && faces[group[0]].normal.AngleTo(faces[i].normal) <=
+                        level->max_angle * PI * (1.0 / 180.0)){
+
+                        group.push_back((unsigned short)i);
+                        group_normal += faces[i].normal;
+                        if(cb){
+                           (*cb)(LIT_CB_MESSAGE, (group.size() << 16) | (unsigned short)--faces_left, LITCB_GROUP,
+                              context);
+                        }
+                        faces[i].is_free = false;
+                              //look at the free faces again
+                        i = 0;
+                        break;
+                     }
+                  }
+               }
+            }else{
+               group.reset();
+               if(!faces_left)
+                  break;
+               group_normal = dir;
+               for(int i = 0; i < faces.size(); i++){
+                  group.push_back((unsigned short)i);
+                  faces[i].is_free = false;
+                  if(cb)
+                     (*cb)(LIT_CB_MESSAGE, 0x10000 | (unsigned short)--faces_left, LITCB_GROUP, context);
+               }
+            }
+            if(!group.size())
+               break;
+            group_normal.Normalize();
+                              //the vertices of the group
+            group_verts.reset();
+            group_verts.reserve(group.size() * 3);
+            for(int k = group.size(); k--; ){
+               const I3D_triface &f = faces[group[k]].face;
+               for(int a = 0; a < 3; a++){
+                  if(!group_verts.exist(f.vertex[a]))
+                     group_verts.push_back(f.vertex[a]);
+               }
+            }
+                              //rectangle on the group's plane with the smallest area: one side along a line
+                              // between two of the projected vertices
+            float best_area = 1e16f;
+            float plane_d = -group_normal.Dot(verts[group_verts[0]].pos);
+            S_matrix plane_m;
+            plane_m.Identity();
+            (S_vector&)plane_m.m[2] = -group_normal;
+            S_matrix best_m;
+            I3D_bbox best_box;
+            for(int j = group_verts.size(); j--; ){
+               if(cb){
+                  (*cb)(LIT_CB_MESSAGE, ((group_verts.size() - j) << 16) | (unsigned short)group_verts.size(),
+                     LITCB_PLANE, context);
+               }
+               const S_vector &pos_j = verts[group_verts[j]].pos;
+               S_vector proj_j = pos_j - group_normal * (group_normal.Dot(pos_j) + plane_d);
+               for(int k = j; k--; ){
+                  const S_vector &pos_k = verts[group_verts[k]].pos;
+                  S_vector edge = (pos_k - group_normal * (group_normal.Dot(pos_k) + plane_d)) - proj_j;
+                  if(IsMrgZeroLess(edge.Square()))
+                     continue;
+                  ((S_vector&)plane_m.m[0]).SetNormalized(edge);
+                  (S_vector&)plane_m.m[1] = plane_m(0).Cross(plane_m(2));
+                  S_matrix inv_m = GetInverse(plane_m);
+                  I3D_bbox box;
+                  box.min = box.max = verts[group_verts[group_verts.size() - 1]].pos * inv_m;
+                  for(int n = group_verts.size() - 1; n--; ){
+                     S_vector p = verts[group_verts[n]].pos * inv_m;
+                     if(p.x < box.min.x)
+                        box.min.x = p.x;
+                     if(p.x > box.max.x)
+                        box.max.x = p.x;
+                     if(p.y < box.min.y)
+                        box.min.y = p.y;
+                     if(p.y > box.max.y)
+                        box.max.y = p.y;
+                     if(p.z < box.min.z)
+                        box.min.z = p.z;
+                     if(p.z > box.max.z)
+                        box.max.z = p.z;
+                  }
+                  float area = (box.max.x - box.min.x) * (box.max.y - box.min.y);
+                  if(area < best_area){
+                     best_area = area;
+                     best_box = box;
+                     best_m = plane_m;
+                  }
+               }
+            }
+                              //size of the lightmap by the density; smaller for the higher LODs
+            S_matrix lm_m = best_m;
+            float lod_scale = (float)(lod_i + 1);
+            float size_x = ((best_box.max.x - best_box.min.x) * level->resolution + 1.0f) / lod_scale;
+            int lm_size_x = (int)size_x;
+            lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_x));
+            float size_y = ((best_box.max.y - best_box.min.y) * level->resolution + 1.0f) / lod_scale;
+            int lm_size_y = (int)size_y;
+            lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_y));
+                              //border of half a pixel
+            float border = lod_scale * .5f / level->resolution;
+            float border_x = (size_x / lm_size_x + 1.0f) * border;
+            float border_y = (size_y / lm_size_y + 1.0f) * border;
+            best_box.min.x -= border_x;
+            best_box.min.y -= border_y;
+            best_box.max.x += border_x;
+            best_box.max.y += border_y;
+                              //lm_m: world space -> 0 .. 1 in the rectangle
+            S_vector origin = best_box.min.RotateByMatrix(lm_m);
+            float rect_size_y = best_box.max.y - best_box.min.y;
+            float rect_size_x = best_box.max.x - best_box.min.x;
+            S_matrix scale_m;
+            scale_m.Identity();
+            scale_m.m[0][0] = rect_size_x;
+            scale_m.m[1][1] = rect_size_y;
+            lm_m = scale_m.RotateByMatrix(lm_m);
+            (S_vector&)lm_m.m[3] = origin;
+            lm_m.Inverse(S_matrix(lm_m));
+            RECTANGLE_INFO ri;
+            memset(&ri, 0, sizeof(ri));
+            lm_size_x = (int)((rect_size_x * level->resolution + 1.0f) / lod_scale);
+            ri.lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_x));
+            lm_size_y = (int)((rect_size_y * level->resolution + 1.0f) / lod_scale);
+            ri.lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_y));
+                              //UVs of the group's vertices in the rectangle
+            for(k = 0; k < group.size(); k++){
+               const I3D_triface &f = faces[group[k]].face;
+               for(int a = 3; a--; ){
+                  VERTEX_STRUCT &v = verts[f.vertex[a]];
+                  if(v.marked)
+                     continue;
+                  S_vector p = v.pos * lm_m;
+                  v.lm_uv.x = p.x;
+                  v.lm_uv.y = p.y;
+                  v.marked = true;
+               }
+            }
+                              //positions of all vertices in pixels
+            float pixel_scale_x = (float)(ri.lm_size_x - 1);
+            float pixel_scale_y = (float)(ri.lm_size_y - 1);
+            for(int i = 0; i < verts.size(); i++){
+               S_vector p = verts[i].pos * lm_m;
+               verts[i].lm_pos.x = p.x * pixel_scale_x;
+               verts[i].lm_pos.y = p.y * pixel_scale_y;
+            }
+            ri.size_x = ri.lm_size_x;
+            ri.size_y = ri.lm_size_y;
+            int lm_w = ri.lm_size_x;
+            int lm_h = ri.lm_size_y;
+            int num_pixels = lm_w * lm_h;
+            unsigned char *pixels = new unsigned char[num_pixels * 3];
+            memset(pixels, 0xff, num_pixels * 3);
+            ri.data = pixels;
+                              //sample points of a pixel: num_samples x num_samples
+            float num_samples = (float)renderState[40];
+            float sample_start = .5 * (1.0 / num_samples) - .5;
+            float sample_step = 1.0 / num_samples;
+            if(cb)
+               (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
+            float face_percent = 100.0f / total_faces;
+            float group_percent = group.size() * face_percent;
+
+            if(!(flags & LITCF_TEST_PATTERN)){
+               unsigned char *pixel = pixels;
+               for(int y = 0, row_start = 0; y < lm_h; y++, row_start += lm_w){
+                  for(int x = 0; x < lm_w; x++, pixel += 3){
+                     int num_lit = 0;
+                     float sum_r = 0.0f, sum_g = 0.0f, sum_b = 0.0f;
+                     for(int sy = 0; sy < num_samples; sy++){
+                        float sample_y = sample_step * sy + sample_start + y;
+                        for(int sx = 0; sx < num_samples; sx++){
+                           S_vector2 point;
+                           point.x = sample_step * sx + sample_start + x;
+                           point.y = sample_y;
+                              //face of the group with the point in it, or the nearest one (nearest edge)
+                           int inside_face = -1, near_face = -1, near_edge = 0;
+                           float near_dist = 1e16f;
+                           for(int k = group.size(); k--; ){
+                              const I3D_triface &f = faces[group[k]].face;
+                              const S_vector2 *uv[3] = {
+                                 &verts[f.vertex[0]].lm_pos, &verts[f.vertex[1]].lm_pos, &verts[f.vertex[2]].lm_pos
+                              };
+                              bool inside = true, too_far = false;
+                              int edge = -1;
+                              float min_dist = 1e16f, dist_sum = 0.0f;
+                              for(int e = 3, prev = 0; e--; prev = e){
+                                 S_vector2 n;
+                                 n.x = -(uv[prev]->y - uv[e]->y);
+                                 n.y = uv[prev]->x - uv[e]->x;
+                                 float len = n.Magnitude();
+                                 if(len > MRG_ZERO){
+                                    n.x *= 1.0f / len;
+                                    n.y *= 1.0f / len;
+                                 }
+                                 float dist = point.Dot(n) - uv[e]->Dot(n);
+                                 if(dist < .001f){
+                                    inside = false;
+                                    if(dist <= -2.1f){
+                                       too_far = true;
+                                       break;
+                                    }
+                                    dist = -dist;
+                                    if(dist < min_dist){
+                                       min_dist = dist;
+                                       edge = e;
+                                       dist_sum += dist;
+                                    }
+                                 }
+                              }
+                              if(too_far)
+                                 continue;
+                              if(inside){
+                                 inside_face = k;
+                                 break;
+                              }
+                              if(edge != -1 && dist_sum < near_dist){
+                                 near_dist = dist_sum;
+                                 near_edge = edge;
+                                 near_face = k;
+                              }
+                           }
+                           int face_i = inside_face;
+                           if(face_i == -1){
+                              face_i = near_face;
+                              if(face_i == -1)
+                                 continue;
+                           }
+                              //the point in the face: from vertex 0 through the point to the opposite edge
+                              // (s: position of the edge point on the first line, t: on the edge); if that
+                              // fails, the same from the other vertices
+                           const FACE_STRUCT &face = faces[group[face_i]];
+                           I3D_triface tri = face.face;
+                           I3D_material *mat = face.fgroup->material;
+                           const S_vector2 &uv0 = verts[tri.vertex[0]].lm_pos;
+                           const S_vector2 &uv1 = verts[tri.vertex[1]].lm_pos;
+                           const S_vector2 &uv2 = verts[tri.vertex[2]].lm_pos;
+                           float s, t;
+                           if(!LineLineIntersect(S_vector(uv0.x, uv0.y, 0.0f),
+                              S_vector(point.x - uv0.x, point.y - uv0.y, 0.0f), S_vector(uv1.x, uv1.y, 0.0f),
+                              S_vector(uv2.x - uv1.x, uv2.y - uv1.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
+
+                              unsigned short tmp = tri.vertex[0];
+                              tri.vertex[0] = tri.vertex[1];
+                              tri.vertex[1] = tmp;
+                              tmp = tri.vertex[0];
+                              tri.vertex[0] = tri.vertex[2];
+                              tri.vertex[2] = tmp;
+                              if(!LineLineIntersect(S_vector(uv2.x, uv2.y, 0.0f),
+                                 S_vector(point.x - uv2.x, point.y - uv2.y, 0.0f), S_vector(uv0.x, uv0.y, 0.0f),
+                                 S_vector(uv1.x - uv0.x, uv1.y - uv0.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
+
+                                 tmp = tri.vertex[0];
+                                 tri.vertex[0] = tri.vertex[1];
+                                 tri.vertex[1] = tmp;
+                                 tmp = tri.vertex[0];
+                                 tri.vertex[0] = tri.vertex[2];
+                                 tri.vertex[2] = tmp;
+                                 if(!LineLineIntersect(S_vector(uv1.x, uv1.y, 0.0f),
+                                    S_vector(point.x - uv1.x, point.y - uv1.y, 0.0f), S_vector(uv2.x, uv2.y, 0.0f),
+                                    S_vector(uv0.x - uv2.x, uv0.y - uv2.y, 0.0f), s, t) || IsAbsMrgZero(s))
+                                    continue;
+                              }
+                           }
+                              //position and normal at the point
+                           const I3D_vertex_mesh &mva = mverts[tri.vertex[0]];
+                           const I3D_vertex_mesh &mvb = mverts[tri.vertex[1]];
+                           const I3D_vertex_mesh &mvc = mverts[tri.vertex[2]];
+                           S_vector pos_a = mva.pos, pos_b = mvb.pos, pos_c = mvc.pos;
+                           S_vector pos = ((pos_c - pos_b) * t + pos_b - pos_a) * (1.0f / s) + pos_a;
+                           pos *= m;
+                           float u = 1.0f - t;
+                           S_vector normal_a = mva.normal, normal_b = mvb.normal, normal_c = mvc.normal;
+                           s = 1.0f / s;
+                           float v = 1.0f - s;
+                           S_vector normal = (normal_b * u + normal_c * t) * s + normal_a * v;
+                           normal = normal.RotateByMatrix(m);
+                           normal.Normalize();
+                           S_vector sample_pos;
+                           if(inside_face == -1){
+                              //outside of all faces: move the point onto the nearest edge of the nearest face,
+                              // a bit into the face
+                              I3D_triface near_tri = faces[group[near_face]].face;
+                              unsigned short vi0 = near_tri.vertex[near_edge];
+                              unsigned short vi1 = near_tri.vertex[(near_edge + 1) % 3];
+                              S_vector edge_pos0 = mverts[vi0].pos, edge_pos1 = mverts[vi1].pos;
+                              S_vector2 edge_uv0 = verts[vi0].lm_pos, edge_uv1 = verts[vi1].lm_pos;
+                              float dy = edge_uv1.y - edge_uv0.y;
+                              float dx = edge_uv1.x - edge_uv0.x;
+                              float len_2 = dy * dy + dx * dx;
+                              if(len_2 <= MRG_ZERO)
+                                 sample_pos = pos;
+                              else{
+                                 const float &max_f = .985f, &min_f = .015f;
+                                 float f = ((point.y - edge_uv0.y) * dy + (point.x - edge_uv0.x) * dx) / len_2;
+                                 const float &f1 = (max_f < f) ? max_f : f;
+                                 f = (f1 < min_f) ? min_f : f1;
+                                 sample_pos = (edge_pos1 - edge_pos0) * f + edge_pos0;
+                                 sample_pos *= m;
+                                 S_vector face_normal = (mverts[near_tri.vertex[2]].pos - mverts[near_tri.vertex[1]].pos).
+                                    Cross(mverts[near_tri.vertex[0]].pos - mverts[near_tri.vertex[1]].pos);
+                                 S_vector in_dir = (edge_pos0 - face_normal - edge_pos1).Cross(edge_pos0 - edge_pos1);
+                                 in_dir = in_dir.RotateByMatrix(m);
+                                 float len = in_dir.Magnitude();
+                                 if(len > MRG_ZERO)
+                                    sample_pos += in_dir * LM_EDGE_OFFSET * (1.0f / len);
+                              }
+                           }else
+                              sample_pos = pos;
+                           bool shadowed = false;
+                           S_vector color;
+                           VertexLightingProcess(color, sample_pos, normal, mat, scene, flags, &shadowed, this,
+                              lod_i);
+                           if(!shadowed){
+                              num_lit++;
+                              sum_r += color.x;
+                              sum_g += color.y;
+                              sum_b += color.z;
+                           }
+                        }
+                     }
+                     if(!num_lit){
+                              //empty: filled from the neighbors later
+                        pixel[0] = 0xff;
+                        pixel[1] = 0;
+                        pixel[2] = 0xff;
+                     }else{
+                        float n = (float)num_lit;
+                        pixel[0] = (unsigned char)FloatToInt(sum_r * 127.5 / n);
+                        pixel[1] = (unsigned char)FloatToInt(sum_g * 127.5 / n);
+                        pixel[2] = (unsigned char)FloatToInt(sum_b * 127.5 / n);
+                     }
+                     if(cb){
+                        DWORD time = GetTime();
+                        if((int)(time - last_time) >= 250){
+                           progress = ((float)row_start / num_pixels * group_percent + face_percent * done_faces) *
+                              .01;
+                           (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
+                           last_time = time;
+                        }
+                     }
+                  }
+               }
+                              //fill the empty pixels from their neighbors (one pixel wider each pass)
+               int border_size_x = (unsigned short)(ri.lm_size_x + 2);
+               int border_size_y = (unsigned short)(ri.lm_size_y + 2);
+               unsigned char *bordered = new unsigned char[border_size_x * border_size_y * 3];
+               if(!bordered){
+                              //bug of the original: m_DisableSleeping stays set and pixels is not freed
+                              // (docs/original-bugs.md)
+                  delete lit_lod;
+                  delete[] bordered;
+                  dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+                  ReportError(I3DERR_OUTOFMEM, 3);
+                  return I3DERR_OUTOFMEM;
+               }
+               if(cb)
+                  (*cb)(LIT_CB_MESSAGE, 0, LITCB_FILL, context);
+               unsigned int num_empty;
+               do{
+                  num_empty = 0;
+                  CopyWithBorder(bordered, pixels, lm_w, lm_h);
+                  for(int y = 1; y < border_size_y - 1; y++){
+                     for(int x = 1; x < border_size_x - 1; x++){
+                        if(!IsEmptyPixel(&bordered[(y * border_size_x + x) * 3]))
+                           continue;
+                        num_empty++;
+                        float r = 0.0f, g = 0.0f, b = 0.0f, num = 0.0f;
+                        for(int dy = -1; dy < 2; dy++){
+                           for(int dx = -1; dx < 2; dx++){
+                              if(!dy && !dx)
+                                 continue;
+                              const unsigned char *p = &bordered[((y + dy) * border_size_x + x + dx) * 3];
+                              if(IsEmptyPixel(p))
+                                 continue;
+                              r += p[0];
+                              g += p[1];
+                              b += p[2];
+                              num += 1.0f;
+                           }
+                        }
+                        if(num != 0.0f){
+                           float k = 1.0f / num;
+                           r *= k;
+                           g *= k;
+                           b *= k;
+                           unsigned char *p = &pixels[((y - 1) * lm_w + x - 1) * 3];
+                           p[0] = (unsigned char)r;
+                           p[1] = (unsigned char)g;
+                           p[2] = (unsigned char)b;
+                        }
+                     }
+                  }
+               }while(num_empty && num_empty != (unsigned int)num_pixels);
+                              //all pixels of one color: a 3 x 3 rectangle with the color in 'data'
+               unsigned char color_r = pixels[0], color_g = pixels[1], color_b = pixels[2];
+               bool is_one_color = true;
+               const unsigned char *p = pixels;
+               for(y = 0; y < lm_h; y++){
+                  for(int x = 0; x < lm_w; x++, p += 3){
+                     if(color_r != p[0] || color_g != p[1] || color_b != p[2]){
+                        is_one_color = false;
+                        y = lm_h;
+                        break;
+                     }
+                  }
+               }
+               if(!is_one_color){
+                  if(flags & LITCF_BLUR){
+                     if(cb)
+                        (*cb)(LIT_CB_MESSAGE, 0, LITCB_BLUR, context);
+                     CopyWithBorder(bordered, pixels, lm_w, lm_h);
+                     unsigned char *dst = pixels;
+                     for(int y = 0; y < lm_h; y++){
+                        for(int x = 0; x < lm_w; x++, dst += 3){
+                           float r = 0.0f, g = 0.0f, b = 0.0f;
+                           unsigned short weight = 0;
+                           for(int dy = -1; dy < 2; dy++){
+                              for(int dx = -1; dx < 2; dx++){
+                                 const unsigned char *p = &bordered[((y + 1 + dy) * border_size_x + x + 1 + dx) * 3];
+                                 if(IsEmptyPixel(p))
+                                    continue;
+                                 float k = blur_kernel[dy + 1][dx + 1];
+                                 r += p[0] * k;
+                                 g += p[1] * k;
+                                 b += p[2] * k;
+                                 weight += k;
+                              }
+                           }
+                           float k = 1.0f / weight;
+                           r *= k;
+                           g *= k;
+                           b *= k;
+                           dst[0] = MinByte(255, (unsigned char)r);
+                           dst[1] = MinByte(255, (unsigned char)g);
+                           dst[2] = MinByte(255, (unsigned char)b);
+                        }
+                     }
+                  }
+                  delete[] bordered;
+               }else{
+                  ri.lm_size_x = ri.size_x = LM_COLOR_RECT_SIZE;
+                  ri.lm_size_y = ri.size_y = LM_COLOR_RECT_SIZE;
+                  ri.area = LM_COLOR_RECT_SIZE * LM_COLOR_RECT_SIZE;
+                  delete[] pixels;
+                  delete[] bordered;
+                  if(color_r == 0xff && !color_g && color_b == 0xff)
+                     ri.data = (unsigned char*)0xff000000;
+                  else
+                     ri.data = (unsigned char*)((((0xffffff00 | color_r) << 8) | color_g) << 8 | color_b);
+               }
+            }else{
+                              //test pattern: red, green and blue border, checker board inside; the first three
+                              // pixels empty
+               int is_odd_row = false;
+               unsigned char *pixel = pixels;
+               for(int y = 0; y < lm_h; y++){
+                  for(int x = 0; x < lm_w; x++, pixel += 3){
+                     if(!x || x == lm_w - 1 || !y || y == lm_h - 1){
+                        pixel[0] = 0xff;
+                        pixel[1] = 0;
+                        pixel[2] = 0;
+                     }else
+                     if(x == 1 || x == lm_w - 2 || y == 1 || y == lm_h - 2){
+                        pixel[0] = 0;
+                        pixel[1] = 0xff;
+                        pixel[2] = 0;
+                     }else
+                     if(x == 2 || x == lm_w - 3 || y == 2 || y == lm_h - 3){
+                        pixel[0] = 0;
+                        pixel[1] = 0;
+                        pixel[2] = 0xff;
+                     }else
+                        pixel[0] = pixel[1] = pixel[2] = ((x + is_odd_row) % 2) ? 0 : 0xff;
+                  }
+                  is_odd_row = !is_odd_row;
+               }
+               for(int i = 0; i < 9; i += 3){
+                  pixels[i] = 0xff;
+                  pixels[i + 1] = 0;
+                  pixels[i + 2] = 0xff;
+               }
+            }
+            rects.push_back(ri);
+                              //remember the rectangle of the group's faces and add their lit vertices
+            for(k = 0; k < group.size(); k++){
+               const FACE_STRUCT &face = faces[group[k]];
+               NEW_FACE_STRUCT face_rect;
+               face_rect.face = face.face_index;
+               face_rect.rect = (unsigned short)(rects.size() - 1);
+               fg_faces[face.fgroup_index].push_back(face_rect);
+               for(int a = 0; a < 3; a++){
+                  VERTEX_STRUCT &v = verts[faces[group[k]].face.vertex[a]];
+                  if(!v.marked)
+                     continue;
+                  NEW_VERTEX_STRUCT lit_vert;
+                  lit_vert.vertex = v.index;
+                  lit_vert.rect = (unsigned short)(rects.size() - 1);
+                  lit_vert.lm_uv = v.lm_uv;
+                  lit_verts.push_back(lit_vert);
+                  v.marked = false;
+               }
+            }
+            done_faces += group.size();
+         }
+                              //the lit vertices: a mesh vertex's first one at the vertex's index, the others at
+                              // free places from the end
+         lit_lod->lit_uvs = new S_vector2[lit_verts.size()];
+         if(!lit_lod->lit_uvs){
+            delete lit_lod;
+            dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+            m_DisableSleeping = false;
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+         lit_lod->num_lverts = lit_verts.size();
+         lit_lod->lverts = new S_lit_vertex[lit_verts.size()];
+         if(!lit_lod->lverts){
+            delete lit_lod;
+                              //bug of the original: m_DisableSleeping stays set (docs/original-bugs.md)
+            dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+         for(int i = 0; i < lit_lod->num_lverts; i++)
+            lit_lod->lit_uvs[i].x = -1.0f;
+         int free_i = lit_lod->num_lverts - 1;
+         for(i = 0; i < lit_lod->num_lverts; i++){
+            unsigned short vertex = lit_verts[i].vertex;
+            int dst_i = vertex;
+            if(lit_lod->lit_uvs[vertex].x != -1.0){
+               while(lit_lod->lit_uvs[free_i].x != -1.0 && free_i >= 0)
+                  free_i--;
+               dst_i = free_i--;
+            }
+            lit_lod->lit_uvs[dst_i].x = lit_verts[i].lm_uv.x;
+            lit_lod->lit_uvs[dst_i].y = lit_verts[i].lm_uv.y;
+            lit_lod->lverts[dst_i].vertex = vertex;
+            lit_lod->lverts[dst_i].rect = lit_verts[i].rect;
+         }
+                              //the rectangles
+         RECTANGLE_INFO *rect_infos = new RECTANGLE_INFO[rects.size()];
+         if(!rect_infos){
+            dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+            delete lit_lod;
+            m_DisableSleeping = false;
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+         memset(rect_infos, 0, rects.size() * sizeof(RECTANGLE_INFO));
+         lit_lod->rect_infos = rect_infos;
+         lit_lod->num_rect_infos = rects.size();
+         for(i = 0; i < rects.size(); i++){
+            rect_infos[i].data = rects[i].data;
+            rect_infos[i].size_x = rects[i].size_x;
+            rect_infos[i].size_y = rects[i].size_y;
+            rect_infos[i].lm_size_x = rects[i].lm_size_x;
+            rect_infos[i].lm_size_y = rects[i].lm_size_y;
+            rect_infos[i].area = rect_infos[i].lm_size_x * rect_infos[i].lm_size_y;
+         }
+                              //rectangle of each face, per face group
+         if(!lit_lod->SetNumFGI(mlevel->num_fgroups)){
+            dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+            delete lit_lod;
+            m_DisableSleeping = false;
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+         fg = mlevel->fgroups;
+         for(fg_i = 0; fg_i < mlevel->num_fgroups; fg_i++, fg = fg->next){
+            unsigned short *face_rects = new unsigned short[fg->num_faces];
+            if(!face_rects){
+               dbgPrintf("!! out of memory   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+               delete lit_lod;
+               m_DisableSleeping = false;
+               ReportError(I3DERR_OUTOFMEM, 3);
+               return I3DERR_OUTOFMEM;
+            }
+            for(unsigned int j = 0; j < fg->num_faces; j++)
+               face_rects[fg_faces[fg_i][j].face] = fg_faces[fg_i][j].rect;
+            lit_lod->AddFGindex(face_rects, fg_i);
+         }
+         if(!lit_lod->postProcess(mesh->lods[lod_i], false)){
+            delete lit_lod;
+            dbgPrintf("!! GENERIC  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
+            m_DisableSleeping = false;
+            return I3DERR_GENERIC;
+         }
+      }else{
+                              //vertex colors
+         lit_lod->num_lverts = mlevel->num_vertices;
+         lit_lod->colors = new unsigned int[mlevel->num_vertices];
+         if(!lit_lod->colors){
+            dbgPrintf("!! out of memory   I3D_lit_object::Construct()  this:0x%x %s", this, I3D_frame::GetName());
+            delete lit_lod;
+            m_DisableSleeping = false;
+            ReportError(I3DERR_OUTOFMEM, 3);
+            return I3DERR_OUTOFMEM;
+         }
+         C_list<VERTEX_STRUCT> verts;
+         S_matrix m = GetGeoMatrix();
+         const I3D_vertex_mesh *mv = mlevel->LockVertices(1);
+         for(unsigned int i = 0; i < mlevel->num_vertices; i++, mv++){
+            VERTEX_STRUCT vs;
+            vs.pos = mv->pos * m;
+            vs.marked = false;
+            vs.index = (unsigned short)i;
+            vs.normal = mv->normal.RotateByMatrix(m);
+            vs.normal.Normalize();
+            verts.push_back(vs);
+         }
+         mlevel->UnlockVertices();
+         int num_done = 0;
+         I3D_face_group *fg = mlevel->fgroups;
+         for(unsigned int fg_i = 0; fg_i < mlevel->num_fgroups; fg_i++){
+            unsigned int alpha = 0xff000000;
+            if(fg->GetMaterial())
+               alpha = FloatToInt(fg->GetMaterial()->GetAlpha() * 255.0f) << 24;
+            for(unsigned int j = 0; j < fg->GetNumFaces(); j++){
+               num_done++;
+               for(int k = 3; k--; ){
+                  const unsigned short &vi = fg->GetFaces()[j].vertex[k];
+                  if(!verts[vi].marked){
+                     S_vector color;
+                     VertexLightingProcess(color, verts[vi].pos, verts[vi].normal, fg->GetMaterial(), scene, flags,
+                        NULL, this, lod_i);
+                     lit_lod->colors[vi] = ((FloatToInt(color.x * 127.5) << 8 | FloatToInt(color.y * 127.5)) << 8) |
+                        alpha | FloatToInt(color.z * 127.5);
+                     verts[vi].marked = true;
+                  }
+                  if(cb){
+                     DWORD time = GetTime();
+                     if((int)(time - last_time) >= 250){
+                        progress = 100.0f / total_faces * num_done * .01f;
+                        (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
+                        last_time = time;
+                     }
+                  }
+               }
+            }
+            fg = fg->GetNextFGroup();
+         }
+      }
+      level->lods[lod_i] = lit_lod;
+   }
+   level->constructed = true;
+   m_DisableSleeping = false;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -266,8 +1107,8 @@ LS3D_RESULT I3D_lit_object::Load(int handle){
             header.level = 1;
          S_lit_level &level = levels[header.level - 1];
          level.mode = header.mode;
-         level.unknown_08 = header.unknown_08;
-         level.unknown_0c = header.unknown_0c;
+         level.resolution = header.resolution;
+         level.max_angle = header.max_angle;
          if(header.version != LIT_FILE_VERSION){
             dbgPrintf("!! bad lightmap version:%d   I3D_lit_object::Load()  this:0x%x %s", header.version, this,
                GetName());
@@ -569,8 +1410,8 @@ LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *const src){
             S_lit_level &dst_level = levels[i];
             const S_lit_level &src_level = lit->levels[i];
             dst_level.mode = src_level.mode;
-            dst_level.unknown_08 = src_level.unknown_08;
-            dst_level.unknown_0c = src_level.unknown_0c;
+            dst_level.resolution = src_level.resolution;
+            dst_level.max_angle = src_level.max_angle;
          }
       }
                               //flow

@@ -133,6 +133,14 @@ bool __fastcall LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_lev
                               // the diffuse colors at dst, if it changed
 void __fastcall TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, I3D_object *obj,
    lod *lp);
+class I3D_material;
+                              //color of the lightmap lights of the sector at pos (world space) with the given
+                              // normal and material; with VLPF_SHADOWS (flags) a ray to each shadow casting
+                              // light is tested in scene (frm: level of detail frame for lod > 0); shadowed:
+                              // set to true (and the color to magenta) if all those rays hit something
+void __fastcall VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_material *mat,
+   I3D_scene *scene, unsigned int flags, bool *shadowed, I3D_frame *frm, int lod);
+#define VLPF_SHADOWS          0x01  //VertexLightingProcess flags (I3D_lit_object::Construct flags); name is a guess
                               //env map UVs of num vertices (src: I3D_vertex_mesh) for the camera at cam_pos;
                               // mode: MLF_ENV_MODE_MASK bits of the mesh level; frm: frame of mode 5
 void __fastcall EnvProcess(void *dst, unsigned int dst_stride, void *src, unsigned int src_stride,

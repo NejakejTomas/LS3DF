@@ -69,8 +69,8 @@ IDirectInputDevice8 *m_pDIMouse8;  //LS3DF 0x101c595c
 bool m_MouseInitIsOK;              //LS3DF 0x101c59b2
 unsigned int m_InternalTimer;      //LS3DF 0x101c52b8
 CRITICAL_SECTION m_TextureManagerCriticalSection;  //LS3DF 0x101c52a0
-C_list<ITexture*> m_UncachedTextureList;  //LS3DF 0x101c5438
-C_list<ITexture*> m_CachedTextureList;    //LS3DF 0x101c5448
+C_list<ITexture*> m_UncachedTextureList(1024);  //LS3DF 0x101c5438
+C_list<ITexture*> m_CachedTextureList(1024);    //LS3DF 0x101c5448
 VERTEX_FORMAT m_CurrVertexFormat;  //LS3DF 0x101c5480
 unsigned long m_TransVS;           //LS3DF 0x101c59b4
 unsigned long m_LVertexVS;         //LS3DF 0x101c59b8

@@ -192,6 +192,8 @@ class I3D_frame{
                               //copies the children of a model (I3D_model::DuplicateHierarchy)
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
    friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace
+   friend void __fastcall VertexLightingProcess(struct S_vector&, struct S_vector, struct S_vector, class I3D_material*,
+      class I3D_scene*, unsigned int, bool*, class I3D_frame*, int);   //type of the hit, light flags
    friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_singlemesh;  //m_AddFGroups: sector of the source of a mirrored copy

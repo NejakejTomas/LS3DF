@@ -14,11 +14,6 @@
 #include "I3D\I3d_driver.h"
 #include "IGraph\ITexture.h"
 
-                              //texel callback results (COLL_TEXELPROC)
-#define COL_TEXEL_SOLID_END   0           //solid; the texel tests may end (TCF_IGNORE_NEARER)
-#define COL_TEXEL_SOLID       1
-#define COL_TEXEL_TRANSPARENT 2           //ignore the face
-
                               //ray and sphere test state (names are ours); LS3DF has one empty dynamic initializer
                               // per declaration (0x1000de70..90), so the vectors are declared in groups
 static S_vector col_hit_normal,           //LS3DF 0x100af82c, normal of the nearest hit (geometry space)

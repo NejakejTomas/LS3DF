@@ -121,6 +121,16 @@ public:
 // LS3DF 0x1002acd0
    I3D_material *const &GetMaterial() const{ return material; }
 
+//----------------------------
+// Number of faces (LS3D name).
+// LS3DF 0x1002ace0
+   const unsigned int &GetNumFaces() const{ return num_faces; }
+
+//----------------------------
+// Next face group of the mesh level (LS3D name).
+// LS3DF 0x1002acf0
+   I3D_face_group *const &GetNextFGroup() const{ return next; }
+
    virtual void I3DAPI SetMaterial(I3D_material *const mat);
    virtual void I3DAPI SetFaces(I3D_triface *const faces, int num);
    virtual I3D_triface *I3DAPI CreateFaces(int num);

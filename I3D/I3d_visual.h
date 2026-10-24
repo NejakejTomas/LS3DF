@@ -85,6 +85,8 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //flags, world bound volume
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //reads unknown_1d4
    friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace: reads unknown_1d4
+   friend void __fastcall VertexLightingProcess(struct S_vector&, struct S_vector, struct S_vector, class I3D_material*,
+      class I3D_scene*, unsigned int, bool*, class I3D_frame*, int);   //reads unknown_1d4 of the hit
 protected:
    S_matrix inv_geo_matrix;   //+0x144, inverse of the world matrix (GetInvGeoMatrix; name is a guess)
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)

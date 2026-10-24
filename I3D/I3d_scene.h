@@ -142,6 +142,10 @@ typedef COLL_ENUMRET I3DAPI COLL_ENUMPROC(const S_vector&, float, I3D_frame*, vo
                               //the last parameter is an S_col_texel; returns 0 (solid: as TCF_FIRST_HIT and
                               // TCF_IGNORE_NEARER say), 1 (solid) or 2 (transparent: ignore the face)
 typedef int I3DAPI COLL_TEXELPROC(const S_vector&, float, I3D_frame*, void*, void*);
+                              //texel callback results (names are ours)
+#define COL_TEXEL_SOLID_END   0           //solid; the texel tests may end (TCF_IGNORE_NEARER)
+#define COL_TEXEL_SOLID       1
+#define COL_TEXEL_TRANSPARENT 2           //ignore the face
 
 typedef unsigned int I3DAPI I3D_SCENE_CALLBACK_PROC(SCN_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
