@@ -29,8 +29,9 @@ class I3D_billboard: public I3D_object{
    friend class I3D_emitor;   //Tick sets both modes of new elements
    unsigned int rot_axis;     //+0x21c, 0 = x, 1 = y, 2 = z (name from Insanity3D); 2 after construction
    int bbrd_mode;             //+0x220, BBRD_MODE_... (name is a guess)
-   S_matrix unknown_224;      //type is a guess (64 bytes, not set by the constructor)
-   int unknown_264;
+   S_matrix bill_matrix;      //+0x224, world matrix turned by ProductBillMatrix (made by m_AddFGroups; name is ours)
+   I3D_frame *env_frame;      //+0x264, dummy frame of env mode 5 (EnvProcess): the first dummy among the parent's
+                              // children, found by m_AddFGroups (name is ours)
 
    I3D_billboard();
 // LS3DF 0x10005df0 I3D_billboard::`scalar deleting destructor'
@@ -61,8 +62,13 @@ public:
 // Make the world matrix of the billboard (bbrd_mode, rot_axis) for the eye position pos (world space).
    void ProductBillMatrix(S_vector &pos, S_matrix *mat);
 
-                              //render list (mocks, see the .cpp)
+//----------------------------
+// Make the vertices of the level of detail (lighting, alpha, env map UVs, software T&L) with the billboard's
+// matrix and add its face groups to the render list.
    virtual void m_AddFGroups();
+
+//----------------------------
+// Draw one face group of the render list.
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
 

@@ -104,6 +104,7 @@ class I3D_sector: public I3D_frame{
    friend class I3D_object;   //m_AddFGroups: sct_change_count, fog_light
    friend class I3D_lit_object;  //m_AddFGroups: sct_change_count, fog_light
    friend class I3D_singlemesh;  //m_AddFGroups: sct_change_count, fog_light
+   friend class I3D_billboard;   //m_AddFGroups: sct_change_count, fog_light
    friend class I3D_part_element_base;   //m_AddFGroups: fog_light
    friend class I3D_morph;    //m_AddFGroups: sct_change_count, fog_light
    friend class I3D_sound;    //m_UpdateSound reads sct_flags, sound_blend

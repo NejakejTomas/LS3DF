@@ -62,6 +62,7 @@ class I3D_material{
    friend class I3D_singlemesh;  //m_AddFGroups: mat_flags, alpha
    friend class I3D_morph;    //m_AddFGroups: mat_flags, alpha
    friend class I3D_particle_element_render; //m_AddFGroups: mat_flags
+   friend class I3D_billboard;   //m_AddFGroups, m_RenderFGroup: mat_flags, alpha, colors
    friend class I3D_part_element_base;   //m_AddFGroups: mat_flags
    friend void __fastcall TransparencyProcess(void*, unsigned int, class I3D_mesh_level*, class I3D_object*,
       class lod*);

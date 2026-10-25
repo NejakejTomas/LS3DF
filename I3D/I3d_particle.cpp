@@ -989,7 +989,7 @@ void I3D_part_element_base::m_AddFGroups(){
       for(int i = first; i < AddFGHlpStruct.fgroups.count; i++)
          AddFGHlpStruct.fgroups.data[i].vis = this;
       if(src->unknown_27c)
-         ProductBillMatrix(AddFGHlpStruct.cam_pos, &unknown_224);
+         ProductBillMatrix(AddFGHlpStruct.cam_pos, &bill_matrix);
       return;
    }
    if(!(vis_flags & VISF_40000))
@@ -1058,8 +1058,8 @@ void I3D_part_element_base::m_AddFGroups(){
                               //world matrix; with unknown_27c turned to the camera
    const S_matrix *m;
    if(unknown_27c){
-      ProductBillMatrix(AddFGHlpStruct.cam_pos, &unknown_224);
-      m = &unknown_224;
+      ProductBillMatrix(AddFGHlpStruct.cam_pos, &bill_matrix);
+      m = &bill_matrix;
    }else
       m = &GetGeoMatrix();
                               //color and alpha of the element into all vertices
@@ -1183,7 +1183,7 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    }
    if(m_HardwareCaps & 1){
                               //with unknown_27c the matrix turned to the camera (made by m_AddFGroups)
-      const S_matrix *m = unknown_27c ? &unknown_224 : &GetGeoMatrix();
+      const S_matrix *m = unknown_27c ? &bill_matrix : &GetGeoMatrix();
       m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
    }
    SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
