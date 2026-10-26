@@ -234,6 +234,9 @@ void dbgPrintGuid(const void *guid){
 }
 
 //----------------------------
+                              //box from -1 to 1; LS3DF (and LS3D) never use it (name is ours)
+// LS3DF 0x1006bb80 `dynamic initializer for 'unit_bbox''
+static I3D_bbox unit_bbox(S_vector(-1.0f, -1.0f, -1.0f), S_vector(1.0f, 1.0f, 1.0f));   //LS3DF 0x101c51a8
 
 // LS3DF 0x1006bc00
 S_vector *BBoxVertices(const I3D_bbox &bbox){

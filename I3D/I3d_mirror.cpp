@@ -245,6 +245,7 @@ void I3D_mirror::TestVisibility(){
 
                               //mirror and result list of FindVisualsR (names are guesses)
 static I3D_mirror *find_mirror;
+// LS3DF 0x100324b0 `dynamic initializer for 'found_visuals''
 static C_list<I3D_visual*> found_visuals;
 
                               //FindVisualsR: a box corner is on the inner side of a view box side

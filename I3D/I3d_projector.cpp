@@ -21,10 +21,6 @@ extern const char *ImageFileName;
 extern int LoadMaterialu;     //number of loaded materials
 extern I3D_material *LoadMaterialy[];  //loaded materials; material IDs start at 1
 
-                              //LS3DF 0x101b45fc; its dynamic initializer (0x10048040) comes after
-                              // ProcessRecList in LS3DF, so the original defines it there (name is a guess)
-static S_vector projector_zero_vector(0.0f, 0.0f, 0.0f);
-
 //----------------------------
 
 // LS3DF 0x10045e30
@@ -49,7 +45,7 @@ I3D_projector::I3D_projector(){
                               //sphere around the box
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
    bound_volume.bsphere.radius = (float)sqrt(1.0 + 1.0 + .5 * .5);
-   unknown_240 = projector_zero_vector;
+   unknown_240 = zero_vector;
    color = UnitVector;
    mode = (PROJECTOR_MODE)0;
    last_change_count = -1;
@@ -275,6 +271,7 @@ void I3D_projector::AddToRenderList(){
 }
 
                               //projectors to process this frame (LS3DF 0x101b4614; filled by m_AddFGroups)
+// LS3DF 0x10046730 `dynamic initializer for 'projector_list''
 static C_list<I3D_projector*> projector_list(32);
 
 //----------------------------

@@ -43,7 +43,13 @@ static I3D_scene *ws_colors_scene;  //LS3DF 0x101b4f08, scene whose colors and U
 static int ws_num_allocated;  //LS3DF 0x101b4f0c, elements ws_vertices has room for
 static int ws_num_drawn;      //LS3DF 0x101b4f14, elements filled into ws_vertices by m_UpdateWeatherSystem
                               //sectors near the camera (m_UpdateWeatherSystem)
+// LS3DF 0x10048a00 `dynamic initializer for 'ws_sectors''
 static C_list<I3D_sector*> ws_sectors;   //LS3DF 0x101b4e4c
+                              //not used by LS3DF (only constructed and destroyed); element type and name not
+                              // known (4-byte elements: grow step 32)
+// LS3DF 0x10048a50 `dynamic initializer for 'unused_list''
+static C_list<void*> unused_list;  //LS3DF 0x101b4e60
+// LS3DF 0x10048aa0 `dynamic initializer for 'default_sound_props''
 static S_sector_sound_properties default_sound_props;   //LS3DF 0x101b4e78
                               //vertices of one weather element: 4 triangles around its position
 #define WE_NUM_VERTICES       12

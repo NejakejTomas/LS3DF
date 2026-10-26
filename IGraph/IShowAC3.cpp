@@ -4,6 +4,7 @@
 
                               //shows with an open AC3 stream, for the AC3 callback (LS3DF 0x101c5db8; static,
                               // no name in LS3D)
+// LS3DF 0x10075890 `dynamic initializer for 'ac3_shows''
 static C_list<IShow*> ac3_shows;
 
 //----------------------------

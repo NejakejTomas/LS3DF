@@ -3,6 +3,8 @@
 # Known folders from __FILE__ strings: I3D\ (IBManager.cpp, VBManager.cpp), IGraph\ (IGraph.cpp, ITexture.cpp).
 # Every decompiled function has a marker line "// LS3DF 0x<address>" directly above its definition.
 I3D\clipping.cpp
+I3D\Filtr3ds.cpp
+I3D\Filtr_ase.cpp
 I3D\I3d_animation.cpp
 I3D\I3d_area.cpp
 I3D\I3d_billboard.cpp
@@ -41,8 +43,10 @@ I3D\I3d_volume.cpp
 I3D\IBManager.cpp
 I3D\lightmap.cpp
 I3D\Load.cpp
+I3D\Load3ds.cpp
 I3D\load4ds.cpp
 I3D\Load5ds.cpp
+I3D\Mesh.cpp
 I3D\RADIX_S.cpp
 I3D\render.cpp
 I3D\T&l.cpp

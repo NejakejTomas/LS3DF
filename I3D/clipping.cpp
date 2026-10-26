@@ -9,6 +9,7 @@
 int ClippedVertNum;           //LS3DF 0x100af3bc
 int ClippedFaceNum;           //LS3DF 0x100aef34
 int ClippedFaceNumA;          //LS3DF 0x100af3b4
+// LS3DF 0x10001000 `dynamic initializer for 'ClippedVertAPos''
 S_vector ClippedVertAPos;     //LS3DF 0x100aef58
 int ClippedVertACnt;          //LS3DF 0x100af3c4
                               //set by SetClipParams
@@ -145,14 +146,11 @@ bool ReserveClipArrays(int vert_num, int face_num){
    }
    return true;
 }
-
-//----------------------------
-                              //A static array of objects with an empty inline constructor, defined here
-                              // (after ReserveClipArrays), makes VC6 emit the `vector constructor iterator'
-                              // at LS3DF 0x10001340. Its empty dynamic initializer is folded with an equal one
-                              // by the linker. Type, name and size are guesses.
-// LS3DF 0x10001340
-static S_vector clip_verts[16];
+                              //new S_clip_vertex[] (a class with a constructor) makes VC6 emit the vector
+                              // constructor iterator after ReserveClipArrays, although the loop is inline; the
+                              // linker keeps this copy (first in link order); C_list<WE_STRUCT> and
+                              // C_list<DUMMY_STRUCT> call it
+// LS3DF 0x10001340 `vector constructor iterator'
 
 //----------------------------
                               //free the clipping buffers
@@ -170,9 +168,6 @@ void AtExitClipper(){
    clipped_verts_size = 0;
    clip_faces_size = 0;
 }
-
-                              //not used; its dynamic initializer is LS3DF 0x100013c0 (name is ours)
-static S_vector clip_zero_0(0.0f, 0.0f, 0.0f);
 
                               //state of the clipping of one face group (names are ours)
 static int clip_verts_num;    //LS3DF 0x100af7c8, used vertices in clip_verts_buf
@@ -1041,8 +1036,3 @@ bool ClipMesh(POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int
    clip_verts_num = num_verts;
    return ClipFacegroups(fgroups);
 }
-
-                              //not used; their dynamic initializers are LS3DF 0x10004850 and 0x10004870 (names are
-                              // ours)
-static S_vector clip_zero_1(0.0f, 0.0f, 0.0f);
-static S_vector clip_zero_2(0.0f, 0.0f, 0.0f);

@@ -23,8 +23,6 @@ inline unsigned int SideKey(unsigned short v0, unsigned short v1){
 
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
-                              //initial value of I3D_occluder::sphere_pos (name not known)
-static S_vector occl_init_vector(0.0f, 0.0f, 0.0f);   //LS3DF 0x101b43b0
 static I3D_sector *uol_sector;   //LS3DF 0x101b43bc
 static I3D_occluder *uol_last;   //LS3DF 0x101b43c8
 
@@ -52,7 +50,7 @@ I3D_occluder::I3D_occluder(){
    scene = NULL;
    frm_flags |= 0x00100000;   //meaning not known
    type = FRAME_OCCLUDER;
-   sphere_pos = occl_init_vector;
+   sphere_pos = zero_vector;
    sphere_radius = 0;
    sphere_radius_2 = 0;
    distance = 0;

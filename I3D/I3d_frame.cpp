@@ -929,6 +929,7 @@ LS3D_RESULT I3D_frame::SetProperty(const char *prop){
 //----------------------------
                               //defined here: LS3DF's dynamic initializer (0x1001c780) is between
                               // SetProperty and UpdateWMatrixProc
+// LS3DF 0x1001c780 `dynamic initializer for 'UpdateTargetList''
 C_list<I3D_target*> UpdateTargetList(32);  //LS3DF 0x100c0034
 
 //----------------------------

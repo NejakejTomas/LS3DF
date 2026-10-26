@@ -45,6 +45,7 @@ int LoadAnimCount;
 LS3D_RESULT ImageErrFlg;
 int LoadImageHandle = -1;
 const char *ImageFileName;
+// LS3DF 0x10060c60 `dynamic initializer for 'LoadTargetList''
 C_list<I3D_target*> LoadTargetList;
 
                               //counts in a .6ds file, after the header (names are guesses); static, not

@@ -75,6 +75,7 @@ public:
       return &data[count++];
    }
                               //remove t, the last element takes its place
+// LS3DF 0x10005d20
    bool fast_pop(const T &t){
       if(count <= 0)
          return false;
@@ -135,6 +136,7 @@ public:
    void set_grow(int n){ grow = n; }
                               //remove all elements, keep the memory (name not known)
    void reset(){ count = 0; }
+// LS3DF 0x100508d0
    bool exist(const T &t) const{
       T *p = data;
       for(int i = count; i--; p++){

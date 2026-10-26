@@ -38,7 +38,13 @@ I3D_frame *pFFLastUp_;        //LS3DF 0x100afba4
 bool I3DIsInit;               //LS3DF 0x100c0009
 I3D_stats_volume volumeStats; //LS3DF 0x100afb84
 int OFFD_ListSize;            //LS3DF 0x100bfc9c
+                              //materials of the debug icons (LS3D publics); LS3DF creates none, Close
+                              // releases them
+// LS3DF 0x10015530 `dynamic initializer for 'IconMaterialList''
+C_list<I3D_material*> IconMaterialList(0x20);   //LS3DF 0x100bffb0
+// LS3DF 0x10015580 `dynamic initializer for 'TLVertList''
 C_list<TLVERTEX> TLVertList(4);  //LS3DF 0x100bfc78, vertices for DrawTriangles, DrawText2D
+// LS3DF 0x100155d0 `dynamic initializer for 'LVertList''
 C_list<LVERTEX> LVertList(5); //LS3DF 0x100afb74, vertices for DrawLines, DrawTriangles, DrawText
 
                               //values set by SetState (name from LS3D's Ghidra database)
@@ -53,10 +59,6 @@ int shadow_rs55;              //LS3DF 0x100afba8
 
                               //D3DRS_ZENABLE value with RS_USEZB on (LS3D public)
 unsigned int ZBufferEnable = D3DZB_TRUE;  //LS3DF 0x100a69d8
-
-                              //materials of the debug icons (LS3D publics); LS3DF creates none, Close
-                              // releases them
-C_list<I3D_material*> IconMaterialList(0x20);   //LS3DF 0x100bffb0
 
                               //material with the font texture for DrawText, DrawText2D (name is a guess)
 static I3D_material *font_material;  //LS3DF 0x100c000c

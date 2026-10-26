@@ -17,6 +17,7 @@ extern float FOVDistCorrection;  //LS3D name; render.cpp
 #define I3DLIGHTMODE_SHADOW   0x00000008  //light casts shadows (guess)
 #define SHADOW_MIN_INTENSITY  (1.0f / 256.0f)  //weaker shadows are not drawn
 
+// LS3DF 0x10050900 `dynamic initializer for 'globalShadowList''
 C_list<I3D_shadow*> globalShadowList;  //LS3DF 0x101b4f4c
 
 //----------------------------
@@ -114,6 +115,7 @@ struct S_shadow_frame_mesh{
 };
 
 static S_shadow_mesh *shadow_meshes;   //LS3DF 0x101b4f5c, meshes of the ShadowDef
+// LS3DF 0x10050d30 `dynamic initializer for 'shadow_frame_meshes''
 static C_list<S_shadow_frame_mesh> shadow_frame_meshes(16);  //LS3DF 0x101b4f60
 static int shadow_num_faces;  //LS3DF 0x101b4f70, faces of the found meshes
 static int shadow_num_meshes; //LS3DF 0x101b4f74
@@ -755,9 +757,6 @@ ShadowDef::~ShadowDef() throw(){
       delete[] mesh->name;
 }
 
-                              //unknown_258 of new shadow visuals (name not known)
-static S_vector shadow_visual_vector(0.0f, 0.0f, 0.0f);
-
 // LS3DF 0x10052ce0
 ShadowVisual::ShadowVisual():
    vertices(NULL),
@@ -769,7 +768,7 @@ ShadowVisual::ShadowVisual():
    unknown_1fc(0)
 {
    unknown_1d4 = 0x444853;    //'SHD'
-   unknown_258 = shadow_visual_vector;
+   unknown_258 = zero_vector;
    render_fg[0].vis = this;
    render_fg[0].clip = 1;
    render_fg[1].vis = this;
@@ -802,6 +801,7 @@ ShadowVisual::~ShadowVisual(){
 }
 
                               //shadow visuals to process this frame (LS3DF 0x101b4f3c; filled by m_AddFGroups)
+// LS3DF 0x10052f30 `dynamic initializer for 'shadow_visual_list''
 static C_list<ShadowVisual*> shadow_visual_list(32);
 
 //----------------------------

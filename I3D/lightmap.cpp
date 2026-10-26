@@ -110,6 +110,7 @@ LightMap::LightMap():
 //----------------------------
 
                               //all lightmap textures, sorted by the free area (rect_area; name is a guess)
+// LS3DF 0x1005d010 `dynamic initializer for 'tex_blocks''
 static C_list<TEXBL_STRUCT> tex_blocks(3);
 
 //----------------------------

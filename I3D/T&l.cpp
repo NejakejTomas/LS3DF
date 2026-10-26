@@ -23,23 +23,12 @@ float Float1 = 1.0f;          //LS3DF 0x100a947c
 
 I3D_sector *pCurrentSector;   //LS3DF 0x101c5004, set by LightingSetSector (LS3D name)
 
-//----------------------------
-
-// LS3DF 0x10065a60
-void LightingSetSector(I3D_sector *sct){
-   pCurrentSector = sct;
-}
-
-//----------------------------
-
-S_vector4 GlobalAmbientEmissive; //LS3DF 0x101c4d30, ambient light + emissive color of the lit object (LS3D name)
 S_vector *pCurrentVert;       //LS3DF 0x101c4d40, mesh vertex being lit (position, normal; LS3D name)
 unsigned int AlphaDWord;      //LS3DF 0x101c4d70, alpha of the lit object in the top byte (LS3D name)
 unsigned int GlobalLightCount;   //LS3DF 0x101c5000, used entries of the vertex lights (LS3D name)
 
                               //LightingProcess state (LS3D has them static; names are guesses)
 static int light_index;       //LS3DF 0x101c4d20, entry of the vertex lights for current_light
-static S_vector object_diffuse;  //LS3DF 0x101c4d50, lightness * diffuse color of the material
 static float light_power;     //LS3DF 0x101c4d5c, how much current_light lights the object
 static I3D_light *current_light; //LS3DF 0x101c4d60
 
@@ -61,10 +50,26 @@ struct S_vertex_light{
    I3D_light *light;          //+0x40
    float power;               //+0x44, how much the light lights the object
    unsigned char unknown_48[8];
+                              //LS3DF's dynamic initializer of vertex_lights clears these three floats (maybe they
+                              // were the w of S_vector4 members with a constructor that does it)
+   S_vertex_light(): unused_0c(0.0f), unused_1c(0.0f), unused_2c(0.0f){}
 };
 
+// LS3DF 0x10065a10 `dynamic initializer for 'vertex_lights''
 static S_vertex_light vertex_lights[MAX_VERTEX_LIGHTS];  //LS3DF 0x101c4d80
+                              //ambient light + emissive color of the lit object (LS3D name); defined after
+                              // vertex_lights: LS3DF's dynamic initializers are in this order
+// LS3DF 0x10065a30 `dynamic initializer for 'GlobalAmbientEmissive''
+S_vector4 GlobalAmbientEmissive(0.0f, 0.0f, 0.0f, 0.0f);   //LS3DF 0x101c4d30
 
+//----------------------------
+
+// LS3DF 0x10065a60
+void LightingSetSector(I3D_sector *sct){
+   pCurrentSector = sct;
+}
+
+//----------------------------
                               //entry of vertex_lights for a light of the given power: a free one, the first
                               // weaker one, or -1
 static inline int GetLightIndex(float power){
@@ -335,10 +340,9 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
    GlobalAmbientEmissive.x = 0.0f;
    GlobalAmbientEmissive.y = 0.0f;
    GlobalAmbientEmissive.z = 0.0f;
-                              //LS3DF (and LS3D) has an unused function-local static object here: a guard bit and
-                              // an empty destructor registered with atexit; its type and name are not known
-   struct S_unknown{ ~S_unknown(){} };
-   static S_unknown unknown_static;
+                              //function-local static: VC6 adds a guard bit and an empty destructor registered
+                              // with atexit (as LS3DF)
+   static S_vector object_diffuse;  //LS3DF 0x101c4d50, lightness * diffuse color of the material
    object_diffuse.z = object_diffuse.y = object_diffuse.x = obj->lightness;
    I3D_material *mat = mlevel->fgroups->material;
    if(mat){

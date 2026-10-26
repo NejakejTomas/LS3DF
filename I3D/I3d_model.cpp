@@ -273,8 +273,10 @@ struct S_dupl_target{
 };
 
                               //state of DuplicateHierarchy, filled by duplicateChildren (names are ours)
+// LS3DF 0x10033b50 `dynamic initializer for 'dupl_targets''
 static C_list<S_dupl_target> dupl_targets(16);
 static S_dupl_target dupl_target;
+// LS3DF 0x10033ba0 `dynamic initializer for 'dupl_shadows''
 static C_list<I3D_shadow*> dupl_shadows(32); //copied shadows
 static I3D_model *dupl_src_model;   //written, not read
 static I3D_model *dupl_model; //the model which gets the copied frames

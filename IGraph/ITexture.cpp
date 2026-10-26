@@ -23,10 +23,12 @@ static const unsigned short TEX_FILE_VERSION = 1;  //LS3DF 0x1009d8d2
 
                               //texture manager; names from LS3D publics
 ITexture *m_RequestRingArray[256];  //LS3DF 0x101c5dc8
+// LS3DF 0x1007a5c0 `dynamic initializer for 'm_CreatedTextureList''
 C_list<CREATED_TEXTURE> m_CreatedTextureList[3];  //LS3DF 0x101c61c8
                               //system memory copy of each size class (LS3DF 0x101c6208; not in LS3D, name is
                               // a guess)
 CREATED_TEXTURE m_SysMemTexture[3];
+// LS3DF 0x1007a570 `dynamic initializer for 'm_ManagedTextureList''
 C_list<MANAGED_TEXTURE*> m_ManagedTextureList(0x400);  //LS3DF 0x101c628c
 int m_CurrentRingStart;            //LS3DF 0x101c629c
 int m_CurrentRingEnd;              //LS3DF 0x101c62a0

@@ -30,6 +30,7 @@ static ITexture *land_tex[4], *land_detail_tex;
 static IDirect3DVertexBuffer8 *land_vb;
 static S_land_vertex *land_verts;   //locked vertex buffer
 static int num_land_verts;
+// LS3DF 0x1001ef60 `dynamic initializer for 'land_eye_pos''
 static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
                               //set by I3D_land_patch::m_Tessellate, not used (LS3DF 0x101b42dc; ROAM's
                               // gFrameVariance)

@@ -56,7 +56,24 @@ static S_key_translate key_translate_table[] = {   //LS3DF 0x100a9958
    {0x2b, '\\', '|'}, {0x1b, ']', '}'}, {0x28, '\'', '"'}, {0, 0, 0},
 };
 
-C_string m_AppName;                //LS3DF 0x101c5420
+                              //globals with dynamic initializers, in LS3DF's order (as in LS3D)
+// LS3DF 0x1006bd40 `dynamic initializer for 'm_DlgHWndList''
+C_list<void*> m_DlgHWndList;       //LS3DF 0x101c5424
+                              //one declaration: LS3DF sets up both in one dynamic initializer (as LS3D)
+// LS3DF 0x1006bd90 `dynamic initializer for 'm_AppName''
+C_string m_AppName,                //LS3DF 0x101c5420
+   m_OldAppName;                   //LS3DF 0x101c5484, window title before the sleeping mark was added
+// LS3DF 0x1006bde0 `dynamic initializer for 'm_AdapterModeList''
+C_list<D3DDISPLAYMODE> m_AdapterModeList;   //LS3DF 0x101c599c, sorted, without refresh rates
+// LS3DF 0x1006be30 `dynamic initializer for 'm_AdapterFormatList''
+C_list<D3DFORMAT> m_AdapterFormatList;      //LS3DF 0x101c594c, formats of m_AdapterModeList
+// LS3DF 0x1006be80 `dynamic initializer for 'm_CachedTextureList''
+C_list<ITexture*> m_CachedTextureList(1024);    //LS3DF 0x101c5448
+// LS3DF 0x1006bed0 `dynamic initializer for 'm_UncachedTextureList''
+C_list<ITexture*> m_UncachedTextureList(1024);  //LS3DF 0x101c5438
+// LS3DF 0x1006bf20 `dynamic initializer for 'm_MapsList''
+C_list<char*> m_MapsList;          //LS3DF 0x101c5708, texture folders (each ends with a backslash)
+
 HWND m_MainHWnd;                   //LS3DF 0x101c5458
 unsigned int m_MouseMode;          //LS3DF 0x101c5468
 D3DVIEWPORT8 m_D3DViewPort8;       //LS3DF 0x101c5590
@@ -69,8 +86,6 @@ IDirectInputDevice8 *m_pDIMouse8;  //LS3DF 0x101c595c
 bool m_MouseInitIsOK;              //LS3DF 0x101c59b2
 unsigned int m_InternalTimer;      //LS3DF 0x101c52b8
 CRITICAL_SECTION m_TextureManagerCriticalSection;  //LS3DF 0x101c52a0
-C_list<ITexture*> m_UncachedTextureList(1024);  //LS3DF 0x101c5438
-C_list<ITexture*> m_CachedTextureList(1024);    //LS3DF 0x101c5448
 VERTEX_FORMAT m_CurrVertexFormat;  //LS3DF 0x101c5480
 unsigned long m_TransVS;           //LS3DF 0x101c59b4
 unsigned long m_LVertexVS;         //LS3DF 0x101c59b8
@@ -82,7 +97,6 @@ IDirect3DDevice8 *m_pD3DDevice8;   //LS3DF 0x101c597c
 bool m_KeyboardInitIsOK;           //LS3DF 0x101c59b1
 bool m_SceneBegun;                 //LS3DF 0x101c59b3
 bool m_InitIsOK;                   //LS3DF 0x101c59b0
-C_list<void*> m_DlgHWndList;       //LS3DF 0x101c5424
 unsigned short m_TextureUID;       //LS3DF 0x101c59ae
 unsigned long m_RenderPropsStateBlock;   //LS3DF 0x101c59c0
 D3DCULL m_CurrCullState;           //LS3DF 0x101c558c
@@ -112,7 +126,6 @@ unsigned int m_GlobalIBPos;        //LS3DF 0x101c5410, indices used in m_GlobalC
 IDirectInput8 *m_pDI8;             //LS3DF 0x101c55ac
 POINT m_MousePos;                  //LS3DF 0x101c5988
 bool m_LeftHandedMouse;            //LS3DF 0x101c5404
-C_list<char*> m_MapsList;          //LS3DF 0x101c5708, texture folders (each ends with a backslash)
 BLEND_STATE m_CurrBlendState;      //LS3DF 0x101c5474
 D3DTEXTUREOP m_CurrColorOp;        //LS3DF 0x101c545c
 D3DTEXTUREOP m_CurrAlphaOp;        //LS3DF 0x101c5974
@@ -121,8 +134,6 @@ D3DTEXTUREOP m_CurrColorOp2;       //LS3DF 0x101c5964
 int m_CurrZBias;                   //LS3DF 0x101c52fc
 D3DTEXTUREADDRESS m_CurrAddressU;  //LS3DF 0x101c5980
 D3DTEXTUREADDRESS m_CurrAddressV;  //LS3DF 0x101c5984
-C_list<D3DDISPLAYMODE> m_AdapterModeList;   //LS3DF 0x101c599c, sorted, without refresh rates
-C_list<D3DFORMAT> m_AdapterFormatList;      //LS3DF 0x101c594c, formats of m_AdapterModeList
 unsigned int m_ProblemFlags;       //LS3DF 0x101c5970, known problems of the device (bits not known)
 D3DTEXTUREOP m_Modulate2X;         //LS3DF 0x101c5400, D3DTOP_MODULATE if the device has no MODULATE2X
 D3DFORMAT m_Alpha1TexturePixelFormat;    //LS3DF 0x101c5460
@@ -132,7 +143,6 @@ D3DFORMAT m_DXTAlphaTexturePixelFormat;  //LS3DF 0x101c5700, 0 = none
 bool m_TextureManagerThreadCanRun; //LS3DF 0x101c59ce
 HANDLE m_hTextureManager;          //LS3DF 0x101c59d0
 DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
-C_string m_OldAppName;             //LS3DF 0x101c5484, window title before the sleeping mark was added
 bool m_Sleeping;                   //LS3DF 0x101c59ac, window inactive (IGINIT_SUSPEND_INACTIVE)
 bool m_DisableSleeping;            //LS3DF 0x101c59ad
                               //FPS counter drawn by Present (names are guesses)
@@ -140,6 +150,7 @@ bool m_ShowFPS;                    //LS3DF 0x101c59cc, switched by UpdateKeyboar
 bool m_F11Switch;                  //LS3DF 0x101c59cd, switched by UpdateKeyboardData; nothing reads it (name is a guess)
 unsigned int m_FPSFrameCount;      //LS3DF 0x101c59c4, frames since m_FPSTime
 unsigned int m_FPS;                //LS3DF 0x101c59c8
+// LS3DF 0x1006bf70 `dynamic initializer for 'm_FPSTime''
 DWORD m_FPSTime = timeGetTime();   //LS3DF 0x101c596c, start of the current second
                               //keyboard (names are guesses)
 unsigned int m_KeyboardFlags;      //LS3DF 0x101c52bc, IGKEYB_... of KeyboardInit

@@ -14,18 +14,15 @@
 #include "I3D\I3d_driver.h"
 #include "IGraph\ITexture.h"
 
-                              //ray and sphere test state (names are ours); LS3DF has one empty dynamic initializer
-                              // per declaration (0x1000de70..90), so the vectors are declared in groups
-static S_vector col_hit_normal,           //LS3DF 0x100af82c, normal of the nearest hit (geometry space)
-   col_contact,                           //LS3DF 0x100af87c, sphere tests: contact point on the faces of a visual
-   col_hit_pos;                           //LS3DF 0x100af88c, sphere tests: contact point of the nearest hit
-static S_vector col_from,                 //LS3DF 0x100af8a0, start of the ray
-   col_to,                                //LS3DF 0x100af8b0, sphere tests: end of the move (col_from + dir)
-   col_dir;                               //LS3DF 0x100af8c0, direction of the ray, normalized
-static I3D_bbox col_bbox;                 //LS3DF 0x100af858, sphere tests: box of the move
-                              //LS3DF 0x100af838 (initializer 0x1000dea0), normal passed to col_cb by the sphere
-                              // tests; never changed
-static S_vector col_sphere_normal(0.0f, 0.0f, 0.0f);
+                              //ray and sphere test state (names are ours); each S_vector declaration has an empty
+                              // dynamic initializer (LS3DF 0x1000de70..90 for these three; the ones of the sphere
+                              // tests come after TestColHierarchy)
+// LS3DF 0x1000de70 `dynamic initializer for 'col_hit_normal''
+static S_vector col_hit_normal;           //LS3DF 0x100af82c, normal of the nearest hit (geometry space)
+// LS3DF 0x1000de80 `dynamic initializer for 'col_from''
+static S_vector col_from;                 //LS3DF 0x100af8a0, start of the ray
+// LS3DF 0x1000de90 `dynamic initializer for 'col_dir''
+static S_vector col_dir;                  //LS3DF 0x100af8c0, direction of the ray, normalized
 static float col_radius;                  //LS3DF 0x100af8d0, sphere tests: radius of the sphere
 static COLL_ENUMRET col_cb_result;        //LS3DF 0x100af824, last result of col_cb
 static bool col_stop;                     //LS3DF 0x100af828, TCF_FIRST_HIT: the first hit was found
@@ -785,6 +782,15 @@ I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir
 }
 
 //----------------------------
+                              //sphere test state (names are ours)
+// LS3DF 0x10011d20 `dynamic initializer for 'col_contact''
+static S_vector col_contact;              //LS3DF 0x100af87c, contact point on the faces of a visual
+// LS3DF 0x10011d30 `dynamic initializer for 'col_hit_pos''
+static S_vector col_hit_pos;              //LS3DF 0x100af88c, contact point of the nearest hit
+// LS3DF 0x10011d40 `dynamic initializer for 'col_to''
+static S_vector col_to;                   //LS3DF 0x100af8b0, end of the move (col_from + dir)
+// LS3DF 0x10011d50 `dynamic initializer for 'col_bbox''
+static I3D_bbox col_bbox;                 //LS3DF 0x100af858, box of the move
 
 // LS3DF 0x10011d60
 I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, float radius, unsigned int flags,
@@ -1193,7 +1199,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
    if(!(vis->vis_flags & VISF_0040))
       col_contact = col_contact * *m_inv;
    float dist_2 = (col_contact - col_from).Magnitude2();
-   if(col_cb && (col_cb_result = (*col_cb)(col_sphere_normal, (float)sqrt(dist_2), vis, col_cb_user)) >= COLL_IGNORE)
+   if(col_cb && (col_cb_result = (*col_cb)(zero_vector, (float)sqrt(dist_2), vis, col_cb_user)) >= COLL_IGNORE)
       return;
    if(col_hit_dist_2 > dist_2){
       col_hit_dist_2 = dist_2;

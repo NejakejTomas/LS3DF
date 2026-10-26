@@ -25,10 +25,11 @@
 #include "I3D\IBManager.h"
 #include "ISnd\IS_3Dlistener.h"
 
-                              //areas the camera is in (LS3D name; dynamic initializer LS3DF 0x10061cd0)
+                              //areas the camera is in (LS3D name)
+// LS3DF 0x10061cd0 `dynamic initializer for 'CurrentActiveAreaList''
 C_list<I3D_area*> CurrentActiveAreaList(32);   //LS3DF 0x101c4ce4
-                              //sounds of the areas the camera left (LS3D name; dynamic initializer LS3DF
-                              // 0x10061d20)
+                              //sounds of the areas the camera left (LS3D name)
+// LS3DF 0x10061d20 `dynamic initializer for 'SoundsForDeactivation''
 C_list<I3D_sound*> SoundsForDeactivation(32);  //LS3DF 0x101c4c40
 I3D_camera *pCurrentCamera;   //LS3DF 0x101c4cf8
                               //sectors of the camera (LS3D names)
@@ -54,8 +55,10 @@ static bool in_render;        //LS3DF 0x101c4d15, Render is running
 
 bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in the data section not checked)
 
-ADD_FG_HELP_STRUCT AddFGHlpStruct;     //LS3DF 0x101c4c60, dynamic initializer LS3DF 0x10061d70
-ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0, dynamic initializer LS3DF 0x10061dd0
+// LS3DF 0x10061d70 `dynamic initializer for 'AddFGHlpStruct''
+ADD_FG_HELP_STRUCT AddFGHlpStruct;     //LS3DF 0x101c4c60
+// LS3DF 0x10061dd0 `dynamic initializer for 'AddPrtEHlpStruct''
+ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0
 
 //----------------------------
 
@@ -242,9 +245,6 @@ inline void I3D_driver::m_DrawRenderList(){
 }
 
 //----------------------------
-                              //color of the mirror faces drawn over a rendered mirror image
-static S_vector mirror_black(0.0f, 0.0f, 0.0f);   //LS3DF 0x101c4c50, dynamic initializer LS3DF 0x100658d0
-
                               //D3D clear flags for the z-buffer, with stencil if the hardware has it
 #define CLEAR_ZB_FLAGS (((m_HardwareCaps & 0x10) | 8) >> 2)
 
@@ -599,7 +599,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                if(!((*mir)->mirror_flags & MIRF_VISIBLE))
                   continue;
                if((*mir)->mirror_flags & MIRF_DRAW)
-                  (*mir)->DrawFaces(mirror_black, 0xfe);
+                  (*mir)->DrawFaces(zero_vector, 0xfe);
                else
                   (*mir)->DrawFaces((*mir)->color, 0);
             }

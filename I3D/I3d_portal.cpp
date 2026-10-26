@@ -173,7 +173,10 @@ static I3D_portal *ctp_portal; //LS3DF 0x101b4408, portal the camera looks throu
 static float ctp_far_range;    //LS3DF 0x101b440c
 static I3D_sector *sector_stack[SECTOR_STACK_SIZE];   //LS3DF 0x101b4410, sectors being parsed
 static unsigned int ctp_mode;  //LS3DF 0x101b45a0, CTP_MODE_...
-static float ctp_view_n[3];    //LS3DF 0x101b45a4, normal of the view plane
+                              //LS3DF has one empty dynamic initializer here (a static with an empty constructor);
+                              // the only static that fits is this one, so it is an S_vector (a guess)
+// LS3DF 0x10041de0 `dynamic initializer for 'ctp_view_n''
+static S_vector ctp_view_n;    //LS3DF 0x101b45a4, normal of the view plane
 static float ctp_plane_n[4][3];   //LS3DF 0x101b45b0, normals of the four side planes
 static I3D_sector *ctp_sector; //LS3DF 0x101b45e0, sector whose visible list gets the frames
 static I3D_sector **sector_stack_top;  //LS3DF 0x101b45e4
@@ -322,7 +325,7 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
       S_vector pos = bs.pos;
       float radius = bs.radius;
-      float view_dist = ctp_view_n[0] * pos.x + ctp_view_n[1] * pos.y + ctp_view_n[2] * pos.z + ctp_view_d;
+      float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
       if(frm->type == FRAME_VISUAL){
          if(view_dist + 10000.0f >= 0.0f)
             ((I3D_visual*)frm)->view_depth = (view_dist + 10000.0f) * 1000.0f;
@@ -461,9 +464,9 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
    if(mode == CTP_MODE_BACKDROP){
       cam_pos = S_vector(0.0f, 0.0f, 0.0f);
       const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_BACKDROP];
-      ctp_view_n[0] = fp.normals[0].x;
-      ctp_view_n[1] = fp.normals[0].y;
-      ctp_view_n[2] = fp.normals[0].z;
+      ctp_view_n.x = fp.normals[0].x;
+      ctp_view_n.y = fp.normals[0].y;
+      ctp_view_n.z = fp.normals[0].z;
       ctp_view_d = fp.d[0];
       ctp_near_range = sct->scene->backdrop_range_n;
       ctp_far_range = sct->scene->backdrop_range_f;
@@ -471,18 +474,18 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
    if(mode == CTP_MODE_NEAR){
       cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
       const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NEAR];
-      ctp_view_n[0] = fp.normals[0].x;
-      ctp_view_n[1] = fp.normals[0].y;
-      ctp_view_n[2] = fp.normals[0].z;
+      ctp_view_n.x = fp.normals[0].x;
+      ctp_view_n.y = fp.normals[0].y;
+      ctp_view_n.z = fp.normals[0].z;
       ctp_view_d = fp.d[0];
       ctp_near_range = cam->near_range_n;
       ctp_far_range = cam->near_range_f;
    }else{
       cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
       const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
-      ctp_view_n[0] = fp.normals[0].x;
-      ctp_view_n[1] = fp.normals[0].y;
-      ctp_view_n[2] = fp.normals[0].z;
+      ctp_view_n.x = fp.normals[0].x;
+      ctp_view_n.y = fp.normals[0].y;
+      ctp_view_n.z = fp.normals[0].z;
       ctp_view_d = fp.d[0];
       ctp_near_range = cam->range_n;
       ctp_far_range = cam->range_f;
