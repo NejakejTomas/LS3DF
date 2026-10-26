@@ -154,17 +154,20 @@ void I3D_mirror::DrawFaces(const S_vector &color, unsigned int flags){
 
 //----------------------------
 
-                              //not 100%: the parent loop has another shape, as in UpdateV
 // LS3DF 0x10032000
 LS3D_RESULT I3D_mirror::LinkTo(I3D_frame *frm, unsigned int flags){
    if(scene)
       scene->DeleteMirror(this);
-   for(I3D_frame *prnt = frm; prnt; prnt = prnt->parent){
+   I3D_frame *prnt = frm;
+   do{
+      if(!prnt)
+         break;
       if(prnt->type == FRAME_SECTOR){
          ((I3D_sector*)prnt)->scene->AddMirror(this);
          break;
       }
-   }
+      prnt = prnt->parent;
+   }while(true);
    LS3D_RESULT ret = I3D_frame::LinkTo(frm, flags);
    UpdateV();
    return ret;
@@ -172,7 +175,6 @@ LS3D_RESULT I3D_mirror::LinkTo(I3D_frame *frm, unsigned int flags){
 
 //----------------------------
 
-                              //not 100%: the parent loop has another shape, as in I3D_shadow::UpdateV
 // LS3DF 0x10032060
 void I3D_mirror::UpdateV(){
    if(frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)){
@@ -185,12 +187,16 @@ void I3D_mirror::UpdateV(){
    if(scene)
       return;
                               //add the mirror to the scene of its first sector parent
-   for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
+   I3D_frame *prnt = parent;
+   do{
+      if(!prnt)
+         return;
       if(prnt->type == FRAME_SECTOR){
          ((I3D_sector*)prnt)->scene->AddMirror(this);
          return;
       }
-   }
+      prnt = prnt->parent;
+   }while(true);
 }
 
 //----------------------------

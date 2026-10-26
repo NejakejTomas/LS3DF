@@ -276,8 +276,6 @@ static C_list<I3D_projector*> projector_list(32);
 
 //----------------------------
 
-                              //not 100%: the search of the sector parent, as in MakeProjection; the rest is the
-                              // same
 // LS3DF 0x10046780
 void I3D_projector::m_AddFGroups(){
    if(!(frm_flags & FRMF_ON))
@@ -288,13 +286,14 @@ void I3D_projector::m_AddFGroups(){
          return;
    }
    if(!sector){
-      I3D_frame *frm;
-      for(frm = parent; ; frm = frm->parent){
+      I3D_frame *frm = parent;
+      do{
          if(!frm)
             return;
          if(frm->type == FRAME_SECTOR)
             break;
-      }
+         frm = frm->parent;
+      }while(true);
       sector = (I3D_sector*)frm;
    }
                               //only near the camera
@@ -743,18 +742,17 @@ static unsigned int mp_group_bits;  //LS3DF 0x101b4628, group bits of mp_sector
 
 void FindReceiversR(I3D_frame *frm);
 
-                              //not 100%: the search of the sector parent is VC6's usual loop with the test at
-                              // the bottom; LS3DF tests at the top and jumps back (as in I3D_shadow::UpdateV)
 // LS3DF 0x100482c0
 void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
    if(!sector){
-      I3D_frame *frm;
-      for(frm = parent; ; frm = frm->parent){
+      I3D_frame *frm = parent;
+      do{
          if(!frm)
             return;
          if(frm->type == FRAME_SECTOR)
             break;
-      }
+         frm = frm->parent;
+      }while(true);
       sector = (I3D_sector*)frm;
    }
    mp_sector = sector;

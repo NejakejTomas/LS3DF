@@ -122,8 +122,6 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *scn){
 
 //----------------------------
 
-                              //not 100%: the last call reads flags into edx, LS3DF into eax (fuzzer: no better
-                              // variant)
 // LS3DF 0x1003a770
 LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
    if(frm == parent)
@@ -139,9 +137,10 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
          I3D_frame *frm_up = frm;
          while(frm_up && frm_up->type != FRAME_SECTOR)
             frm_up = frm_up->parent;
-         if(!frm_up)
-            return I3D_frame::LinkTo(frm, flags);
-         scn = ((I3D_sector*)frm_up)->scene;
+         if(frm_up)
+            scn = ((I3D_sector*)frm_up)->scene;
+         else
+            scn = NULL;
       }
       if(scn)
          AddToRemoveFromSceneRing(scn);
@@ -193,16 +192,15 @@ void I3D_occluder::UpdateV(){
 
 //----------------------------
 
-                              //not 100%: LS3DF saves ebx, esi, edi before the NULL check, we save ebx and edi
-                              // after it
 // LS3DF 0x1003ac00
 LS3D_RESULT I3D_occluder::Duplicate(I3D_frame *const src){
    if(!src)
       return I3DERR_INVALIDPARAMS;
    LS3D_RESULT ir = I3D_frame::Duplicate(src);
    const I3D_occluder *occ = (I3D_occluder*)src;
-   if(occ->type == FRAME_OCCLUDER)
-      Build(occ->vertices, occ->num_vertices, occ->faces, occ->num_faces, sizeof(S_vector));
+   if(occ->type != FRAME_OCCLUDER)
+      return ir;
+   Build(occ->vertices, occ->num_vertices, occ->faces, occ->num_faces, sizeof(S_vector));
    return ir;
 }
 

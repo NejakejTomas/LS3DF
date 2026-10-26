@@ -72,12 +72,8 @@ public:
    void UpdateUV(unsigned int flags, unsigned int num_verts, unsigned char *uv, unsigned int uv_stride,
       float u_offset, float v_offset);
 
-                              //inline (the scalar deleting destructor inlines it)
 // LS3DF 0x10036cb0 lod::`scalar deleting destructor'
-// LS3DF 0x10036ce0
-   virtual ~lod(){
-      cVBMan.m_Free(vertices);
-   }
+   virtual ~lod();
 };
 
 //----------------------------

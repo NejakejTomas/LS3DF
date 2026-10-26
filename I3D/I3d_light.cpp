@@ -1,5 +1,7 @@
 #include "I3D\I3d_light.h"
 #include "I3D\I3d_sector.h"
+                              //operator delete throw(): no EH state for the members in the destructor
+#include <new>
 
                               //rw_data.dll (LS3D: _dtaRead@12)
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -69,8 +71,6 @@ I3D_light::I3D_light():
 
 //----------------------------
 
-                              //not 100%: we store EH state 0 before the list is freed and keep a
-                              // zero in a register; same logic
 // LS3DF 0x10020760
 I3D_light::~I3D_light(){
    int num = light_sectors.size();
@@ -309,23 +309,22 @@ void I3D_light::SetMode(unsigned int m){
 
 //----------------------------
 
-                              //not 100%: VC6 pushes ESI later (after the NULL test); same logic
 // LS3DF 0x10021490
 LS3D_RESULT I3D_light::Duplicate(I3D_frame *const src){
    if(!src)
       return I3DERR_INVALIDPARAMS;
    I3D_frame::Duplicate(src);
    const I3D_light *lp = (const I3D_light*)src;
-   if(lp->type == FRAME_LIGHT){
-      color = lp->color;
-      ltype = lp->ltype;
-      power = lp->power;
-      range_n = lp->range_n;
-      range_f = lp->range_f;
-      cone_in = lp->cone_in;
-      cone_out = lp->cone_out;
-      UpdateV();
-   }
+   if(lp->type != FRAME_LIGHT)
+      return I3D_OK;
+   color = lp->color;
+   ltype = lp->ltype;
+   power = lp->power;
+   range_n = lp->range_n;
+   range_f = lp->range_f;
+   cone_in = lp->cone_in;
+   cone_out = lp->cone_out;
+   UpdateV();
    return I3D_OK;
 }
 

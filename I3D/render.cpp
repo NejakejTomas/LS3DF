@@ -847,6 +847,9 @@ void I3D_driver::PrecacheScene(I3D_scene *scene){
 }
 
 //----------------------------
+                              //LS3DF calls the constructors from the dynamic initializers; with /Ob2 our build
+                              // inlines them (the original source was heavier, reason not known)
+#pragma auto_inline(off)
 
 // LS3DF 0x100659a0
 ADD_FG_HELP_STRUCT::ADD_FG_HELP_STRUCT(){

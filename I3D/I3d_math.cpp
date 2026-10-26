@@ -1375,8 +1375,6 @@ S_vector I3DAPI S_quat::GetDir() const{
 
 //----------------------------
 
-                              //not 100%: 'this' and the v pointer are in swapped registers (edx/ecx), so the
-                              // zero branch writes v.x through the other register (19 bytes)
 // LS3DF 0x1002ee00
 void I3DAPI S_quat::Make(const S_vector &axis, float angle){
    float half_angle = angle * 0.5f;
@@ -1387,15 +1385,13 @@ void I3DAPI S_quat::Make(const S_vector &axis, float angle){
    if(fabs(sq - 1.0f) < MRG_ZERO)
       return;
    if(sq < MRG_ZERO){
-      v.x = 0.0f;
-      v.y = 0.0f;
+      v.Zero();
       s = 1.0f;
-      v.z = 0.0f;
       return;
    }
    float inv_mag = 1.0f / (float)sqrt(sq);
-   s *= inv_mag;
    v *= inv_mag;
+   s *= inv_mag;
 }
 
 //----------------------------

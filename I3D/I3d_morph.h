@@ -62,19 +62,7 @@ public:
 
 //----------------------------
 // Decrease the reference count; delete the object when it reaches 0. Returns the new count.
-// Inline: LS3DF inlines it into morphBase::DuplicateMorphDef.
-// LS3DF 0x100366b0
-   int Release(){
-      if(--ref < 0){
-         dbgPrintf("!! RefCount:0x%x    (MorphDef)", this);
-         return 0;
-      }
-      if(!ref){
-         delete this;
-         return 0;
-      }
-      return ref;
-   }
+   int Release();
 };
 
 //----------------------------

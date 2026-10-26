@@ -27,26 +27,20 @@ struct S_fmt_chunk{
 
 //----------------------------
 
-                              //not 100%: LS3DF sets up an exception frame here (no state changes); we don't
+                              //Close (inlined later by /Ob2) gives LS3DF's exception frame without state changes
 // LS3DF 0x1007d430
 ISND_source::ISND_source():
    lpDSB8(NULL)
 {
    ref = 1;
-   wf.Clear();
-   bytes_per_msec = 0;
+   Close();
 }
 
 //----------------------------
 
 // LS3DF 0x1007d480
 ISND_source::~ISND_source(){
-   if(lpDSB8){
-      lpDSB8->Release();
-      lpDSB8 = NULL;
-   }
-   wf.Clear();
-   bytes_per_msec = 0;
+   Close();
    pISndDriver->sources.fast_pop(this);
 }
 

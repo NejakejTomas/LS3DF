@@ -1090,8 +1090,8 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, unsigned char transp
                               //I3D_material::mat_flags bit used by DrawSprite: additive blending (name is a guess)
 #define MATF_ADDITIVE         0x80000000
 
-//not 100%: LS3DF also inlines setNewAlphaState(1) in the MATF_TXT_ALPHA branch (inline budget); other
-// register use
+//not 100%: other x87 code for the vertex floats (LS3DF stores s1 three times with fst, then computes s2), one
+// load order in the position copy and the jump at the end
 // LS3DF 0x100182f0
 void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char transparency,
    float size){
@@ -1101,14 +1101,19 @@ void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsign
    if(!pCurrentCamera)
       return;
                               //the camera's matrix moved to pos: the sprite faces the camera
+                              // (the separate position and color parts give LS3DF's inline decisions)
    S_matrix m = pCurrentCamera->GetMatrix();
-   *(S_vector*)m.m[3] = pos;
+   m(3, 0) = pos.x;
+   m(3, 1) = pos.y;
+   m(3, 2) = pos.z;
    pGlobalIGraph->SetWorldMatrix(m);
 
    float alpha = (float)(0xff - transparency) * (1.0f / 255.0f);
-   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 |
-      FloatToInt(mat->diffuse.x * 255.0f)) << 8 | FloatToInt(mat->diffuse.y * 255.0f)) << 8) |
-      FloatToInt(mat->diffuse.z * 255.0f);
+   int a = FloatToInt(alpha * 255.0f);
+   int r = FloatToInt(mat->diffuse.x * 255.0f);
+   int g = FloatToInt(mat->diffuse.y * 255.0f);
+   int b = FloatToInt(mat->diffuse.z * 255.0f);
+   unsigned int diffuse = (((a << 8 | r) << 8 | g) << 8) | b;
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
 

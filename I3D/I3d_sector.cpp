@@ -19,8 +19,6 @@ int sectorVersion;            //LS3DF 0x101b4f2c (the file it belongs to is not 
 
 //----------------------------
 
-                              //not 100%: LS3DF loads the constant 250 into ecx just before its first use,
-                              // we load it right after the memset
 // LS3DF 0x1004e9b0
 void S_sector_sound_properties::SetupDefaults(){
    memset(this, 0, sizeof(*this));
@@ -35,12 +33,8 @@ void S_sector_sound_properties::SetupDefaults(){
    unknown_20 = 1.0f;
    unknown_28 = .47368422f;
    unknown_2c = 0.0f;
-   unknown_50.x = 0.0f;
-   unknown_50.y = 0.0f;
-   unknown_50.z = 0.0f;
-   unknown_5c.x = 0.0f;
-   unknown_5c.y = 0.0f;
-   unknown_5c.z = 0.0f;
+   unknown_50.Zero();
+   unknown_5c.Zero();
    unknown_30 = 250;
    unknown_34 = 0.0f;
    unknown_38 = 250;

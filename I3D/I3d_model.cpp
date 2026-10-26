@@ -237,18 +237,17 @@ bool I3D_model::AnimIsOn(unsigned int stage) const{
                               // (docs/codegen.md, "Inlining")
 // LS3DF 0x10033ac0
 LS3D_RESULT I3D_model::SetName(){
-   const char *model_name = GetName();
    I3D_frame **frms = frames.begin();
-   int i = frames.size();
+   const char *model_name = GetName();
    if(*model_name){
-      for(; i > 0; i--, frms++){
+      for(int i = frames.size(); i > 0; i--, frms++){
          I3D_frame *frm = *frms;
          LS3D_RESULT ir = frm->SetModelName(model_name);
          if(I3D_FAIL(ir))
             return ir;
       }
    }else{
-      for(; i > 0; i--, frms++){
+      for(int i = frames.size(); i > 0; i--, frms++){
          I3D_frame *frm = *frms;
          LS3D_RESULT ir = frm->ResetModelName();
          if(I3D_FAIL(ir))

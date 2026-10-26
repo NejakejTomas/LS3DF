@@ -141,8 +141,6 @@ int I3D_mesh_level::Release(){
 //----------------------------
 
                               //LS3DF leaves the vertices locked
-                              //not 100%: LS3DF keeps the counter in esi (this is not needed after the
-                              // copies), we keep this in esi and the counter in edi
 // LS3DF 0x10030a50
 void I3D_mesh_level::UpdateBBox(){
    const I3D_vertex_mesh *verts = LockVertices(0);
@@ -153,14 +151,15 @@ void I3D_mesh_level::UpdateBBox(){
    int i = num_vertices - 1;
    bbox.max = verts->pos;
    bbox.min = verts->pos;
+   I3D_bbox &bb = bbox;
    for(; i; i--){
       ++verts;
-      if(bbox.min.x > verts->pos.x) bbox.min.x = verts->pos.x;
-      if(bbox.max.x < verts->pos.x) bbox.max.x = verts->pos.x;
-      if(bbox.min.y > verts->pos.y) bbox.min.y = verts->pos.y;
-      if(bbox.max.y < verts->pos.y) bbox.max.y = verts->pos.y;
-      if(bbox.min.z > verts->pos.z) bbox.min.z = verts->pos.z;
-      if(bbox.max.z < verts->pos.z) bbox.max.z = verts->pos.z;
+      if(bb.min.x > verts->pos.x) bb.min.x = verts->pos.x;
+      if(bb.max.x < verts->pos.x) bb.max.x = verts->pos.x;
+      if(bb.min.y > verts->pos.y) bb.min.y = verts->pos.y;
+      if(bb.max.y < verts->pos.y) bb.max.y = verts->pos.y;
+      if(bb.min.z > verts->pos.z) bb.min.z = verts->pos.z;
+      if(bb.max.z < verts->pos.z) bb.max.z = verts->pos.z;
    }
 }
 

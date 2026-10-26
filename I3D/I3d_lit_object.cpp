@@ -2058,7 +2058,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
 
 //----------------------------
 
-                              //not 100%: other inline decisions (LS3DF calls ~lod out of line)
 // LS3DF 0x10029f80
 litLod::~litLod(){
 

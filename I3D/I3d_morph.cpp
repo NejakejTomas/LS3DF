@@ -309,13 +309,14 @@ int I3D_morph::NumRegions() const{
 
 //----------------------------
 
-                              //not 100%: LS3DF keeps region in esi and level in edi, we get them swapped
+                              //not 100%: LS3DF saves ebx only for the dbgPrintf part, reads m_numLevels again
+                              // after the change_count store and changes vis_flags by load/and/store, we use
+                              // "and [mem]"
 // LS3DF 0x10035000
 LS3D_RESULT I3D_morph::SetWeight(int region, int level, float weight){
    if(region >= 0 && region < m_numRegions && level >= 0 && level < m_numLevels){
       ++change_count;
-      flags |= 1;
-      weights[region * m_numLevels + level] = weight;
+      SetWeightB(region, level, weight);
       vis_flags &= ~VISF_40000;
       return I3D_OK;
    }
@@ -326,11 +327,10 @@ LS3D_RESULT I3D_morph::SetWeight(int region, int level, float weight){
 
 //----------------------------
 
-                              //not 100%: LS3DF keeps region in esi and level in edi, we get them swapped
 // LS3DF 0x100350b0
 float I3D_morph::GetWeight(int region, int level) const{
    if(region >= 0 && region < m_numRegions && level >= 0 && level < m_numLevels)
-      return weights[region * m_numLevels + level];
+      return GetWeightB(region, level);
    dbgPrintf("!! index out of range  I3D_morph::GetWeight()  this:0x%x  %s  region:%d m_numRegions:%d  level:%d m_numLevels:%d",
       this, GetName(), region, m_numRegions, level, m_numLevels);
    return 0.0f;
@@ -350,7 +350,7 @@ void I3D_morph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
 //----------------------------
 
                               //not 100%: other inline decisions: LS3DF calls MorphDef::Release in both inlined
-                              // Clear, we inline it (asserts in Clear or Release don't change that; open)
+                              // Clear, we inline it (a heavier Clear or Release doesn't change that; open)
 // LS3DF 0x10035180
 LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    if(!src || src == this)
@@ -694,6 +694,21 @@ MorphDef::MorphDef(int num_lods, int num_regions):
    bound_volume.bbox.Invalidate();
    bound_volume.bsphere.pos = S_vector(0, 0, 0);
    bound_volume.bsphere.radius = 0;
+}
+
+//----------------------------
+
+// LS3DF 0x100366b0
+int MorphDef::Release(){
+   if(--ref < 0){
+      dbgPrintf("!! RefCount:0x%x    (MorphDef)", this);
+      return 0;
+   }
+   if(!ref){
+      delete this;
+      return 0;
+   }
+   return ref;
 }
 
 //----------------------------

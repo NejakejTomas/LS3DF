@@ -169,6 +169,13 @@ lod::lod():
 
 //----------------------------
 
+// LS3DF 0x10036ce0
+lod::~lod(){
+   cVBMan.m_Free(vertices);
+}
+
+//----------------------------
+
 // LS3DF 0x10036d00
 void lod::UpdateUV(unsigned int flags, unsigned int num_verts, unsigned char *uv, unsigned int uv_stride,
    float new_u_offset, float new_v_offset){

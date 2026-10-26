@@ -252,21 +252,23 @@ void I3D_shadow::SetShadowLock(I3D_LOCK lock){
 
 //----------------------------
 
-                              //not 100%: LS3DF tests prnt at the top of the loop and jumps back; VC6 makes our
-                              // loop with the test at the bottom (while, for(;;), break and switch forms too)
 // LS3DF 0x10051430
 void I3D_shadow::UpdateV(){
    if(scene)
       return;
                               //add the shadow to the scene of its first sector parent
-   for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
+   I3D_frame *prnt = parent;
+   do{
+      if(!prnt)
+         return;
       if(prnt->type == FRAME_SECTOR){
          ((I3D_sector*)prnt)->scene->AddShadow(this);
          shadow_flags = 0;
          light_change_count = -1;
          return;
       }
-   }
+      prnt = prnt->parent;
+   }while(true);
 }
 
 //----------------------------
@@ -414,18 +416,17 @@ void I3D_shadow::SetOrthogonal(bool on){
 
 #define SHADOW_MAX_TEXTURE_SIZE 128
 
-//not 100%: same code; LS3DF keeps size_x in eax and the 4 in ecx, we swap the registers
 // LS3DF 0x10051a20
 LS3D_RESULT I3D_shadow::SetTextureSize(int size_x, int size_y){
    if(size_x <= SHADOW_MAX_TEXTURE_SIZE && size_y <= SHADOW_MAX_TEXTURE_SIZE){
                               //the next power of two, at least 4
       texture_size_x = 4;
       while(texture_size_x < size_x)
-         texture_size_x *= 2;
+         texture_size_x <<= 1;
                               //LS3DF uses size_x here too
       texture_size_y = 4;
       while(texture_size_y < size_x)
-         texture_size_y *= 2;
+         texture_size_y <<= 1;
       if(shadow_texture){
          shadow_texture->Release();
          shadow_texture = NULL;
