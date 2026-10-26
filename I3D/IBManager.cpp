@@ -194,8 +194,6 @@ C_IBManager::~C_IBManager(){
 
 //----------------------------
 
-//not 100%: in the inlined C_IBuffer constructor LS3DF stores the zeros before the
-// exception state and the 'push 100h' of reserve, we after them (4 variants tried)
 // LS3DF 0x1005b6c0
 bool C_IBManager::m_Alloc(unsigned int usage, unsigned int size, COMPLETE_IB_STRUCT &cs){
    for(C_ibuffer_set::iterator it = m_IBuffers.begin(); it != m_IBuffers.end(); it++){

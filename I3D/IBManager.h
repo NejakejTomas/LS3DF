@@ -79,8 +79,10 @@ public:
       m_FreeSize = 0;
       m_Pool = D3DPOOL_MANAGED;
       m_LockedIndex = -1;
-      m_UsedBlocks.set_grow(256);
-      m_UsedBlocks.reserve(256);
+                              //the reference gives LS3DF's code in C_IBManager::m_Alloc (no natural form found)
+      C_list<IBBlock*> &used = m_UsedBlocks;
+      used.set_grow(256);
+      used.reserve(256);
    }
 
 //----------------------------

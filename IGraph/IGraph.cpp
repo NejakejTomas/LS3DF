@@ -746,28 +746,29 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int n
                               //hardware vertex processing: copy the data into the global buffers and draw from
                               // there; a full buffer starts again at its beginning
                               //bug of the original: the index count is always that of a triangle list
-         BYTE *dst;
+         BYTE *vb_data;
+         BYTE *ib_data;
          if(m_GlobalVBPos + num_vertices < GLOBAL_VB_NUM_VERTICES){
             m_GlobalComplVBStr.vb->Lock((m_GlobalVBPos + m_GlobalComplVBStr.base_index) * sizeof(LVERTEX),
-               num_vertices * sizeof(LVERTEX), &dst, D3DLOCK_NOOVERWRITE);
+               num_vertices * sizeof(LVERTEX), &vb_data, D3DLOCK_NOOVERWRITE);
          }else{
             m_GlobalComplVBStr.vb->Lock(m_GlobalComplVBStr.base_index * sizeof(LVERTEX),
-               num_vertices * sizeof(LVERTEX), &dst, D3DLOCK_DISCARD);
+               num_vertices * sizeof(LVERTEX), &vb_data, D3DLOCK_DISCARD);
             m_GlobalVBPos = 0;
          }
-         memcpy(dst, verts, num_vertices * sizeof(LVERTEX));
+         memcpy(vb_data, verts, num_vertices * sizeof(LVERTEX));
          m_GlobalComplVBStr.vb->Unlock();
 
                               //a local for the index count gives other code
          if(m_GlobalIBPos + num_primitives * 3 < GLOBAL_IB_NUM_INDICES){
             m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base_index + m_GlobalIBPos) * sizeof(unsigned short),
-               num_primitives * 3 * sizeof(unsigned short), &dst, D3DLOCK_NOOVERWRITE);
+               num_primitives * 3 * sizeof(unsigned short), &ib_data, D3DLOCK_NOOVERWRITE);
          }else{
             m_GlobalComplIBStr.ib->Lock(m_GlobalComplIBStr.base_index * sizeof(unsigned short),
-               num_primitives * 3 * sizeof(unsigned short), &dst, D3DLOCK_DISCARD);
+               num_primitives * 3 * sizeof(unsigned short), &ib_data, D3DLOCK_DISCARD);
             m_GlobalIBPos = 0;
          }
-         memcpy(dst, indices, num_primitives * 3 * sizeof(unsigned short));
+         memcpy(ib_data, indices, num_primitives * 3 * sizeof(unsigned short));
          m_GlobalComplIBStr.ib->Unlock();
 
          SetVertexFormat(VF_LVERTEX);
@@ -1119,8 +1120,6 @@ static int __cdecl CompareDisplayModes(const void *p1, const void *p2);
 
 //----------------------------
 
-//not 100%: the window width (windowed mode) is spilled to the shared stack slot of 'caption'; LS3DF has it
-// in its own slot (14 bytes)
 // LS3DF 0x1006e790
 LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
                               //dpnhpast.dll comes with DirectX 8.1
@@ -1178,12 +1177,15 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
          }
          menu = GetSystemMetrics(SM_CYMENU);
       }
-      int x = m_InitDesc.pos_x - frame_x;
-      int y = m_InitDesc.pos_y - menu - caption - frame_y;
-      int size_x = m_InitDesc.size_x + frame_x * 2;
-      int size_y = m_InitDesc.size_y + frame_y * 2 + menu + caption;
+                              //window position and size (right, bottom = size)
+      RECT rc;
+      rc.left = m_InitDesc.pos_x - frame_x;
+      rc.top = m_InitDesc.pos_y - menu - caption - frame_y;
+      rc.right = m_InitDesc.size_x + frame_x * 2;
+      rc.bottom = m_InitDesc.size_y + frame_y * 2 + menu + caption;
       m_MainHWnd = CreateWindowEx(0, "LS3D", "LS3D engine", WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU |
-         WS_MINIMIZEBOX, x, y, size_x, size_y, GetDesktopWindow(), m_InitDesc.menu, wc.hInstance, NULL);
+         WS_MINIMIZEBOX, rc.left, rc.top, rc.right, rc.bottom, GetDesktopWindow(), m_InitDesc.menu, wc.hInstance,
+         NULL);
       if(!m_MainHWnd){
          dbgPrintf("IGraph::Init() - Error create m_MainHWnd !!");
          return I3DERR_GENERIC;
@@ -1455,11 +1457,11 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
          multisample = D3DMULTISAMPLE_NONE;
       }
    }
-   m_D3DPresentParams.MultiSampleType = multisample;
    m_D3DPresentParams.SwapEffect = swap_effect;
+   m_D3DPresentParams.MultiSampleType = multisample;
    if(m_D3DPresentParams.Windowed){
-      int size_x = (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.right : m_InitDesc.size_x;
       int size_y = (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.bottom : m_InitDesc.size_y;
+      int size_x = (m_InitDesc.flags&IGINIT_CHILD_WINDOW) ? m_InitDesc.child_rect.right : m_InitDesc.size_x;
       dbgPrintf("Trying to create device with WINDOWED mode: %ix%i, %iHz, BackFormat: %s, DepthFormat: %s", size_x,
          size_y, mode.RefreshRate, GetFormatName(m_D3DPresentParams.BackBufferFormat),
          GetFormatName(m_D3DPresentParams.AutoDepthStencilFormat));

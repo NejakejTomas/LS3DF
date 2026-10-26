@@ -89,8 +89,7 @@ void morphBase::NormalizeWeights(){
 
 //----------------------------
 
-                              //not 100%: two float products have their operands swapped (initial normal,
-                              // weighted position in the level loop)
+                              //not 100%: one float product has its operands swapped (initial normal)
 // LS3DF 0x10034570
 void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh){
    if(!(flags & MORPHF_WEIGHTS_CHANGED) || !(flags & MORPHF_HAS_DEF))
@@ -121,9 +120,10 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh){
          ++morph_vert;
          const float *weight = region_weights + 1;
          for(int k = m_numLevels - 1; k--; weight++, morph_vert++){
-            if(*weight > MRG_ZERO){
-               pos += morph_vert->pos * *weight;
-               normal += morph_vert->normal * *weight;
+            const float &w = *weight;
+            if(w > MRG_ZERO){
+               pos += morph_vert->pos * w;
+               normal += morph_vert->normal * w;
             }
          }
          I3D_vertex_mesh &vertex = mesh_verts[*index++];
@@ -137,8 +137,6 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh){
 
 //----------------------------
 
-                              //not 100%: one float product has its operands swapped (weighted position in
-                              // the level loop)
 // LS3DF 0x10034810
 void morphBase::UpdateMorphLod(void *dst, unsigned int stride, int lod, I3D_mesh_object *const mesh){
    if(!(flags & MORPHF_WEIGHTS_CHANGED) || !(flags & MORPHF_HAS_DEF))
@@ -169,9 +167,10 @@ void morphBase::UpdateMorphLod(void *dst, unsigned int stride, int lod, I3D_mesh
          ++morph_vert;
          const float *weight = region_weights + 1;
          for(int k = m_numLevels - 1; k--; weight++, morph_vert++){
-            if(*weight > MRG_ZERO){
-               pos += morph_vert->pos * *weight;
-               normal += morph_vert->normal * *weight;
+            const float &w = *weight;
+            if(w > MRG_ZERO){
+               pos += morph_vert->pos * w;
+               normal += morph_vert->normal * w;
             }
          }
          I3D_vertex_mesh &vertex = mesh_verts[*index];

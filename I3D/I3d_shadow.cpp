@@ -22,8 +22,6 @@ C_list<I3D_shadow*> globalShadowList;  //LS3DF 0x101b4f4c
 
 //----------------------------
 
-                              //not 100%: LS3DF stores shadow_lock, unknown_200 and color after
-                              // light_matrix.Identity(); there our build moves them further down
 // LS3DF 0x10050950
 I3D_shadow::I3D_shadow(){
    texture_size_x = texture_size_y = 64;
@@ -43,14 +41,12 @@ I3D_shadow::I3D_shadow(){
    shadow_texture = NULL;
    range = 8.0f;
    reverse_factor = .5f;
-   shadow_lock = (I3D_LOCK)0;
-   unknown_200 = 100.0f;
-   color.x = 0.0f;
-   color.y = 0.0f;
-   color.z = 0.0f;
    light_matrix.Identity();
    intensity = 1.0f;
    max_texture_distance = 1.0f;
+   shadow_lock = (I3D_LOCK)0;
+   unknown_200 = 100.0f;
+   color.Zero();
    shadow_flags = 0;
    follow_change_count = -1;
    light_change_count = -1;

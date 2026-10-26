@@ -2126,6 +2126,7 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
             for(int i = num_lverts; i; i--, color++, dst++){
                unsigned int c = *color;
                unsigned int r = (c >> 15) & 0x1fe;
+               unsigned int alpha = c & 0xff000000;
                if(r > 255)
                   r = 255;
                unsigned int g = (c >> 7) & 0x1fe;
@@ -2134,7 +2135,7 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
                unsigned int b = (c & 0xff) * 2;
                if(b > 255)
                   b = 255;
-               dst->diffuse = (((r << 8) | g) << 8) | (c & 0xff000000) | b;
+               dst->diffuse = (((r << 8) | g) << 8) | alpha | b;
             }
          }else{
             for(int i = num_lverts; i; i--, color++, dst++)
@@ -2149,7 +2150,7 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
          (unsigned char*)uvs, sizeof(S_vector2), mesh->u_offset, mesh->v_offset))
          return false;
       LVERTEX2 *dst = (LVERTEX2*)vertices.vbuf->m_Lock(vertices.base_index, 0);
-      for(int i = 0; i < num_lverts; i++, dst++)
+      for(int i = 0; i < num_lverts; dst++, i++)
          *(S_vector*)&dst->x = ((I3D_vertex_mesh*)src)[lverts[i].vertex].pos;
       return true;
    }
