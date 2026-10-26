@@ -29,7 +29,8 @@ $eaxguid = "$output\eaxguid.lib"
 # BaseClasses: IShow.cpp includes streams.h (DirectShow).
 $compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/Gr', '/I', $PSScriptRoot, '/I', "$DxSdk\Samples\BaseClasses",
     '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
-$linkFlags = @('/nologo', '/dll', '/machine:I386')
+# /MAP: function addresses for tools/size_diff.py (doesn't change the DLL).
+$linkFlags = @('/nologo', '/dll', '/machine:I386', "/MAP:$output\LS3DF.map")
 $linker = 'link.exe'
 if ($DebugInfo) {
     # Current Visual Studio can't read VC6's PDB (NB10, PDB 2.0), so the objects (VC6, /Z7: same code as without
