@@ -172,10 +172,6 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
 }
 
 //----------------------------
-                              //color as D3D color, alpha 0xff
-#define D3D_COLOR(c) (((0xffffff00 | FloatToInt((c).x * 255.0f)) << 8 | FloatToInt((c).y * 255.0f)) << 8 | \
-   FloatToInt((c).z * 255.0f))
-
                               //set the fog of a fog light; other light types change nothing
                               //(a macro: LS3DF has this code in place, with other inline decisions than an
                               // inline function gives)
@@ -701,12 +697,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          setNewClipState((CLIP_STATE)1);
          for(int i = 0; i < scene->lensflares.size(); i++){
             I3D_lensflare *lf = scene->lensflares[i];
-            if(lf->unknown_224 & 1){
+            if(lf->lf_flags & LFF_SEEN){
                lf->Draw(true);
-               lf->unknown_224 &= ~1;
+               lf->lf_flags &= ~LFF_SEEN;
             }else{
                lf->Draw(false);
-               if(IsAbsMrgZero(lf->unknown_234)){
+               if(IsAbsMrgZero(lf->visibility)){
                   lf->Release();
                   scene->lensflares.fast_remove(i--);
                }
@@ -776,10 +772,10 @@ void __fastcall objEnumProc(I3D_frame *frm){
          if(!AddFGHlpStruct.scene->lensflares.exist(lf)){
             lf->ref++;
             AddFGHlpStruct.scene->lensflares.push_back(lf);
-            lf->unknown_22c = 0;
-            lf->unknown_230 = timeGetTime();
+            lf->last_test_time = 0;
+            lf->last_update_time = timeGetTime();
          }
-         lf->unknown_224 |= 1;
+         lf->lf_flags |= LFF_SEEN;
       }
       return;
    }

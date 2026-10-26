@@ -899,22 +899,22 @@ I3D_lensflare::I3D_lensflare():
    elements(16)
 {
    unknown_1d4 = I3D_VISUAL_LENSF;
-   unknown_224 = 0;
-   unknown_228 = 150;
-   unknown_22c = 0;
-   unknown_230 = 0;
-   unknown_234 = 0;
-   unknown_238 = 1.0f;
-   unknown_248 = S_vector(1.0f, 1.0f, 1.0f);
-   unknown_220 = 1.0f;
-   unknown_21c = 1.0f;
-   unknown_23c = S_vector(1.0f, 1.0f, 1.0f);
-   unknown_254 = 15.0f;
-   unknown_258 = 8.0f;
-   unknown_26c = 0;
-   unknown_270 = 0;
-   unknown_274 = 300.0f;
-   unknown_278 = 1.0f;
+   lf_flags = 0;
+   test_interval = 150;
+   last_test_time = 0;
+   last_update_time = 0;
+   visibility = 0;
+   target_visibility = 1.0f;
+   target_color = S_vector(1.0f, 1.0f, 1.0f);
+   size = 1.0f;
+   alpha = 1.0f;
+   color = S_vector(1.0f, 1.0f, 1.0f);
+   fade_in_speed = 15.0f;
+   fade_out_speed = 8.0f;
+   near_dist = 0;
+   far_dist = 0;
+   max_dist = 300.0f;
+   near_scale = 1.0f;
 }
 
 //----------------------------
@@ -953,14 +953,14 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
       vis_flags |= VISF_0040;
    if(lf->unknown_1d4 != I3D_VISUAL_LENSF)
       return I3D_OK;
-   unknown_228 = lf->unknown_228;
-   unknown_278 = lf->unknown_278;
-   unknown_220 = lf->unknown_220;
-   unknown_254 = lf->unknown_254;
-   unknown_258 = lf->unknown_258;
-   unknown_274 = lf->unknown_274;
-   unknown_26c = lf->unknown_26c;
-   unknown_270 = lf->unknown_270;
+   test_interval = lf->test_interval;
+   near_scale = lf->near_scale;
+   size = lf->size;
+   fade_in_speed = lf->fade_in_speed;
+   fade_out_speed = lf->fade_out_speed;
+   max_dist = lf->max_dist;
+   near_dist = lf->near_dist;
+   far_dist = lf->far_dist;
    elements = lf->elements;
    vis_flags = lf->vis_flags & VISF_DUPLICATE_MASK;
    bound_volume = lf->bound_volume;
@@ -981,10 +981,242 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //mock: draws nothing
-// LS3DF mock 0x10009890
+                              //texel callback of the visibility test: filters the color by transparent faces
+                              // (T&l.cpp)
+int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data);
+
+                              //move value toward target by step, without passing it (name is ours)
+static inline void MoveToward(float &value, float target, float step){
+   if(value < target){
+      value += step;
+      if(value >= target)
+         value = target;
+   }else
+   if(value > target){
+      value -= step;
+      if(value <= target)
+         value = target;
+   }
+}
+
+                              //project p (world space) to screen coordinates in p.x, p.y; false = behind the
+                              // camera (name is ours)
+static inline bool ProjectToScreen(S_vector &p){
+   const S_matrix &m = *pViewProjMatrix;
+   float w = p.z * m.m[2][3] + p.y * m.m[1][3] + p.x * m.m[0][3] + m.m[3][3];
+   if(w <= 0.0f)
+      return false;
+   float inv_w = 1.0f / w;
+   p *= m;
+   p.x = (p.x * inv_w + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
+   p.y = (1.0f - p.y * inv_w) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
+   return true;
+}
+
+                              //D3D color of a flare (name is ours)
+static inline unsigned int FlareColor(float alpha, const S_vector &color){
+   return (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 | FloatToInt(color.y * 255.0f))
+      << 8) | FloatToInt(color.z * 255.0f);
+}
+
+inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int &size_x, int &size_y){
+   if(!mat->texture){
+      size_x = 64;
+      size_y = 64;
+   }else{
+      size_x = mat->texture->size_x;
+      size_y = mat->texture->size_y;
+   }
+}
+
+                              //not 100%: other register use (LS3DF keeps the position in
+                              // registers), stack layout and float operand order; behavior checked
+                              // against LS3DF
+// LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
-   OutputDebugString("void I3D_lensflare::Draw(bool visible)\n");
+   S_vector pos = GetMatrix()(3);
+   S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
+   if(!elements.size())
+      return;
+                              //ray of the visibility test: one flare: to its position (not drawn beyond
+                              // max_dist); more flares: 1000 into the lens flare's direction (its position)
+   S_vector dir;
+   float dist;
+   if(elements.size() == 1){
+      dir = pos - cam_pos;
+      dist = (float)sqrt(dir.Square());
+      if(dist > max_dist){
+         visibility = 0.0f;
+         return;
+      }
+   }else{
+      dir = pos;
+      dir.Normalize();
+      dir *= 1000.0f;
+   }
+   unsigned int time = timeGetTime();
+   if(visible){
+      if(time - last_test_time >= test_interval){
+                              //the faces on the way filter target_color (TexelCallback); hidden when no light
+                              // gets through
+         target_color = S_vector(1.0f, 1.0f, 1.0f);
+         last_test_time = time;
+         target_visibility = 1.0f;
+         if(pCurrentScene->TestColGeo(cam_pos, dir, TCF_EXTRA_SECTOR_3 | TCF_EXTRA_SECTOR_2 | TCF_FIRST_HIT |
+            TCF_COLORKEY | TCF_IGNORE_NEARER, NULL, NULL, NULL, &target_color, TexelCallback, parent, 0) &&
+            IsMrgZeroLess(target_color.Square()))
+            target_visibility = 0.0f;
+      }
+   }else
+      target_visibility = 0.0f;
+                              //the brightest channel at most 1
+   float max_channel = max(target_color.x, max(target_color.y, target_color.z));
+   if(max_channel > 1.0)
+      target_color *= 1.0f / max_channel;
+                              //fade the visibility and the color
+   if(time != last_update_time){
+      float speed = IsMrgZeroLess(target_visibility) ? fade_out_speed : fade_in_speed;
+      float step = (float)(time - last_update_time) * speed * .001f;
+      last_update_time = time;
+      MoveToward(visibility, target_visibility, step);
+      MoveToward(color.x, target_color.x, step);
+      MoveToward(color.y, target_color.y, step);
+      MoveToward(color.z, target_color.z, step);
+   }
+   if(IsMrgZeroLess(visibility))
+      return;
+
+   if(elements.size() == 1){
+                              //one flare at the center of the world bounding sphere, scaled by the distance
+      if(!(vis_flags & VISF_40000))
+         UpdateWBoundProc();
+      pos = unknown_184.bsphere.pos;
+      I3D_material *mat = elements[0].material;
+      int size_x, size_y;
+      GetFlareSize(mat, size_x, size_y);
+      float scale;
+      if(dist < near_dist){
+         scale = (1.0f - dist / near_dist) * near_scale;
+         if(scale < 1.0f)
+            scale = 1.0f;
+      }else
+      if(dist > far_dist)
+         scale = 1.0f - (dist - far_dist) / (max_dist - far_dist);
+      else
+         scale = 1.0f;
+      float flare_size = size * visibility;
+      float w = (float)size_x * flare_size * scale;
+      float h = (float)size_y * flare_size * scale;
+      if(!ProjectToScreen(pos)){
+         visibility = 0.0f;
+         return;
+      }
+                              //the flare as a screen quad (triangle strip)
+      float x0 = pos.x - w * .5f, y0 = pos.y - h * .5f, x1 = w * .5f + pos.x, y1 = h * .5f + pos.y;
+      TLVERTEX verts[4];
+      unsigned int diffuse = FlareColor(alpha * visibility, color);
+      verts[0].x = x0;
+      verts[0].y = y0;
+      verts[0].z = 0.0f;
+      verts[0].rhw = 1.0f;
+      verts[0].diffuse = diffuse;
+      verts[0].specular = 0;
+      verts[0].u = 0.0f;
+      verts[0].v = 0.0f;
+      verts[1].x = x1;
+      verts[1].y = y0;
+      verts[1].z = 0.0f;
+      verts[1].rhw = 1.0f;
+      verts[1].diffuse = diffuse;
+      verts[1].specular = 0;
+      verts[1].u = 1.0f;
+      verts[1].v = 0.0f;
+      verts[2].x = x0;
+      verts[2].y = y1;
+      verts[2].z = 0.0f;
+      verts[2].rhw = 1.0f;
+      verts[2].diffuse = diffuse;
+      verts[2].specular = 0;
+      verts[2].u = 0.0f;
+      verts[2].v = 1.0f;
+      verts[3].x = x1;
+      verts[3].y = y1;
+      verts[3].z = 0.0f;
+      verts[3].rhw = 1.0f;
+      verts[3].diffuse = diffuse;
+      verts[3].specular = 0;
+      verts[3].u = 1.0f;
+      verts[3].v = 1.0f;
+      m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
+      SetVertexFormat(VF_TLVERTEX);
+      m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
+   }else{
+                              //flares on the line from the point 2 in front of the camera into the lens flare's
+                              // direction; the first one grows and the others get brighter the more the camera
+                              // looks into that direction
+      pos.Normalize();
+      S_vector cam_dir = pCurrentCamera->GetWorldDir();
+      float half_fov = pCurrentCamera->fov * .5f;
+      float glow = (float)((1.0 - acos(cam_dir.Dot(pos)) / half_fov) * .8 + .2f);
+      if(glow < 0.0)
+         glow = 0.0f;
+      S_vector center = cam_dir * 2.0f + cam_pos;
+      for(int i = elements.size(); i--; ){
+         const S_lensflare_element &element = elements[i];
+         S_vector p = pos * element.line_pos + center;
+         I3D_material *mat = element.material;
+         int size_x, size_y;
+         GetFlareSize(mat, size_x, size_y);
+         float flare_size = visibility * size;
+         float w = (float)size_x * flare_size;
+         float h = (float)size_y * flare_size;
+         if(!i){
+            w *= glow + 1.0f;
+            h *= glow + 1.0f;
+         }
+         if(!ProjectToScreen(p))
+            continue;
+                              //the flare as a screen quad (triangle strip)
+         float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
+         TLVERTEX verts[4];
+         unsigned int diffuse = FlareColor((i ? glow : 1.0f) * alpha * visibility, color);
+         verts[0].x = x0;
+         verts[0].y = y0;
+         verts[0].z = 0.0f;
+         verts[0].rhw = 1.0f;
+         verts[0].diffuse = diffuse;
+         verts[0].specular = 0;
+         verts[0].u = 0.0f;
+         verts[0].v = 0.0f;
+         verts[1].x = x1;
+         verts[1].y = y0;
+         verts[1].z = 0.0f;
+         verts[1].rhw = 1.0f;
+         verts[1].diffuse = diffuse;
+         verts[1].specular = 0;
+         verts[1].u = 1.0f;
+         verts[1].v = 0.0f;
+         verts[2].x = x0;
+         verts[2].y = y1;
+         verts[2].z = 0.0f;
+         verts[2].rhw = 1.0f;
+         verts[2].diffuse = diffuse;
+         verts[2].specular = 0;
+         verts[2].u = 0.0f;
+         verts[2].v = 1.0f;
+         verts[3].x = x1;
+         verts[3].y = y1;
+         verts[3].z = 0.0f;
+         verts[3].rhw = 1.0f;
+         verts[3].diffuse = diffuse;
+         verts[3].specular = 0;
+         verts[3].u = 1.0f;
+         verts[3].v = 1.0f;
+         m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
+         SetVertexFormat(VF_TLVERTEX);
+         m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
+      }
+   }
 }
 
 //----------------------------
@@ -998,7 +1230,7 @@ void I3D_lensflare::LoadImage(){
       return;
    while(num_elements--){
       S_lensflare_element element;
-      dtaRead(LoadImageHandle, &element.unknown_00, sizeof(element.unknown_00));
+      dtaRead(LoadImageHandle, &element.line_pos, sizeof(element.line_pos));
                               //the material ID is 2 bytes in the file
       int mat_id = 0;
       dtaRead(LoadImageHandle, &mat_id, 2);

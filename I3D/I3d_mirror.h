@@ -89,7 +89,8 @@ public:
    virtual void UpdateV();
 private:
 //----------------------------
-// Make the mirrored copies of the visuals for the current camera; returns 0 when nothing is drawn (mock: always 0).
+// Draw the mirror shape for the current camera and make (or update) the mirrored copies of the visuals seen in it;
+// returns the number of copies (0: nothing to draw).
    int ProcessMirror();
 
 //----------------------------

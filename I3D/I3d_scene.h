@@ -69,12 +69,17 @@ enum WS_PARAM{
    WS_PARAM_15,
 };
 
-                              //weather system element (LS3D type name; size 0x48 from C_list<WE_STRUCT>; only
-                              // the S_vector array at the start is known from its constructor)
+                              //weather system element: a rain drop or a snow flake (LS3D type name; member names
+                              // are guesses)
 struct WE_STRUCT{
-   S_vector unknown_00[4];
-   unsigned char unknown_30[0x48 - 0x30];
+   S_vector corners[4];       //+0x00, shape around pos, rotated by angle; drawn in ws_matrix space
+   S_vector pos;              //+0x30, world position
+   float min_y;               //+0x3c, the element starts again below this height (WE_RESTART_Y: at once)
+   float angle;               //+0x40, rotation of the shape around z
+   unsigned int time_offset;  //+0x44, phase of the snow sway
 };
+                              //WE_STRUCT::min_y of an element that has to start again (inside a sector or a dummy)
+#define WE_RESTART_Y          1e6f
 
                               //dummy in the weather system list (LS3D type name; size 0x54 from
                               // WeatherSystemDelDummy)
@@ -177,6 +182,7 @@ class I3D_scene: public I3D_frame{
    friend class I3D_part_element_base;   //m_AddFGroups: primary_sector
    friend class I3D_morph;    //m_AddFGroups: primary_sector
    friend class I3D_projector;   //MakeProjection: primary_sector, extra_sectors
+   friend class I3D_mirror;   //ProcessMirror: primary_sector, extra_sectors
    I3D_SCENE_CALLBACK_PROC *scn_callback;  //+0x140 (member names are guesses)
    unsigned int scn_callback_user;         //+0x144
    C_list<I3D_frame*> tick_frames;         //+0x148, frames ticked by the scene (AddTickFrame)
@@ -238,11 +244,12 @@ class I3D_scene: public I3D_frame{
    virtual ~I3D_scene();      //LS3D: ??_GI3D_scene@@EAEPAXI@Z
 
 //----------------------------
-// Move the weather system elements (mock: does nothing).
+// Move the weather system elements (around the camera, by ws_dir and the camera movement) and fill the weather
+// vertex buffer with the visible ones.
    void m_UpdateWeatherSystem();
 
 //----------------------------
-// Draw the weather system elements (mock: does nothing).
+// Draw the elements filled by m_UpdateWeatherSystem.
    void m_RenderWeatherSystem();
 
                               //I3D_frame methods that do nothing for a scene
@@ -372,7 +379,7 @@ public:
    virtual LS3D_RESULT I3DAPI SetViewport(unsigned int l, unsigned int t, unsigned int r, unsigned int b);
 
 //----------------------------
-// Not in LS3D; name and parameters not known (empty in LS3DF; mock: stops in the debugger).
+// Not in LS3D; name and parameters not known (empty in LS3DF).
    virtual void I3DAPI unknown_108(unsigned int, unsigned int);
 };
 

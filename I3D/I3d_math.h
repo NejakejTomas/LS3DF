@@ -44,6 +44,8 @@ inline bool IsAbsMrgZero(float f){
    }
 }
 #pragma warning(default:4035)
+                              //the bits of i as float (Insanity3D's I3D2.h)
+inline float I3DIntAsFloat(int i){ return *(float*)&i; }
                               //round to the nearest integer (FPU rounding mode)
                               //__asm: same code as Insanity3D's FloatToInt (fld, fistp into the parameter)
 inline int FloatToInt(float f){

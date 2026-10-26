@@ -138,13 +138,16 @@ class ITexture{
    friend bool DeleteTextureFromTextureManager(ITexture *tex);
    friend void CloseTextureManager();
    friend void ReleaseAllManagedTextures();
+   friend DWORD WINAPI TextureManagerProc(void *param);
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);   //reads flags
    friend class I3D_object;      //m_AddFGroups reads uid
    friend class I3D_singlemesh;  //m_AddFGroups reads uid
    friend class I3D_morph;    //m_AddFGroups reads uid
    friend class I3D_particle_element_render; //m_AddFGroups reads uid, m_RenderFGroup d3d_texture
    friend class I3D_billboard;   //m_AddFGroups reads uid
+   friend class I3D_lensflare;   //Draw reads d3d_texture, size_x, size_y
    friend class I3D_part_element_base;   //m_AddFGroups reads uid
+   friend class I3D_scene;       //m_RenderWeatherSystem reads d3d_texture
 public:
                               //not virtual in LS3DF (LS3D had it in the vtable); the materials inline it
    int AddRef(){ return ++ref; }

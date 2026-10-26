@@ -81,6 +81,7 @@ extern VERTEX_FORMAT m_CurrVertexFormat;
 extern unsigned long m_TransVS, m_LVertexVS, m_LVertex2VS;
 extern unsigned int m_TotalFrameCounter;
 extern CRITICAL_SECTION m_TextureManagerCriticalSection;
+extern bool m_TextureManagerThreadCanRun; //false = TextureManagerProc ends
 extern C_list<ITexture*> m_UncachedTextureList, m_CachedTextureList;
 extern unsigned int m_ProblemFlags;
 extern D3DTEXTUREOP m_Modulate2X;   //D3DTOP_MODULATE if the device has no MODULATE2X
@@ -243,6 +244,16 @@ inline void setNewColorOp1(D3DTEXTUREOP op){
    if(m_CurrColorOp1 != op){
       m_CurrColorOp1 = op;
       m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
+   }
+}
+
+//----------------------------
+                              //set the z compare if it changed: 0 = always, else less or equal (as
+                              // IGraph::SetState(DXS_ZCOMPARE); name is ours)
+inline void setNewZCompare(unsigned int value){
+   if(m_CurrZCompare != value){
+      m_CurrZCompare = value;
+      m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, value ? D3DCMP_LESSEQUAL : D3DCMP_ALWAYS);
    }
 }
 

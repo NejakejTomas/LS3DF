@@ -78,30 +78,39 @@ class I3D_material;
 
                               //one flare of a lens flare (member names are guesses)
 struct S_lensflare_element{
-   int unknown_00;            //4 bytes from the image file
+                              //flares of a directional lens flare: distance from the point 2 in front of the
+                              // camera toward the lens flare's direction (Draw)
+   float line_pos;
    I3D_material *material;
 };
+
+                              //I3D_lensflare::lf_flags (name is a guess)
+#define LFF_SEEN              0x00000001  //seen in this frame (objEnumProc); Render draws it as visible
 
 //----------------------------
 
 class I3D_lensflare: public I3D_object{
    friend class I3D_driver;   //CreateVisual
    friend void __fastcall objEnumProc(I3D_frame*);   //marks the lens flare as seen
-   float unknown_21c;         //set to 1.0 by the constructor
-   float unknown_220;         //1.0
-   int unknown_224;
-   int unknown_228;           //150
-   int unknown_22c, unknown_230;
-   float unknown_234;         //0 = faded out: Render releases the lens flare
-   float unknown_238;         //1.0
-   S_vector unknown_23c;      //(1, 1, 1)
-   S_vector unknown_248;      //(1, 1, 1)
-   float unknown_254;         //15.0
-   float unknown_258;         //8.0
+                              //member names are guesses
+   float alpha;               //+0x21c, alpha of the flares (1.0)
+   float size;                //+0x220, size of the flares in texels (1.0)
+   unsigned int lf_flags;     //+0x224, LFF_...
+   unsigned int test_interval;   //+0x228, ms between two visibility tests (150)
+   unsigned int last_test_time;  //+0x22c, timeGetTime of the last visibility test
+   unsigned int last_update_time;   //+0x230, timeGetTime of the last fade step
+   float visibility;          //+0x234, fades to target_visibility; 0 = faded out: Render releases the lens flare
+   float target_visibility;   //+0x238, 1 = visible, 0 = hidden
+   S_vector color;            //+0x23c, fades to target_color
+   S_vector target_color;     //+0x248, light let through by the faces between the camera and the flare
+   float fade_in_speed;       //+0x254, visibility and color change per second (15.0)
+   float fade_out_speed;      //+0x258, (8.0)
    C_list<S_lensflare_element> elements;          //+0x25c
-   int unknown_26c, unknown_270;
-   float unknown_274;         //300.0
-   float unknown_278;         //1.0
+                              //+0x26c, one flare: nearer than near_dist it grows up to near_scale, from
+                              // far_dist to max_dist it shrinks to 0, farther it is not drawn
+   float near_dist, far_dist;
+   float max_dist;            //+0x274 (300.0)
+   float near_scale;          //+0x278 (1.0)
 
    I3D_lensflare();
 
@@ -120,12 +129,17 @@ public:
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 
 //----------------------------
-// Draw the lens flare; visible = seen in this frame (mock: draws nothing).
+// Fade the lens flare in or out (visible = seen in this frame; its visibility is tested by a ray from the
+// camera) and draw its flares as screen quads.
    virtual void I3DAPI Draw(bool visible);
 private:
 //----------------------------
 // Read the frame and the flares (material IDs) from the image file; set a small bounding box.
    virtual void LoadImage();
+
+//----------------------------
+// Size of the texture of mat; 64 x 64 without a texture (name is ours).
+   static void GetFlareSize(const I3D_material *mat, int &size_x, int &size_y);
 };
 
 #endif   //!GHIDRA_TYPES

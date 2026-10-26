@@ -6,6 +6,7 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_driver.h"
+#include "I3D\I3d_object.h"
 #include <string.h>
 
 extern unsigned int RenderNumber;   //render.cpp
@@ -296,11 +297,121 @@ void FindVisualsR(I3D_frame *frm){
 
 //----------------------------
 
-                              //mock: draws nothing; the real code makes the mirrored copies of the visuals
-// LS3DF mock 0x10032730
+                              //not 100%: the Normalize in GetWorldDir is called out of line
+                              // (inline budget, LS3DF inlines it); the rest differs by register use
+                              // and stack slots
+// LS3DF 0x10032730
 int I3D_mirror::ProcessMirror(){
-   OutputDebugString("int I3D_mirror::ProcessMirror()\n");
-   return 0;
+   if(!(mirror_flags & MIRF_0004)){
+      if(!(mirror_flags & MIRF_0001))
+         return 0;
+      mirror_flags |= MIRF_0004;
+                              //view box in world space: its bounding sphere and its inverse
+      S_matrix m = view_matrix * GetMatrix();
+      view_bsphere.pos = m(3);
+      S_vector corner = S_vector(1.0f, 1.0f, 1.0f).RotateByMatrix(m);
+      unknown_204 = corner.Square();
+      view_bsphere.radius = (float)sqrt(unknown_204);
+      inv_view_matrix.Inverse(m);
+                              //reflection by the mirror plane (the frame's xy plane): into the plane's space,
+                              // flip z, back
+      m.SetDir(GetWorldDir());
+      *(S_vector*)m.m[3] = GetMatrix()(3);
+      mirror_matrix.Inverse(m);
+      S_matrix flip = m;
+      flip.m[2][0] *= -1.0f;
+      flip.m[2][1] *= -1.0f;
+      flip.m[2][2] *= -1.0f;
+      mirror_matrix = mirror_matrix * flip;
+   }
+                              //visuals seen through the mirror
+   found_visuals.reset();
+   find_mirror = this;
+   FindVisualsR(scene->primary_sector);
+   FindVisualsR(scene->extra_sectors[1]);
+   if(!found_visuals.size()){
+      mirror_flags &= ~MIRF_DRAW;
+      return 0;
+   }
+                              //clear the z-buffer, and the stencil buffer if there is one (m_HardwareCaps 0x10)
+   m_pD3DDevice8->Clear(0, NULL, ((m_HardwareCaps & 0x10) | 8) >> 2, 0, 0.0f, 0);
+                              //draw the mirror in its color just before the far clipping plane, over everything
+   LVertList.reserve(num_vertices);
+   LVertList.set_count(num_vertices);
+   const S_vector &cam_pos = pCurrentCamera->GetMatrix()(3);
+   float dist = pCurrentCamera->range_f * .99f;
+   const S_matrix &m = GetMatrix();
+   unsigned int diffuse = (((FloatToInt(255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   const S_vector *vert = vertices;
+   LVERTEX *lvert = LVertList.begin();
+   for(int i = num_vertices; i; i--, vert++, lvert++){
+      S_vector dir = *vert * m - cam_pos;
+      dir.Normalize();
+      S_vector pos = dir * dist + cam_pos;
+      lvert->x = pos.x;
+      lvert->y = pos.y;
+      lvert->z = pos.z;
+      lvert->diffuse = diffuse;
+   }
+   setNewZCompare(0);
+   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewColorOp(D3DTOP_MODULATE);
+   setNewAlphaState((ALPHA_STATE)0);
+                              //set the cull mode again even if it was not changed
+   m_CullMode = D3DCULL_CCW;
+   setNewCullState(D3DCULL_NONE);
+   setNewCullState(D3DCULL_CCW);
+   setNewClipState((CLIP_STATE)1);
+   pGlobalIGraph->SetWorldMatrix(identity_matrix);
+   m_pD3DDevice8->SetTexture(0, NULL);
+   pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, faces, num_faces, LVertList.begin(),
+      ST_LVERTEX);
+   setNewZCompare(1);
+                              //a mirrored copy of each visual (made when there is none yet), added to the
+                              // render list
+   I3D_visual **vis = found_visuals.begin();
+   for(i = found_visuals.size(); i; i--, vis++){
+      I3D_visual *src = *vis;
+      I3D_visual *copy = NULL;
+      I3D_visual **cp = copies.begin();
+      for(int j = copies.size(); j; j--, cp++){
+         if((I3D_visual*)(*cp)->unknown_08 == src){
+            copy = *cp;
+            break;
+         }
+      }
+      if(!copy){
+         copy = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)src->unknown_1d4);
+         copies.push_back(copy);
+         copy->vis_flags = VISF_MIRROR_COPY;
+         copy->Duplicate(src);
+         copy->unknown_08 = (int)src;
+         ++src->ref;
+         copy->vis_flags = (copy->vis_flags & ~VISF_0040) | VISF_MIRROR_COPY;
+         copy->frm_flags |= FRMF_CLIP;
+         copy->SetCallback(NULL, FRMF_CALLBACK_MASK);
+      }
+      if(copy->change_count != src->change_count){
+                              //the source changed: mirror its matrix, copy its bound volume
+         copy->f_matrix = src->GetGeoMatrix() * mirror_matrix;
+         copy->scale = copy->f_matrix.GetScale();
+         copy->frm_flags = (copy->frm_flags & ~(FRMF_0008 | FRMF_WMAT_VALID)) | FRMF_CHANGED_2 | FRMF_0010 |
+            FRMF_0004;
+         copy->Update();
+         if(!(src->vis_flags & VISF_20000))
+            src->UpdateBoundProc();
+         copy->SetBoundVolume(src->bound_volume);
+         copy->change_count = src->change_count;
+      }
+      if(copy->vis_flags & VISF_0800)
+         ((I3D_object*)copy)->transparency = ((I3D_object*)src)->transparency;
+      copy->m_AddFGroups();
+      copy->last_render = RenderNumber;
+   }
+   if(!copies.size())
+      mirror_flags &= ~MIRF_DRAW;
+   return copies.size();
 }
 
 //----------------------------

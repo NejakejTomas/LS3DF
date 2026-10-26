@@ -3,6 +3,7 @@
 #include "IGraph\IGraph_i.h"
 #include "s3tc\s3_intrf.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <math.h>
 
@@ -2082,11 +2083,102 @@ bool ITexture::IsAvailable(){
 
 //----------------------------
 
-                              //mock: loads nothing, the thread ends at once; the real code loads the
-                              // requested textures (m_RequestRingArray) into m_CreatedTextureList
-// LS3DF mock 0x1007a9b0
+                              //not 100%: same code, other register use (LS3DF keeps index in edi
+                              // and mt on the stack)
+// LS3DF 0x1007a9b0
 DWORD WINAPI TextureManagerProc(void *param){
-   OutputDebugString("DWORD WINAPI TextureManagerProc(void *param)\n");
+   while(m_TextureManagerThreadCanRun){
+      if(m_CurrentRingCnt){
+         EnterCriticalSection(&m_TextureManagerCriticalSection);
+                              //skip the requests that are not used anymore
+         ITexture *tex;
+         for(; m_CurrentRingCnt > 0; m_CurrentRingCnt--){
+            tex = m_RequestRingArray[m_CurrentRingStart];
+            if(tex){
+               if(tex->managed->last_use + 1 >= m_TotalFrameCounter)
+                  break;
+               tex->flags &= ~TEXTF_REQUESTED;
+            }
+            if(++m_CurrentRingStart >= 256)
+               m_CurrentRingStart = 0;
+         }
+         if(!m_CurrentRingCnt){
+            LeaveCriticalSection(&m_TextureManagerCriticalSection);
+            continue;
+         }
+         ++tex->ref;
+         LeaveCriticalSection(&m_TextureManagerCriticalSection);
+
+         MANAGED_TEXTURE *mt = tex->managed;
+         int size_class = mt->name_digit;
+                              //find a free texture or the one not used for the longest time
+         int index = 0;
+         CREATED_TEXTURE *ct;
+         ITexture *first_used = m_CreatedTextureList[size_class][0].texture;
+         if(first_used){
+            EnterCriticalSection(&m_TextureManagerCriticalSection);
+            unsigned int oldest_use = first_used->managed->last_use;
+            for(int i = 1; i < m_CreatedTextureList[size_class].size(); i++){
+               ITexture *used = m_CreatedTextureList[size_class][i].texture;
+               if(!used){
+                  oldest_use = 0;
+                  index = i;
+                  break;
+               }
+               if(used->managed->last_use < oldest_use){
+                  oldest_use = used->managed->last_use;
+                  index = i;
+               }
+            }
+            if(oldest_use >= m_TotalFrameCounter - 1){
+                              //all are in use: create a new one
+               LeaveCriticalSection(&m_TextureManagerCriticalSection);
+               D3DFORMAT format = mt->format;
+               ct = m_CreatedTextureList[size_class].push_back();
+               m_pD3DDevice8->CreateTexture(m_TextureLevelSize[size_class], m_TextureLevelSize[size_class], 1, 0,
+                  format, D3DPOOL_DEFAULT, &ct->d3d_texture);
+               ct->d3d_texture->GetSurfaceLevel(0, &ct->surface);
+               ct->surface->GetDesc(&ct->desc);
+               ct->texture = NULL;
+               m_CurrentAllocatedVRAM[size_class] += ct->desc.Size;
+            }else{
+                              //take it from its texture
+               ITexture *used = m_CreatedTextureList[size_class][index].texture;
+               if(used){
+                  used->d3d_texture = NULL;
+                  used->flags &= ~(TEXTF_REQUESTED | TEXTF_CREATED);
+               }
+               LeaveCriticalSection(&m_TextureManagerCriticalSection);
+               ct = &m_CreatedTextureList[size_class][index];
+            }
+         }else
+            ct = &m_CreatedTextureList[size_class][index];
+                              //read the cache file into the system memory texture, then copy it to video
+                              // memory
+         D3DLOCKED_RECT lr;
+         m_SysMemTexture[size_class].surface->LockRect(&lr, NULL, 0);
+         tex->size_x = (unsigned short)ct->desc.Width;
+         tex->size_y = (unsigned short)ct->desc.Height;
+         int h = dtaOpen(mt->cache_name, 0);
+                              //skip the header: magic, version, size, file time
+         dtaSeek(h, 4 + 2 + 8 + 8, SEEK_CUR);
+         dtaRead(h, lr.pBits, ct->desc.Size);
+         dtaClose(h);
+         m_SysMemTexture[size_class].surface->UnlockRect();
+         m_pD3DDevice8->UpdateTexture(m_SysMemTexture[size_class].d3d_texture, ct->d3d_texture);
+
+         EnterCriticalSection(&m_TextureManagerCriticalSection);
+         ct->texture = tex;
+         tex->d3d_texture = ct->d3d_texture;
+         tex->flags = (tex->flags & ~(TEXTF_REQUESTED | TEXTF_CREATED)) | TEXTF_CREATED;
+         tex->Release();
+         if(++m_CurrentRingStart >= 256)
+            m_CurrentRingStart = 0;
+         m_CurrentRingCnt--;
+         LeaveCriticalSection(&m_TextureManagerCriticalSection);
+      }
+      Sleep(0);
+   }
    return 0;
 }
 

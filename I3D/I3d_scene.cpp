@@ -22,6 +22,8 @@
 
                               //LS3D publics (defined elsewhere)
 extern const S_matrix *pViewProjMatrix;
+extern int renderState[];     //I3d_driver.cpp
+extern int driverTickTime;    //I3d_driver.cpp
 
                               //I3D_light::mode flag: the light lights the GetLightness points (name not known)
 #define LIGHT_MODE_0040       0x40
@@ -37,7 +39,14 @@ extern const S_matrix *pViewProjMatrix;
 static int num_scenes;        //LS3DF 0x101b4f10, scenes that exist
 static ITexture *snow_texture;   //LS3DF 0x101b4f18, "Snow.tga", made by the first scene
 static COMPLETE_VB_STRUCT ws_vertices;   //LS3DF 0x101b4efc, vertices of the weather system
+static I3D_scene *ws_colors_scene;  //LS3DF 0x101b4f08, scene whose colors and UVs are in ws_vertices
+static int ws_num_allocated;  //LS3DF 0x101b4f0c, elements ws_vertices has room for
+static int ws_num_drawn;      //LS3DF 0x101b4f14, elements filled into ws_vertices by m_UpdateWeatherSystem
+                              //sectors near the camera (m_UpdateWeatherSystem)
+static C_list<I3D_sector*> ws_sectors;   //LS3DF 0x101b4e4c
 static S_sector_sound_properties default_sound_props;   //LS3DF 0x101b4e78
+                              //vertices of one weather element: 4 triangles around its position
+#define WE_NUM_VERTICES       12
 
 //----------------------------
 
@@ -1021,11 +1030,167 @@ DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies(){
 
 //----------------------------
 
-                              //mock: does nothing; the real code sets the weather system parameters and updates
-                              // the elements and the vertex colors
-// LS3DF mock 0x1004bce0
+                              //the color doubled per channel (up to 0xff), alpha kept: for devices without
+                              // D3DTOP_MODULATE2X (m_ProblemFlags 4); name is ours
+static inline unsigned int DoubleColor(unsigned int c){
+   unsigned int r = (c >> 15) & 0x1fe;
+   if(r > 255)
+      r = 255;
+   unsigned int g = (c >> 7) & 0x1fe;
+   if(g > 255)
+      g = 255;
+   unsigned int b = (c & 0xff) * 2;
+   if(b > 255)
+      b = 255;
+   return (((r << 8) | g) << 8) | b | (c & 0xff000000);
+}
+
+                              //what SetWeatherSystemParam updates after the change
+#define WS_UPDATE_COLORS      1           //the colors in ws_vertices
+#define WS_UPDATE_SHAPES      2           //the corners of the elements
+
+                              //not 100%: we copy the matrix returned by RotateZMatrix twice
+                              // (codegen.md, "Open problems"), so the stack frame is 0x80 bytes
+                              // bigger and all stack offsets differ
+// LS3DF 0x1004bce0
 void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
-   OutputDebugString("void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value)\n");
+                              //float values come as their bits (I3DIntAsFloat)
+   int update;
+   switch(param){
+   case WS_PARAM_FLAG_0001:
+      if(value)
+         ws_flags |= WSF_0001;
+      else
+         ws_flags &= ~WSF_0001;
+      return;
+   case WS_PARAM_FLAG_0002:
+      if(value)
+         ws_flags |= WSF_0002;
+      else
+         ws_flags &= ~WSF_0002;
+      return;
+   case WS_PARAM_FLAG_0004:
+      if(value)
+         ws_flags |= WSF_0004;
+      else
+         ws_flags &= ~WSF_0004;
+      return;
+   case WS_PARAM_COLOR_1:
+      ws_color_1 = value;
+      update = WS_UPDATE_COLORS;
+      break;
+   case WS_PARAM_COLOR_2:
+      ws_color_2 = value;
+      update = WS_UPDATE_COLORS;
+      break;
+   case WS_PARAM_5:
+      ws_param_5 = I3DIntAsFloat(value) * .001f;
+      return;
+   case WS_PARAM_6:
+      ws_param_6 = I3DIntAsFloat(value);
+      update = WS_UPDATE_SHAPES;
+      break;
+   case WS_PARAM_7:
+      ws_param_7 = I3DIntAsFloat(value) * .5f;
+      update = WS_UPDATE_SHAPES;
+      break;
+   case WS_PARAM_8:
+      ws_param_8 = I3DIntAsFloat(value);
+      ws_length = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_param_9 * ws_param_9);
+      return;
+   case WS_PARAM_9:
+      ws_param_9 = I3DIntAsFloat(value);
+      ws_length = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_param_8 * ws_param_8);
+      return;
+   case WS_PARAM_10:
+      ws_param_10 = value;
+                              //more elements than ws_vertices has room for: m_UpdateWeatherSystem allocates it
+                              // again
+      if(ws_num_allocated < (int)value){
+         ws_num_allocated = value;
+         cVBMan.m_Free(ws_vertices);
+         ws_vertices.Clear();
+      }
+      if(ws_elements.size() > ws_param_10)
+         ws_elements.set_count(ws_param_10);
+      return;
+   case WS_PARAM_DIR_X:
+      ws_dir.x = I3DIntAsFloat(value);
+      return;
+   case WS_PARAM_DIR_Y:
+      ws_dir.y = I3DIntAsFloat(value);
+      return;
+   case WS_PARAM_DIR_Z:
+      ws_dir.z = I3DIntAsFloat(value);
+      return;
+   case WS_PARAM_FLAG_0040:
+      if(value == 1)
+         ws_flags |= WSF_0040;
+      else
+         ws_flags &= ~WSF_0040;
+      update = WS_UPDATE_SHAPES;
+      break;
+   case WS_PARAM_15:
+      if(value == 1)
+         ws_flags |= WSF_0200;
+      else
+      if(value == 2)
+         ws_flags |= WSF_0400;
+      else
+         ws_flags &= ~(WSF_0200 | WSF_0400);
+      return;
+   default:
+      return;
+   }
+
+   switch(update){
+   case WS_UPDATE_COLORS:{
+      if(!ws_vertices.vb)
+         return;
+      unsigned int color_1, color_2;
+      if(m_ProblemFlags & 4){
+         color_1 = DoubleColor(ws_color_1);
+         color_2 = DoubleColor(ws_color_2);
+      }else{
+         color_1 = ws_color_1;
+         color_2 = ws_color_2;
+      }
+                              //color_1 in the middle of each triangle, color_2 on the corners
+      LVERTEX *verts = (LVERTEX*)ws_vertices.vbuf->m_Lock(ws_vertices.base_index, 0);
+      for(int i = ws_param_10; i; i--, verts += WE_NUM_VERTICES){
+         verts[0].diffuse = color_2;
+         verts[1].diffuse = color_2;
+         verts[2].diffuse = color_1;
+         verts[3].diffuse = color_2;
+         verts[4].diffuse = color_2;
+         verts[5].diffuse = color_1;
+         verts[6].diffuse = color_2;
+         verts[7].diffuse = color_2;
+         verts[8].diffuse = color_1;
+         verts[9].diffuse = color_2;
+         verts[10].diffuse = color_2;
+         verts[11].diffuse = color_1;
+      }
+      ws_colors_scene = this;
+   }break;
+   case WS_UPDATE_SHAPES:{
+      if(!ws_elements.size())
+         return;
+      WE_STRUCT *we = ws_elements.begin();
+      for(int i = ws_elements.size(); i; i--, we++){
+         S_matrix m = RotateZMatrix(we->angle);
+         we->corners[1] = S_vector(-ws_param_7, 0.0f, 0.0f) * m;
+         we->corners[2] = S_vector(ws_param_7, 0.0f, 0.0f) * m;
+         if(ws_flags & WSF_0040){
+            we->corners[0] = S_vector(0.0f, 0.0f, ws_param_6 * -.5f) * m;
+            we->corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * .5f) * m;
+         }else{
+            we->corners[0] = S_vector(0.0f, 0.0f, -ws_param_6) * m;
+            we->corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * (1.0f / 6.0f)) * m;
+         }
+      }
+   }break;
+   }
 }
 
 //----------------------------
@@ -1062,18 +1227,307 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
 
 //----------------------------
 
-                              //mock: does nothing; the real code moves the weather elements
-// LS3DF mock 0x1004c660
+                              //new random position of an element in the box around the camera (area size
+                              // ws_param_8 in x and z, ws_param_9 in y); name is ours
+static inline S_vector RandomElementPos(const S_vector &cam_pos, float size, float height){
+   S_vector pos = cam_pos - S_vector(size, height, size);
+   pos.x += RandFloat() * size * 2.0f;
+   pos.y += RandFloat() * height * 2.0f;
+   pos.z += RandFloat() * size * 2.0f;
+   return pos;
+}
+
+                              //name is ours
+static inline void SetVertexPos(LVERTEX &v, const S_vector &pos){
+   v.x = pos.x;
+   v.y = pos.y;
+   v.z = pos.z;
+}
+
+                              //point inside the box of the dummy (between its 3 side planes and the opposite
+                              // sides); name is ours
+static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
+   float d = p.Dot(ds.planes[0].normal) + ds.planes[0].d;
+   if(d < 0.0f || d > ds.size[0])
+      return false;
+   d = p.Dot(ds.planes[1].normal) + ds.planes[1].d;
+   if(d < 0.0f || d > ds.size[1])
+      return false;
+   d = p.Dot(ds.planes[2].normal) + ds.planes[2].d;
+   if(d < 0.0f || d > ds.size[2])
+      return false;
+   return true;
+}
+
+                              //not 100%: the RotateZMatrix/RotateYMatrix copies as in
+                              // SetWeatherSystemParam (bigger frame), other inline decisions and
+                              // register use; behavior checked against LS3DF
+// LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
-   OutputDebugString("void I3D_scene::m_UpdateWeatherSystem()\n");
+   if(!(ws_flags & WSF_0001) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_param_10){
+      ws_num_drawn = 0;
+      return;
+   }
+                              //time since the last update
+   static int last_time = driverTickTime;
+   unsigned int time_delta = driverTickTime - last_time;
+   last_time = driverTickTime;
+   ws_num_drawn = 0;
+                              //cosine of half the view angle over the screen diagonal
+   float cos_view = (float)cos((float)sqrt(pCurrentCamera->aspect_ratio * pCurrentCamera->aspect_ratio + 1.0f) *
+      pCurrentCamera->fov * .5f);
+   S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
+   S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
+   cam_dir.Normalize();
+                              //movement of the camera since the last update
+   static S_vector last_cam_pos = pCurrentCamera->GetMatrix()(3);
+   S_vector cam_move = last_cam_pos - cam_pos;
+   last_cam_pos = cam_pos;
+
+   if(ws_flags & WSF_0040){
+                              //snow: the direction turns around y
+      ws_dir_2 = ws_dir * RotateYMatrix(driverTickTime * .0007f);
+   }else{
+                              //rain: the drops slant against the camera movement in x and z
+      S_vector dir;
+      if(IsMrgZeroLess(cam_move.x * cam_move.x + cam_move.z * cam_move.z))
+         dir = ws_dir;
+      else{
+         dir = ws_dir * (float)time_delta * ws_param_5;
+         dir.x += cam_move.x;
+         dir.z += cam_move.z;
+         dir.Normalize();
+      }
+                              //blend the direction in slowly
+      if(!IsMrgZeroLess((ws_dir_2 - dir).Square())){
+         float blend = (float)time_delta * .01f;
+         if(blend > 1.0f)
+            blend = 1.0f;
+         ws_dir_2 = dir * blend + ws_dir_2 * (1.0f - blend);
+      }
+   }
+                              //from the position to the end of a rain drop (sector and dummy tests)
+   S_vector tail = -ws_dir_2 * ws_param_6;
+   ws_matrix.SetDir(ws_dir_2);
+
+   if(!ws_vertices.vb || ws_param_10 > ws_num_allocated){
+      ws_num_allocated = ws_param_10;
+      if(ws_vertices.vb){
+         cVBMan.m_Free(ws_vertices);
+         ws_vertices.Clear();
+      }
+      if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY, sizeof(LVERTEX),
+         ws_param_10 * WE_NUM_VERTICES, ws_vertices, VF_LVERTEX, false)){
+         dbgPrintf("WeatherSystem ERROR !!! VB creating !");
+         return;
+      }
+      ws_colors_scene = NULL;
+   }
+                              //create the missing elements
+   int num_elements = ws_elements.size();
+   if(num_elements < ws_param_10){
+      ws_elements.reserve(ws_param_10);
+      for(int i = num_elements; i < ws_param_10; i++){
+         WE_STRUCT we;
+         we.pos = RandomElementPos(cam_pos, ws_param_8, ws_param_9);
+         we.min_y = cam_pos.y - ws_param_9;
+         we.angle = RandFloat() * PI;
+         S_matrix m = RotateZMatrix(we.angle);
+         we.corners[1] = S_vector(-ws_param_7, 0.0f, 0.0f) * m;
+         we.corners[2] = S_vector(ws_param_7, 0.0f, 0.0f) * m;
+         if(ws_flags & WSF_0040){
+            we.corners[0] = S_vector(0.0f, 0.0f, ws_param_6 * -.5f) * m;
+            we.corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * .5f) * m;
+         }else{
+            we.corners[0] = S_vector(0.0f, 0.0f, -ws_param_6) * m;
+            we.corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * (1.0f / 6.0f)) * m;
+         }
+                              //any value of the full unsigned range
+         we.time_offset = (unsigned int)(RandFloat() * 4294967296.0f);
+         ws_elements.push_back(we);
+      }
+   }
+
+   LVERTEX *verts = (LVERTEX*)ws_vertices.vbuf->m_Lock(ws_vertices.base_index, 0);
+   if(ws_colors_scene != this){
+                              //colors and UVs: color_1 and UV (.5, .5) in the middle of each triangle, color_2
+                              // and the UV of the quad corner on the corners
+      unsigned int color_1, color_2;
+      if(m_ProblemFlags & 4){
+         color_1 = DoubleColor(ws_color_1);
+         color_2 = DoubleColor(ws_color_2);
+      }else{
+         color_1 = ws_color_1;
+         color_2 = ws_color_2;
+      }
+      LVERTEX *v = verts;
+      for(int i = ws_param_10; i; i--, v += WE_NUM_VERTICES){
+         v[0].diffuse = color_2;
+         v[0].u = 0.0f;
+         v[0].v = 0.0f;
+         v[1].diffuse = color_2;
+         v[1].u = 1.0f;
+         v[1].v = 0.0f;
+         v[2].diffuse = color_1;
+         v[2].u = .5f;
+         v[2].v = .5f;
+         v[3].diffuse = color_2;
+         v[3].u = 1.0f;
+         v[3].v = 0.0f;
+         v[4].diffuse = color_2;
+         v[4].u = 1.0f;
+         v[4].v = 1.0f;
+         v[5].diffuse = color_1;
+         v[5].u = .5f;
+         v[5].v = .5f;
+         v[6].diffuse = color_2;
+         v[6].u = 1.0f;
+         v[6].v = 1.0f;
+         v[7].diffuse = color_2;
+         v[7].u = 0.0f;
+         v[7].v = 1.0f;
+         v[8].diffuse = color_1;
+         v[8].u = .5f;
+         v[8].v = .5f;
+         v[9].diffuse = color_2;
+         v[9].u = 0.0f;
+         v[9].v = 1.0f;
+         v[10].diffuse = color_2;
+         v[10].u = 0.0f;
+         v[10].v = 0.0f;
+         v[11].diffuse = color_1;
+         v[11].u = .5f;
+         v[11].v = .5f;
+      }
+      ws_colors_scene = this;
+   }
+   float speed = ws_param_5;
+                              //sectors near the camera: elements inside them are not drawn
+   ws_sectors.reset();
+   if(ws_flags & WSF_0002){
+      ws_sectors.reserve(num_sectors);
+      I3D_sector *sct = first_sector;
+      for(int i = num_sectors; i; i--, sct = sct->next_sector){
+         I3D_bsphere bsphere = sct->GetHRBoundVolW().bsphere;
+         float radius = bsphere.radius + ws_length;
+         if((cam_pos - bsphere.pos).Square() < radius * radius)
+            ws_sectors.push_back(sct);
+      }
+   }
+
+   float time = (float)time_delta;
+   WE_STRUCT *we = ws_elements.begin();
+   for(int i = ws_param_10; i; i--, we++){
+      S_vector pos = ws_dir * time * speed + we->pos;
+      S_vector to_pos = pos - cam_pos;
+      if(pos.y <= we->min_y || to_pos.Square() >= ws_length * ws_length){
+                              //fell out of the area: start again at a random place
+         pos = RandomElementPos(cam_pos, ws_param_8, ws_param_9);
+         we->min_y = cam_pos.y - ws_param_9;
+         to_pos = pos - cam_pos;
+      }
+      if(ws_flags & WSF_0040){
+                              //snow sways in x and z
+         unsigned int t = driverTickTime + we->time_offset;
+         pos.x = (float)(pos.x - sin(t * .002f) * .004f);
+         pos.z = (float)(sin((t + 500) * .002f) * .004f + pos.z);
+      }
+      we->pos = pos;
+                              //not in front of the camera, or outside the view
+      if(cam_dir.Dot(to_pos) <= 0.0f)
+         continue;
+      to_pos.Normalize();
+      if(cam_dir.Dot(to_pos) <= cos_view)
+         continue;
+
+      S_vector end = tail + pos;
+      if(ws_sectors.size() > 0){
+         if(GetSector(pos, ws_sectors.begin(), ws_sectors.size()) != primary_sector ||
+            GetSector(end, ws_sectors.begin(), ws_sectors.size()) != primary_sector){
+            we->min_y = WE_RESTART_Y;
+            continue;
+         }
+      }
+      if(ws_flags & WSF_0004){
+                              //elements in a dummy's box are not drawn (e.g. under a roof)
+         int j;
+         for(j = ws_dummies.size(); j--; ){
+            DUMMY_STRUCT &ds = ws_dummies[j];
+            if(ds.change_count != ds.dummy->change_count)
+               m_PrepareDummyStruct(&ds, ds.dummy);
+            if(((ds.center - pos).Square() <= ds.radius_2 || (ds.center - end).Square() <= ds.radius_2) &&
+               (IsInDummyBox(ds, pos) || IsInDummyBox(ds, end)))
+               break;
+         }
+         if(j >= 0){
+            we->min_y = WE_RESTART_Y;
+            continue;
+         }
+      }
+                              //4 triangles from the corners to the position
+      S_vector c0 = pos + we->corners[0] * ws_matrix;
+      S_vector c1 = pos + we->corners[1] * ws_matrix;
+      S_vector c2 = pos + we->corners[2] * ws_matrix;
+      S_vector c3 = pos + we->corners[3] * ws_matrix;
+      SetVertexPos(verts[0], c1);
+      SetVertexPos(verts[1], c0);
+      SetVertexPos(verts[2], pos);
+      SetVertexPos(verts[3], c0);
+      SetVertexPos(verts[4], c2);
+      SetVertexPos(verts[5], pos);
+      SetVertexPos(verts[6], c2);
+      SetVertexPos(verts[7], c3);
+      SetVertexPos(verts[8], pos);
+      SetVertexPos(verts[9], c3);
+      SetVertexPos(verts[10], c1);
+      SetVertexPos(verts[11], pos);
+      verts += WE_NUM_VERTICES;
+      ++ws_num_drawn;
+   }
 }
 
 //----------------------------
 
-                              //mock: does nothing; the real code draws the weather elements
-// LS3DF mock 0x1004ddd0
+// LS3DF 0x1004ddd0
 void I3D_scene::m_RenderWeatherSystem(){
-   OutputDebugString("void I3D_scene::m_RenderWeatherSystem()\n");
+   if(!ws_num_drawn)
+      return;
+   if(!(ws_flags & WSF_0001))
+      return;
+                              //fog of the primary sector's fog light
+   const I3D_light *lp = primary_sector->fog_light;
+   if(lp && renderState[RS_FOG]){
+      switch(lp->ltype){
+      case I3DLIGHT_FOG:{
+         float end = pCurrentCamera->range_f * lp->range_f_scaled;
+         float start = end * lp->range_n_scaled;
+         setNewFogState((FOG_STATE)1, (FOG_TYPE)0, start, end, D3D_COLOR(lp->color));
+      }break;
+      case I3DLIGHT_FOG_EXP:
+         setNewFogState((FOG_STATE)1, (FOG_TYPE)1, lp->range_n, 0.0f, D3D_COLOR(lp->color));
+         break;
+      case I3DLIGHT_FOG_EXP2:
+         setNewFogState((FOG_STATE)1, (FOG_TYPE)2, lp->range_n, 0.0f, D3D_COLOR(lp->color));
+         break;
+      }
+   }
+   setNewColorOp(m_Modulate2X);
+   setNewAlphaOp(D3DTOP_MODULATE);
+   setNewColorOp1(D3DTOP_DISABLE);
+   setNewClipState((CLIP_STATE)1);
+   setNewAlphaState((ALPHA_STATE)1);
+   setNewBlendState((BLEND_STATE)0);
+   if((ws_flags & WSF_0040) && snow_texture)
+      m_pD3DDevice8->SetTexture(0, snow_texture->d3d_texture);
+   else
+      m_pD3DDevice8->SetTexture(0, NULL);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+   setNewCullState(D3DCULL_NONE);
+   pGlobalIGraph->SetWorldMatrix(identity_matrix);
+   SetVertexFormat(VF_LVERTEX);
+   m_pD3DDevice8->SetStreamSource(0, ws_vertices.vb, sizeof(LVERTEX));
+   m_pD3DDevice8->DrawPrimitive(D3DPT_TRIANGLELIST, ws_vertices.base_index, ws_num_drawn * 4);
+   m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
 //----------------------------
@@ -1164,12 +1618,9 @@ LS3D_RESULT I3D_scene::LinkTo(I3D_frame *frm, unsigned int flags){
 }
 
 //----------------------------
-                              //mock: LS3DF's code is empty (folded with SetDir); we stop in the debugger to see
-                              // who calls it and find its name
-// LS3DF mock 0x1004e980
+                              //LS3DF has no own code: folded with SetDir (same code)
+// LS3DF 0x1004e980
 void I3D_scene::unknown_108(unsigned int, unsigned int){
-   OutputDebugString("void I3D_scene::unknown_108(unsigned int, unsigned int)\n");
-   DebugBreak();
 }
 
 //----------------------------

@@ -193,6 +193,11 @@ void __fastcall TransformProcess(POS_NORM *dst, LS3DVERTEX *src, int num, const 
                               //transform num vertices, blended by a weight per vertex between m0 and m1
 void __fastcall TransformProcessW(POS_NORM *dst, LS3DVERTEX *src, int num, const S_matrix &m0,
    const S_matrix &m0_rot, float *weights, const S_matrix &m1, const S_matrix &m1_rot);
+
+//----------------------------
+                              //color as D3D color, alpha 0xff
+#define D3D_COLOR(c) (((0xffffff00 | FloatToInt((c).x * 255.0f)) << 8 | FloatToInt((c).y * 255.0f)) << 8 | \
+   FloatToInt((c).z * 255.0f))
 #endif
 
 #endif
