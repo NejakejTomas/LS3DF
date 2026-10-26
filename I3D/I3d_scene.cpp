@@ -399,8 +399,6 @@ LS3D_RESULT I3D_scene::UnmapScreenPoint(int x1, int y1, S_vector &pos, S_vector 
 }
 //----------------------------
 
-                              //not 100%: in out->x * rhw LS3DF loads out->x first, we load rhw first
-                              // (4 bytes; operand order of the products did not change it)
 // LS3DF 0x10049e60
 LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsigned int num) const{
    if(!current_camera)
@@ -409,14 +407,14 @@ LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsig
    float size_half_x = pGlobalIGraph->Scrn_sx() * .5;
    float size_half_y = pGlobalIGraph->Scrn_sy() * .5;
    for(; num; num--, in++, out++){
+      float &rhw = out->w;
       float w = pViewProjMatrix->m[0][3] * in->x + pViewProjMatrix->m[1][3] * in->y +
          pViewProjMatrix->m[2][3] * in->z + pViewProjMatrix->m[3][3];
       if(IsAbsMrgZero(w))
-         out->w = 1e+16f;
+         rhw = 1e+16f;
       else
-         out->w = 1.0 / w;
+         rhw = 1.0 / w;
       (S_vector&)*out = *in * m_view;
-      const float &rhw = out->w;
       out->x = (out->x * rhw + 1.0f) * size_half_x;
       out->y = (1.0f - out->y * rhw) * size_half_y;
    }

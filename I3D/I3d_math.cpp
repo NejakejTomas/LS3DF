@@ -194,7 +194,6 @@ S_matrix I3DAPI S_matrix::RotateByMatrix(const S_matrix &m2) const{
 
 //----------------------------
 
-//not 100%: in m[3][1], m[3][2] LS3DF multiplies/adds in another operand order (18 bytes)
 // LS3DF 0x1002d0b0
 bool I3DAPI S_matrix::Inverse(const S_matrix &m1){
                               //first column of the adjugate of the 3x3 part
@@ -206,23 +205,25 @@ bool I3DAPI S_matrix::Inverse(const S_matrix &m1){
       *this = identity_matrix;
       return false;
    }
+                              //as D3DMath_MatrixInvert (DirectX SDK samples): '-inv_det * (...)' gives
+                              // LS3DF's operand order in the translation sums
    float inv_det = 1.0f / det;
-   m[0][0] *= inv_det;
-   m[0][1] = -((m1.m[2][2] * m1.m[0][1] - m1.m[2][1] * m1.m[0][2]) * inv_det);
-   m[0][2] = (m1.m[1][2] * m1.m[0][1] - m1.m[0][2] * m1.m[1][1]) * inv_det;
+   m[0][0] = inv_det * m[0][0];
+   m[0][1] = -inv_det * (m1.m[2][2] * m1.m[0][1] - m1.m[2][1] * m1.m[0][2]);
+   m[0][2] = inv_det * (m1.m[1][2] * m1.m[0][1] - m1.m[0][2] * m1.m[1][1]);
    m[0][3] = 0.0f;
-   m[1][0] = -(inv_det * m[1][0]);
-   m[1][1] = (m1.m[0][0] * m1.m[2][2] - m1.m[0][2] * m1.m[2][0]) * inv_det;
-   m[1][2] = -((m1.m[0][0] * m1.m[1][2] - m1.m[0][2] * m1.m[1][0]) * inv_det);
+   m[1][0] = -inv_det * m[1][0];
+   m[1][1] = inv_det * (m1.m[0][0] * m1.m[2][2] - m1.m[0][2] * m1.m[2][0]);
+   m[1][2] = -inv_det * (m1.m[0][0] * m1.m[1][2] - m1.m[0][2] * m1.m[1][0]);
    m[1][3] = 0.0f;
-   m[2][0] *= inv_det;
-   m[2][1] = -((m1.m[2][1] * m1.m[0][0] - m1.m[2][0] * m1.m[0][1]) * inv_det);
-   m[2][2] = (m1.m[1][1] * m1.m[0][0] - m1.m[1][0] * m1.m[0][1]) * inv_det;
+   m[2][0] = inv_det * m[2][0];
+   m[2][1] = -inv_det * (m1.m[2][1] * m1.m[0][0] - m1.m[2][0] * m1.m[0][1]);
+   m[2][2] = inv_det * (m1.m[1][1] * m1.m[0][0] - m1.m[1][0] * m1.m[0][1]);
    m[2][3] = 0.0f;
                               //translation: -(position rotated by the inverse)
-   m[3][0] = -(m[0][0] * m1.m[3][0] + m[2][0] * m1.m[3][2] + m[1][0] * m1.m[3][1]);
-   m[3][1] = -(m1.m[3][0] * m[0][1] + (m1.m[3][2] * m[2][1] + m[1][1] * m1.m[3][1]));
-   m[3][2] = -(m1.m[3][2] * m[2][2] + (m[1][2] * m1.m[3][1] + m1.m[3][0] * m[0][2]));
+   m[3][0] = -(m1.m[3][0] * m[0][0] + m1.m[3][1] * m[1][0] + m1.m[3][2] * m[2][0]);
+   m[3][1] = -(m1.m[3][0] * m[0][1] + m1.m[3][1] * m[1][1] + m1.m[3][2] * m[2][1]);
+   m[3][2] = -(m1.m[3][0] * m[0][2] + m1.m[3][1] * m[1][2] + m1.m[3][2] * m[2][2]);
    m[3][3] = 1.0f;
    return true;
 }
@@ -989,8 +990,9 @@ void I3DAPI S_matrix::SetDir(const S_vector &dir){
 
 //----------------------------
 
-                              //not 100%: the products of the first Dot and of the first Square are in
-                              // another order (12 bytes). The out-of-line calls of the S_vector constructor,
+                              //not 100%: the products of the first Dot are in another order (8 bytes; the
+                              // second 'if' with Dot instead of Square fixed the first Square's order).
+                              // The out-of-line calls of the S_vector constructor,
                               // Dot, SetNormalized and Cross come from VC6's inline budget.
 // LS3DF 0x1002dcf0
 void I3DAPI S_matrix::SetDir3(const S_vector &dir, const S_vector &up){
@@ -1001,7 +1003,7 @@ void I3DAPI S_matrix::SetDir3(const S_vector &dir, const S_vector &up){
    if(up_dir.Square() < MRG_ZERO){
                               //up parallel to dir: try the z axis, then the y axis
       up_dir = S_vector(0.0f, 0.0f, 1.0f) - z_axis * m[2][2];
-      if(up_dir.Square() < MRG_ZERO){
+      if(up_dir.Dot(up_dir) < MRG_ZERO){
          up_dir = S_vector(0.0f, 1.0f, 0.0f) - z_axis * m[2][1];
          if(up_dir.Dot(up_dir) < MRG_ZERO)
             up_dir = S_vector(0.0f, 1.0f, 0.0f);

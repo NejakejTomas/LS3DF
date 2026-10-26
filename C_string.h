@@ -78,11 +78,12 @@ public:
 // LS3DF 0x1006ff00
    C_string &operator =(const char *s){
       C_str_base *new_base;
-      if(s){
+      if(!s)
+         new_base = NULL;
+      else{
          int len = strlen(s);
          new_base = new(len) C_str_base(s, len);
-      }else
-         new_base = NULL;
+      }
       if(base)
          base->Release();
       base = new_base;

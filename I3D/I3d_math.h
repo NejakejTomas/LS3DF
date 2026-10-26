@@ -269,6 +269,8 @@ struct S_quat{
 #ifndef GHIDRA_TYPES
    S_quat(){}
    S_quat(float s1, const S_vector &v1): s(s1), v(v1){}
+                              //no rotation (Insanity3D name; its v.Zero() stores x first, LS3DF z first)
+   inline void Identity(){ s = 1.0f; v.x = v.y = v.z = 0.0f; }
 
    inline float Dot(const S_quat &q) const{ return s*q.s + v.x*q.v.x + v.y*q.v.y + v.z*q.v.z; }
 // LS3DF 0x1002fa70

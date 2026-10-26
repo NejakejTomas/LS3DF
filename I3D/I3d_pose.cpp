@@ -8,14 +8,9 @@
 I3D_pose::I3D_pose(){
    ref = 1;
    flags = 0;
-   pos.x = 0.0f;
-   pos.y = 0.0f;
-   pos.z = 0.0f;
-                              //copy through a reference: a plain "scale = UnitVector" moves "push esi" up
-   S_vector &s = scale;
-   s = UnitVector;
-   rot.s = 1.0f;
-   rot.v.x = rot.v.y = rot.v.z = 0.0f;
+   pos.Zero();
+   scale = UnitVector;
+   rot.Identity();
    name = NULL;
 }
 

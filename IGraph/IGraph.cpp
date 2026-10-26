@@ -719,7 +719,6 @@ LS3D_RESULT IGraph::DrawPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_prim
 
 //----------------------------
 
-//not 100%: same code, only ecx and edx are swapped for the constants 4 and 1 (10 bytes)
 // LS3DF 0x1006d750
 LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int num_vertices, void *indices,
    unsigned int num_primitives, void *verts, LS3D_STREAM_TYPE stream_type){
@@ -733,10 +732,9 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int n
    case PT_TRIANGLELIST: d3d_type = D3DPT_TRIANGLELIST; break;
    case PT_TRIANGLESTRIP: d3d_type = D3DPT_TRIANGLESTRIP; break;
    case PT_TRIANGLEFAN: d3d_type = D3DPT_TRIANGLEFAN; break;
-   case PT_POINTLIST:
-   case PT_UNKNOWN_6:
-      d3d_type = D3DPT_POINTLIST;
-      break;
+                              //two cases: one with both labels swaps ecx and edx for the constants
+   case PT_POINTLIST: d3d_type = D3DPT_POINTLIST; break;
+   case PT_UNKNOWN_6: d3d_type = D3DPT_POINTLIST; break;
    default: return I3DERR_INVALIDPARAMS;
    }
    unsigned int stride;

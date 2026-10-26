@@ -422,8 +422,6 @@ int I3D_mirror::ProcessMirror(){
 }
 
 //----------------------------
-                              //not 100%: in the first coordinate of the box center LS3DF loads max.x first,
-                              // we load min.x first (4 bytes)
 // LS3DF 0x100331b0
 void I3D_mirror::SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix){
    view_matrix = matrix;
@@ -431,11 +429,10 @@ void I3D_mirror::SetViewBox(const I3D_bbox &bbox, const S_matrix &matrix){
    (*(S_vector*)view_matrix.m[0]) *= (bbox.max.x - bbox.min.x) * .5f;
    (*(S_vector*)view_matrix.m[1]) *= (bbox.max.y - bbox.min.y) * .5f;
    (*(S_vector*)view_matrix.m[2]) *= (bbox.max.z - bbox.min.z) * .5f;
-                              //position: the box center in world space
-   S_vector center = (bbox.max + bbox.min) * .5f;
-                              //a reference: a direct store loads mirror_flags one move earlier
+                              //position: the box center in world space; a reference: a direct store loads
+                              // mirror_flags one move earlier
    S_vector &pos = *(S_vector*)view_matrix.m[3];
-   pos = center * view_matrix;
+   pos = ((bbox.max + bbox.min) * .5f) * view_matrix;
    mirror_flags &= ~MIRF_0004;
    mirror_flags |= MIRF_0001;
 }

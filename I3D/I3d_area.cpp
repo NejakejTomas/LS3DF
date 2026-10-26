@@ -4,6 +4,7 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_driver.h"
 #include <string.h>
+#include <new>                //operator delete throw(): ~I3D_area has fewer exception states, as in LS3DF
 
 //----------------------------
 
@@ -45,7 +46,6 @@ unsigned int I3D_area::GetSwitchFadeTime(){
 
 //----------------------------
 
-                              //not 100%: other register choice (LS3DF has ebx and ebp swapped); to fix
 // LS3DF 0x100052b0
 I3D_area::~I3D_area(){
                               //each call removes the first sound

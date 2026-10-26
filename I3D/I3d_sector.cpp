@@ -10,6 +10,7 @@
 #include "I3D\Load.h"
 #include <string.h>
 #include <math.h>
+#include <new>                //operator delete throw(): ~I3D_sector has fewer exception states, as in LS3DF
 
                               //from Insanity3D's Rules.h (no shared header yet)
 template<class T> const T &Max(const T &t1, const T &t2){ return t1>t2 ? t1 : t2; }
@@ -121,8 +122,6 @@ I3D_sector::I3D_sector():
 
 //----------------------------
 
-                              //not 100%: LS3DF increments sectorVersion in memory (inc [mem]), we load it
-                              // first, and ebx and edi are swapped; to fix (the calls are as in LS3DF)
 // LS3DF 0x1004ee80
 I3D_sector::~I3D_sector(){
    ++sectorVersion;
@@ -148,8 +147,10 @@ I3D_sector::~I3D_sector(){
       delete portal;
    }
    portals.clear();
-   for(prt = connected_portals.begin(); prt != connected_portals.end(); prt++)
-      (*prt)->connect_sector = NULL;
+   for(prt = connected_portals.begin(); prt != connected_portals.end(); prt++){
+      I3D_portal *portal = *prt;
+      portal->connect_sector = NULL;
+   }
    connected_portals.clear();
    delete[] bound_verts;
    delete[] bound_faces;

@@ -49,10 +49,7 @@ I3D_frame::I3D_frame(){
    matrix.Identity();
    change_count = 0;
    scale = S_vector(1.0f, 1.0f, 1.0f);
-   rot.v.z = 0.0f;
-   rot.v.y = 0.0f;
-   rot.v.x = 0.0f;
-   rot.s = 1.0f;
+   rot.Identity();
    unknown_114 = 1.0f;
    owner = NULL;
    callback = NULL;
