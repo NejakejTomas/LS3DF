@@ -1,0 +1,34 @@
+// Resources of LS3DF.dll (extracted from the original; the names of the .rc and .res files come from LS3D's debug
+// info, the bitmap file names are ours). The order of the resources gives the order of their data in .rsrc.
+// Used by LS3DF: menu 123 (IGraph::Init) and bitmap 125 (font of I3D_driver::DrawText). The other bitmaps are
+// LS3D's editor icons (I3D_driver::Init in LS3D), not used with LS3D_FINAL.
+
+#include <windows.h>
+
+LANGUAGE LANG_CZECH, SUBLANG_DEFAULT
+
+123 MENU
+BEGIN
+    MENUITEM "Empty menu", 40004, GRAYED
+END
+
+126 BITMAP "res\\bitmap126.bmp"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+102 BITMAP "res\\bitmap102.bmp"
+106 BITMAP "res\\bitmap106.bmp"
+104 BITMAP "res\\bitmap104.bmp"
+110 BITMAP "res\\bitmap110.bmp"
+101 BITMAP "res\\bitmap101.bmp"
+103 BITMAP "res\\bitmap103.bmp"
+105 BITMAP "res\\bitmap105.bmp"
+107 BITMAP "res\\bitmap107.bmp"
+108 BITMAP "res\\bitmap108.bmp"
+109 BITMAP "res\\bitmap109.bmp"
+111 BITMAP "res\\bitmap111.bmp"
+112 BITMAP "res\\bitmap112.bmp"
+114 BITMAP "res\\bitmap114.bmp"
+115 BITMAP "res\\bitmap115.bmp"
+116 BITMAP "res\\bitmap116.bmp"
+125 BITMAP "res\\bitmap125.bmp"

@@ -49,6 +49,7 @@ I3D\Load5ds.cpp
 I3D\Mesh.cpp
 I3D\RADIX_S.cpp
 I3D\render.cpp
+I3D\Save.cpp
 I3D\T&l.cpp
 I3D\VBManager.cpp
 cpuid.c
@@ -57,6 +58,7 @@ IGraph\IGraph.cpp
 IGraph\IShow.cpp
 IGraph\IShowAC3.cpp
 IGraph\ITexture.cpp
+mmgr.cpp
 ISnd\IS_3Dlistener.cpp
 ISnd\IS_3Dsound.cpp
 ISnd\IS_driver.cpp

@@ -30,8 +30,6 @@ $eaxguid = "$output\eaxguid.lib"
 $compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/Gr', '/I', $PSScriptRoot, '/I', "$DxSdk\Samples\BaseClasses",
     '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
 $linkFlags = @('/nologo', '/dll', '/machine:I386')
-# Until everything is decompiled: vtables reference methods that don't exist yet. Remove for the final build.
-$linkFlags += '/FORCE:UNRESOLVED'
 $linker = 'link.exe'
 if ($DebugInfo) {
     # Current Visual Studio can't read VC6's PDB (NB10, PDB 2.0), so the objects (VC6, /Z7: same code as without
@@ -42,14 +40,15 @@ if ($DebugInfo) {
         Sort-Object { [version]$_.Directory.Parent.Parent.Parent.Name } | Select-Object -Last 1
     if (-not $linker) { throw "no current Visual Studio linker found (needed for -DebugInfo)" }
     $compileFlags += '/Z7', '/D', 'NO_LINE_DIRECTIVES'
-    $linkFlags = @('/nologo', '/dll', '/machine:X86', '/FORCE:UNRESOLVED', '/DEBUG', "/PDB:$output\LS3DF.pdb",
+    $linkFlags = @('/nologo', '/dll', '/machine:X86', '/DEBUG', "/PDB:$output\LS3DF.pdb",
         '/OPT:REF', '/INCREMENTAL:NO', '/BASE:0x10000000', '/DYNAMICBASE:NO', '/NXCOMPAT:NO', '/SAFESEH:NO')
 }
-# Same order as the original link line, minus the libraries LS3DF does not use.
+# Same order as the original link line, minus the libraries LS3DF does not use. eax.lib and eaxac3.lib (between
+# vorbisfile.lib and strmbase.lib in LS3D's link) add nothing to LS3DF: no import, no code.
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
     'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib',
-    "$output\imports\vorbisfile.lib", 'lib\eax.lib', $eaxguid, 'lib\eaxac3.lib', "$output\strmbase.lib",
+    "$output\imports\vorbisfile.lib", $eaxguid, "$output\strmbase.lib",
     "$output\imports\binkw32.lib", 'winmm.lib', "$output\imports\rw_data.lib")
 
 $env:PATH = "$VisualStudio\VC98\Bin;$VisualStudio\Common\MSDev98\Bin;$env:PATH"
@@ -142,31 +141,16 @@ if ($CompileOnly) {
     return
 }
 
-# Third-party libraries in lib\ that are not available yet are left out.
-Push-Location $PSScriptRoot
-try {
-    $existing = @()
-    foreach ($library in $libraries) {
-        if ($library.Contains('\') -and -not (Test-Path $library)) {
-            Write-Warning "missing $library - not linked"
-        } else {
-            $existing += $library
-        }
-    }
-    & $linker @linkFlags "/out:$output\LS3DF.dll" @objects @existing
-    if ($LASTEXITCODE) { throw 'link failed' }
-} finally {
-    Pop-Location
-}
+# Resources (the original's were Release\LS3D.res); link.exe turns them into an object with cvtres.
+$resources = "$output\LS3D.res"
+& rc.exe /i $PSScriptRoot "/fo$resources" (Join-Path $PSScriptRoot 'LS3D.rc')
+if ($LASTEXITCODE) { throw 'rc failed' }
+$objects += $resources
+
+& $linker @linkFlags "/out:$output\LS3DF.dll" @objects @libraries
+if ($LASTEXITCODE) { throw 'link failed' }
 
 if ($DebugInfo) {
-    # Missing functions (/FORCE:UNRESOLVED) get the image base address, so a call runs the DOS header: "MZ" =
-    # dec ebp; pop edx. Bytes 2-4 (e_cblp, e_cp; the loader ignores them) become push edx; inc ebp; int3: the
-    # debugger stops there with the stack and ebp as at the call (return address at [esp]).
-    $dll = "$output\LS3DF.dll"
-    $bytes = [IO.File]::ReadAllBytes($dll)
-    $bytes[2] = 0x52; $bytes[3] = 0x45; $bytes[4] = 0xCC
-    [IO.File]::WriteAllBytes($dll, $bytes)
     return                    # not byte-identical anyway: keep the link time
 }
 # VC6 link.exe always writes the current time; set the original one (2003-06-24 13:27:14 UTC).
