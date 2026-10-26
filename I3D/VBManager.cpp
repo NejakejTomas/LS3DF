@@ -8,15 +8,16 @@
 #include "I3D\I3d_driver.h"
 #include <dxerr8.h>
 #include <string.h>
+#include <assert.h>
 
-//not 100%: LS3DF's dynamic initializer (0x10068880) has the constructor call and
-// the atexit call in one function; ours calls two helpers (compiler-generated)
 // LS3DF 0x10068880 `dynamic initializer for 'cVBMan''
 // LS3DF 0x100688a0 `dynamic atexit destructor for 'cVBMan''
 C_VBManager cVBMan;
 
 //----------------------------
 
+                              //the assert (ours) keeps this function over the /Ob2 inline limit: LS3DF calls
+                              // it in C_VBManager::m_Alloc (docs/codegen.md, "Inlining")
 // LS3DF 0x100688b0
 C_VBuffer::C_VBuffer():
    m_UsedBlocks(32)
@@ -33,6 +34,7 @@ C_VBuffer::C_VBuffer():
    m_LockIndex = -1;
    m_UsedBlocks.set_grow(256);
    m_UsedBlocks.reserve(256);
+   assert(!m_UsedBlocks.size());
 }
 
 //----------------------------

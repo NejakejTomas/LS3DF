@@ -1574,7 +1574,6 @@ void I3D_driver::OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int 
 
 //----------------------------
 
-//not 100%: LS3DF inlines one level of enumSubtree here (pragma inline_recursion did not help)
 // LS3DF 0x10019fd0
 LS3D_RESULT I3D_driver::EnumFFTree(I3D_ENUMPROC *proc, unsigned int user) const{
    struct _hlp{

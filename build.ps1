@@ -26,8 +26,10 @@ $eaxguid = "$output\eaxguid.lib"
 # VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6 + /Gr. /G6 (and no /Z7, /Zi) is confirmed by the
 # S_COMPILE2 record in LS3D (cpu=6, flags=0x201); /Gr (__fastcall by default) by LS3D's mangled names (free and
 # static functions are __fastcall, even std::copy). /W3 and the /D defines are a guess.
+# /Ob2 (inline any small function, not only the ones marked inline): LS3DF inlines non-inline functions of the same
+# file, and its dynamic initializers are single functions (docs/codegen.md, "Inlining").
 # BaseClasses: IShow.cpp includes streams.h (DirectShow).
-$compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/G6', '/Gr', '/I', $PSScriptRoot, '/I', "$DxSdk\Samples\BaseClasses",
+$compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/Ob2', '/G6', '/Gr', '/I', $PSScriptRoot, '/I', "$DxSdk\Samples\BaseClasses",
     '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
 # /MAP: function addresses for tools/size_diff.py (doesn't change the DLL).
 $linkFlags = @('/nologo', '/dll', '/machine:I386', "/MAP:$output\LS3DF.map")

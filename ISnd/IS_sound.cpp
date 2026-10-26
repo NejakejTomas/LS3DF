@@ -120,7 +120,7 @@ ISND_sound::ISND_sound():
                               //LS3DF calls Stop through the vtable (call [vftable+0x14]); a plain Stop() is a
                               // direct call in a destructor. The original probably called an inline function
                               // that calls Stop(). The scalar deleting destructor (0x1007c910) inlines this one
-                              // only with /Ob2
+                              // (/Ob2)
 // LS3DF 0x1007c960
 ISND_sound::~ISND_sound(){
    ISND_sound *snd = this;

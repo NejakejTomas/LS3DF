@@ -45,8 +45,7 @@ unsigned int I3D_area::GetSwitchFadeTime(){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines DeleteSound (defined later in this file; with /Ob2 the
-                              // code is the same except for ebx/ebp swapped), we call it
+                              //not 100%: other register choice (LS3DF has ebx and ebp swapped); to fix
 // LS3DF 0x100052b0
 I3D_area::~I3D_area(){
                               //each call removes the first sound

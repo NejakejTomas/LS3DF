@@ -13,8 +13,6 @@
 #include "IGraph\IGraph_i.h"
 #include "I3D\IBManager.h"
 
-//not 100%: LS3DF's dynamic initializer has the constructor call and the atexit call
-// in one function; ours calls two helpers (compiler-generated)
 // LS3DF 0x1005aad0 `dynamic initializer for 'cIBMan''
 // LS3DF 0x1005aaf0 `dynamic atexit destructor for 'cIBMan''
 C_IBManager cIBMan;           //LS3DF 0x101b50f8

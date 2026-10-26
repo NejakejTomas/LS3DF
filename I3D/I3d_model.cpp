@@ -233,6 +233,8 @@ bool I3D_model::AnimIsOn(unsigned int stage) const{
 
 //----------------------------
 
+                              //the frm locals keep this function over the /Ob2 inline limit: LS3DF calls it
+                              // (docs/codegen.md, "Inlining")
 // LS3DF 0x10033ac0
 LS3D_RESULT I3D_model::SetName(){
    const char *model_name = GetName();
@@ -240,13 +242,15 @@ LS3D_RESULT I3D_model::SetName(){
    int i = frames.size();
    if(*model_name){
       for(; i > 0; i--, frms++){
-         LS3D_RESULT ir = (*frms)->SetModelName(model_name);
+         I3D_frame *frm = *frms;
+         LS3D_RESULT ir = frm->SetModelName(model_name);
          if(I3D_FAIL(ir))
             return ir;
       }
    }else{
       for(; i > 0; i--, frms++){
-         LS3D_RESULT ir = (*frms)->ResetModelName();
+         I3D_frame *frm = *frms;
+         LS3D_RESULT ir = frm->ResetModelName();
          if(I3D_FAIL(ir))
             return ir;
       }

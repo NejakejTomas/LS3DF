@@ -14,6 +14,20 @@ extern int renderState[];     //I3d_driver.cpp; indices used here have no known 
 
 //----------------------------
 
+// LS3DF 0x1002ade0
+I3D_material::I3D_material(){
+   ref = 1;
+   mat_flags = 1;
+   texture = NULL;
+   env_texture = NULL;
+   ambient = diffuse = S_vector(1.0f, 1.0f, 1.0f);
+   emissive = S_vector(0.0f, 0.0f, 0.0f);
+   alpha = 1.0f;
+   env_alpha = 1.0f;
+}
+
+//----------------------------
+
 // LS3DF 0x1002aef0
 int I3D_material::Release(){
    if(--ref < 0){
@@ -286,9 +300,8 @@ void I3D_anim_material::UpdateEnvTexture(){
 
 //----------------------------
 
-                              //not 100%: other inline decisions (LS3DF inlines I3D_material::Duplicate
-                              // and calls vector::insert(iterator, const T&) out of line for the first
-                              // push_back; see docs/todo-after-matching.md, "Inlining flag")
+                              //not 100%: other inline decisions (LS3DF calls vector::insert(iterator,
+                              // const T&) out of line for the first push_back, we inline it: inline budget)
 // LS3DF 0x1002b830
 LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src){
    int i;

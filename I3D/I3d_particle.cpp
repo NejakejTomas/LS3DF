@@ -765,8 +765,6 @@ void I3D_emitor::LoadImage(){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines I3D_part_element_base::I3D_part_element_base
-                              // (matches with /Ob2 for this file), we call it
 // LS3DF 0x1003fa20
 I3D_part_element::I3D_part_element(){
    unknown_1d4 = I3D_VISUAL_PART_ELEMENT;

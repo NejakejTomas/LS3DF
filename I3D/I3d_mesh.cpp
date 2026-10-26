@@ -236,8 +236,6 @@ void I3D_mesh_level::UnlockVertices(){
 
 //----------------------------
 
-//not 100%: LS3DF inlines the I3D_face_group constructor (which is also a normal function, called by
-// I3D_driver::CreateFaceGroup; as in I3d_frame.cpp, maybe /Ob2), we call it
 // LS3DF 0x10031000
 LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *const src){
    if(src == this)

@@ -1,6 +1,8 @@
 #include "I3d_interpolator.h"
 #include <stddef.h>
 #include <string.h>
+#include <assert.h>
+#include <new>
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_pose.h"
 #include "I3D\I3d_animation.h"
@@ -309,15 +311,22 @@ I3D_IPolSet::~I3D_IPolSet(){
 
 //----------------------------
 
+                              //the asserts (ours) keep this function over the /Ob2 inline limit: LS3DF calls
+                              // it (docs/codegen.md, "Inlining")
 // LS3DF 0x1001e2e0
 void I3D_IPolSet::Clear(){
    I3D_interpolator **ips = &interpolators[0];
-   for(int i = interpolators.size(); i--; ips++)
+   for(int i = interpolators.size(); i--; ips++){
+      assert(*ips);
       delete *ips;
+   }
    interpolators.reset();
    for(i = 0; i < IPOL_NUM_STAGES; i++){
-      if(stages[i].anim_set)
+      assert(!stages[i].is_on || stages[i].anim_set);
+      if(stages[i].anim_set){
+         assert(stages[i].anim_set->ref > 0);
          stages[i].anim_set->Release();
+      }
    }
    memset(stages, 0, sizeof(stages));
 }

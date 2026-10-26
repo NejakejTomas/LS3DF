@@ -127,9 +127,8 @@ I3D_sector::I3D_sector():
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines DeleteSound (defined later in this file; /Ob2?) and
-                              // calls C_list::exist and fast_pop out of line in it (0x100508d0, 0x10005d20),
-                              // so its stack and registers differ; we call DeleteSound
+                              //not 100%: LS3DF increments sectorVersion in memory (inc [mem]), we load it
+                              // first, and ebx and edi are swapped; to fix (the calls are as in LS3DF)
 // LS3DF 0x1004ee80
 I3D_sector::~I3D_sector(){
    ++sectorVersion;

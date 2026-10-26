@@ -548,10 +548,8 @@ void *I3D_object::GetLodVertices(int lod_index, unsigned int unused){
 
 //----------------------------
 
-//not 100%: other inline decisions (LS3DF inlines the lod constructor and m_SetLastLodDistTransparency, as with
-// /Ob2, and calls
-// C_list::push_back out of line in the first 4 C_VBuffer::m_Lock; we inline it in all 6) and other register
-// use (we need ebp); the calls and their order are the same
+//not 100%: other inline decisions (LS3DF calls C_list::push_back out of line in the first 4
+// C_VBuffer::m_Lock; we inline it in all 6) and other register use (we need ebp)
 // LS3DF 0x10038020
 void I3D_object::m_AddFGroups(){
    if(!mesh)

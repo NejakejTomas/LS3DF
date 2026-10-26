@@ -79,16 +79,7 @@ I3D_frame::I3D_frame(){
 I3D_frame::~I3D_frame(){
    if(frm_flags & FRMF_IN_FF_TREE)
       RemoveFromFFTree();
-                              //same as DeleteFromOwner (inlined in LS3DF)
-   if(owner){
-      switch(owner->type){
-      case FRAME_MODEL: ((I3D_model*)owner)->DeleteFrame(this); break;
-      case FRAME_SCENE: ((I3D_scene*)owner)->DeleteFrame(this); break;
-      default:
-         dbgPrintf("!! Invalid owner type:%d  m_pOwner:0x%x  this:0x%x  %s  I3D_frame::DeleteFromOwner()",
-            owner->type, owner, this, GetName());
-      }
-   }
+   DeleteFromOwner();
    if(frm_flags & FRMF_TARGET)
       I3D_target::DeleteFromAnyTarget(this);
    if(frm_flags & FRMF_SHADOW_FOLLOW)
@@ -467,36 +458,11 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frm, unsigned int flags){
    I3D_frame *prnt = parent;
    if(prnt){
       prnt->RemoveChild(this);
-                              //same as prnt->DiscardHRBoundVol() (inlined in LS3DF)
-      if((flags & I3DLINK_DISCARD_HR) && prnt->type != FRAME_SECTOR){
-         prnt->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-         for(I3D_frame *ancestor = prnt->parent; ancestor; ancestor = ancestor->parent){
-            if(!(ancestor->frm_flags & FRMF_HR_BOUND_VALID))
-               break;
-            if(ancestor->type == FRAME_SECTOR)
-               break;
-            ancestor->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-         }
-      }
+      if(flags & I3DLINK_DISCARD_HR)
+         prnt->DiscardHRBoundVol();
    }
-                              //same as frm->AddChild(this) (inlined in LS3DF)
-   if(frm){
-      frm->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-      if(!frm->first_child){
-         frm->first_child = this;
-         next_sibling = NULL;
-         prev_sibling = NULL;
-         parent = frm;
-         frm->num_children = 1;
-      }else{
-         next_sibling = frm->first_child;
-         prev_sibling = NULL;
-         frm->first_child->prev_sibling = this;
-         frm->first_child = this;
-         parent = frm;
-         ++frm->num_children;
-      }
-   }
+   if(frm)
+      frm->AddChild(this);
    if(flags & I3DLINK_UPDMATRIX){
                               //new local matrix = world matrix * inverse of the new parent's world matrix
       S_matrix m;
@@ -518,19 +484,8 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frm, unsigned int flags){
    if(flags & I3DLINK_UPDATE)
       Update();
    else
-   if(flags & I3DLINK_DISCARD_HR){
-                              //same as DiscardHRBoundVol (inlined in LS3DF)
-      if(type != FRAME_SECTOR){
-         frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-         for(I3D_frame *ancestor = parent; ancestor; ancestor = ancestor->parent){
-            if(!(ancestor->frm_flags & FRMF_HR_BOUND_VALID))
-               break;
-            if(ancestor->type == FRAME_SECTOR)
-               break;
-            ancestor->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-         }
-      }
-   }
+   if(flags & I3DLINK_DISCARD_HR)
+      DiscardHRBoundVol();
                               //sectors, occluders or areas in the subtree: update the flags of the new
                               // and old parents and move them to the new scene
    unsigned int has_flags = frm_flags & FRMF_HAS_MASK;
@@ -1000,17 +955,7 @@ void I3D_frame::Update(){
       }
    }
    UpdateV();
-                              //same as DiscardHRBoundVol
-   if(type != FRAME_SECTOR){
-      frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-      for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
-         if(!(prnt->frm_flags & FRMF_HR_BOUND_VALID))
-            break;
-         if(prnt->type == FRAME_SECTOR)
-            break;
-         prnt->frm_flags &= ~(FRMF_HR_BOUND_VALID_W | FRMF_HR_BOUND_VALID);
-      }
-   }
+   DiscardHRBoundVol();
    if((frm_flags & (FRMF_CHANGED | FRMF_CHANGED_2)) && type == FRAME_VISUAL){
       I3D_visual *vis = (I3D_visual*)this;
       if(!(vis->vis_flags & VISF_0040))

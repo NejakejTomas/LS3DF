@@ -28,8 +28,6 @@ morphBase::morphBase():
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines ~morph_buildinfo (defined later in this file); matches
-                              // with /Ob2
 // LS3DF 0x10034390
 void morphBase::Clear(){
    flags = (flags & ~MORPHF_HAS_DEF) | MORPHF_WEIGHTS_CHANGED;
@@ -277,8 +275,6 @@ void morphBase::LoadImageB(){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines morphBase::morphBase (matches with /Ob2 for
-                              // this file), we call it
 // LS3DF 0x10034e30
 I3D_morph::I3D_morph(){
    unknown_1d4 = I3D_VISUAL_MORPH;
@@ -286,8 +282,6 @@ I3D_morph::I3D_morph(){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines Clear (with ~morph_buildinfo and MorphDef::Release),
-                              // we call it; matches with /Ob2
 // LS3DF 0x10034eb0
 I3D_morph::~I3D_morph(){
    Clear();
@@ -355,9 +349,8 @@ void I3D_morph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines Clear (but calls ~morph_buildinfo and MorphDef::Release
-                              // in it) and ~morph_buildinfo for both 'delete unknown_18'; we call them. Also
-                              // not 100% with /Ob2 (see docs/todo-after-matching.md, "Inlining flag")
+                              //not 100%: other inline decisions: LS3DF calls MorphDef::Release in both inlined
+                              // Clear, we inline it (asserts in Clear or Release don't change that; open)
 // LS3DF 0x10035180
 LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    if(!src || src == this)

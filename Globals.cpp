@@ -44,8 +44,6 @@ public:
    }
 };
 
-//not 100%: LS3DF's dynamic initializer has the constructor call and the atexit call
-// in one function; ours calls two helpers (compiler-generated)
 // LS3DF 0x1006b430 `dynamic initializer for 'brebre''
 // LS3DF 0x1006b660 `dynamic atexit destructor for 'brebre''
 static BreBre brebre;         //LS3DF 0x101c5292

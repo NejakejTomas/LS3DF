@@ -657,8 +657,6 @@ void I3D_sound::LoadImage(){
 
 //----------------------------
 
-                              //not 100%: register roles differ in the non-NULL path (LS3DF loads the unused
-                              // temporary into edx, we use eax/ecx); the logic is the same
 // LS3DF 0x10059370
 const char *ISND_source::GetFileName() const{
                               //the temporary empty string is destroyed before the caller uses the pointer

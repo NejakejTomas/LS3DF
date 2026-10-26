@@ -155,8 +155,8 @@ public:
 protected:
 //----------------------------
 // Set lod_fade (fading out of the last level of detail); the levels of detail write their alpha again if it
-// changes visibly, as with SetTransparency. I3D_object::m_AddFGroups inlines it in LS3DF (as with /Ob2),
-// I3D_singlemesh::m_AddFGroups calls it.
+// changes visibly, as with SetTransparency. I3D_object::m_AddFGroups inlines it (/Ob2),
+// I3D_singlemesh::m_AddFGroups (other file) calls it.
    void m_SetLastLodDistTransparency(float fade);   //LS3D: ?m_SetLastLodDistTransparency@I3D_object@@IAEXM@Z
 private:
 

@@ -82,20 +82,7 @@ protected:
    float alpha;               //+0x38
    float env_alpha;           //+0x3c
 
-                              //LS3DF has an out-of-line copy (in I3d_material.cpp's range) that
-                              // CreateMaterial calls, and I3D_anim_material() inlines it: maybe /Ob2,
-                              // as I3d_frame.cpp. Here inline: CreateMaterial inlines it (partial match)
-// LS3DF 0x1002ade0
-   I3D_material(){
-      ambient = diffuse = S_vector(1.0f, 1.0f, 1.0f);
-      ref = 1;
-      mat_flags = 1;
-      texture = NULL;
-      env_texture = NULL;
-      emissive = S_vector(0.0f, 0.0f, 0.0f);
-      alpha = 1.0f;
-      env_alpha = 1.0f;
-   }
+   I3D_material();
 public:
 //----------------------------
 // Read the material from LoadImageHandle and create its textures.

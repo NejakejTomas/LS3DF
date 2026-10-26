@@ -522,8 +522,6 @@ LS3D_RESULT I3D_scene::SetFrameSectorPos(I3D_frame *frm, const S_vector &pos){
 
 //----------------------------
 
-                              //not 100%: LS3DF has MakeReadySectors inlined (as LS3D); this file compiled
-                              // with /Ob2 matches (other functions of the file stay the same)
 // LS3DF 0x1004a300
 LS3D_RESULT I3D_scene::Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context){
    Close();
