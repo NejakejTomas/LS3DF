@@ -990,21 +990,19 @@ void I3DAPI S_matrix::SetDir(const S_vector &dir){
 
 //----------------------------
 
-                              //not 100%: the products of the first Dot are in another order (8 bytes; the
-                              // second 'if' with Dot instead of Square fixed the first Square's order).
-                              // The out-of-line calls of the S_vector constructor,
-                              // Dot, SetNormalized and Cross come from VC6's inline budget.
+                              //the out-of-line calls of the S_vector constructor, Dot, SetNormalized and
+                              // Cross come from VC6's inline budget; the second 'if' with Dot instead of
+                              // Square gives the first Square's operand order
 // LS3DF 0x1002dcf0
 void I3DAPI S_matrix::SetDir3(const S_vector &dir, const S_vector &up){
-   S_vector &z_axis = (S_vector&)m[2];
-   z_axis.SetNormalized(dir);
+   ((S_vector&)m[2]).SetNormalized(dir);
                               //up without its part along dir
-   S_vector up_dir = up - z_axis * z_axis.Dot(up);
+   S_vector up_dir = up - (S_vector&)m[2] * ((S_vector&)m[2]).Dot(up);
    if(up_dir.Square() < MRG_ZERO){
                               //up parallel to dir: try the z axis, then the y axis
-      up_dir = S_vector(0.0f, 0.0f, 1.0f) - z_axis * m[2][2];
+      up_dir = S_vector(0.0f, 0.0f, 1.0f) - (S_vector&)m[2] * m[2][2];
       if(up_dir.Dot(up_dir) < MRG_ZERO){
-         up_dir = S_vector(0.0f, 1.0f, 0.0f) - z_axis * m[2][1];
+         up_dir = S_vector(0.0f, 1.0f, 0.0f) - (S_vector&)m[2] * m[2][1];
          if(up_dir.Dot(up_dir) < MRG_ZERO)
             up_dir = S_vector(0.0f, 1.0f, 0.0f);
       }
@@ -1774,46 +1772,37 @@ void I3DAPI S_quat::Normalize(){
 
 //----------------------------
 
-                              //not 100%: in the first coordinate of the cross product LS3DF loads pn.y
-                              // first, we load normal.z first (4 bytes)
 // LS3DF 0x10030290
 bool I3DAPI S_plane::IntersectionLine(const S_plane &pl, S_vector &xpt, S_vector &xdir) const{
-                              //the reference gives LS3DF's operand order in the products with pl.normal
-   const S_vector &pn = pl.normal;
                               //line direction
-   xdir = normal.Cross(pn);
+   xdir = normal.Cross(pl.normal);
                               //squares of the coordinates of xdir
-   S_vector dir2(xdir.x * xdir.x, xdir.y * xdir.y, xdir.z * xdir.z);
+   S_vector dir2 = xdir * xdir;
    float inv_det;
    if(dir2.z > dir2.y && dir2.z > dir2.x && dir2.z > MRG_ZERO){
                               //point on the XY plane
       inv_det = 1.0f / xdir.z;
-      xpt.x = normal.y * pl.d - pn.y * d;
-      xpt.y = pn.x * d - normal.x * pl.d;
+      xpt.x = normal.y * pl.d - pl.normal.y * d;
+      xpt.y = pl.normal.x * d - normal.x * pl.d;
       xpt.z = 0.0f;
    }else
    if(dir2.y > dir2.x && dir2.y > MRG_ZERO){
                               //point on the XZ plane
       inv_det = 1.0f / xdir.y;
-      xpt.x = pn.z * d - normal.z * pl.d;
+      xpt.x = pl.normal.z * d - normal.z * pl.d;
       xpt.y = 0.0f;
-      xpt.z = normal.x * pl.d - pn.x * d;
+      xpt.z = normal.x * pl.d - pl.normal.x * d;
    }else
    if(dir2.x > MRG_ZERO){
                               //point on the YZ plane
       inv_det = 1.0f / xdir.x;
       xpt.x = 0.0f;
-      xpt.y = normal.z * pl.d - pn.z * d;
-      xpt.z = pn.y * d - normal.y * pl.d;
+      xpt.y = normal.z * pl.d - pl.normal.z * d;
+      xpt.z = pl.normal.y * d - normal.y * pl.d;
    }else
       return false;           //planes are parallel
-   xpt.x *= inv_det;
-   xpt.y *= inv_det;
-   xpt.z *= inv_det;
-   float inv_mag = 1.0f / (float)sqrt(dir2.x + dir2.y + dir2.z);
-   xdir.x *= inv_mag;
-   xdir.y *= inv_mag;
-   xdir.z *= inv_mag;
+   xpt *= inv_det;
+   xdir *= 1.0f / (float)sqrt(dir2.x + dir2.y + dir2.z);
    return true;
 }
 //----------------------------

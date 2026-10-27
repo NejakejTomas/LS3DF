@@ -8,6 +8,7 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\render.h"
+#include <assert.h>
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
@@ -618,19 +619,25 @@ void I3D_billboard::m_AddFGroups(){
 #define IS_BLACK(c) (!*(const int*)&(c).x && !*(const int*)&(c).y && !*(const int*)&(c).z)
 #define HAS_ZERO_COMPONENT(c) (!*(const int*)&(c).x || !*(const int*)&(c).y || !*(const int*)&(c).z)
 
-//not 100% (74% of the instructions): other register use, frame 4 bytes smaller; other
-// inline decisions in the multipass part (in the env switch LS3DF calls setNewColorOp only
-// for ENV_TYPE_MODULATE2X and ENV_TYPE_ADD, we for all 5 types), as in
-// I3D_object::m_RenderFGroup; the D3D calls and their order are the same
+                              //the asserts (ours, 18 to 30 match) give the function LS3DF's inline budget
+                              // (docs/codegen.md, "Inlining")
+//not 100% (1267 of 1299 instructions): register choice in the mirror test; LS3DF computes the env type
+// and the switch index once before if(fg->texture) (we in each branch; a local variable gives only
+// part of it and other code); ecx/edx swapped in SetTexture(1, env texture); LS3DF reads fg from the
+// stack before the fg->texture test (we keep it in ebp)
 // LS3DF 0x100083b0
 void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   assert(fg);
+   assert(mesh);
    I3D_face_group *fgroup = fg->fgroup;
+   assert(fgroup);
    I3D_material *mat = fgroup->material;
                               //vertices made by m_AddFGroups; a mirrored copy uses the ones of its source
    lod *lp;
    unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
       I3D_billboard *src = (I3D_billboard*)unknown_08;
+      assert(src);
       lp = src->lods[src->unknown_20c];
       setNewCullState(D3DCULL_NONE);
       num_verts = mesh->lods[src->unknown_20c]->num_vertices;
@@ -639,6 +646,10 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       setNewCullState((mat && (mat->mat_flags & MATF_2SIDED)) ? D3DCULL_NONE : D3DCULL_CCW);
       num_verts = mesh->lods[unknown_20c]->num_vertices;
    }
+   assert(lp);
+   assert(lp->vertices.vbuf);
+   assert(lp->vertices.vb);
+   assert(num_verts);
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
    unsigned int reset = 0;    //RFG_RESET_...
    setNewAlphaOp(D3DTOP_MODULATE);
@@ -656,35 +667,36 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             if(fg->texture){
                switch(MAT_ENV_TYPE(mat)){
                case ENV_TYPE_FACTOR_ALPHA:
+                  assert(mat->env_alpha >= 0.0f && mat->env_alpha <= 1.0f);
                   setNewColorOp1(D3DTOP_BLENDFACTORALPHA);
                   m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
                   break;
-               case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
                case ENV_TYPE_CURRENT_ALPHA:
                   op = D3DTOP_BLENDCURRENTALPHA;
                case ENV_TYPE_ADD:
                   setNewColorOp1(op);
                   break;
+               case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp1(m_Modulate2X); break;
                default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
+               assert(fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTexture(1, fg->env_texture->d3d_texture);
             }else{
                               //only the env texture: on stage 0 with the second UV set
                switch(MAT_ENV_TYPE(mat)){
                case ENV_TYPE_FACTOR_ALPHA:
+                  assert(mat->env_alpha >= 0.0f && mat->env_alpha <= 1.0f);
                   setNewColorOp(D3DTOP_BLENDFACTORALPHA);
                   m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
                   break;
-               case ENV_TYPE_CURRENT_ALPHA:
-                  op = D3DTOP_BLENDCURRENTALPHA;
-               case ENV_TYPE_ADD:
-                  setNewColorOp(op);
-                  break;
-               case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
+               case ENV_TYPE_CURRENT_ALPHA: setNewColorOp(D3DTOP_BLENDCURRENTALPHA); break;
                case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
+               case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
+               case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
                default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
+               assert(fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
                setNewColorOp1(D3DTOP_DISABLE);
@@ -721,6 +733,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
 
          if(fg->texture){
             setNewColorOp(m_Modulate2X);
+            assert(fg->texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
          }else
          if(!fg->env_texture){
@@ -732,8 +745,11 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&bill_matrix);
       if(rot_axis == BBRD_AXIS_NO_ZWRITE)
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+      assert(lp->vertices.vbuf->m_Stride);
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+      assert(fgroup->faces.ib);
+      assert(fgroup->num_faces);
       m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
          fgroup->num_faces);
@@ -743,6 +759,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       setNewColorOp1(D3DTOP_DISABLE);
       unsigned int base_index = lp->vertices.base_index;
       C_VBuffer *vbuf = lp->vertices.vbuf;
+      assert(vbuf);
       if(m_CurrFogState == 1)
          m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
       if(!mat){
@@ -778,6 +795,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
 
          if(fg->texture){
             setNewColorOp(m_Modulate2X);
+            assert(fg->texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
          }else
                               //no env texture, or the device can't do its type (m_ProblemFlags 0x10, 0x20,
@@ -795,6 +813,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //only the env texture: on stage 0 with the second UV set
             switch(MAT_ENV_TYPE(mat)){
             case ENV_TYPE_FACTOR_ALPHA:
+               assert(mat->env_alpha >= 0.0f && mat->env_alpha <= 1.0f);
                setNewColorOp(D3DTOP_BLENDFACTORALPHA);
                m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
                break;
@@ -804,19 +823,24 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
             default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
             }
+            assert(fg->env_texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
             reset |= RFG_RESET_TEXCOORDINDEX;
          }
       }
+      assert(vbuf->m_Stride);
       SetVertexFormat(vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, vbuf->m_Stride);
+      assert(fgroup->faces.ib);
+      assert(fgroup->num_faces);
       m_pD3DDevice8->SetIndices(fgroup->faces.ib, base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
          fgroup->num_faces);
                               //env texture over the texture: second pass, blended with the frame buffer
       if(fg->env_texture && !(reset & RFG_RESET_TEXCOORDINDEX) &&
          (mat->mat_flags & MATF_ENV_TYPE_MASK) > (ENV_TYPE_CURRENT_ALPHA << MATF_ENV_TYPE_SHIFT)){
+         assert(fg->env_texture->d3d_texture);
          m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
          setNewAlphaState((ALPHA_STATE)1);
          switch(MAT_ENV_TYPE(mat)){
@@ -845,9 +869,12 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
 
          unsigned short *indices = (unsigned short*)fgroup->GetFaces();
          BYTE *verts = vbuf->m_Lock(base_index, 0);
-         SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
-            (vbuf->m_VertexFormat == VF_TLVERTEX2) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), indices,
-            fgroup->num_faces, 0);
+         if(vbuf->m_VertexFormat == VF_TLVERTEX2)
+            SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
+               sizeof(TLVERTEX2), indices, fgroup->num_faces, 0);
+         else
+            SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
+               sizeof(TLVERTEX), indices, fgroup->num_faces, 0);
          fgroup->UnlockFaces();
          vbuf->m_Unlock();
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
@@ -855,9 +882,12 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //swap the alphas back
          indices = (unsigned short*)fgroup->GetFaces();
          verts = vbuf->m_Lock(base_index, 0);
-         SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
-            (vbuf->m_VertexFormat == VF_TLVERTEX2) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), indices,
-            fgroup->num_faces, 1);
+         if(vbuf->m_VertexFormat == VF_TLVERTEX2)
+            SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
+               sizeof(TLVERTEX2), indices, fgroup->num_faces, 1);
+         else
+            SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
+               sizeof(TLVERTEX), indices, fgroup->num_faces, 1);
          fgroup->UnlockFaces();
          vbuf->m_Unlock();
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);

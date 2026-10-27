@@ -91,6 +91,8 @@ struct S_vector{
 // LS3DF 0x1000ddb0
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
    inline float Square() const{ return x*x + y*y + z*z; }
+                              //brightness of a color (name from Insanity3D)
+   inline float GetBrightness() const{ return x*.3f + y*.6f + z*.1f; }
 // LS3DF 0x1002f9f0
    inline float Magnitude() const{
       float sq = Square();

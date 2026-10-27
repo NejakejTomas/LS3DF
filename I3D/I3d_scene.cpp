@@ -1197,8 +1197,6 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
 
 //----------------------------
 
-                              //not 100%: for WS_PARAM_FLAG_0040 LS3DF reads the flags as a byte (movzx), we
-                              // read a dword; all code after it is shifted by one byte
 // LS3DF 0x1004c4d0
 unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
    float f;
@@ -1218,7 +1216,10 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
    case WS_PARAM_DIR_X: f = ws_dir.x; return *(unsigned int*)&f;
    case WS_PARAM_DIR_Y: f = ws_dir.y; return *(unsigned int*)&f;
    case WS_PARAM_DIR_Z: f = ws_dir.z; return *(unsigned int*)&f;
-   case WS_PARAM_FLAG_0040: return (ws_flags & WSF_0040) >> 6;
+   case WS_PARAM_FLAG_0040:
+      if(ws_flags & WSF_0040)
+         return 1;
+      return 0;
    case WS_PARAM_15:
       if(ws_flags & WSF_0200)
          return 1;
