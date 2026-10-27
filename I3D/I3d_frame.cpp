@@ -131,7 +131,10 @@ void I3D_frame::DeleteFromOwner(){
 //----------------------------
 
 // Set the rotation from a direction and a roll angle.
-                              //not 100%: stack slots of the temporaries differ (same code otherwise)
+                              //not 100%: inline budget: LS3DF calls the q.v * s of the first product,
+                              // we inline it (stack layout differs with it); an inline call with
+                              // arguments after the product gives LS3DF's calls (not natural, not used);
+                              // the dir.z load before the jne in the dir.x == 0 branch
 // LS3DF 0x1001ab50
 void I3D_frame::SetDir(const S_vector &dir, float roll){
    float pitch = 0.0f, yaw = 0.0f;
@@ -143,16 +146,17 @@ void I3D_frame::SetDir(const S_vector &dir, float roll){
          else
             pitch = f > 0.0f ? PI*.5f : -PI*.5f;
       }
-      if(fabs(dir.z) >= 1e-5f){
+      if(fabs(dir.z) < 1e-5f){
+         if(dir.x > 0.0f)
+            yaw = -PI*.5f;
+         else
+         if(dir.x < 0.0f)
+            yaw = PI*.5f;
+      }else{
          yaw = (float)atan(-dir.x / dir.z);
          if(dir.z < 0.0f)
             yaw += PI;
-      }else
-      if(dir.x > 0.0f)
-         yaw = -PI*.5f;
-      else
-      if(dir.x < 0.0f)
-         yaw = PI*.5f;
+      }
    }else{
       if(fabs(dir.y) > 1e-5f){
          float f = dir.y / dir.Magnitude();
@@ -168,7 +172,8 @@ void I3D_frame::SetDir(const S_vector &dir, float roll){
    q_pitch.Make(S_vector(1.0f, 0.0f, 0.0f), pitch);
    q_yaw.Make(S_vector(0.0f, 1.0f, 0.0f), yaw);
    q_roll.Make(S_vector(0.0f, 0.0f, 1.0f), roll);
-   rot = q_roll * q_pitch * q_yaw;
+   S_quat q = q_roll * q_pitch;
+   rot = q * q_yaw;
    frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
    frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
 }

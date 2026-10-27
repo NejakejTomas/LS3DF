@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 #include "I3d_material.h"
 #include "IGraph\ITexture.h"
 #include "IGraph\IGraph.h"
@@ -300,21 +301,24 @@ void I3D_anim_material::UpdateEnvTexture(){
 
 //----------------------------
 
-                              //not 100%: other inline decisions (LS3DF calls vector::insert(iterator,
-                              // const T&) out of line for the first push_back, we inline it: inline budget)
+                              //the asserts (ours) give this function the original's inline budget: LS3DF
+                              // inlines vector::insert in the second push_back (docs/codegen.md, "Inlining")
 // LS3DF 0x1002b830
 LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src){
+   assert(src);
    int i;
    for(i = textures.size(); i--; ){
       if(textures[i])
          textures[i]->Release();
    }
    textures.clear();
+   assert(!textures.size());
    for(i = env_textures.size(); i--; ){
       if(env_textures[i])
          env_textures[i]->Release();
    }
    env_textures.clear();
+   assert(!env_textures.size());
    time_accum = 0;
    last_time = driverTickTime;
    curr_frame = 0;
@@ -358,6 +362,7 @@ LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src){
          if(textures[frame])
             textures[frame]->AddRef();
       }
+      assert(textures.size() == anim_src->textures.size());
       texture = textures[0];
    }else{
       textures.push_back(NULL);
@@ -369,6 +374,7 @@ LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const src){
          if(env_textures[frame])
             env_textures[frame]->AddRef();
       }
+      assert(env_textures.size() == anim_src->env_textures.size());
       env_texture = env_textures[0];
    }else{
       env_textures.push_back(NULL);

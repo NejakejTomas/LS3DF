@@ -7,6 +7,7 @@
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\render.h"
+#include <assert.h>
 
 extern int renderState[];     //I3d_driver.cpp
 extern D3DFORMAT m_TrueColorTexturePixelFormat; //IGraph; 0 = no true color texture format
@@ -1764,9 +1765,11 @@ void I3D_lit_object::m_AddFGroups(){
                               //color of the groups of a level without lightmaps (D3DRS_TEXTUREFACTOR)
 #define LIT_NOT_CONSTRUCTED_COLOR 0xff00ffff
 
-//not 100%: esi and edi swapped ('level' / 'lp'); in the single pass lightmap part LS3DF still inlines
-// setNewBlendState(1) and setNewCullState there, but calls setNewColorOp1(m_Modulate2X) (our build runs out of
-// inline budget at setNewCullState); the calls and their order are the same
+                              //the asserts (ours, 20 to 31 needed) give the function LS3DF's inline budget:
+                              // fewer leave setNewCullState of the single pass part out of line
+                              // (docs/codegen.md, "Inlining")
+//not 100%: esi and edi swapped in the whole function ('level' / 'lp' and the values that reuse their registers);
+// the code is the same otherwise
 // LS3DF 0x10028d40
 void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //lightmap level; a mirrored copy uses the level and LOD of its source
@@ -1782,8 +1785,13 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       level = &levels[active_level];
    }
    lp = level->lods[lod_index];
+   assert(lp);
+   assert(lp->vertices.vbuf);
+   assert(lp->vertices.vb);
+   assert(mesh->lods[lod_index]);
    unsigned int num_verts = mesh->lods[lod_index]->num_vertices;
    I3D_face_group *fgroup = fg->fgroup;
+   assert(fgroup);
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
    I3D_material *mat = fgroup->material;
    unsigned int reset = 0;    //LRFG_RESET_...
@@ -1829,6 +1837,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
          if(fg->texture){
+            assert(fg->texture->d3d_texture);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
             m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
             reset |= LRFG_RESET_COLORARG2;
@@ -1844,6 +1853,9 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+      assert(fgroup->faces.ib);
+      assert(num_verts);
+      assert(fgroup->num_faces);
       m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
          fgroup->num_faces);
@@ -1861,6 +1873,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       setNewColorOp1(D3DTOP_DISABLE);
       setNewColorOp(m_Modulate2X);
       int num_lverts = lp->num_lverts;
+      assert(num_lverts);
       if(!mat){
          setNewAlphaState((ALPHA_STATE)0);
          m_pD3DDevice8->SetTexture(0, NULL);
@@ -1891,15 +1904,18 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewAlphaState((ALPHA_STATE)0);
          setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
-         if(fg->texture)
+         if(fg->texture){
+            assert(fg->texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
-         else
+         }else
             m_pD3DDevice8->SetTexture(0, NULL);
       }
       if(m_HardwareCaps & 1)
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+      assert(fgroup->faces.ib);
+      assert(fgroup->num_faces);
       m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts, fgroup->faces.base_index,
          fgroup->num_faces);
@@ -1911,6 +1927,10 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //lightmap (RENDER_FG_HELP_STRUCT::env_texture, first UV set): the lit vertices
                               // and their faces; the texture uses the second UV set
       int num_lverts = lp->num_lverts;
+      assert(num_lverts);
+      assert(lp->index_buffer.ib);
+      assert(fg->env_texture);
+      assert(fg->env_texture->d3d_texture);
       if(m_HardwareCaps & 0x80){
                               //single pass: lightmap + vertex light on stage 0, the texture on stage 1
          setNewColorOp(D3DTOP_ADD);
@@ -1946,6 +1966,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
             if(fg->texture){
+               assert(fg->texture->d3d_texture);
                setNewColorOp1(m_Modulate2X);
                m_pD3DDevice8->SetTexture(1, fg->texture->d3d_texture);
             }else
@@ -1955,6 +1976,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
+         assert(fgroup->num_faces);
          m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
             lp->index_buffer.base_index + fg->unknown_0c, fgroup->num_faces);
@@ -2000,6 +2022,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
             if(fg->texture){
+               assert(fg->texture->d3d_texture);
                m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
                m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
                setNewColorOp(D3DTOP_SELECTARG1);
@@ -2009,6 +2032,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                m_pD3DDevice8->SetTexture(0, NULL);
             }
          }
+         assert(fgroup->num_faces);
          SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
