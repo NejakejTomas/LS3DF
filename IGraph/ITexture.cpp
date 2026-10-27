@@ -96,6 +96,9 @@ int ITexture::Release(){
 
 // LS3DF 0x10075d10
 LS3D_RESULT ITexture::Duplicate(ITexture *src){
+   D3DSURFACE_DESC desc;
+   IDirect3DSurface8 *dst_surface, *src_surface;
+
    Close();
    if(src && src->init){
       flags = src->flags;
@@ -116,8 +119,6 @@ LS3D_RESULT ITexture::Duplicate(ITexture *src){
       num_levels = src->num_levels;
       vram_size = src->vram_size;
 
-      D3DSURFACE_DESC desc;
-      IDirect3DSurface8 *dst_surface, *src_surface;
       src->d3d_texture->GetLevelDesc(0, &desc);
       m_pD3DDevice8->CreateTexture(size_x, size_y, num_levels, 0, desc.Format, D3DPOOL_MANAGED, &d3d_texture);
       for(int i = num_levels; i--; ){

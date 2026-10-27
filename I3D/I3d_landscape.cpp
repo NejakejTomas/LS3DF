@@ -184,23 +184,24 @@ unsigned char I3D_land_patch::m_RecursComputeVariance(int left_x, int left_y, un
 //----------------------------
 
                               //ROAM's bug again: base_right.right_child is not cleared
-//not 100%: other register choice (ebx/ebp for world_x and the zero), some stores in another order
+//not 100%: LS3DF stores height_map later (after world_y) and swaps ecx/esi in the height loop; statement order
+// and the member reads in the loop as in ROAM's Patch::Init
 // LS3DF 0x1001f690
 void I3D_land_patch::m_Init(int height_x, int height_y, int world_x, int world_y, unsigned char *hmap){
 
    base_left.right_neighbor = base_left.left_neighbor = base_right.right_neighbor =
       base_right.left_neighbor = base_left.left_child = base_left.right_child =
       base_right.left_child = base_left.left_child = NULL;
-   height_map = &hmap[height_y * LAND_MAP_SIZE + height_x];
    base_left.base_neighbor = &base_right;
    base_right.base_neighbor = &base_left;
    this->world_x = world_x;
    this->world_y = world_y;
+   height_map = &hmap[height_y * LAND_MAP_SIZE + height_x];
    variance_dirty = true;
                               //height range of the patch
    float max_height = 0.0f, min_height = 255.0f;
-   for(int y = world_y; y < world_y + LAND_PATCH_SIZE; y++){
-      for(int x = world_x; x < world_x + LAND_PATCH_SIZE; x++){
+   for(int y = this->world_y; y < this->world_y + LAND_PATCH_SIZE; y++){
+      for(int x = this->world_x; x < this->world_x + LAND_PATCH_SIZE; x++){
          float h = hmap[y * LAND_MAP_SIZE + x];
          if(h > max_height)
             max_height = h;

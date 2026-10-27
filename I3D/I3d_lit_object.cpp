@@ -1765,31 +1765,27 @@ void I3D_lit_object::m_AddFGroups(){
                               //color of the groups of a level without lightmaps (D3DRS_TEXTUREFACTOR)
 #define LIT_NOT_CONSTRUCTED_COLOR 0xff00ffff
 
-                              //the asserts (ours, 20 to 31 needed) give the function LS3DF's inline budget:
-                              // fewer leave setNewCullState of the single pass part out of line
+                              //the asserts (ours, 4 to 14 match) give the function LS3DF's inline budget
                               // (docs/codegen.md, "Inlining")
-//not 100%: esi and edi swapped in the whole function ('level' / 'lp' and the values that reuse their registers);
-// the code is the same otherwise
 // LS3DF 0x10028d40
 void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //lightmap level; a mirrored copy uses the level and LOD of its source
    const litLod *lp;
-   S_lit_level *level;
-   int lod_index;
+   const S_lit_level *level;
+   unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
-      I3D_lit_object *src = (I3D_lit_object*)unknown_08;
+      const I3D_lit_object *src = (const I3D_lit_object*)unknown_08;
       level = &src->levels[src->active_level];
-      lod_index = src->unknown_20c;
+      lp = level->lods[src->unknown_20c];
+      num_verts = mesh->lods[src->unknown_20c]->num_vertices;
    }else{
-      lod_index = unknown_20c;
       level = &levels[active_level];
+      lp = level->lods[unknown_20c];
+      num_verts = mesh->lods[unknown_20c]->num_vertices;
    }
-   lp = level->lods[lod_index];
    assert(lp);
    assert(lp->vertices.vbuf);
    assert(lp->vertices.vb);
-   assert(mesh->lods[lod_index]);
-   unsigned int num_verts = mesh->lods[lod_index]->num_vertices;
    I3D_face_group *fgroup = fg->fgroup;
    assert(fgroup);
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
@@ -1837,7 +1833,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
          if(fg->texture){
-            assert(fg->texture->d3d_texture);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
             m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
             reset |= LRFG_RESET_COLORARG2;
@@ -1853,9 +1848,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
-      assert(fgroup->faces.ib);
       assert(num_verts);
-      assert(fgroup->num_faces);
       m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
          fgroup->num_faces);
@@ -1905,7 +1898,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
          if(fg->texture){
-            assert(fg->texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
          }else
             m_pD3DDevice8->SetTexture(0, NULL);
@@ -1914,8 +1906,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
-      assert(fgroup->faces.ib);
-      assert(fgroup->num_faces);
       m_pD3DDevice8->SetIndices(fgroup->faces.ib, lp->vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts, fgroup->faces.base_index,
          fgroup->num_faces);
@@ -1966,7 +1956,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
             if(fg->texture){
-               assert(fg->texture->d3d_texture);
                setNewColorOp1(m_Modulate2X);
                m_pD3DDevice8->SetTexture(1, fg->texture->d3d_texture);
             }else
@@ -1976,7 +1965,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
-         assert(fgroup->num_faces);
          m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
             lp->index_buffer.base_index + fg->unknown_0c, fgroup->num_faces);
@@ -2022,7 +2010,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
             if(fg->texture){
-               assert(fg->texture->d3d_texture);
                m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
                m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
                setNewColorOp(D3DTOP_SELECTARG1);
@@ -2032,7 +2019,6 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                m_pD3DDevice8->SetTexture(0, NULL);
             }
          }
-         assert(fgroup->num_faces);
          SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
@@ -2040,10 +2026,10 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
                               //lightmap pass; m_ProblemFlags 0x40: the device has no D3DTOP_ADD
-         D3DTEXTUREOP op = D3DTOP_SELECTARG1;
-         if(!(m_ProblemFlags & 0x40))
-            op = D3DTOP_ADD;
-         setNewColorOp(op);
+         if(m_ProblemFlags & 0x40)
+            setNewColorOp(D3DTOP_SELECTARG1);
+         else
+            setNewColorOp(D3DTOP_ADD);
          if(reset & LRFG_RESET_TEXCOORDINDEX){
                               //over the texture: dest * src * 2
             setNewAlphaState((ALPHA_STATE)1);
