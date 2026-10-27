@@ -50,8 +50,6 @@ class I3D_material{
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend int __stdcall TestColTexel(const struct S_vector&, float, class I3D_frame*, void*, void*);
    friend int __stdcall TexelCallback(const struct S_vector&, float, class I3D_frame*, void*, void*);   //T&l.cpp
-   friend void __fastcall VertexLightingProcess(struct S_vector&, struct S_vector, struct S_vector, class I3D_material*,
-      class I3D_scene*, unsigned int, bool*, class I3D_frame*, int);
    friend class I3D_face_group;  //SetMaterial: ref
    friend class I3D_mesh_level;  //reads mat_flags, alpha (AddFGroup)
    friend class I3D_projector;   //ref (SetMaterial, LoadImage)
@@ -92,6 +90,11 @@ public:
 // Alpha of the material (LS3D name).
 // LS3DF 0x1002acc0
    const float &GetAlpha() const{ return alpha; }
+                              //colors and flags (names from Insanity3D's GetAmbient1, ...)
+   const S_vector &GetAmbient() const{ return ambient; }
+   const S_vector &GetDiffuse() const{ return diffuse; }
+   const S_vector &GetEmissive() const{ return emissive; }
+   unsigned int GetMatFlags() const{ return mat_flags; }
 
 //----------------------------
 // Get the texture; an animated material first sets its current frame (name is a guess).

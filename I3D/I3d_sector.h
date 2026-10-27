@@ -74,8 +74,6 @@ class I3D_sector: public I3D_frame{
    friend class I3D_driver;
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //reads the lights
-   friend void __fastcall VertexLightingProcess(struct S_vector&, struct S_vector, struct S_vector, class I3D_material*,
-      class I3D_scene*, unsigned int, bool*, class I3D_frame*, int);   //reads the lights
    friend void __fastcall UOL_EnumProc(I3D_frame*);
    friend void __fastcall OCCL_UpdateOcclLists(I3D_scene*);
                               //the occlusion code in I3d_occluder.cpp
@@ -161,6 +159,7 @@ public:
 // Move the sector from its scene's ring to the ring of scn (NULL = only remove it).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
    void MakeReady();
+   const C_list<I3D_light*> &GetLights() const{ return lights; }   //name from Insanity3D's GetLights1
 
 
    virtual LS3D_RESULT I3DAPI SetName(const char *name);

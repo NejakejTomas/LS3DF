@@ -575,22 +575,29 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
                               //distance of the shadow ray's start from the surface, along the normal
 #define SHADOW_RAY_OFFSET     .0075f
 
-                              //not 100%: register use, stack layout
+                              //not 100%: register use, stack layout (LS3DF's frame is 4 bytes larger: color is
+                              // spilled to [esp+28h]); inline decisions: LS3DF calls the S_vector constructor
+                              // of -light_dir (directional) but inlines Normalize's Square and the operators
+                              // of the final sum (only its last constructor is called); we call Square and
+                              // more of the final sum (docs/codegen.md, "Open problems")
 // LS3DF 0x10066e90
 void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_material *mat, I3D_scene *scene,
    unsigned int flags, bool *shadowed, I3D_frame *frm, int lod){
 
    S_vector mat_ambient, mat_diffuse, mat_emissive;
    if(mat){
-      mat_emissive = mat->emissive;
-      if(!(mat->mat_flags & MATF_TEXTURE) || (mat->mat_flags & MATF_08000000)){
-         mat_ambient = mat->ambient;
-         mat_diffuse = mat->diffuse;
-      }else
-         mat_diffuse = mat_ambient = S_vector(1.0f, 1.0f, 1.0f);
+      mat_emissive = mat->GetEmissive();
+      if(!(mat->GetMatFlags() & MATF_TEXTURE) || (mat->GetMatFlags() & MATF_08000000)){
+         mat_ambient = mat->GetAmbient();
+         mat_diffuse = mat->GetDiffuse();
+      }else{
+         mat_ambient.x = mat_ambient.y = mat_ambient.z = 1.0f;
+         mat_diffuse = mat_ambient;
+      }
    }else{
-      mat_diffuse = mat_ambient = S_vector(1.0f, 1.0f, 1.0f);
+      mat_ambient.x = mat_ambient.y = mat_ambient.z = 1.0f;
       mat_emissive.Zero();
+      mat_diffuse = mat_ambient;
    }
    S_vector light_sum(0.0f, 0.0f, 0.0f);
    S_vector ambient_sum(0.0f, 0.0f, 0.0f);
@@ -599,24 +606,28 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
    unsigned int num_hits = 0;
                               //light of the current light, start and direction of its shadow ray
    S_vector light_color, from, dir;
-   int num_lights = pCurrentSector->lights.size();
-   I3D_light *const *lights = pCurrentSector->lights.begin();
+   I3D_light *const *lights = pCurrentSector->GetLights().begin();
+   int num_lights = pCurrentSector->GetLights().size();
    for(; num_lights; num_lights--, lights++){
       I3D_light *lp = *lights;
-      if(!(lp->mode & I3DLIGHTMODE_LIGHTMAP) || !(lp->frm_flags & FRMF_ON))
+      if(!(lp->mode & I3DLIGHTMODE_LIGHTMAP) || !lp->IsOn())
          continue;
       if(IsAbsMrgZero(lp->power))
          continue;
-      unsigned int col_flags = (lod > 0) ?
-         (TCF_EXTRA_SECTOR_2 | TCF_LOD_FRAME | TCF_FORCE2SIDE | TCF_COLORKEY | TCF_IGNORE_NEARER) :
-         (TCF_EXTRA_SECTOR_2 | TCF_FORCE2SIDE | TCF_COLORKEY | TCF_IGNORE_NEARER);
+      unsigned int col_flags = TCF_EXTRA_SECTOR_2 | TCF_FORCE2SIDE | TCF_COLORKEY | TCF_IGNORE_NEARER;
+      if(lod > 0)
+         col_flags = TCF_EXTRA_SECTOR_2 | TCF_LOD_FRAME | TCF_FORCE2SIDE | TCF_COLORKEY | TCF_IGNORE_NEARER;
                               //bug of the original: a light type above 7 (I3DLIGHT_8) skips the switch and uses
                               // the values of the previous light (docs/original-bugs.md)
-      switch(lp->ltype){
+      switch(lp->GetLightType()){
       case 0:
       case I3DLIGHT_FOG:
       case I3DLIGHT_FOG_EXP:
       case I3DLIGHT_FOG_EXP2:
+         continue;
+
+      case I3DLIGHT_AMBIENT:
+         ambient_sum += lp->scaled_color;
          continue;
 
       case I3DLIGHT_POINT:
@@ -631,10 +642,10 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
                continue;
             float dist = (float)sqrt(dist_2);
             cos_a /= dist;
-            if(dist > lp->range_n_scaled){
-               light_color = lp->scaled_color * cos_a * (lp->range_f_scaled - dist) * (1.0f / lp->range_delta);
-            }else
+            if(dist <= lp->range_n_scaled)
                light_color = lp->scaled_color * cos_a;
+            else
+               light_color = lp->scaled_color * cos_a * (lp->range_f_scaled - dist) / lp->range_delta;
             from = pos + normal * SHADOW_RAY_OFFSET;
             dir = light_pos - from;
          }
@@ -654,15 +665,13 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
             float dist = (float)sqrt(dist_2);
             if(IsMrgZeroLess(dist))
                continue;
-            float power = 1.0f;
-            if(dist > lp->range_n_scaled)
-               power = (lp->range_f_scaled - dist) / lp->range_delta;
+            float power = (dist > lp->range_n_scaled) ? (lp->range_f_scaled - dist) / lp->range_delta : 1.0f;
             float r_dist = 1.0 / dist;
                               //cos of the angle between the light's direction and the point
             float cos_cone = light_dir.Dot(dir) * r_dist;
             if(cos_cone <= lp->cos_cone_out)
                continue;
-            if(cos_cone < lp->cos_cone_in)
+            if(cos_cone <= lp->cos_cone_in)
                power = (cos_cone - lp->cos_cone_out) * lp->cone_k * power;
             light_color = lp->scaled_color * power * cos_a * r_dist;
             from = pos + normal * SHADOW_RAY_OFFSET;
@@ -683,10 +692,6 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
             col_flags |= TCF_RAY;
          }
          break;
-
-      case I3DLIGHT_AMBIENT:
-         ambient_sum += lp->scaled_color;
-         continue;
       }
       if(scene && (flags & VLPF_SHADOWS) && (lp->mode & I3DLIGHTMODE_LM_SHADOW)){
          if(IsAbsMrgZero(light_color.x + light_color.y + light_color.z))
@@ -699,7 +704,7 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
          I3D_frame *hit = scene->TestColGeo(from, dir, col_flags, &hit_dist, &hit_normal, NULL, &filter,
             TexelCallback, (lod > 0) ? frm : NULL, lod);
                               //billboards cast no shadow
-         if(hit && !(hit->type == FRAME_VISUAL && ((I3D_visual*)hit)->unknown_1d4 == I3D_VISUAL_BILLBOARD)){
+         if(hit && !(hit->GetType() == FRAME_VISUAL && ((I3D_visual*)hit)->GetVisualType() == I3D_VISUAL_BILLBOARD)){
             dir.Normalize();
             if(dir.Dot(hit_normal) >= 0.0f)
                num_hits++;
@@ -710,7 +715,7 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       }
       light_sum += light_color;
    }
-   if(shadowed && num_hits && num_hits == num_tests){
+   if(shadowed && num_hits > 0 && num_hits == num_tests){
                               //in full shadow: magenta, filled in by the neighbor pixels
       color = S_vector(1.0f, 0.0f, 1.0f);
       *shadowed = true;

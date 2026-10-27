@@ -193,8 +193,6 @@ class I3D_frame{
                               //copies the children of a model (I3D_model::DuplicateHierarchy)
    friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
    friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace
-   friend void __fastcall VertexLightingProcess(struct S_vector&, struct S_vector, struct S_vector, class I3D_material*,
-      class I3D_scene*, unsigned int, bool*, class I3D_frame*, int);   //type of the hit, light flags
    friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_singlemesh;  //m_AddFGroups: sector of the source of a mirrored copy
@@ -342,6 +340,7 @@ public:
    I3D_frame *GetFirstChild() const{ return first_child; }
    I3D_frame *GetNextSibling() const{ return next_sibling; }
    I3D_FRAME_TYPE GetType() const{ return type; }
+   bool IsOn() const{ return (frm_flags & FRMF_ON); }   //name from Insanity3D's IsOn1
                               //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
                               // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)
                               //the byte read of frm_flags and the store through f_matrix() give
