@@ -396,13 +396,12 @@ LS3D_RESULT I3D_frame::SetName(const char *new_name){
 
 //----------------------------
 
-                              //not 100%: register choice differs (orig_name for sprintf in eax, not ecx)
-                              // and two instructions swap at the end
 // LS3DF 0x1001b800
 LS3D_RESULT I3D_frame::SetModelName(const char *model_name){
    if(!orig_name)
       orig_name = "";
-   char *new_name = new char[strlen(model_name) + 1 + strlen(orig_name) + 1];
+   int size = strlen(model_name) + 1 + strlen(orig_name) + 1;
+   char *new_name = new char[size];
    if(!new_name){
       dbgPrintf("!! Out of memory  I3D_frame::SetModelName()");
       ReportError(I3DERR_OUTOFMEM, 3);
