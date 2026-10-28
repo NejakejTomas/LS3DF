@@ -213,15 +213,18 @@ I3D_vertex_mesh *I3D_mesh_level::CreateVertexMesh(int num){
 
 //----------------------------
 
-//not 100%: LS3DF tests the flags in memory (test byte [esp+8], 1) before saving registers and loads them
-// later; same logic. Tried: a separate local (if/else, ?:, default 0), ?: as the Lock argument, a local
-// block pointer, an inline helper taking the flags by reference
 // LS3DF 0x10030e80
 I3D_vertex_mesh *I3D_mesh_level::LockVertices(unsigned int flags){
    if(!vertices.vb)
       return NULL;
-   flags = (flags&MESH_LOCK_READONLY) ? (flags | D3DLOCK_READONLY) : 0;
-   return (I3D_vertex_mesh*)vertices.vbuf->m_Lock(vertices.base_index, flags);
+   DWORD lock_flags;
+   if(flags&MESH_LOCK_READONLY)
+                              //bug of the original: lock_flags is not initialized (VC6 keeps it in the
+                              // stack slot of 'this', so Lock gets 'this | D3DLOCK_READONLY')
+      lock_flags |= D3DLOCK_READONLY;
+   else
+      lock_flags = 0;
+   return (I3D_vertex_mesh*)vertices.vbuf->m_Lock(vertices.base_index, lock_flags);
 }
 
 //----------------------------
