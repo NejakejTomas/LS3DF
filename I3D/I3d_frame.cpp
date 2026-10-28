@@ -181,8 +181,6 @@ void I3D_frame::SetDir(const S_vector &dir, float roll){
 }
 
 //----------------------------
-                              //not 100%: LS3DF shares the stack slot of the RotateZMatrix temporary
-                              // with the second product (stack 0x100), we don't (0x140)
 // LS3DF 0x1001b040
 void I3D_frame::SetWorldDir(const S_vector &dir, float roll){
    if(!parent){
@@ -193,9 +191,9 @@ void I3D_frame::SetWorldDir(const S_vector &dir, float roll){
    m_inv.Inverse(parent->GetMatrix());
    S_matrix m;
    m.SetDir(dir);
-   if(fabs(roll) > 1e-5f)
+   if(fabs(roll) > MRG_ZERO)
       m = RotateZMatrix(roll) * m;
-   m *= m_inv;
+   m = m * m_inv;
    f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
    frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
    frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
@@ -217,8 +215,8 @@ void I3D_frame::SetWorldPos(const S_vector &pos){
 //----------------------------
                               //the position of the parented frame is taken from row 3 of the direction
                               // matrix times the parent's inverse matrix; pos is not used there (as in LS3DF)
-                              //not 100%: temporaries as in SetWorldDir; we merge the SetPos tails
-                              // of both branches, LS3DF doesn't
+                              //not 100%: register use at the end (LS3DF keeps frm_flags in eax for the
+                              // inlined SetPos, we in ecx; the SetPos tail uses other registers)
 // LS3DF 0x1001b230
 void I3D_frame::SetWorldPosDir(const S_vector &pos, const S_vector &dir, float roll){
    if(!parent){
@@ -230,9 +228,9 @@ void I3D_frame::SetWorldPosDir(const S_vector &pos, const S_vector &dir, float r
    m_inv.Inverse(parent->GetMatrix());
    S_matrix m;
    m.SetDir(dir);
-   if(fabs(roll) > 1e-5f)
+   if(fabs(roll) > MRG_ZERO)
       m = RotateZMatrix(roll) * m;
-   m *= m_inv;
+   m = m * m_inv;
    f_matrix.SetDir3((const S_vector&)m.m[2], (const S_vector&)m.m[1]);
    frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
    frm_flags |= FRMF_0010 | FRMF_CHANGED_2;

@@ -868,9 +868,8 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
 
 //----------------------------
 
-                              //not 100%: we copy the matrix returned by RotateZMatrix through two temporaries,
-                              // LS3DF builds it in place (as in I3D_scene::WeatherSystemReset); other register
-                              // use, LS3DF keeps the loop counter in the num_segments slot
+                              //not 100%: register use (LS3DF keeps 0 in esi, we in ebx), LS3DF keeps the
+                              // loop counter in the num_segments slot
 // LS3DF 0x10017580
 void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vector &color, int num_segments,
    unsigned int flags){

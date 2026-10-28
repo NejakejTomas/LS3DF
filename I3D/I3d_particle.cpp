@@ -275,7 +275,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       }
       m_pD3DDevice8->SetTexture(0, fg->texture ? fg->texture->d3d_texture : NULL);
    }
-   pGlobalIGraph->SetWorldMatrix(identity_matrix);
+   pGlobalIGraph->SetWorldMatrix(*(S_matrix*)I3D_identity_matrix);
    SetVertexFormat(VF_LVERTEX);
    if(!is_mesh){
                               //original bug: 6 vertices for each quad, the quads have 4 (also in LS3D)

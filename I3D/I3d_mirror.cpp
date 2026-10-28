@@ -372,7 +372,7 @@ int I3D_mirror::ProcessMirror(){
    setNewCullState(D3DCULL_NONE);
    setNewCullState(D3DCULL_CCW);
    setNewClipState((CLIP_STATE)1);
-   pGlobalIGraph->SetWorldMatrix(identity_matrix);
+   pGlobalIGraph->SetWorldMatrix(*(S_matrix*)I3D_identity_matrix);
    m_pD3DDevice8->SetTexture(0, NULL);
    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, faces, num_faces, LVertList.begin(),
       ST_LVERTEX);

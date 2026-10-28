@@ -228,6 +228,9 @@ struct S_vector4: public S_vector{
 struct S_matrix{
    float m[4][4];
 #ifndef GHIDRA_TYPES
+                              //user-declared (as Insanity3D's): VC6 then builds a returned matrix directly in
+                              // its destination, without a copy (docs/codegen.md)
+   S_matrix(){}
    S_matrix &Make(const S_matrix&, const S_matrix&);
    S_matrix &Make4X4(const S_matrix&, const S_matrix&);
    inline float &operator()(int y, int x){ return m[y][x]; }
@@ -254,9 +257,10 @@ struct S_matrix{
 };
 
 #ifndef GHIDRA_TYPES
-                              //no public name in LS3D: a static in the header, so every object that uses it
-                              // has its own copy (LS3DF: 0x1009bf48 in I3d_math.obj, 0x1009bcf8, ...)
-static const S_matrix identity_matrix = {
+                              //identity matrix, used as *(S_matrix*)I3D_identity_matrix (Insanity3D's name and
+                              // type); a static in the header, so every object has its own copy (LS3DF: 58,
+                              // 0x1009bf48 in I3d_math.obj, ...); no I3DGetIdentityMatrix() in LS3D/LS3DF
+static const float I3D_identity_matrix[] = {
    1.0f, 0.0f, 0.0f, 0.0f,
    0.0f, 1.0f, 0.0f, 0.0f,
    0.0f, 0.0f, 1.0f, 0.0f,

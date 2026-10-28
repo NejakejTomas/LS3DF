@@ -911,9 +911,7 @@ I3D_interpolator *const *I3D_scene::GetInterpolators() const{
 
 //----------------------------
 
-                              //not 100%: we copy the matrix returned by RotateZMatrix into another temporary
-                              // (rep movs, 0x40 bytes more stack), LS3DF passes it on directly; the rest
-                              // differs by register use only
+                              //not 100%: the ws_elements.reset() store is one fld/fmul earlier than in LS3DF
 // LS3DF 0x1004b3b0
 void I3D_scene::WeatherSystemReset(){
    unsigned int keep_flags = ws_flags & WSF_0001;
@@ -1050,9 +1048,7 @@ static inline unsigned int DoubleColor(unsigned int c){
 #define WS_UPDATE_COLORS      1           //the colors in ws_vertices
 #define WS_UPDATE_SHAPES      2           //the corners of the elements
 
-                              //not 100%: we copy the matrix returned by RotateZMatrix twice
-                              // (codegen.md, "Open problems"), so the stack frame is 0x80 bytes
-                              // bigger and all stack offsets differ
+                              //not 100%: other layout of the case blocks and register use
 // LS3DF 0x1004bce0
 void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
                               //float values come as their bits (I3DIntAsFloat)
@@ -1261,9 +1257,8 @@ static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
    return true;
 }
 
-                              //not 100%: the RotateZMatrix/RotateYMatrix copies as in
-                              // SetWeatherSystemParam (bigger frame), other inline decisions and
-                              // register use; behavior checked against LS3DF
+                              //not 100%: bigger frame, other inline decisions and register use; behavior
+                              // checked against LS3DF
 // LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
    if(!(ws_flags & WSF_0001) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_param_10){
@@ -1524,7 +1519,7 @@ void I3D_scene::m_RenderWeatherSystem(){
       m_pD3DDevice8->SetTexture(0, NULL);
    m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
    setNewCullState(D3DCULL_NONE);
-   pGlobalIGraph->SetWorldMatrix(identity_matrix);
+   pGlobalIGraph->SetWorldMatrix(*(S_matrix*)I3D_identity_matrix);
    SetVertexFormat(VF_LVERTEX);
    m_pD3DDevice8->SetStreamSource(0, ws_vertices.vb, sizeof(LVERTEX));
    m_pD3DDevice8->DrawPrimitive(D3DPT_TRIANGLELIST, ws_vertices.base_index, ws_num_drawn * 4);

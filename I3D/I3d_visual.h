@@ -108,7 +108,7 @@ public:
 // LS3DF 0x1002ad00
    const S_matrix &GetGeoMatrix(){
       if(vis_flags & VISF_0040)
-         return identity_matrix;
+         return *(S_matrix*)I3D_identity_matrix;
       if(!(frm_flags & FRMF_WMAT_VALID))
          UpdateWMatrixProc();
       return matrix;
@@ -118,7 +118,7 @@ public:
 // Inverse of GetGeoMatrix, made when needed (name is a guess).
    const S_matrix &GetInvGeoMatrix(){
       if(vis_flags & VISF_0040)
-         return identity_matrix;
+         return *(S_matrix*)I3D_identity_matrix;
       if(!(vis_flags & VISF_INV_MATRIX_VALID)){
          vis_flags |= VISF_INV_MATRIX_VALID;
          inv_geo_matrix.Inverse(GetMatrix());

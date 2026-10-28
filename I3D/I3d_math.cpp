@@ -1,5 +1,6 @@
 #include "I3d_math.h"
 #include <stdlib.h>
+#include <string.h>
 
 // LS3DF 0x1002cda0
 float __cdecl RandFloat(){
@@ -10,7 +11,7 @@ float __cdecl RandFloat(){
 
 // LS3DF 0x1002cdc0
 S_matrix I3DAPI RotateXMatrix(float angle){
-   S_matrix matrix = identity_matrix;
+   S_matrix matrix = *(S_matrix*)I3D_identity_matrix;
    float cosine = (float)cos(angle);
    float sine = (float)sin(angle);
    matrix.m[1][1] = cosine;
@@ -24,7 +25,7 @@ S_matrix I3DAPI RotateXMatrix(float angle){
 
 // LS3DF 0x1002ce10
 S_matrix I3DAPI RotateYMatrix(float angle){
-   S_matrix matrix = identity_matrix;
+   S_matrix matrix = *(S_matrix*)I3D_identity_matrix;
    float cosine = (float)cos(angle);
    float sine = (float)sin(angle);
    matrix.m[0][0] = cosine;
@@ -38,7 +39,7 @@ S_matrix I3DAPI RotateYMatrix(float angle){
 
 // LS3DF 0x1002ce60
 S_matrix I3DAPI RotateZMatrix(float angle){
-   S_matrix matrix = identity_matrix;
+   S_matrix matrix = *(S_matrix*)I3D_identity_matrix;
    float cosine = (float)cos(angle);
    float sine = (float)sin(angle);
    matrix.m[0][0] = cosine;
@@ -62,7 +63,7 @@ float I3DAPI S_vector2::AngleTo(const S_vector2 &v) const{
 
 // LS3DF 0x1002cf20
 void I3DAPI S_matrix::Identity(){
-   *this = identity_matrix;
+   memcpy(this, I3D_identity_matrix, sizeof(S_matrix));
 }
 
 //----------------------------
@@ -202,7 +203,7 @@ bool I3DAPI S_matrix::Inverse(const S_matrix &m1){
    m[2][0] = m1.m[2][1] * m1.m[1][0] - m1.m[1][1] * m1.m[2][0];
    float det = m1.m[0][0] * m[0][0] - m[1][0] * m1.m[0][1] + m[2][0] * m1.m[0][2];
    if(fabs(det) < MRG_ZERO){
-      *this = identity_matrix;
+      *this = *(S_matrix*)I3D_identity_matrix;
       return false;
    }
                               //as D3DMath_MatrixInvert (DirectX SDK samples): '-inv_det * (...)' gives
@@ -964,28 +965,27 @@ S_matrix &S_matrix::Make4X4(const S_matrix &m1, const S_matrix &m2){
 
 // LS3DF 0x1002d9d0
 void I3DAPI S_matrix::SetDir(const S_vector &dir){
-   *this = identity_matrix;
+   *this = *(S_matrix*)I3D_identity_matrix;
    S_vector &right = (S_vector&)m[0];
    ((S_vector&)m[2]).SetNormalized(dir);
                               //right vector in the xz plane, perpendicular to dir
+                              // (written with m[0]: with "right" the operand order of the cross product
+                              // below differs)
    float sq = dir.z * dir.z + dir.x * dir.x;
    if(sq > MRG_ZERO){
       if(fabs(sq - 1.0f) < MRG_ZERO){
-         right.x = dir.z;
-         right.z = -dir.x;
+         m[0][0] = dir.z;
+         m[0][2] = -dir.x;
       }else{
          float inv_mag = 1.0f / (float)sqrt(sq);
-         right.x = inv_mag * dir.z;
-         right.z = -(inv_mag * dir.x);
+         m[0][0] = inv_mag * dir.z;
+         m[0][2] = -(inv_mag * dir.x);
       }
    }
    if(fabs(dir.z) + fabs(dir.x) > MRG_ZERO)
-      right.SetNormalized(S_vector(dir.z, 0.0f, -dir.x));
-                              //up = -(right x dir); written with m[0] (the "right" reference gives another
-                              // operand order)
-   S_vector cross(m[0][1] * dir.z - m[0][2] * dir.y, m[0][2] * dir.x - dir.z * m[0][0],
-      dir.y * m[0][0] - m[0][1] * dir.x);
-   (S_vector&)m[1] = S_vector(-cross.x, -cross.y, -cross.z);
+      ((S_vector&)m[0]).SetNormalized(S_vector(dir.z, 0.0f, -dir.x));
+   S_vector &up = (S_vector&)m[1];
+   up = -right.Cross(dir);
 }
 
 //----------------------------
@@ -1031,9 +1031,9 @@ void I3DAPI S_matrix::SetDir(const S_vector &dir, const S_vector &up){
 void I3DAPI S_matrix::SetRot3(const S_quat &q){
    if(fabs(q.s) >= 1.0 - MRG_ZERO){
                               //no rotation: identity 3x3 part
-      (S_vector&)m[0] = (const S_vector&)identity_matrix.m[0];
-      (S_vector&)m[1] = (const S_vector&)identity_matrix.m[1];
-      (S_vector&)m[2] = (const S_vector&)identity_matrix.m[2];
+      (S_vector&)m[0] = (*(S_matrix*)I3D_identity_matrix)(0);
+      (S_vector&)m[1] = (*(S_matrix*)I3D_identity_matrix)(1);
+      (S_vector&)m[2] = (*(S_matrix*)I3D_identity_matrix)(2);
       return;
    }
    float x2 = q.v.x + q.v.x;
@@ -1320,7 +1320,7 @@ S_matrix I3DAPI S_quat::RotationMatrix() const{
    S_matrix rtn;
    if(fabs(s) >= 1.0f){
                               //no rotation
-      rtn = identity_matrix;
+      rtn = *(S_matrix*)I3D_identity_matrix;
                               //separate return: one shared return orders the final copy differently
       return rtn;
    }
@@ -1656,7 +1656,7 @@ static inline S_matrix MultMatrix(const S_matrix &m1, const S_matrix &m2){
 
                               //rotation about z; inline copy of RotateZMatrix
 static inline S_matrix RollMatrix(float angle){
-   S_matrix matrix = identity_matrix;
+   S_matrix matrix = *(S_matrix*)I3D_identity_matrix;
    float cosine = (float)cos(angle);
    float sine = (float)sin(angle);
    matrix.m[0][0] = cosine;
