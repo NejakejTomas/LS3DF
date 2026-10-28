@@ -911,7 +911,6 @@ I3D_interpolator *const *I3D_scene::GetInterpolators() const{
 
 //----------------------------
 
-                              //not 100%: the ws_elements.reset() store is one fld/fmul earlier than in LS3DF
 // LS3DF 0x1004b3b0
 void I3D_scene::WeatherSystemReset(){
    unsigned int keep_flags = ws_flags & WSF_0001;
@@ -927,8 +926,8 @@ void I3D_scene::WeatherSystemReset(){
       ws_param_7 = .03f;
    }
    ws_flags |= keep_flags | WSF_0002 | WSF_0004;
-   ws_param_8 = 25.0f;
-   ws_param_9 = 12.0f;
+   ws_area_size = 25.0f;
+   ws_area_height = 12.0f;
    ws_param_10 = 1000;
    ws_unknown_2c4 = 3000;
    ws_dir = S_vector(0.0f, -1.0f, 0.0f) * RotateZMatrix(.2f);
@@ -937,7 +936,7 @@ void I3D_scene::WeatherSystemReset(){
    ws_dir_2 = ws_dir;
    ws_matrix.SetDir(ws_dir_2);
    ws_elements.reset();
-   ws_length = (float)sqrt(ws_param_9 * ws_param_9 + ws_param_8 * ws_param_8);
+   ws_area_radius = (float)sqrt(GetAreaHeight() * GetAreaHeight() + GetAreaSize() * GetAreaSize());
 }
 
 //----------------------------
@@ -1091,13 +1090,13 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       ws_param_7 = I3DIntAsFloat(value) * .5f;
       update = WS_UPDATE_SHAPES;
       break;
-   case WS_PARAM_9:
-      ws_param_9 = I3DIntAsFloat(value);
-      ws_length = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_param_8 * ws_param_8);
+   case WS_PARAM_AREA_HEIGHT:
+      ws_area_height = I3DIntAsFloat(value);
+      ws_area_radius = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_area_size * ws_area_size);
       return;
-   case WS_PARAM_8:
-      ws_param_8 = I3DIntAsFloat(value);
-      ws_length = (float)sqrt((I3DIntAsFloat(value) * I3DIntAsFloat(value)) + ws_param_9 * ws_param_9);
+   case WS_PARAM_AREA_SIZE:
+      ws_area_size = I3DIntAsFloat(value);
+      ws_area_radius = (float)sqrt((I3DIntAsFloat(value) * I3DIntAsFloat(value)) + ws_area_height * ws_area_height);
       return;
    case WS_PARAM_10:
       ws_param_10 = value;
@@ -1204,8 +1203,8 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
                               //float values are returned as their bits
    case WS_PARAM_5: f = ws_param_5 * 1000.0f; return *(unsigned int*)&f;
    case WS_PARAM_6: f = ws_param_6; return *(unsigned int*)&f;
-   case WS_PARAM_8: f = ws_param_8; return *(unsigned int*)&f;
-   case WS_PARAM_9: f = ws_param_9; return *(unsigned int*)&f;
+   case WS_PARAM_AREA_SIZE: f = ws_area_size; return *(unsigned int*)&f;
+   case WS_PARAM_AREA_HEIGHT: f = ws_area_height; return *(unsigned int*)&f;
    case WS_PARAM_7: f = ws_param_7 * 2.0f; return *(unsigned int*)&f;
    case WS_PARAM_10: return ws_param_10;
    case WS_PARAM_DIR_X: f = ws_dir.x; return *(unsigned int*)&f;
@@ -1226,7 +1225,7 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
 //----------------------------
 
                               //new random position of an element in the box around the camera (area size
-                              // ws_param_8 in x and z, ws_param_9 in y); name is ours
+                              // ws_area_size in x and z, ws_area_height in y); name is ours
 static inline S_vector RandomElementPos(const S_vector &cam_pos, float size, float height){
    S_vector pos = cam_pos - S_vector(size, height, size);
    pos.x += RandFloat() * size * 2.0f;
@@ -1325,8 +1324,8 @@ void I3D_scene::m_UpdateWeatherSystem(){
       ws_elements.reserve(ws_param_10);
       for(int i = num_elements; i < ws_param_10; i++){
          WE_STRUCT we;
-         we.pos = RandomElementPos(cam_pos, ws_param_8, ws_param_9);
-         we.min_y = cam_pos.y - ws_param_9;
+         we.pos = RandomElementPos(cam_pos, ws_area_size, ws_area_height);
+         we.min_y = cam_pos.y - ws_area_height;
          we.angle = RandFloat() * PI;
          S_matrix m = RotateZMatrix(we.angle);
          we.corners[1] = S_vector(-ws_param_7, 0.0f, 0.0f) * m;
@@ -1405,7 +1404,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
       I3D_sector *sct = first_sector;
       for(int i = num_sectors; i; i--, sct = sct->next_sector){
          I3D_bsphere bsphere = sct->GetHRBoundVolW().bsphere;
-         float radius = bsphere.radius + ws_length;
+         float radius = bsphere.radius + ws_area_radius;
          if((cam_pos - bsphere.pos).Square() < radius * radius)
             ws_sectors.push_back(sct);
       }
@@ -1416,10 +1415,10 @@ void I3D_scene::m_UpdateWeatherSystem(){
    for(int i = ws_param_10; i; i--, we++){
       S_vector pos = ws_dir * time * speed + we->pos;
       S_vector to_pos = pos - cam_pos;
-      if(pos.y <= we->min_y || to_pos.Square() >= ws_length * ws_length){
+      if(pos.y <= we->min_y || to_pos.Square() >= ws_area_radius * ws_area_radius){
                               //fell out of the area: start again at a random place
-         pos = RandomElementPos(cam_pos, ws_param_8, ws_param_9);
-         we->min_y = cam_pos.y - ws_param_9;
+         pos = RandomElementPos(cam_pos, ws_area_size, ws_area_height);
+         we->min_y = cam_pos.y - ws_area_height;
          to_pos = pos - cam_pos;
       }
       if(ws_flags & WSF_0040){

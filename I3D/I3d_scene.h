@@ -59,8 +59,8 @@ enum WS_PARAM{
    WS_PARAM_5,
    WS_PARAM_6,
    WS_PARAM_7,
-   WS_PARAM_8,
-   WS_PARAM_9,
+   WS_PARAM_AREA_SIZE,
+   WS_PARAM_AREA_HEIGHT,
    WS_PARAM_10,
    WS_PARAM_DIR_X,
    WS_PARAM_DIR_Y,
@@ -222,8 +222,8 @@ class I3D_scene: public I3D_frame{
    float ws_param_5;                       //+0x2ac, WS_PARAM_5 / 1000
    float ws_param_6;                       //+0x2b0
    float ws_param_7;                       //+0x2b4, WS_PARAM_7 / 2
-   float ws_param_8;                       //+0x2b8
-   float ws_param_9;                       //+0x2bc
+   float ws_area_size;                     //+0x2b8, half size of the element box around the camera in x and z
+   float ws_area_height;                   //+0x2bc, half height of the element box
    int ws_param_10;                        //+0x2c0
    int ws_unknown_2c4;                     //+0x2c4
    S_vector ws_dir;                        //+0x2c8, WS_PARAM_DIR_X .. Z
@@ -231,7 +231,7 @@ class I3D_scene: public I3D_frame{
    S_matrix ws_matrix;                     //+0x2e0, direction matrix of ws_dir_2
    unsigned int ws_color_1;                //+0x320
    unsigned int ws_color_2;                //+0x324
-   float ws_length;                        //+0x328, length of (ws_param_8, ws_param_9)
+   float ws_area_radius;                   //+0x328, length of (ws_area_size, ws_area_height)
    C_list<DUMMY_STRUCT> ws_dummies;        //+0x32c
 
    friend class I3D_driver;   //CreateFrame, Render
@@ -251,6 +251,10 @@ class I3D_scene: public I3D_frame{
 //----------------------------
 // Draw the elements filled by m_UpdateWeatherSystem.
    void m_RenderWeatherSystem();
+
+                              //names are ours
+   float GetAreaSize() const{ return ws_area_size; }
+   float GetAreaHeight() const{ return ws_area_height; }
 
                               //I3D_frame methods that do nothing for a scene
    virtual void I3DAPI SetDir(const S_vector &dir, float roll);
