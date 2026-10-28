@@ -69,11 +69,12 @@ public:
 
 //----------------------------
 
-                              //not 100%: LS3DF keeps 0 in edi and loads the node key inside the loop
 // LS3DF 0x1003caf0
 template<class T>
 T *XSBTree<T>::Add_r(_NODE *node){
-   for(;;){
+                              //while(true), not for(;;): other loop shape; the new leaf code is in both branches,
+                              // a shared copy gives other code (docs/codegen.md)
+   while(true){
       if(add_item.key == node->data.key){
                               //the same key: add the item at the end of the node's ring
          _NODE *last = node;
@@ -90,24 +91,27 @@ T *XSBTree<T>::Add_r(_NODE *node){
       if(add_item.key < node->data.key){
          if(!node->left){
             node->left = free_node;
-            break;
+            free_node->data = add_item;
+            free_node->left = NULL;
+            free_node->right = NULL;
+            free_node->next = free_node;
+            ++free_node;
+            return NULL;
          }
          node = node->left;
       }else{
          if(!node->right){
             node->right = free_node;
-            break;
+            free_node->data = add_item;
+            free_node->left = NULL;
+            free_node->right = NULL;
+            free_node->next = free_node;
+            ++free_node;
+            return NULL;
          }
          node = node->right;
       }
    }
-                              //a new leaf
-   free_node->data = add_item;
-   free_node->left = NULL;
-   free_node->right = NULL;
-   free_node->next = free_node;
-   ++free_node;
-   return NULL;
 }
 
 #endif   //!GHIDRA_TYPES
