@@ -32,8 +32,10 @@ C_IBuffer::~C_IBuffer(){
       memset((*blocks)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
       delete *blocks;
    }
-   for(C_block_set::iterator it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ++it)
+   for(C_block_set::iterator it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ){
       delete *it;
+      ++it;
+   }
 
    if(m_pData){
       m_pIB->Unlock();

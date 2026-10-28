@@ -1142,7 +1142,10 @@ void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsign
    }else
       setNewAlphaState((ALPHA_STATE)0);
    ITexture *tex = mat->texture;
-   m_pD3DDevice8->SetTexture(0, tex ? tex->d3d_texture : NULL);
+   if(tex)
+      m_pD3DDevice8->SetTexture(0, tex->d3d_texture);
+   else
+      m_pD3DDevice8->SetTexture(0, NULL);
    SetVertexFormat(VF_LVERTEX);
    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(LVERTEX));
 }

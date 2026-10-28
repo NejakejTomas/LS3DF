@@ -534,11 +534,11 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
                               // order (same result)
 // LS3DF 0x10066be0
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
-
+   S_vector f;
+                              //user: the light filter (S_vector)
    const S_col_texel *texel = (const S_col_texel*)data;
    const I3D_material *mat = texel->material;
    const ITexture *tex = mat->texture;
-   S_vector &filter = *(S_vector*)user;
    if(tex && tex->pixels){
       const unsigned char *pixel = tex->GetPixel(texel->u, texel->v);
       S_vector color(pixel[1] * (1.0f / 255.0f), pixel[2] * (1.0f / 255.0f), pixel[3] * (1.0f / 255.0f));
@@ -552,11 +552,11 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
          return COL_TEXEL_TRANSPARENT;
       if(alpha > .95)
          return COL_TEXEL_SOLID_END;
-      S_vector f = filter * (float)(1.0 - alpha);
-      S_vector tint = f * color * alpha;
-      filter.x = f.x + tint.x;
-      filter.y = f.y + tint.y;
-      filter.z = f.z + tint.z;
+      f = *(S_vector*)user * (float)(1.0 - alpha);
+      S_vector tint = color * f * alpha;
+      (*(S_vector*)user).x = f.x + tint.x;
+      (*(S_vector*)user).y = f.y + tint.y;
+      (*(S_vector*)user).z = f.z + tint.z;
       return COL_TEXEL_SOLID;
    }
    S_vector diffuse = mat->diffuse;
@@ -565,8 +565,8 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
       return COL_TEXEL_TRANSPARENT;
    if(alpha > .95)
       return COL_TEXEL_SOLID_END;
-   filter *= (float)(1.0 - alpha);
-   filter += filter * diffuse * alpha;
+   *(S_vector*)user = *(S_vector*)user * (float)(1.0 - alpha);
+   *(S_vector*)user = *(S_vector*)user + *(S_vector*)user * diffuse * alpha;
    return COL_TEXEL_SOLID;
 }
 
@@ -622,6 +622,7 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       switch(lp->GetLightType()){
       case 0:
       case I3DLIGHT_FOG:
+         continue;
       case I3DLIGHT_FOG_EXP:
       case I3DLIGHT_FOG_EXP2:
          continue;
@@ -642,10 +643,8 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
                continue;
             float dist = (float)sqrt(dist_2);
             cos_a /= dist;
-            if(dist <= lp->range_n_scaled)
-               light_color = lp->scaled_color * cos_a;
-            else
-               light_color = lp->scaled_color * cos_a * (lp->range_f_scaled - dist) / lp->range_delta;
+            light_color = dist <= lp->range_n_scaled ? lp->scaled_color * cos_a :
+               lp->scaled_color * cos_a * (lp->range_f_scaled - dist) / lp->range_delta;
             from = pos + normal * SHADOW_RAY_OFFSET;
             dir = light_pos - from;
          }
@@ -721,19 +720,21 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       *shadowed = true;
       return;
    }
-   color = mat_ambient * ambient_sum + mat_diffuse * light_sum + mat_emissive;
-   float max_c = max(color.x, max(color.y, color.z));
-   if(max_c > 2.0){
+   color = mat_ambient * ambient_sum + light_sum * mat_diffuse + mat_emissive;
+   {
+      float max_c = max(color.x, max(color.y, color.z));
+      if(max_c > 2.0){
                               //keep the hue
-      float r = 1.0f / max_c;
-      color.x = r * color.x * 2.0f;
-      color.y = r * color.y * 2.0f;
-      color.z = r * color.z * 2.0f;
+         float r = 1.0f / max_c;
+         color.x = r * color.x * 2.0f;
+         color.y = r * color.y * 2.0f;
+         color.z = r * color.z * 2.0f;
+      }
+      if(color.x < 0.0f)
+         color.x = 0.0f;
+      if(color.y < 0.0f)
+         color.y = 0.0f;
    }
-   if(color.x < 0.0f)
-      color.x = 0.0f;
-   if(color.y < 0.0f)
-      color.y = 0.0f;
    if(color.z < 0.0f)
       color.z = 0.0f;
    if(shadowed)

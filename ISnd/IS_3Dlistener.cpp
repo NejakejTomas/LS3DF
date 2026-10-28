@@ -149,6 +149,9 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int index, unsigned int value){
          sizeof(eax_value));
       break;
    case DSPROPERTY_EAXLISTENER_REFLECTIONSPAN:
+      pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, index, NULL, 0, (void*)value,
+         sizeof(S_vector));
+      break;
    case DSPROPERTY_EAXLISTENER_REVERBPAN:
       pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, index, NULL, 0, (void*)value,
          sizeof(S_vector));

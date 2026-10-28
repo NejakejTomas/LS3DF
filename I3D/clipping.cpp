@@ -420,9 +420,9 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
    const int first_new_vert = clip_verts_num;
    I3D_triface *dst = clip_to_a ? clip_face_next_a : clip_face_next;
    for(; num_faces--; faces++){
-      const S_clip_vertex *v0 = &clip_verts_buf[faces->vertex[0]];
-      const S_clip_vertex *v1 = &clip_verts_buf[faces->vertex[1]];
       const S_clip_vertex *v2 = &clip_verts_buf[faces->vertex[2]];
+      const S_clip_vertex *v1 = &clip_verts_buf[faces->vertex[1]];
+      const S_clip_vertex *v0 = &clip_verts_buf[faces->vertex[0]];
                               //all vertices outside of one plane
       if(v0->flags & v1->flags & v2->flags)
          continue;
@@ -438,17 +438,17 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
          *dst++ = *faces;
       }else{
          clip_poly_a[0] = faces->vertex[0];
+         clip_poly_num = 3;
          clip_poly_a[3] = faces->vertex[0];
          clip_poly_a[1] = faces->vertex[1];
          clip_poly_a[2] = faces->vertex[2];
          const unsigned short *src = clip_poly_a;
          unsigned short *out = clip_poly_b;
          bool swapped = false;
-         clip_poly_num = 3;
          if(or_flags & (CLIPF_NEAR | CLIPF_FAR)){
             while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                if(p0->flags & CLIPF_NEAR){
                   if(!(p1->flags & CLIPF_NEAR)){
                      if(p1->flags & CLIPF_FAR){
@@ -458,19 +458,19 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
                         CLIP_Z_2(0.0f, -1.0f, 1.0f);
                   }
                }else
-               if(p0->flags & CLIPF_FAR){
-                  if(p1->flags & CLIPF_NEAR){
-                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
-                     CLIP_Z_2(0.0f, -1.0f, 1.0f);
-                  }else
-                  if(!(p1->flags & CLIPF_FAR))
-                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
-               }else{
+               if(!(p0->flags & CLIPF_FAR)){
                   *out++ = src[0];
                   if(p1->flags & CLIPF_NEAR)
                      CLIP_Z_2(0.0f, -1.0f, 1.0f);
                   else
                   if(p1->flags & CLIPF_FAR)
+                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
+               }else{
+                  if(p1->flags & CLIPF_NEAR){
+                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
+                     CLIP_Z_2(0.0f, -1.0f, 1.0f);
+                  }else
+                  if(!(p1->flags & CLIPF_FAR))
                      CLIP_Z_2(1.0f, -1.0f, 1.0f);
                }
                ++src;
@@ -484,11 +484,12 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
                if(p0->flags & CLIPF_LEFT){
                   if(!(p1->flags & CLIPF_LEFT)){
-                     if(p1->flags & CLIPF_RIGHT){
+                     if(!(p1->flags & CLIPF_RIGHT))
+                        CLIP_X_ORTHO(-1.0f);
+                     else{
                         CLIP_X_ORTHO(-1.0f);
                         CLIP_X_ORTHO(1.0f);
-                     }else
-                        CLIP_X_ORTHO(-1.0f);
+                     }
                   }
                }else
                if(p0->flags & CLIPF_RIGHT){
@@ -524,19 +525,19 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
                         CLIP_Y_ORTHO(-1.0f);
                   }
                }else
-               if(p0->flags & CLIPF_TOP){
-                  if(p1->flags & CLIPF_BOTTOM){
-                     CLIP_Y_ORTHO(1.0f);
-                     CLIP_Y_ORTHO(-1.0f);
-                  }else
-                  if(!(p1->flags & CLIPF_TOP))
-                     CLIP_Y_ORTHO(1.0f);
-               }else{
+               if(!(p0->flags & CLIPF_TOP)){
                   *out++ = src[0];
                   if(p1->flags & CLIPF_BOTTOM)
                      CLIP_Y_ORTHO(-1.0f);
                   else
                   if(p1->flags & CLIPF_TOP)
+                     CLIP_Y_ORTHO(1.0f);
+               }else{
+                  if(p1->flags & CLIPF_BOTTOM){
+                     CLIP_Y_ORTHO(1.0f);
+                     CLIP_Y_ORTHO(-1.0f);
+                  }else
+                  if(!(p1->flags & CLIPF_TOP))
                      CLIP_Y_ORTHO(1.0f);
                }
                ++src;
@@ -713,7 +714,7 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
                int num_steps = int(dz / RsNonOrthoTessellation);
                num += num_steps;
                S_vector step = (p1->pos - p0->pos) * (1.0f / dz);
-               step *= RsNonOrthoTessellation;
+               step = step * RsNonOrthoTessellation;
                S_vector pos;
                if(p0->pos.z < p1->pos.z)
                   pos = p0->pos;

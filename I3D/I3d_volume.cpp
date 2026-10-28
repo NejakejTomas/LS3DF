@@ -43,12 +43,15 @@ void I3D_volume::UpdateV(){
          SetPos((const S_vector&)GetMatrix().m[3]);
          break;
       case I3DVOLUME_CAPCYL:
+         SetScale(S_vector(scale.x, scale.x, scale.x));
+         break;
       case I3DVOLUME_6:
          SetScale(S_vector(scale.x, scale.x, scale.x));
          break;
       case I3DVOLUME_CYLINDER:
          {
-            S_vector new_scale = scale;
+            S_vector new_scale;
+            new_scale = scale;
             new_scale.y = 1.0f;
             SetScale(new_scale);
          }

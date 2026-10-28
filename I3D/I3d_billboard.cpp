@@ -387,7 +387,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
 
 //----------------------------
 
-//not 100% (58% of the instructions): as I3D_object::m_AddFGroups, LS3DF calls
+//not 100% (66% of the instructions): as I3D_object::m_AddFGroups, LS3DF calls
 // C_list::push_back out of line in the first C_VBuffer::m_Lock (we inline it), keeps this
 // on the stack (we need ebp), its sector search loop is not rotated, and it has 4
 // TransparencyProcess calls (we merge 2); the calls and their order are the same
@@ -471,14 +471,18 @@ void I3D_billboard::m_AddFGroups(){
       lp->frame_change_count = change_count;
    }else
       changed = false;
-   unsigned int base_index = lp->vertices.base_index;
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
+   unsigned int base_index = lp->vertices.base_index;
                               //locked when needed
    unsigned char *dst = NULL;
                               //UV animation of the mesh
    if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
-      lp->UpdateUV((mlevel->level_flags & MLF_ENV_TEXTURE) ? LODC_UV2 : LODC_UV1, mlevel->num_vertices,
-         src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh), mesh->u_offset, mesh->v_offset);
+      if(mlevel->level_flags & MLF_ENV_TEXTURE)
+         lp->UpdateUV(LODC_UV2, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
+            mesh->u_offset, mesh->v_offset);
+      else
+         lp->UpdateUV(LODC_UV1, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
+            mesh->u_offset, mesh->v_offset);
    }
    ProductBillMatrix(AddFGHlpStruct.cam_pos, &bill_matrix);
                               //lighting; the billboard turns with the camera
@@ -579,14 +583,20 @@ void I3D_billboard::m_AddFGroups(){
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
       rfg.fgroup = fg;
       I3D_material *mat = fg->material;
-      rfg.texture = (mat && (mat->mat_flags & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
-      rfg.env_texture = (mat && (mat->mat_flags & MATF_ENV_TEXTURE)) ? mat->GetEnvTexture() : NULL;
+      if(mat && (mat->mat_flags & MATF_TEXTURE))
+         rfg.texture = mat->GetTexture();
+      else
+         rfg.texture = NULL;
+      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+         rfg.env_texture = mat->GetEnvTexture();
+      else
+         rfg.env_texture = NULL;
                               //opaque groups are sorted by texture, transparent ones by depth
       if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && mat->alpha * lod_fade * transparency >= 1.0f){
+      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
          if(mat->mat_flags & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
@@ -988,12 +998,12 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
    size = lf->size;
    fade_in_speed = lf->fade_in_speed;
    fade_out_speed = lf->fade_out_speed;
+   elements = lf->elements;
    max_dist = lf->max_dist;
    near_dist = lf->near_dist;
-   far_dist = lf->far_dist;
-   elements = lf->elements;
    vis_flags = lf->vis_flags & VISF_DUPLICATE_MASK;
    bound_volume = lf->bound_volume;
+   far_dist = lf->far_dist;
    if(lf->vis_flags & VISF_0040){
       if(!(lf->vis_flags & VISF_40000))
          lf->UpdateWBoundProc();
@@ -1002,7 +1012,7 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
       vis_flags &= ~VISF_40000;
                               //the copied flares share the materials
    S_lensflare_element *element = elements.begin();
-   for(int i = elements.size(); i; i--, element++){
+   for(int i = elements.size(); i; element++, i--){
       if(element->material)
          ++element->material->ref;
    }
@@ -1209,7 +1219,11 @@ void I3D_lensflare::Draw(bool visible){
                               //the flare as a screen quad (triangle strip)
          float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
          TLVERTEX verts[4];
-         unsigned int diffuse = FlareColor((i ? glow : 1.0f) * alpha * visibility, color);
+         unsigned int diffuse;
+         if(!i)
+            diffuse = FlareColor(alpha * visibility, color);
+         else
+            diffuse = FlareColor(glow * alpha * visibility, color);
          verts[0].x = x0;
          verts[0].y = y0;
          verts[0].z = 0.0f;
@@ -1242,7 +1256,10 @@ void I3D_lensflare::Draw(bool visible){
          verts[3].specular = 0;
          verts[3].u = 1.0f;
          verts[3].v = 1.0f;
-         m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
+         if(mat->texture)
+            m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
+         else
+            m_pD3DDevice8->SetTexture(0, NULL);
          SetVertexFormat(VF_TLVERTEX);
          m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
       }

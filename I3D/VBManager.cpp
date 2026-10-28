@@ -49,8 +49,10 @@ C_VBuffer::~C_VBuffer(){
       delete *block;
    }
    std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it;
-   for(it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ++it)
+   for(it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ){
       delete *it;
+      ++it;
+   }
 
    if(m_LockedData){
       m_VB->Unlock();

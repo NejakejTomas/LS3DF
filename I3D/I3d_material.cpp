@@ -623,13 +623,16 @@ void I3D_anim_material::LoadImage(){
          }else{
             char *num = name + num_pos;
             char *alpha_num = NULL;
-            if((mat_flags & 0x2000000) && !(mat_flags & 0xa1000000)){
-               int alpha_num_pos = strlen(alpha_name) - 6;
-               if(alpha_num_pos < 0)
-                  dbgPrintf("!! ERROR Anim. texture - invalid alpha name: %s  (name:%s) %s", alpha_name, name,
-                     ImageFileName);
-               else
-                  alpha_num = alpha_name + alpha_num_pos;
+            if(mat_flags & 0x2000000){
+               if(!(mat_flags & 0xa1000000)){
+                  int alpha_num_pos = strlen(alpha_name) - 6;
+                  if(alpha_num_pos < 0){
+                     dbgPrintf("!! ERROR Anim. texture - invalid alpha name: %s  (name:%s) %s", alpha_name, name,
+                        ImageFileName);
+                  }else{
+                     alpha_num = alpha_name + alpha_num_pos;
+                  }
+               }
             }
             for(int i = 0; i < num_frames; i++){
                sprintf(num, "%02i", i);

@@ -214,8 +214,48 @@ I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, unsi
 }
 
 //----------------------------
+                              //can the ray hit box bb (name ours; inline: LS3DF calls the S_vector operators in it
+                              // out of line, as an inlined body gets only the rest of the inline budget)
+inline bool TestColGeoBBox(const I3D_bbox &bb){
+   if(col_from.x >= bb.min.x && col_from.x <= bb.max.x &&
+      col_from.y >= bb.min.y && col_from.y <= bb.max.y &&
+      col_from.z >= bb.min.z && col_from.z <= bb.max.z)
+      return true;
+                              //the line of the ray against the box: separating axes dir x (x, y, z axis)
+   S_vector center = S_vector(bb.max.x + bb.min.x, bb.max.y + bb.min.y, bb.max.z + bb.min.z) * .5f;
+   S_vector to_center = center - col_from;
+   float d = col_dir.x * to_center.x + col_dir.y * to_center.y + col_dir.z * to_center.z;
+   S_vector diff = center - (col_from + col_dir * d);
+   S_vector half_size = (bb.max - bb.min) * .5f;
+   float abs_y = (float)fabs(col_dir.y);
+   float abs_z = (float)fabs(col_dir.z);
+   if(fabs(col_dir.z * diff.y - diff.z * col_dir.y) > abs_y * half_size.z + abs_z * half_size.y)
+      return false;
+   if(fabs(diff.z * col_dir.x - diff.x * col_dir.z) > fabs(col_dir.x) * half_size.z + abs_z * half_size.x)
+      return false;
+   if(fabs(diff.x * col_dir.y - col_dir.x * diff.y) > fabs(col_dir.x) * half_size.y + abs_y * half_size.x)
+      return false;
+   return true;
+}
+
+//----------------------------
+                              //does the ray hit sphere bs (name ours; inline as TestColGeoBBox)
+inline bool TestColGeoBSphere(const I3D_bsphere &bs){
+   S_vector to_center(bs.pos.x - col_from.x, bs.pos.y - col_from.y, bs.pos.z - col_from.z);
+   float d = to_center.Dot(col_dir);
+   if(d < -bs.radius)
+      return false;
+   if(!(col_flags & TCF_RAY) && d > col_dir_len + bs.radius)
+      return false;
+   S_vector diff = (col_from + col_dir * d) - bs.pos;
+   return (diff.Dot(diff) < bs.radius * bs.radius);
+}
+
+//----------------------------
                               //test the ray against frm's hierarchy: skip it if the ray misses its hierarchy box,
                               // test its visual if the ray hits the visual's sphere, then the children
+                              //not 100%: inline budget: LS3DF calls all S_vector operators of the box and sphere
+                              // tests out of line (we inline some); stack layout
 // LS3DF 0x1000e370
 void __fastcall TestColGeoFrame(I3D_frame *frm){
    if(frm == col_skip_frame)
@@ -223,41 +263,20 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
    if(!(frm->frm_flags & FRMF_ON) && !(col_flags & TCF_INVISIBLE))
       return;
    const I3D_bvolume &hr_bvol = frm->GetHRBoundVolW();
-   if(!hr_bvol.bbox.IsValid()){
+   if(hr_bvol.bbox.IsValid()){
+      if(!TestColGeoBBox(hr_bvol.bbox))
+         return;
+   }else{
                               //sectors are always entered
       if(frm->type != FRAME_SECTOR)
-         return;
-   }else
-   if(col_from.x < hr_bvol.bbox.min.x || !(col_from.x <= hr_bvol.bbox.max.x) || col_from.y < hr_bvol.bbox.min.y ||
-      !(col_from.y <= hr_bvol.bbox.max.y) || col_from.z < hr_bvol.bbox.min.z ||
-      !(col_from.z <= hr_bvol.bbox.max.z)){
-                              //the line of the ray against the box: separating axes dir x (x, y, z axis)
-      S_vector center = S_vector(hr_bvol.bbox.max.x + hr_bvol.bbox.min.x, hr_bvol.bbox.max.y + hr_bvol.bbox.min.y,
-         hr_bvol.bbox.max.z + hr_bvol.bbox.min.z) * .5f;
-      S_vector to_center = center - col_from;
-      float d = col_dir.x * to_center.x + col_dir.y * to_center.y + col_dir.z * to_center.z;
-      S_vector diff = center - (col_from + col_dir * d);
-      S_vector half_size = (hr_bvol.bbox.max - hr_bvol.bbox.min) * .5f;
-      float abs_y = (float)fabs(col_dir.y);
-      float abs_z = (float)fabs(col_dir.z);
-      if(abs_y * half_size.z + abs_z * half_size.y < fabs(col_dir.z * diff.y - diff.z * col_dir.y))
-         return;
-      if(fabs(col_dir.x) * half_size.z + abs_z * half_size.x < fabs(diff.z * col_dir.x - diff.x * col_dir.z))
-         return;
-      if(fabs(col_dir.x) * half_size.y + abs_y * half_size.x < fabs(diff.x * col_dir.y - col_dir.x * diff.y))
          return;
    }
    if(frm->type == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
-      const I3D_bsphere &bs = vis->unknown_184.bsphere;
-      S_vector to_center(bs.pos.x - col_from.x, bs.pos.y - col_from.y, bs.pos.z - col_from.z);
-      float d = to_center.Dot(col_dir);
-      if(d >= -bs.radius && ((col_flags & TCF_RAY) || d <= col_dir_len + bs.radius)){
-         S_vector diff = (col_from + col_dir * d) - bs.pos;
-         if(diff.Dot(diff) < bs.radius * bs.radius &&
-            (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+      if(TestColGeoBSphere(vis->unknown_184.bsphere)){
+         if(!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000)){
             switch(vis->unknown_1d4){
             case I3D_VISUAL_LIT_OBJECT:
             case I3D_VISUAL_BILLBOARD:
@@ -283,6 +302,8 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
                               //test the ray against one visual: its bounding box, then (without TCF_BOX_ONLY) the
                               // faces of the mirror or of the mesh's level of detail; keeps the nearest hit in
                               // col_hit_...
+                              //not 100%: inline decisions (LS3DF calls the S_vector operators of the box side
+                              // tests out of line and inlines more of TestFaceTexel), registers, stack layout
 // LS3DF 0x1000e780
 void __fastcall TestColGeoVisual(I3D_visual *vis){
    unsigned int vis_flags = vis->vis_flags;
@@ -290,7 +311,13 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
    S_matrix m;                   //world space -> geometry space
    S_matrix bb_matrix;           //world matrix of a billboard (turned to the ray)
    const I3D_bbox *bbox;
-   if(!(vis_flags & VISF_0040)){
+   if(vis_flags & VISF_0040){
+      loc_dir = col_dir;
+      loc_from = col_from;
+      if(!(vis_flags & VISF_40000))
+         vis->UpdateWBoundProc();
+      bbox = &vis->unknown_184.bbox;
+   }else{
       if(vis->unknown_1d4 == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
          switch(bb->bbrd_mode){
@@ -300,10 +327,10 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                m.Identity();
                m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
                S_vector sc;
-               if(!bb->parent)
-                  sc = bb->scale;
-               else
+               if(bb->parent)
                   sc = bb->GetMatrix().GetScale();
+               else
+                  sc = bb->scale;
                S_vector up = m(1);
                (S_vector&)m.m[0] *= sc.x;
                m.m[1][0] = sc.y * m.m[2][0];
@@ -340,12 +367,6 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       if(!(vis->vis_flags & VISF_20000))
          vis->UpdateBoundProc();
       bbox = &vis->bound_volume.bbox;
-   }else{
-      loc_dir = col_dir;
-      loc_from = col_from;
-      if(!(vis_flags & VISF_40000))
-         vis->UpdateWBoundProc();
-      bbox = &vis->unknown_184.bbox;
    }
                               //ray against the box: t of the entry point and the normal of its side (the
                               // sign is not set)
@@ -436,63 +457,62 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       I3D_mirror *mir = (I3D_mirror*)vis;
       int num_faces;
       const S_vector *verts;
-      if(!mir->num_vertices || !(num_faces = mir->num_faces) || !(verts = mir->vertices))
-         return;
-      const I3D_triface *face = mir->faces;
-      for(; num_faces > 0; num_faces--, face++){
-         const S_vector &v0 = verts[face->vertex[0]];
-         const S_vector &v1 = verts[face->vertex[1]];
-         const S_vector &v2 = verts[face->vertex[2]];
-         S_vector e1 = v1 - v0;
-         S_vector e2 = v2 - v0;
-         S_vector pvec = loc_dir.Cross(e2);
-         float det = e1.Dot(pvec);
-         if(!(det >= 1e-6))
-            continue;
-         S_vector tvec = loc_from - v0;
-         float u = tvec.Dot(pvec);
-         if(!(u >= 0.0 && u <= det))
-            continue;
-         S_vector qvec = tvec.Cross(e1);
-         float v = loc_dir.Dot(qvec);
-         if(!(v >= 0.0 && u + v <= det))
-            continue;
-         float face_t = e2.Dot(qvec);
-         if(!(face_t >= 0.0f))
-            continue;
-         face_t = (1.0f / det) * face_t;
-         float face_dist_2 = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo).Square();
-         if(!((col_flags & TCF_RAY) || face_dist_2 <= col_dir_len_2))
-            continue;
-         if(col_texel_cb){
-            if(SolidHit(vis))
+      if(mir->num_vertices && (num_faces = mir->num_faces) != 0 && (verts = mir->vertices) != NULL){
+         const I3D_triface *face = mir->faces;
+         for(; num_faces > 0; num_faces--, face++){
+            const S_vector &v0 = verts[face->vertex[0]];
+            const S_vector &v1 = verts[face->vertex[1]];
+            S_vector e2 = verts[face->vertex[2]] - v0;
+            S_vector e1 = v1 - v0;
+            S_vector pvec = loc_dir.Cross(e2);
+            float det = e1.Dot(pvec);
+            if(!(det >= 1e-6))
+               continue;
+            S_vector tvec = loc_from - v0;
+            float u = tvec.Dot(pvec);
+            if(!(u >= 0.0 && u <= det))
+               continue;
+            S_vector qvec = tvec.Cross(e1);
+            float v = loc_dir.Dot(qvec);
+            if(!(v >= 0.0 && u + v <= det))
+               continue;
+            float face_t = e2.Dot(qvec);
+            if(!(face_t >= 0.0f))
+               continue;
+            face_t = (1.0f / det) * face_t;
+            float face_dist_2 = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo).Square();
+            if(!((col_flags & TCF_RAY) || face_dist_2 <= col_dir_len_2))
+               continue;
+            if(col_texel_cb){
+               if(SolidHit(vis))
+                  return;
+            }else
+            if(FirstHit(vis))
                return;
-         }else
-         if(FirstHit(vis))
-            return;
-         if(face_dist_2 < best_dist_2){
-            best_dist_2 = face_dist_2;
-            if(col_normal_out || col_cb)
-               normal.GetNormal(v0, v1, v2);
-            hit_face = face;
-            if(col_flags & TCF_ANY_FACE)
-               break;
+            if(face_dist_2 < best_dist_2){
+               best_dist_2 = face_dist_2;
+               if(col_normal_out || col_cb)
+                  normal.GetNormal(v0, v1, verts[face->vertex[2]]);
+               hit_face = face;
+               if(col_flags & TCF_ANY_FACE)
+                  break;
+            }
          }
-      }
-      if(best_dist_2 < 1e16 && ((col_flags & TCF_RAY) || best_dist_2 <= col_dir_len_2)){
-         if(col_cb){
-            col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), (float)sqrt(best_dist_2), vis, col_cb_user);
-            if(col_cb_result > COLL_DONE)
-               return;
-         }
-         if(best_dist_2 < col_hit_dist_2){
-            col_hit_dist_2 = best_dist_2;
-            col_hit_frm = vis;
-            col_hit_normal = normal;
-            col_hit_face[0] = hit_face->vertex[0];
-            col_hit_face[1] = hit_face->vertex[1];
-            col_hit_fgroup = NULL;
-            col_hit_face[2] = hit_face->vertex[2];
+         if(best_dist_2 < 1e16 && ((col_flags & TCF_RAY) || best_dist_2 <= col_dir_len_2)){
+            if(col_cb){
+               col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), (float)sqrt(best_dist_2), vis, col_cb_user);
+               if(col_cb_result > COLL_DONE)
+                  return;
+            }
+            if(best_dist_2 < col_hit_dist_2){
+               col_hit_dist_2 = best_dist_2;
+               col_hit_frm = vis;
+               col_hit_normal = normal;
+               col_hit_face[0] = hit_face->vertex[0];
+               col_hit_face[1] = hit_face->vertex[1];
+               col_hit_fgroup = NULL;
+               col_hit_face[2] = hit_face->vertex[2];
+            }
          }
       }
       return;
@@ -526,9 +546,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          for(num_faces = fg->num_faces; num_faces > 0; num_faces--, face++){
             const S_vector &v0 = *(const S_vector*)(verts + face->vertex[0] * stride);
             const S_vector &v1 = *(const S_vector*)(verts + face->vertex[1] * stride);
-            const S_vector &v2 = *(const S_vector*)(verts + face->vertex[2] * stride);
+            S_vector e2 = *(const S_vector*)(verts + face->vertex[2] * stride) - v0;
             S_vector e1 = v1 - v0;
-            S_vector e2 = v2 - v0;
             S_vector pvec = loc_dir.Cross(e2);
             float det = e1.Dot(pvec);
             if(!(det >= 1e-6))
@@ -548,7 +567,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             float face_dist_2 = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo).Square();
             if(!((col_flags & TCF_RAY) || face_dist_2 <= col_dir_len_2))
                continue;
-            switch(TestFaceTexel(vis, level, fg, face, v0, v1, v2, loc_from, loc_dir, face_t)){
+            switch(TestFaceTexel(vis, level, fg, face, v0, v1, *(const S_vector*)(verts + face->vertex[2] * stride),
+               loc_from, loc_dir, face_t)){
             case FACE_END:
                return;
             case FACE_SKIP:
@@ -558,7 +578,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                best_dist_2 = face_dist_2;
                if(col_normal_out || col_cb){
                               //the edges are scaled for small faces
-                  normal = ((v2 - v1) * 10000.0f).Cross((v0 - v1) * 10000.0f);
+                  normal = ((*(const S_vector*)(verts + face->vertex[2] * stride) - v1) * 10000.0f).Cross(
+                     (v0 - v1) * 10000.0f);
                }
                hit_fgroup = fg;
                hit_face = face;
@@ -574,9 +595,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          for(num_faces = fg->num_faces; num_faces > 0; num_faces--, face++){
             const S_vector &v0 = *(const S_vector*)(verts + face->vertex[0] * stride);
             const S_vector &v1 = *(const S_vector*)(verts + face->vertex[1] * stride);
-            const S_vector &v2 = *(const S_vector*)(verts + face->vertex[2] * stride);
+            S_vector e2 = *(const S_vector*)(verts + face->vertex[2] * stride) - v0;
             S_vector e1 = v1 - v0;
-            S_vector e2 = v2 - v0;
             S_vector pvec = loc_dir.Cross(e2);
             float det = e1.Dot(pvec);
             if(!(det <= -1e-6 || det >= 1e-6))
@@ -596,7 +616,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             float face_dist_2 = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo).Square();
             if(!((col_flags & TCF_RAY) || face_dist_2 <= col_dir_len_2))
                continue;
-            switch(TestFaceTexel(vis, level, fg, face, v0, v1, v2, loc_from, loc_dir, face_t)){
+            switch(TestFaceTexel(vis, level, fg, face, v0, v1, *(const S_vector*)(verts + face->vertex[2] * stride),
+               loc_from, loc_dir, face_t)){
             case FACE_END:
                return;
             case FACE_SKIP:
@@ -607,7 +628,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                   front = false;
                best_dist_2 = face_dist_2;
                if(col_normal_out || col_cb){
-                  normal = ((v2 - v1) * 10000.0f).Cross((v0 - v1) * 10000.0f);
+                  normal = ((*(const S_vector*)(verts + face->vertex[2] * stride) - v1) * 10000.0f).Cross(
+                     (v0 - v1) * 10000.0f);
                               //back side of a 2-sided material: the other normal
                   if(inv_det < 0.0f && fg->material && (fg->material->mat_flags & MATF_2SIDED)){
                      normal.x = -normal.x;
@@ -669,9 +691,9 @@ int I3DAPI TestColTexel(const S_vector&, float, I3D_frame*, void*, void *data){
       }else
          alpha = pixel[0] * (1.0f / 255.0f);
       alpha *= mat->alpha;
-      if(alpha < .1)
-         return COL_TEXEL_TRANSPARENT;
-      return COL_TEXEL_SOLID;
+      if(!(alpha < .1))
+         return COL_TEXEL_SOLID;
+      return COL_TEXEL_TRANSPARENT;
    }
    if(mat->alpha < .1f)
       return COL_TEXEL_TRANSPARENT;
@@ -865,14 +887,13 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
          col_bbox.min.y <= bvol.bbox.max.y && bvol.bbox.min.y <= col_bbox.max.y &&
          col_bbox.min.z <= bvol.bbox.max.z && bvol.bbox.min.z <= col_bbox.max.z){
 
-         const I3D_bsphere &bs = bvol.bsphere;
-         float radius = col_radius + bs.radius;
-         float d = (bs.pos.x - col_from.x) * col_dir.x + (bs.pos.y - col_from.y) * col_dir.y +
-            (bs.pos.z - col_from.z) * col_dir.z;
+         float radius = col_radius + bvol.bsphere.radius;
+         float d = ((bvol.bsphere.pos.x - col_from.x) * col_dir.x + (bvol.bsphere.pos.y - col_from.y) * col_dir.y) +
+            (bvol.bsphere.pos.z - col_from.z) * col_dir.z;
                               //bug: || instead of &&, always true
-         if(d >= -radius || d <= col_dir_len + radius){
+         if(!(d < -radius) || d <= col_dir_len + radius){
             S_vector p(col_dir.x * d + col_from.x, col_dir.y * d + col_from.y, col_dir.z * d + col_from.z);
-            S_vector diff(p.x - bs.pos.x, p.y - bs.pos.y, p.z - bs.pos.z);
+            S_vector diff(p.x - bvol.bsphere.pos.x, p.y - bvol.bsphere.pos.y, p.z - bvol.bsphere.pos.z);
             if(diff.Magnitude2() < radius * radius &&
                (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
                switch(vis->unknown_1d4){
@@ -1003,22 +1024,40 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                p = loc_from + normal * (float)fabs(d_from);
                               //box of the face, larger by the radius
             S_vector bb_min, bb_max;
-            bb_min.x = (v0.x < v1.x) ? v0.x : v1.x;
+            if(v0.x < v1.x)
+               bb_min.x = v0.x;
+            else
+               bb_min.x = v1.x;
             if(bb_min.x > v2.x)
                bb_min.x = v2.x;
-            bb_min.y = (v0.y < v1.y) ? v0.y : v1.y;
+            if(v0.y < v1.y)
+               bb_min.y = v0.y;
+            else
+               bb_min.y = v1.y;
             if(bb_min.y > v2.y)
                bb_min.y = v2.y;
-            bb_min.z = (v0.z < v1.z) ? v0.z : v1.z;
+            if(v0.z < v1.z)
+               bb_min.z = v0.z;
+            else
+               bb_min.z = v1.z;
             if(bb_min.z > v2.z)
                bb_min.z = v2.z;
-            bb_max.x = (v0.x > v1.x) ? v0.x : v1.x;
+            if(v0.x > v1.x)
+               bb_max.x = v0.x;
+            else
+               bb_max.x = v1.x;
             if(bb_max.x < v2.x)
                bb_max.x = v2.x;
-            bb_max.y = (v0.y > v1.y) ? v0.y : v1.y;
+            if(v0.y > v1.y)
+               bb_max.y = v0.y;
+            else
+               bb_max.y = v1.y;
             if(bb_max.y < v2.y)
                bb_max.y = v2.y;
-            bb_max.z = (v0.z > v1.z) ? v0.z : v1.z;
+            if(v0.z > v1.z)
+               bb_max.z = v0.z;
+            else
+               bb_max.z = v1.z;
             if(bb_max.z < v2.z)
                bb_max.z = v2.z;
             bb_min.x -= loc_radius;
@@ -1096,22 +1135,40 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             float move_t = (d_from - loc_radius) / (d_from - d_to);
             S_vector p = loc_to * move_t + loc_from * (1.0f - move_t) - normal * loc_radius;
             S_vector bb_min, bb_max;
-            bb_min.x = (v0.x < v1.x) ? v0.x : v1.x;
+            if(v0.x < v1.x)
+               bb_min.x = v0.x;
+            else
+               bb_min.x = v1.x;
             if(bb_min.x > v2.x)
                bb_min.x = v2.x;
-            bb_min.y = (v0.y < v1.y) ? v0.y : v1.y;
+            if(v0.y < v1.y)
+               bb_min.y = v0.y;
+            else
+               bb_min.y = v1.y;
             if(bb_min.y > v2.y)
                bb_min.y = v2.y;
-            bb_min.z = (v0.z < v1.z) ? v0.z : v1.z;
+            if(v0.z < v1.z)
+               bb_min.z = v0.z;
+            else
+               bb_min.z = v1.z;
             if(bb_min.z > v2.z)
                bb_min.z = v2.z;
-            bb_max.x = (v0.x > v1.x) ? v0.x : v1.x;
+            if(v0.x > v1.x)
+               bb_max.x = v0.x;
+            else
+               bb_max.x = v1.x;
             if(bb_max.x < v2.x)
                bb_max.x = v2.x;
-            bb_max.y = (v0.y > v1.y) ? v0.y : v1.y;
+            if(v0.y > v1.y)
+               bb_max.y = v0.y;
+            else
+               bb_max.y = v1.y;
             if(bb_max.y < v2.y)
                bb_max.y = v2.y;
-            bb_max.z = (v0.z > v1.z) ? v0.z : v1.z;
+            if(v0.z > v1.z)
+               bb_max.z = v0.z;
+            else
+               bb_max.z = v1.z;
             if(bb_max.z < v2.z)
                bb_max.z = v2.z;
             bb_min.x -= loc_radius;

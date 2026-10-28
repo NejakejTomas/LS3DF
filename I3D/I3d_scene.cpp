@@ -1085,24 +1085,24 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       ws_color_2 = value;
       update = WS_UPDATE_COLORS;
       break;
-   case WS_PARAM_5:
-      ws_param_5 = I3DIntAsFloat(value) * .001f;
-      return;
    case WS_PARAM_6:
       ws_param_6 = I3DIntAsFloat(value);
       update = WS_UPDATE_SHAPES;
       break;
+   case WS_PARAM_5:
+      ws_param_5 = I3DIntAsFloat(value) * .001f;
+      return;
    case WS_PARAM_7:
       ws_param_7 = I3DIntAsFloat(value) * .5f;
       update = WS_UPDATE_SHAPES;
       break;
-   case WS_PARAM_8:
-      ws_param_8 = I3DIntAsFloat(value);
-      ws_length = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_param_9 * ws_param_9);
-      return;
    case WS_PARAM_9:
       ws_param_9 = I3DIntAsFloat(value);
       ws_length = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_param_8 * ws_param_8);
+      return;
+   case WS_PARAM_8:
+      ws_param_8 = I3DIntAsFloat(value);
+      ws_length = (float)sqrt((I3DIntAsFloat(value) * I3DIntAsFloat(value)) + ws_param_9 * ws_param_9);
       return;
    case WS_PARAM_10:
       ws_param_10 = value;
@@ -1293,14 +1293,13 @@ void I3D_scene::m_UpdateWeatherSystem(){
    }else{
                               //rain: the drops slant against the camera movement in x and z
       S_vector dir;
-      if(IsMrgZeroLess(cam_move.x * cam_move.x + cam_move.z * cam_move.z))
-         dir = ws_dir;
-      else{
+      if(!IsMrgZeroLess(cam_move.x * cam_move.x + cam_move.z * cam_move.z)){
          dir = ws_dir * (float)time_delta * ws_param_5;
          dir.x += cam_move.x;
          dir.z += cam_move.z;
          dir.Normalize();
-      }
+      }else
+         dir = ws_dir;
                               //blend the direction in slowly
       if(!IsMrgZeroLess((ws_dir_2 - dir).Square())){
          float blend = (float)time_delta * .01f;
@@ -1458,8 +1457,8 @@ void I3D_scene::m_UpdateWeatherSystem(){
             DUMMY_STRUCT &ds = ws_dummies[j];
             if(ds.change_count != ds.dummy->change_count)
                m_PrepareDummyStruct(&ds, ds.dummy);
-            if(((ds.center - pos).Square() <= ds.radius_2 || (ds.center - end).Square() <= ds.radius_2) &&
-               (IsInDummyBox(ds, pos) || IsInDummyBox(ds, end)))
+            if((ds.center - pos).Square() <= ds.radius_2 || (ds.center - end).Square() <= ds.radius_2)
+            if(IsInDummyBox(ds, pos) || IsInDummyBox(ds, end))
                break;
          }
          if(j >= 0){

@@ -400,8 +400,8 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
          SetMesh(mo, false);
          mo->Release();
       }
-      lightness = mrph->lightness;
       transparency = mrph->transparency;
+      lightness = mrph->lightness;
       break;
    case I3D_VISUAL_LIT_OBJECT:
    case I3D_VISUAL_BILLBOARD:
@@ -410,8 +410,8 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    case I3D_VISUAL_OBJECT:
 copy_mesh:
       SetMesh(mrph->mesh, false);
-      lightness = mrph->lightness;
       transparency = mrph->transparency;
+      lightness = mrph->lightness;
       break;
    default:
       return I3DERR_GENERIC;
@@ -564,7 +564,7 @@ void I3D_morph::m_AddFGroups(){
       if(!dst)
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
       if(m_HardwareCaps & 1){
-         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+         if(MLF_ENV_TEXTURE & mlevel->level_flags)
             TransparencyProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, this, lp);
          else
             TransparencyProcess(dst + offsetof(LVERTEX, diffuse), sizeof(LVERTEX), mlevel, this, lp);
@@ -613,9 +613,12 @@ void I3D_morph::m_AddFGroups(){
       if(!(m_HardwareCaps & 4)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-         FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-            (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), num_verts,
-            AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         else
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
       }
    }
                               //add the face groups to the render list
@@ -623,7 +626,7 @@ void I3D_morph::m_AddFGroups(){
    rfg.sector = AddFGHlpStruct.sector;
    rfg.clip = frm_flags & FRMF_CLIP;
    rfg.vis = this;
-   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
+   for(I3D_face_group *fg = mlevel->fgroups; fg; ){
       rfg.fgroup = fg;
       I3D_material *mat = fg->material;
       if(mat && (mat->mat_flags & MATF_TEXTURE))
@@ -635,11 +638,11 @@ void I3D_morph::m_AddFGroups(){
       else
          rfg.env_texture = NULL;
                               //opaque groups are sorted by texture, transparent ones by depth
-      if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
+      if(!mat || (!rfg.texture && (mat->alpha * lod_fade * transparency) >= 1.0f)){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && mat->alpha * lod_fade * transparency >= 1.0f){
+      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(lod_fade * mat->alpha * transparency < 1.0f)){
          if(mat->mat_flags & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
@@ -650,6 +653,7 @@ void I3D_morph::m_AddFGroups(){
          ++AddFGHlpStruct.num_alpha;
       }
       AddFGHlpStruct.fgroups.push_back(rfg);
+      fg = fg->next;
    }
 }
 

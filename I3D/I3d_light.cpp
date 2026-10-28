@@ -41,11 +41,11 @@ I3D_light::I3D_light():
       dir = (const S_vector&)f_matrix.m[2];
       dir.Normalize();
    }
-   world_dir = dir;
-
    range_n_scaled = range_n * unknown_114;
+
+   world_dir = dir;
    scaled_color = S_vector(1.0f, 1.0f, 1.0f);
-   float rf = unknown_114 * range_f;
+   float rf = (unknown_114 * range_f);
    range_delta = rf - range_n_scaled;
    range_f_scaled = rf;
    range_f_scaled_2 = rf * rf;
@@ -206,8 +206,8 @@ void I3D_light::UpdateV(){
    switch(ltype){
    case I3DLIGHT_POINT:
       world_pos = (const S_vector&)GetMatrix().m[3];
-      range_n_scaled = range_n * unknown_114;
-      range_f_scaled = range_f * unknown_114;
+      range_n_scaled = (range_n * unknown_114);
+      range_f_scaled = (range_f * unknown_114);
       range_f_scaled_2 = range_f_scaled * range_f_scaled;
       range_delta = range_f_scaled - range_n_scaled;
       break;

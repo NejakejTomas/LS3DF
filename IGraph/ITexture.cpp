@@ -158,6 +158,7 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
+//not 100%: other register use, stack layout and inline decisions (1717 of 2621 instructions)
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
@@ -198,7 +199,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       if(!name)
          return I3DERR_INVALIDPARAMS;
       const BITMAPINFOHEADER *mem_bmi = (const BITMAPINFOHEADER*)name;
-      size_x = sx > 0 ? sx : (unsigned short)mem_bmi->biWidth;
+      if(sx > 0)
+         size_x = sx;
+      else
+         size_x = (unsigned short)mem_bmi->biWidth;
       if(sy > 0)
          size_y = sy;
       else
@@ -218,8 +222,16 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       float scale = scale_x < scale_y ? scale_x : scale_y;
       width = (unsigned short)(width * scale);
       height = (unsigned short)(height * scale);
-      unsigned short pow2_x = (m_HardwareCaps&8) ? 4 : 1;
-      unsigned short pow2_y = (m_HardwareCaps&8) ? 4 : 1;
+      unsigned short pow2_x;
+      if(m_HardwareCaps&8)
+         pow2_x = 4;
+      else
+         pow2_x = 1;
+      unsigned short pow2_y;
+      if(m_HardwareCaps&8)
+         pow2_y = 4;
+      else
+         pow2_y = 1;
       while(width > pow2_x)
          pow2_x <<= 1;
       while(height > pow2_y)
@@ -264,8 +276,16 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          float scale = scale_x < scale_y ? scale_x : scale_y;
          width = (unsigned short)(width * scale);
          height = (unsigned short)(height * scale);
-         unsigned short pow2_x = (m_HardwareCaps&8) ? 4 : 1;
-         unsigned short pow2_y = (m_HardwareCaps&8) ? 4 : 1;
+         unsigned short pow2_x;
+         if(m_HardwareCaps&8)
+            pow2_x = 4;
+         else
+            pow2_x = 1;
+         unsigned short pow2_y;
+         if(m_HardwareCaps&8)
+            pow2_y = 4;
+         else
+            pow2_y = 1;
          while(width > pow2_x)
             pow2_x <<= 1;
          while(height > pow2_y)
@@ -299,8 +319,16 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          float scale = scale_x < scale_y ? scale_x : scale_y;
          sx = (unsigned short)(sx * scale);
          sy = (unsigned short)(sy * scale);
-         unsigned short pow2_x = (m_HardwareCaps&8) ? 4 : 1;
-         unsigned short pow2_y = (m_HardwareCaps&8) ? 4 : 1;
+         unsigned short pow2_x;
+         if(m_HardwareCaps&8)
+            pow2_x = 4;
+         else
+            pow2_x = 1;
+         unsigned short pow2_y;
+         if(m_HardwareCaps&8)
+            pow2_y = 4;
+         else
+            pow2_y = 1;
          while(sx > pow2_x)
             pow2_x <<= 1;
          while(sy > pow2_y)
@@ -833,8 +861,17 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          D3DSURFACE_DESC desc;
          D3DLOCKED_RECT lr;
                               //bug of the original: 'surface' is not released when GetDesc or LockRect fails
-         if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface)) || FAILED(surface->GetDesc(&desc)) ||
-            FAILED(surface->LockRect(&lr, NULL, 0))){
+         if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface))){
+            dtaClose(h);
+            dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
+            return I3D_OK;
+         }
+         if(FAILED(surface->GetDesc(&desc))){
+            dtaClose(h);
+            dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
+            return I3D_OK;
+         }
+         if(FAILED(surface->LockRect(&lr, NULL, 0))){
             dtaClose(h);
             dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
             return I3D_OK;
@@ -860,7 +897,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       strcat(cache_name, ".");
       len = strlen(cache_name);
       cache_name[len] = '5';
-      cache_name[len + 1] = (this->format == D3DFMT_R5G6B5) ? '6' : '5';
+      if(this->format == D3DFMT_R5G6B5)
+         cache_name[len + 1] = '6';
+      else
+         cache_name[len + 1] = '5';
       cache_name[len + 2] = '5';
       cache_name[len + 3] = 0;
       int h = dtaOpenWrite(cache_name, 0x10000);
@@ -878,8 +918,17 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          D3DSURFACE_DESC desc;
          D3DLOCKED_RECT lr;
                               //bug of the original: 'surface' is not released when GetDesc or LockRect fails
-         if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface)) || FAILED(surface->GetDesc(&desc)) ||
-            FAILED(surface->LockRect(&lr, NULL, 0))){
+         if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface))){
+            dtaClose(h);
+            dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
+            return I3D_OK;
+         }
+         if(FAILED(surface->GetDesc(&desc))){
+            dtaClose(h);
+            dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
+            return I3D_OK;
+         }
+         if(FAILED(surface->LockRect(&lr, NULL, 0))){
             dtaClose(h);
             dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
             return I3D_OK;
@@ -1377,19 +1426,19 @@ bool ITexture::SaveToTGA(const char *name){
 bool LoadImage(const char *name, unsigned int sx, unsigned int sy, unsigned int flags, void **pixels,
    void **palette, BITMAPINFOHEADER *bmi, bool mem_image, FILETIME *time, int file_handle){
 
-   unsigned char *pal = NULL;
    bool top_down = false;
    unsigned char bytes_per_pixel;
                               //read position in a memory image
    const char *mem = name;
    E_IMAGE_TYPE type;
    BITMAPFILEHEADER bf;
+   unsigned char *pal = NULL;
    S_tga_header tga;
    BITMAPINFOHEADER bi;
 
    if(mem_image){
-      type = IMAGE_BMP;
       bi = *(const BITMAPINFOHEADER*)mem;
+      type = IMAGE_BMP;
       mem += sizeof(BITMAPINFOHEADER);
    }else{
                               //the type is given by the first letter of the last extension; bug of the
@@ -1553,14 +1602,16 @@ bool LoadImage(const char *name, unsigned int sx, unsigned int sy, unsigned int 
          delete[] pal;
          return false;
       }
-      float scale_x = (float)bi.biWidth / sx;
-      float scale_y = (float)bi.biHeight / sy;
       unsigned char *dst = resized;
-      for(int y = 0; y < (int)sy; y++){
-         for(int x = 0; x < (int)sx; x++){
-            memcpy(dst, data + (int)(y * scale_y) * bi.biXPelsPerMeter + (int)(x * scale_x) * bytes_per_pixel,
-               bytes_per_pixel);
-            dst += bytes_per_pixel;
+      float scale_y = (float)bi.biHeight / sy;
+      {
+         float scale_x = (float)bi.biWidth / sx;
+         for(int y = 0; y < (int)sy; y++){
+            for(int x = 0; x < (int)sx; x++){
+               memcpy(dst, data + (int)(y * scale_y) * bi.biXPelsPerMeter + (int)(x * scale_x) * bytes_per_pixel,
+                  bytes_per_pixel);
+               dst += bytes_per_pixel;
+            }
          }
       }
       delete[] data;
@@ -1909,8 +1960,8 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
                               //R, G and B as three planes of sx * sy bytes; the pitch is not used (as in
                               // LS3DF)
          unsigned char *dst_r = (unsigned char*)lr.pBits;
-         unsigned char *dst_g = dst_r + sx * sy;
          unsigned char *dst_b = dst_r + sx * sy * 2;
+         unsigned char *dst_g = dst_r + sx * sy;
          for(unsigned int y = sy; y--; ){
             for(unsigned int x = sx; x--; ){
                *dst_r++ = src[1];
@@ -2040,10 +2091,10 @@ void CreateAllManagedTextures(unsigned int flags){
       C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
       l.set_grow(0x400);
       m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
-         &sys.d3d_texture);
-      sys.d3d_texture->GetSurfaceLevel(0, &sys.surface);
-      sys.surface->GetDesc(&sys.desc);
-      sys.texture = NULL;
+         &m_SysMemTexture[i].d3d_texture);
+      m_SysMemTexture[i].d3d_texture->GetSurfaceLevel(0, &m_SysMemTexture[i].surface);
+      m_SysMemTexture[i].surface->GetDesc(&m_SysMemTexture[i].desc);
+      m_SysMemTexture[i].texture = NULL;
       while(m_MaxAllocatedVRAM[i] > m_CurrentAllocatedVRAM[i]){
          CREATED_TEXTURE *ct = l.push_back();
          m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format,
@@ -2129,7 +2180,16 @@ DWORD WINAPI TextureManagerProc(void *param){
                   index = i;
                }
             }
-            if(oldest_use >= m_TotalFrameCounter - 1){
+            if(oldest_use < m_TotalFrameCounter - 1){
+                              //take it from its texture
+               ITexture *used = m_CreatedTextureList[size_class][index].texture;
+               if(used){
+                  used->d3d_texture = NULL;
+                  used->flags &= ~(TEXTF_REQUESTED | TEXTF_CREATED);
+               }
+               LeaveCriticalSection(&m_TextureManagerCriticalSection);
+               ct = &m_CreatedTextureList[size_class][index];
+            }else{
                               //all are in use: create a new one
                LeaveCriticalSection(&m_TextureManagerCriticalSection);
                D3DFORMAT format = mt->format;
@@ -2140,15 +2200,6 @@ DWORD WINAPI TextureManagerProc(void *param){
                ct->surface->GetDesc(&ct->desc);
                ct->texture = NULL;
                m_CurrentAllocatedVRAM[size_class] += ct->desc.Size;
-            }else{
-                              //take it from its texture
-               ITexture *used = m_CreatedTextureList[size_class][index].texture;
-               if(used){
-                  used->d3d_texture = NULL;
-                  used->flags &= ~(TEXTF_REQUESTED | TEXTF_CREATED);
-               }
-               LeaveCriticalSection(&m_TextureManagerCriticalSection);
-               ct = &m_CreatedTextureList[size_class][index];
             }
          }else
             ct = &m_CreatedTextureList[size_class][index];

@@ -165,8 +165,8 @@ void I3D_occluder::UpdateV(){
    for(i = num_verts; i; i--)
       *world_vert++ = *vert++ * m;
                               //face planes
-   const unsigned short *face = faces;
    S_plane *plane = face_planes;
+   const unsigned short *face = faces;
    for(int j = num_faces; j; j--, face += 3, plane++){
       S_plane face_plane;
       face_plane.ComputePlane(world_vertices[face[0]], world_vertices[face[1]], world_vertices[face[2]]);
@@ -177,12 +177,12 @@ void I3D_occluder::UpdateV(){
    S_vector min = *world_vert, max = *world_vert;
    for(i = num_vertices; --i; ){
       ++world_vert;
-      if(world_vert->x < min.x) min.x = world_vert->x;
-      if(world_vert->y < min.y) min.y = world_vert->y;
-      if(world_vert->z < min.z) min.z = world_vert->z;
-      if(world_vert->x > max.x) max.x = world_vert->x;
-      if(world_vert->y > max.y) max.y = world_vert->y;
-      if(world_vert->z > max.z) max.z = world_vert->z;
+      if(min.x > world_vert->x) min.x = world_vert->x;
+      if(min.y > world_vert->y) min.y = world_vert->y;
+      if(min.z > world_vert->z) min.z = world_vert->z;
+      if(max.x < world_vert->x) max.x = world_vert->x;
+      if(max.y < world_vert->y) max.y = world_vert->y;
+      if(max.z < world_vert->z) max.z = world_vert->z;
    }
    sphere_pos = (max + min) * .5f;
    S_vector half_size = (max - min) * .5f;
@@ -250,7 +250,7 @@ LS3D_RESULT I3D_occluder::Build(){
    }
                               //sort the sides of all faces: sides with the same vertices end in one ring
    const unsigned short *f = faces;
-   for(unsigned int i = 0; i < num_faces; i++, f += 3){
+   for(unsigned int i = 0; i < num_faces; i++){
       TRISIDE2 ts;
       ts.face = i;
       ts.side = 0;
@@ -262,6 +262,7 @@ LS3D_RESULT I3D_occluder::Build(){
       ts.side = 2;
       ts.key = SideKey(f[2], f[0]);
       sides.Add(ts);
+      f += 3;
    }
                               //the neighbour of a side is the next side in its ring (itself if none)
    XSBTree<TRISIDE2>::_NODE *node = sides.Begin();
@@ -326,20 +327,20 @@ void I3D_occluder::UpdateShadow(){
    if(parent && !(parent->frm_flags & FRMF_ON))
       return;
                               //find the faces that face the camera
-   unsigned short *fi = face_info;
    const S_plane_values *fp = (const S_plane_values*)face_planes;
+   unsigned short *fi = face_info;
    for(int i = num_faces; i; i--, fi++){
       const S_plane_values &pl = *fp++;
       I3D_frame *cam = pCurrentCamera;
       if(!(cam->frm_flags & FRMF_WMAT_VALID))
          cam->UpdateWMatrixProc();
-      if(cam->matrix.m[3][0] * pl.nx + pl.ny * cam->matrix.m[3][1] + pl.nz * cam->matrix.m[3][2] + pl.d > 0.0f)
+      if(cam->matrix.m[3][0] * pl.nx + pl.ny * cam->matrix.m[3][1] + (pl.nz * cam->matrix.m[3][2]) + pl.d > 0.0f)
          *fi |= OCCFACE_FRONT;
       else
          *fi &= ~OCCFACE_FRONT;
    }
-   const unsigned short *neighbour = neighbour_faces;
    num_edge_planes = 0;
+   const unsigned short *neighbour = neighbour_faces;
    num_front_planes = 0;
    S_plane_values *front_ptr = front_planes;
    S_plane_values *edge_ptr = edge_planes;
@@ -610,7 +611,7 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
       bool in_front = false, behind = false;
       for(int i = occ_sct->portals.size(); i; i--, prt++){
          const S_plane &pl = (*prt)->plane;
-         if(pl.normal.Dot(cam_pos) + pl.d < 0.0f)
+         if((pl.normal.Dot(cam_pos) + pl.d) < 0.0f)
             behind = true;
          else
             in_front = true;
@@ -623,7 +624,7 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
    int i;
    for(i = sct->portals.size(); i; i--, prt++){
       I3D_portal *p = *prt;
-      if(!(p->plane.normal.Dot(cam_pos) + p->plane.d > 0.0f))
+      if(!((p->plane.normal.Dot(cam_pos) + p->plane.d) > 0.0f))
          continue;
       p->prt_flags &= ~PRTF_OCCLUDED;
       for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
@@ -637,7 +638,7 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
    prt = sct->connected_portals.begin();
    for(i = sct->connected_portals.size(); i; i--, prt++){
       I3D_portal *p = *prt;
-      if(!(p->plane.normal.Dot(cam_pos) + p->plane.d < 0.0f))
+      if(!((p->plane.normal.Dot(cam_pos) + p->plane.d) < 0.0f))
          continue;
       p->prt_flags &= ~PRTF_OCCLUDED;
       if(p->connect_portal)

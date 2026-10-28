@@ -1473,10 +1473,8 @@ void I3DAPI S_quat::Make(const S_matrix &m){
                               //q1: rotate the y axis to up
          S_quat q1;
          if(fabs(norm_up.y) >= 1.0 - MRG_ZERO){
-            if(0.0f < norm_up.y)
-               q1 = S_quat(1.0f, S_vector(0.0f, 0.0f, 0.0f));
-            else
-               q1 = S_quat(0.0f, S_vector(0.0f, 0.0f, 1.0f));
+            q1 = (norm_up.y > 0.0f) ? S_quat(1.0f, S_vector(0.0f, 0.0f, 0.0f)) :
+               S_quat(0.0f, S_vector(0.0f, 0.0f, 1.0f));
          }else{
             S_vector axis;
             axis.SetNormalized(S_vector(norm_up.z, 0.0f, -norm_up.x));

@@ -67,10 +67,10 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
 
    out = (unsigned char*)bits;
    row = (unsigned char*)src->lpSurface;
-   for(y = 0; y < (int)src->dwHeight; y += 4){
+   for(y = 0; y < (int)src->dwHeight; y += 4, row += src->lPitch * 4){
       rows = min(src->dwHeight - y, 4);
       block = row;
-      for(x = 0; x < (int)src->dwWidth; x += 4){
+      for(x = 0; x < (int)src->dwWidth; x += 4, block += bpp * 4){
          for(c = 0; c < 3; c++)
             rgb.weights[c] = weights[c];
          cols = min(src->dwWidth - x, 4);
@@ -80,8 +80,10 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
          case S3TC_ENCODE_ALPHA_EXPLICIT:
             p = block;
             for(i = 0; i < 4; i++, p += src->lPitch - bpp * 4){
-               if(i < rows){
-                  for(j = 0; j < 4; j++, p += bpp){
+               if(!(i < rows))
+                  *(unsigned short*)out = 0;
+               else{
+                  for(j = 0; j < 4; p += bpp, j++){
                      if(j < cols){
                         value = (src->ddpfPixelFormat.dwRGBAlphaBitMask & *(unsigned long*)p) >> alpha_shift;
                         max = src->ddpfPixelFormat.dwRGBAlphaBitMask >> alpha_shift;
@@ -90,8 +92,7 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
                         explicit_bits >>= 4;
                   }
                   *(unsigned short*)out = explicit_bits;
-               }else
-                  *(unsigned short*)out = 0;
+               }
                out += 2;
             }
             break;
@@ -129,8 +130,8 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
             }
                               //the order of the ends selects the mode: ends[0] > ends[1] = 8 levels
             if((alpha.ends[0] > alpha.ends[1]) == (alpha.mode == 6)){
-               index = alpha.ends[0];
                swapped = 1;
+               index = alpha.ends[0];
                alpha.ends[0] = alpha.ends[1];
                alpha.ends[1] = index;
             }else
@@ -211,22 +212,6 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
          }else{
             p = block;
             switch(rgb_mode){
-            case S3TC_ENCODE_RGB_FULL:
-               k = 0;
-               for(i = 0; i < 4; i++, p += src->lPitch - bpp * 4){
-                  for(j = 0; j < 4; j++, p += bpp){
-                     if(j < cols && i < rows){
-                        pixel = *(unsigned long*)p;
-                        map[k++] = rgb.num_points;
-                        point = rgb.points[rgb.num_points++];
-                        for(c = 0; c < 3; c++)
-                           point[c] = (double)((masks[c] & pixel) >> shift[c]) / (masks[c] >> shift[c]);
-                     }else
-                        map[k++] = -1;
-                  }
-               }
-               break;
-
             case S3TC_ENCODE_RGB_COLOR_KEY:
                k = 0;
                for(i = 0; i < 4; i++, p += src->lPitch - bpp * 4){
@@ -266,6 +251,23 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
                   }
                }
                break;
+
+            case S3TC_ENCODE_RGB_FULL:
+               k = 0;
+               for(i = 0; i < 4; i++, p += src->lPitch - bpp * 4){
+                  for(j = 0; j < 4; j++, p += bpp){
+                     if(!(j < cols && i < rows))
+                        map[k++] = -1;
+                     else{
+                        pixel = *(unsigned long*)p;
+                        map[k++] = rgb.num_points;
+                        point = rgb.points[rgb.num_points++];
+                        for(c = 0; c < 3; c++)
+                           point[c] = (double)((masks[c] & pixel) >> shift[c]) / (masks[c] >> shift[c]);
+                     }
+                  }
+               }
+               break;
             }
          }
                               //color block; 3 colors if some pixels are transparent
@@ -287,9 +289,9 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
                               //the order of the colors selects the mode: colors[0] > colors[1] = 4 colors
          if((colors[1] < colors[0]) == (rgb.out_colors == 3)){
             color = colors[0];
+            swapped = 1;
             colors[0] = colors[1];
             colors[1] = color;
-            swapped = 1;
          }
          *(unsigned long*)out = *(unsigned long*)colors;
          out += 4;
@@ -315,9 +317,7 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *src, PALETTEENTRY *pal, DDSURFACEDESC *d
             if(callback(progress, user1, user2))
                return -1;
          }
-         block += bpp * 4;
       }
-      row += src->lPitch * 4;
    }
    return 0;
 }

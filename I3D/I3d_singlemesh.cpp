@@ -227,7 +227,8 @@ void I3D_singlemesh::UpdateBVolumeProc(){
       }
    }
    bound_volume.bbox = bbox;
-   S_vector half_size = (bbox.max - bbox.min) * .5f;
+   S_vector half_size;
+   half_size = (bbox.max - bbox.min) * .5f;
    bound_volume.bsphere.pos = bbox.min + half_size;
    vis_flags = (vis_flags & ~VISF_40000) | VISF_20000;
    bound_volume.bsphere.radius = (float)sqrt(half_size.Square());
@@ -368,7 +369,7 @@ void I3D_singlemesh::UpdateLod(int lod_index){
          int first = mlevel->num_vertices - num_free_verts;
          LS3DVERTEX *src = (LS3DVERTEX*)mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index + first, 0);
          POS_NORM *dst = (POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index + first, 0);
-         for(int i = num_free_verts; i; i--, src++, dst++)
+         for(int i = num_free_verts; i; i--, dst++, src++)
             *dst = *(POS_NORM*)src;
       }
    }
@@ -655,9 +656,12 @@ void I3D_singlemesh::m_AddFGroups(){
          if(!(m_HardwareCaps & 4)){
             if(!dst)
                dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-               (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), num_verts,
-               AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+            if(mlevel->level_flags & MLF_ENV_TEXTURE)
+               FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+                  sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+            else
+               FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+                  sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
          }
       }
    }
@@ -673,10 +677,7 @@ void I3D_singlemesh::m_AddFGroups(){
          rfg.texture = mat->GetTexture();
       else
          rfg.texture = NULL;
-      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
-         rfg.env_texture = mat->GetEnvTexture();
-      else
-         rfg.env_texture = NULL;
+      rfg.env_texture = (mat && (mat->mat_flags & MATF_ENV_TEXTURE)) ? mat->GetEnvTexture() : NULL;
                               //opaque groups are sorted by texture, transparent ones by depth
       if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
          rfg.sort_key = 0;

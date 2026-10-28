@@ -856,7 +856,7 @@ static double RefineEnds(int num_colors, int num_points, double (*points)[3], do
       mask = 0x100 - step;
       for(k = 0; k < 2; k++){
          if(scale[c] != 0.0)
-            refine_x = ends_in[k][c] / scale[c] * 255.0;
+            refine_x = (ends_in[k][c] / scale[c] * 255.0);
          else
             refine_x = 0.0;
          q = (int)floor(refine_x);
@@ -866,7 +866,7 @@ static double RefineEnds(int num_colors, int num_points, double (*points)[3], do
          if(q >= 256)
             q = mask;
          q &= mask;
-         if((q >> refine_bits[c]) + q > refine_x && q - step >= 0)
+         if(((q >> refine_bits[c]) + q <= refine_x) == 0 && q - step >= 0)
             q -= step;
          comb[c][0][k] = comb[c][1 + k][k] = (q >> refine_bits[c]) + q;
          if(q + step < 256)
@@ -928,7 +928,7 @@ static double RefineEnds(int num_colors, int num_points, double (*points)[3], do
             for(m = 0; m < 4; m++)
                comb_colors[c][r][m] = comb[c][r][m] * scale[c] * (1.0/255.0);
             p = comb_err[c][r];
-            for(n = 0; n < num_points; n++){
+            for(n = 0; num_points > n; n++){
                *p++ = (points[n][c] - comb_colors[c][r][0]) * (points[n][c] - comb_colors[c][r][0]) * weights[n];
                *p++ = (points[n][c] - comb_colors[c][r][1]) * (points[n][c] - comb_colors[c][r][1]) * weights[n];
                *p++ = (points[n][c] - comb_colors[c][r][2]) * (points[n][c] - comb_colors[c][r][2]) * weights[n];

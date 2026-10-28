@@ -323,14 +323,11 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       if((flags & FRMF_08000000) || !(flags & FRMF_ON))
          continue;
       const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
-      S_vector pos = bs.pos;
       float radius = bs.radius;
+      S_vector pos = bs.pos;
       float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
       if(frm->type == FRAME_VISUAL){
-         if(view_dist + 10000.0f >= 0.0f)
-            ((I3D_visual*)frm)->view_depth = (view_dist + 10000.0f) * 1000.0f;
-         else
-            ((I3D_visual*)frm)->view_depth = 0.0f;
+         ((I3D_visual*)frm)->view_depth = view_dist + 10000.0f < 0.0f ? 0.0f : 1000.0f * (view_dist + 10000.0f);
       }
       if(view_dist + radius < ctp_near_range)
          continue;
@@ -353,17 +350,17 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
                               //the occluders of the sector: distance from the view plane, FRMF_IN_VIEW if in
                               // the view frustum (side planes through the corners of the near plane)
    I3D_camera *cam = pCurrentCamera;
-   float half_x = cam->near_half_x * 100.0f;
-   float half_y = cam->near_half_y * 100.0f;
    float near_z = cam->range_n * 100.0f;
+   float half_y = cam->near_half_y * 100.0f;
+   float half_x = cam->near_half_x * 100.0f;
    S_vector c0 = S_vector(-half_x, half_y, near_z) * cam->unknown_224;
-   S_vector c1 = S_vector(-half_x, -half_y, near_z) * cam->unknown_224;
+   S_vector c1;
+   c1 = S_vector(-half_x, -half_y, near_z) * cam->unknown_224;
    S_vector c2 = S_vector(half_x, half_y, near_z) * cam->unknown_224;
    S_vector c3 = S_vector(half_x, -half_y, near_z) * cam->unknown_224;
    S_vector cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
-   const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
-   S_frustum_normal view_n = fp.normals[0];
-   float view_d = fp.d[0];
+   float view_d = cam->frustum[I3D_FRUSTUM_NORMAL].d[0];
+   S_frustum_normal view_n = cam->frustum[I3D_FRUSTUM_NORMAL].normals[0];
    S_plane planes[4];
    planes[0].normal.GetNormal(cam_pos, c0, c1);
    planes[0].normal.Normalize();
@@ -378,13 +375,15 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
    planes[3].normal.Normalize();
    planes[3].d = -planes[3].normal.Dot(cam_pos);
    for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
-      const S_vector &sp = occ->sphere_pos;
-      float dist = sp.x * view_n.x + sp.y * view_n.y + sp.z * view_n.z + view_d;
+      float dist = view_n.x * occ->sphere_pos.x + occ->sphere_pos.y * view_n.y + occ->sphere_pos.z * view_n.z +
+         view_d;
       occ->distance = dist;
-      if(dist + occ->sphere_radius > cam->range_n && dist - occ->sphere_radius < cam->range_f){
+      if(!(occ->sphere_radius + dist <= cam->range_n) && !(dist - occ->sphere_radius >= cam->range_f)){
          float neg_radius = -occ->sphere_radius;
-         if(neg_radius < planes[0].normal.Dot(sp) + planes[0].d && neg_radius < planes[1].normal.Dot(sp) + planes[1].d &&
-            neg_radius < planes[2].normal.Dot(sp) + planes[2].d && neg_radius < planes[3].normal.Dot(sp) + planes[3].d)
+         if(neg_radius < planes[0].normal.Dot(occ->sphere_pos) + planes[0].d &&
+            neg_radius < planes[1].normal.Dot(occ->sphere_pos) + planes[1].d &&
+            neg_radius < planes[2].normal.Dot(occ->sphere_pos) + planes[2].d &&
+            neg_radius < planes[3].d + planes[3].normal.Dot(occ->sphere_pos))
             occ->frm_flags |= FRMF_IN_VIEW;
       }
    }
@@ -403,8 +402,8 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
          if(!(frm->frm_flags & FRMF_IN_VIEW))
             continue;
          const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
-         S_vector pos = bs.pos;
          float radius = bs.radius;
+         S_vector pos = bs.pos;
          if(!AddIfInFrustum(frm, pos, radius))
             continue;
       }
@@ -423,20 +422,20 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
                               // same
 // LS3DF 0x100437f0
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
+   ctp_portal = prt;
    I3D_sector *sct = (I3D_sector*)frm;
-   ctp_mode = mode;
    I3D_camera *cam = pCurrentCamera;
-   float half_x = cam->near_half_x * 100.0f;
    float half_y = cam->near_half_y * 100.0f;
    float near_z = cam->range_n * 100.0f;
-   ctp_portal = prt;
+   ctp_mode = mode;
+   float half_x = cam->near_half_x * 100.0f;
                               //corners of the rectangle in world space
    S_vector c0, c1, c2, c3;
    if(!prt){
       S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->unknown_2a4 : cam->unknown_224;
+      S_vector dy = *(S_vector*)m.m[1] * half_y;
       S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
       S_vector dx = *(S_vector*)m.m[0] * half_x;
-      S_vector dy = *(S_vector*)m.m[1] * half_y;
       c0 = center - dy - dx;
       c1 = center + dy + dx;
       c2 = center - dy + dx;
@@ -448,47 +447,46 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
          ctp_far_portal = true;
       S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->unknown_2a4 : cam->unknown_224;
       float x0 = prt->clip_min.x;
-      float y0 = prt->clip_min.y;
       float x1 = prt->clip_max.x;
       float y1 = prt->clip_max.y;
-      S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
       S_vector ax = *(S_vector*)m.m[0] * half_x;
       S_vector ay = *(S_vector*)m.m[1] * half_y;
-      c0 = ax * x0 + ay * y0 + center;
+      S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
+      float y0 = prt->clip_min.y;
       c1 = ax * x1 + ay * y1 + center;
+      c0 = ax * x0 + ay * y0 + center;
       c2 = ax * x1 + ay * y0 + center;
       c3 = ax * x0 + ay * y1 + center;
    }
                               //view plane and ranges of the mode; the backdrop is relative to the camera
    S_vector cam_pos;
-   if(mode == CTP_MODE_BACKDROP){
+   if(mode != CTP_MODE_BACKDROP){
+      if(mode == CTP_MODE_NEAR){
+         cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
+         ctp_view_n.x = cam->frustum[I3D_FRUSTUM_NEAR].normals[0].x;
+         ctp_view_n.y = cam->frustum[I3D_FRUSTUM_NEAR].normals[0].y;
+         ctp_view_n.z = cam->frustum[I3D_FRUSTUM_NEAR].normals[0].z;
+         ctp_view_d = cam->frustum[I3D_FRUSTUM_NEAR].d[0];
+         ctp_near_range = cam->near_range_n;
+         ctp_far_range = cam->near_range_f;
+      }else{
+         cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
+         const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
+         ctp_view_n.x = fp.normals[0].x;
+         ctp_view_n.y = fp.normals[0].y;
+         ctp_near_range = cam->range_n;
+         ctp_view_d = fp.d[0];
+         ctp_far_range = cam->range_f;
+         ctp_view_n.z = fp.normals[0].z;
+      }
+   }else{
       cam_pos = S_vector(0.0f, 0.0f, 0.0f);
-      const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_BACKDROP];
-      ctp_view_n.x = fp.normals[0].x;
-      ctp_view_n.y = fp.normals[0].y;
-      ctp_view_n.z = fp.normals[0].z;
-      ctp_view_d = fp.d[0];
+      ctp_view_d = cam->frustum[I3D_FRUSTUM_BACKDROP].d[0];
+      ctp_view_n.x = cam->frustum[I3D_FRUSTUM_BACKDROP].normals[0].x;
+      ctp_view_n.y = cam->frustum[I3D_FRUSTUM_BACKDROP].normals[0].y;
+      ctp_view_n.z = cam->frustum[I3D_FRUSTUM_BACKDROP].normals[0].z;
       ctp_near_range = sct->scene->backdrop_range_n;
       ctp_far_range = sct->scene->backdrop_range_f;
-   }else
-   if(mode == CTP_MODE_NEAR){
-      cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
-      const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NEAR];
-      ctp_view_n.x = fp.normals[0].x;
-      ctp_view_n.y = fp.normals[0].y;
-      ctp_view_n.z = fp.normals[0].z;
-      ctp_view_d = fp.d[0];
-      ctp_near_range = cam->near_range_n;
-      ctp_far_range = cam->near_range_f;
-   }else{
-      cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
-      const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
-      ctp_view_n.x = fp.normals[0].x;
-      ctp_view_n.y = fp.normals[0].y;
-      ctp_view_n.z = fp.normals[0].z;
-      ctp_view_d = fp.d[0];
-      ctp_near_range = cam->range_n;
-      ctp_far_range = cam->range_f;
    }
                               //side planes through the camera and two corners each
    S_vector n;
@@ -554,11 +552,11 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
          pViewProjMatrix->m[2][3] * v->z + pViewProjMatrix->m[3][3];
       if(w == 0.0f)
          goto full_screen;
-      if(w >= 0.0f){
-         if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
-            prt->clip_flags ^= PRTCLIP_ALL_BEHIND;
-      }else
+      if(w < 0.0f)
          prt->clip_flags |= PRTCLIP_SOME_BEHIND;
+      else
+      if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
+         prt->clip_flags ^= PRTCLIP_ALL_BEHIND;
       float inv_w = 1.0f / w;
       *p = (*v * *pViewProjMatrix) * inv_w;
       p->z = w;
@@ -599,7 +597,7 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
       prt->rect_min = *p;
       prt->rect_max = *p;
       while(p->z > 0.0f){
-         if(p->x < prt->rect_min.x)
+         if(prt->rect_min.x > p->x)
             prt->rect_min.x = p->x;
          if(p->y < prt->rect_min.y)
             prt->rect_min.y = p->y;
@@ -622,9 +620,9 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
    }else{
                               //all in front: the box of the projected vertices
       int i = prt->num_vertices - 1;
+      p = proj;
       prt->rect_min = proj[0];
       prt->rect_max = proj[0];
-      p = proj;
       if(i){
          float min_x = prt->rect_min.x;
          float max_y = prt->rect_max.y;
@@ -632,7 +630,7 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
          float max_x = prt->rect_max.x;
          do{
             ++p;
-            if(p->x < min_x)
+            if(min_x > p->x)
                min_x = p->x;
             if(p->y < min_y)
                min_y = p->y;
@@ -681,22 +679,22 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
          return;
       if(!(prev_prt->clip_max.y >= prt->rect_min.y))
          return;
-      if(prev_prt->clip_min.x <= prt->rect_min.x)
-         prt->clip_min.x = prt->rect_min.x;
-      else
+      if(!(prev_prt->clip_min.x <= prt->rect_min.x))
          prt->clip_min.x = prev_prt->clip_min.x;
-      if(!(prev_prt->clip_max.x < prt->rect_max.x))
-         prt->clip_max.x = prt->rect_max.x;
       else
+         prt->clip_min.x = prt->rect_min.x;
+      if(prev_prt->clip_max.x < prt->rect_max.x)
          prt->clip_max.x = prev_prt->clip_max.x;
-      if(prev_prt->clip_min.y <= prt->rect_min.y)
-         prt->clip_min.y = prt->rect_min.y;
       else
+         prt->clip_max.x = prt->rect_max.x;
+      if(prev_prt->clip_min.y > prt->rect_min.y)
          prt->clip_min.y = prev_prt->clip_min.y;
-      if(!(prev_prt->clip_max.y < prt->rect_max.y))
-         prt->clip_max.y = prt->rect_max.y;
       else
+         prt->clip_min.y = prt->rect_min.y;
+      if(prev_prt->clip_max.y < prt->rect_max.y)
          prt->clip_max.y = prev_prt->clip_max.y;
+      else
+         prt->clip_max.y = prt->rect_max.y;
    }
 parse:
    ParsePortalsInSector(sct, prt);
@@ -840,9 +838,9 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
             if(max_y - min_y < .01) max_y = min_y + .1;
             if(max_z - min_z < .01) max_z = min_z + .1;
                               //the centers must be close
-            if(fabs(center1.x - center.x) > (max_x - min_x) * .1 ||
-               fabs(center1.y - center.y) > (max_y - min_y) * .1 ||
-               fabs(center1.z - center.z) > (max_z - min_z) * .1){
+            if(!(fabs(center1.x - center.x) <= (max_x - min_x) * .1 &&
+               fabs(center1.y - center.y) <= (max_y - min_y) * .1 &&
+               fabs(center1.z - center.z) <= (max_z - min_z) * .1)){
                prt1 = prt1->ring_prev;
                continue;
             }

@@ -293,11 +293,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
    }
    pCurrentCamera->UpdateSector();
    unsigned int clear_flags;
-   if(!in_scene_callback){
+   if(in_scene_callback)
+      clear_flags = 0;
+   else{
       clear_flags = (renderState[RS_CLEAR] != 0);
       pGlobalIGraph->ResetRenderProps();
-   }else
-      clear_flags = 0;
+   }
    if(renderState[RS_CLEAR_ZB])
       clear_flags |= CLEAR_ZB_FLAGS;
                               //viewport of the scene (D3DVIEWPORT8 starts with X, Y, Width, Height)
@@ -333,8 +334,8 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       }
    }
    FOVDistCorrection = (PI * .5f) / pCurrentCamera->fov;
-   render_state_38 = renderState[RS_UNKNOWN_38];
    FOVDistCorrection2 = FOVDistCorrection * FOVDistCorrection;
+   render_state_38 = renderState[RS_UNKNOWN_38];
    RSLodQuality = *(float*)&renderState[RS_LOD_SCALE] * FOVDistCorrection;
 
    if(pCurrentCamera->change_count == pCurrentCamera->last_change_count &&
@@ -366,16 +367,17 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
             if(!renderCameraChanged && area->change_count == area->last_change_count)
                continue;
             area->last_change_count = area->change_count;
-            if(area->CheckPoint(cam_pos)){
-               if(!CurrentActiveAreaList.exist(area))
-                  CurrentActiveAreaList.push_back(area);
-            }else{
+            if(!area->CheckPoint(cam_pos)){
                CurrentActiveAreaList.fast_pop(area);
                for(int j = area->sounds.size(); j--; ){
                   I3D_sound *snd = area->sounds[j];
-                  if(snd->sound_state != SNDSTATE_3 && !(snd->snd_flags & SNDF_OUT_AREA))
-                     SoundsForDeactivation.push_back(snd);
+                  if(snd->sound_state != SNDSTATE_3)
+                     if(!(snd->snd_flags & SNDF_OUT_AREA))
+                        SoundsForDeactivation.push_back(snd);
                }
+            }else{
+               if(!CurrentActiveAreaList.exist(area))
+                  CurrentActiveAreaList.push_back(area);
             }
          }
          I3D_area **active = CurrentActiveAreaList.begin();
@@ -527,8 +529,10 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
    AddFGHlpStruct.sector = NULL;
    if(renderState[RS_USESHADOWS]){
       I3D_shadow **shd = scene->shadows.begin();
-      for(int i = scene->shadows.size(); i; i--, shd++)
+      for(int i = scene->shadows.size(); i; i--){
          (*shd)->UpdateVisual();
+         shd++;
+      }
    }
    pViewProjMatrix = &pCurrentCamera->view_proj;
    ProcessPortals(scene);
@@ -566,8 +570,8 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       if(num_mirrors){
                               //the mirrors: render the mirrored scene of each visible mirror, then draw the
                               // mirror faces into the z-buffer (over the rendered image: black, alpha 0xfe)
-         pViewProjMatrix = &pCurrentCamera->view_proj;
          bool any_visible = false;
+         pViewProjMatrix = &pCurrentCamera->view_proj;
          scene->SetViewProjMatrix(*pViewProjMatrix);
          m_pD3DDevice8->SetTransform(D3DTS_VIEW, (const D3DMATRIX*)&pCurrentCamera->view_matrix);
          m_pD3DDevice8->SetTransform(D3DTS_PROJECTION, (const D3DMATRIX*)&pCurrentCamera->m_proj);

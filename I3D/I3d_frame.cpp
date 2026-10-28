@@ -171,10 +171,12 @@ void I3D_frame::SetDir(const S_vector &dir, float roll){
    S_quat q_pitch, q_yaw, q_roll;
    q_pitch.Make(S_vector(1.0f, 0.0f, 0.0f), pitch);
    q_yaw.Make(S_vector(0.0f, 1.0f, 0.0f), yaw);
-   q_roll.Make(S_vector(0.0f, 0.0f, 1.0f), roll);
-   S_quat q = q_roll * q_pitch;
-   rot = q * q_yaw;
-   frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+   {
+      q_roll.Make(S_vector(0.0f, 0.0f, 1.0f), roll);
+      S_quat q = q_roll * q_pitch;
+      rot = q * q_yaw;
+      frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+   }
    frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
 }
 
@@ -629,7 +631,7 @@ I3D_frame *I3D_frame::GetChild(int index) const{
 static inline int ToUpper(int c){ return (c >= 'a' && c <= 'z') ? c - ('a' - 'A') : c; }
 
                               //not 100%: in the wildcard loops LS3DF computes orig_name - mask once before
-                              // the loop and keeps the count in another register (210 bytes)
+                              // the loop and keeps the count in another register (161 bytes)
 // LS3DF 0x1001c020
 LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsigned int flags,
    const char *mask) const{
@@ -669,7 +671,7 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
                               //compare up to the shorter string (incl. its terminator); '*' matches
                               // the rest, '?' any character
          if(flags & ENUMF_CASESENS){
-            size_t len = strlen((strlen(mask) < strlen(orig_name)) ? mask : orig_name) + 1;
+            size_t len = min(strlen(mask), strlen(orig_name)) + 1;
             for(const char *m = mask; len; m++){
                char c = *m;
                --len;
@@ -681,7 +683,7 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
                   goto children;
             }
          }else{
-            size_t len = strlen((strlen(mask) < strlen(orig_name)) ? mask : orig_name) + 1;
+            size_t len = min(strlen(mask), strlen(orig_name)) + 1;
             for(const char *m = mask; len; m++){
                char c = *m;
                --len;
@@ -791,7 +793,7 @@ I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
                               //compare up to the shorter string (incl. its terminator); '*' matches
                               // the rest, '?' any character
       if(flags & ENUMF_CASESENS){
-         size_t len = strlen((strlen(mask) < strlen(name)) ? mask : name) + 1;
+         size_t len = min(strlen(mask), strlen(name)) + 1;
          int name_offset = name - mask;
          for(const char *m = mask; len; m++){
             char c = *m;
@@ -804,7 +806,7 @@ I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
                goto children;
          }
       }else{
-         size_t len = strlen((strlen(mask) < strlen(name)) ? mask : name) + 1;
+         size_t len = min(strlen(mask), strlen(name)) + 1;
          const char *n = name;
          for(const char *m = mask; len; m++, n++){
             --len;
@@ -1011,14 +1013,13 @@ void I3D_frame::SaveImage(){
 // LS3DF 0x1001cc50
 void I3D_frame::UpdateHRBoundVol(){
    if(type != FRAME_SECTOR){
-      I3D_bbox &bbox = hr_bound.bbox;
       if(type == FRAME_VISUAL){
          I3D_visual *vis = (I3D_visual*)this;
          if(!(vis->vis_flags & VISF_20000))
             vis->UpdateBoundProc();
-         bbox = vis->bound_volume.bbox;
+         hr_bound.bbox = vis->bound_volume.bbox;
       }else
-         bbox.Invalidate();
+         hr_bound.bbox.Invalidate();
                               //add the boxes of the children, in local space
       for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
          if(frm->type == FRAME_VOLUME || !(frm->frm_flags & FRMF_ON))
@@ -1031,12 +1032,13 @@ void I3D_frame::UpdateHRBoundVol(){
          const S_vector *verts = BBoxVertices(frm->hr_bound.bbox);
          const S_matrix &m = frm->GetLocalMatrix();
          for(int i = 0; i < 8; i++){
-            AbsorbVertex(bbox, verts[i] * m);
+            AbsorbVertex(hr_bound.bbox, verts[i] * m);
          }
       }
-      if(bbox.IsValid()){
-         S_vector half_size = (bbox.max - bbox.min) * .5f;
-         hr_bound.bsphere.pos = bbox.min + half_size;
+      if(hr_bound.bbox.IsValid()){
+         S_vector half_size;
+         half_size = (hr_bound.bbox.max - hr_bound.bbox.min) * .5f;
+         hr_bound.bsphere.pos = hr_bound.bbox.min + half_size;
          hr_bound.bsphere.radius = (float)sqrt(half_size.Square());
       }else
          hr_bound.bsphere.radius = 0.0f;

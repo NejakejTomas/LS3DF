@@ -585,7 +585,7 @@ bool I3D_shadow::UpdateShadowBox(){
             }
                               //weaker when the best light is a small part of all light or when the second
                               // one is almost as strong
-            float new_intensity = (best_power / total_power) * best_power * (1.0f / 3.0f);
+            float new_intensity = ((best_power / total_power) * best_power * (1.0f / 3.0f));
             if(second_power > best_power * .95f)
                new_intensity *= 1.0f - (second_power - best_power * .95f) / (best_power * (1.0f - .95f));
             if(new_intensity < SHADOW_MIN_INTENSITY){

@@ -622,17 +622,18 @@ void I3D_object::m_AddFGroups(){
          vis_flags |= VISF_LOD_UV_CHANGED;
    }
                               //the last level of detail fades out in the second half of its range
-   if(lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f){
+   if((lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f) == 0){
+      m_SetLastLodDistTransparency(1.0f);
+   }else{
       float fade_start = mlevel->lod_range * .5f;
-      if(mesh->num_lods > 1)
+      if(!(mesh->num_lods <= 1))
          fade_start += mesh->lods[lod_index - 1]->lod_range * .5f;
       float scale = RSLodQuality * unknown_114;
       float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
-      if(fade > 1.0f)
+      if(1.0f < fade)
          fade = 1.0f;
       m_SetLastLodDistTransparency(fade);
-   }else
-      m_SetLastLodDistTransparency(1.0f);
+   }
 
    bool changed;
    if(lp->frame_change_count != change_count){
@@ -650,13 +651,13 @@ void I3D_object::m_AddFGroups(){
                               //first UV set from the level whose material is used
       const unsigned char *uv;
       unsigned int uv_stride;
-      if(unknown_20c){
+      if(!unknown_20c){
+         uv = src + offsetof(I3D_vertex_mesh, u);
+         uv_stride = sizeof(I3D_vertex_mesh);
+      }else{
                               //a level without vertices keeps only its UVs there (see ~I3D_mesh_level)
          uv = (const unsigned char*)mesh->lods[unknown_20c]->vertices.vbuf;
          uv_stride = sizeof(I3D_text_coor);
-      }else{
-         uv = src + offsetof(I3D_vertex_mesh, u);
-         uv_stride = sizeof(I3D_vertex_mesh);
       }
       unsigned int i;
       if(m_HardwareCaps & 1){
@@ -769,9 +770,12 @@ void I3D_object::m_AddFGroups(){
       if(!(m_HardwareCaps & 4)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-         FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-            (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), num_verts,
-            AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         else
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
       }
    }
                               //add the face groups to the render list
@@ -802,7 +806,7 @@ void I3D_object::m_AddFGroups(){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && mat->alpha * lod_fade * transparency >= 1.0f){
+      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
          if(mat->mat_flags & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else

@@ -130,15 +130,15 @@ inline unsigned int I3D_particle_element_render::GetElementColor(I3D_part_elemen
 // LS3DF 0x1003d0e0
 void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //the elements of the entry: from place 'first' of the sorted list down
-   int first = fg->unknown_0c;
    int num_elements = fg->num_elements;
+   int first = fg->unknown_0c;
    int last = first - num_elements + 1;
                               //all elements of the entry have the same flags
    unsigned int pe_flags = GetSortedElement(first)->unknown_26c;
+   unsigned int num_faces = 0;
    unsigned int is_mesh = pe_flags & PEF_MESH;
    unsigned short num_vertices = 0;
    LVERTEX *verts = NULL;
-   unsigned int num_faces = 0;
    if(is_mesh){
       if(!mesh_vertices.vb && !cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
          D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX), PE_MAX_VERTICES,
@@ -149,7 +149,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          return;
       verts = (LVERTEX*)mesh_vertices.vbuf->m_Lock(mesh_vertices.base_index, 0);
       WORD *indices = mesh_indices.ibuffer->m_Lock(mesh_indices.base_index, 0);
-      for(int i = first; i >= last; i--){
+      for(int i = first; i >= last; ){
          I3D_part_element_base *pe = GetSortedElement(i);
          I3D_mesh_level *mlevel = pe->mesh->lods[0];
                               //world matrix; with unknown_27c turned to the camera (written out twice: in an
@@ -184,6 +184,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          }
          fgroup->UnlockFaces();
          num_vertices += mlevel->num_vertices;
+         i--;
       }
       mesh_vertices.vbuf->m_Unlock();
       mesh_indices.ibuffer->m_Unlock();
@@ -272,23 +273,20 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          setNewAlphaState((ALPHA_STATE)1);
          setNewBlendState((BLEND_STATE)1);
       }
-      if(fg->texture)
-         m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
-      else
-         m_pD3DDevice8->SetTexture(0, NULL);
+      m_pD3DDevice8->SetTexture(0, fg->texture ? fg->texture->d3d_texture : NULL);
    }
    pGlobalIGraph->SetWorldMatrix(identity_matrix);
    SetVertexFormat(VF_LVERTEX);
-   if(is_mesh){
-      m_pD3DDevice8->SetStreamSource(0, mesh_vertices.vb, sizeof(LVERTEX));
-      m_pD3DDevice8->SetIndices(mesh_indices.ib, mesh_vertices.base_index);
-      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, mesh_indices.base_index, num_faces);
-   }else{
+   if(!is_mesh){
                               //original bug: 6 vertices for each quad, the quads have 4 (also in LS3D)
       m_pD3DDevice8->SetStreamSource(0, quad_vertices.vb, sizeof(LVERTEX));
       m_pD3DDevice8->SetIndices(quad_indices.ib, quad_vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_elements * 6, quad_indices.base_index,
          num_elements * 2);
+   }else{
+      m_pD3DDevice8->SetStreamSource(0, mesh_vertices.vb, sizeof(LVERTEX));
+      m_pD3DDevice8->SetIndices(mesh_indices.ib, mesh_vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, mesh_indices.base_index, num_faces);
    }
    if(zwrite_off > 0)
       m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
@@ -583,7 +581,7 @@ void I3D_emitor::Tick(int time){
                               //random position around the emitor
       S_vector pos = GetMatrix()(3);
       pos.x += RandFloat() * param_6 - param_6 * .5;
-      pos.y += RandFloat() * param_6 - param_6 * .5;
+      pos.y = pos.y + (RandFloat() * param_6 - param_6 * .5);
       pos.z += RandFloat() * param_6 - param_6 * .5;
       elem->SetPos(pos);
 
@@ -614,9 +612,9 @@ void I3D_emitor::Tick(int time){
       elem->unknown_2a0.Normalize();
       elem->unknown_2f4 = elem->unknown_294;
       elem->unknown_2ac = elem->unknown_2a0;
-      elem->unknown_2ac.x += param_7 * .5 - RandFloat() * param_7;
-      elem->unknown_2ac.y += param_7 * .5 - RandFloat() * param_7;
-      elem->unknown_2ac.z += param_7 * .5 - RandFloat() * param_7;
+      elem->unknown_2ac.x = elem->unknown_2ac.x + (param_7 * .5 - RandFloat() * param_7);
+      elem->unknown_2ac.y += param_7 * .5 - param_7 * RandFloat();
+      elem->unknown_2ac.z = elem->unknown_2ac.z + (param_7 * .5 - RandFloat() * param_7);
       elem->unknown_2ac.Normalize();
       elem->Update();
 
@@ -833,9 +831,9 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: LS3DF converts step to float again for the speed (fimul), our
-                              // build reuses the conversion from the rotation (stack frame 4 bytes smaller);
-                              // two stores of the scale are in another order
+                              //not 100%: stack slots; LS3DF computes the speed before the color (our order
+                              // gives more equal instructions) and converts step to float again for the
+                              // speed (fimul), our build reuses the conversion from the rotation
 // LS3DF 0x1003fe40
 void I3D_part_element::Tick(int time){
    if(!(frm_flags & FRMF_ON))
@@ -880,7 +878,7 @@ void I3D_part_element::Tick(int time){
       }
       SetRot(rot * rot_step);
                               //grow
-      float scale_grow = step * unknown_2d8 + 1.0;
+      float scale_grow = (step * unknown_2d8) + 1.0;
       SetScale(scale * scale_grow);
                               //fade in and out
       float alpha;
@@ -896,8 +894,8 @@ void I3D_part_element::Tick(int time){
          vis_flags |= VISF_0004;
       }
                               //speed and color by the age
-      unknown_304 = (unknown_2cc - unknown_2c8) / unknown_288 * unknown_300 + unknown_2c8;
       S_vector color = (unknown_2e8 - unknown_2dc) / (float)unknown_288 * (float)unknown_300 + unknown_2dc;
+      unknown_304 = (unknown_2cc - unknown_2c8) / unknown_288 * unknown_300 + unknown_2c8;
       if(!IsAbsMrgZero(color.x - unknown_270.x) || !IsAbsMrgZero(color.y - unknown_270.y) ||
          !IsAbsMrgZero(color.z - unknown_270.z)){
          unknown_270 = color;
@@ -1045,9 +1043,9 @@ void I3D_part_element_base::m_AddFGroups(){
    }else
       changed = false;
    unsigned int base_index = lp->vertices.base_index;
-   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
                               //locked when needed
    unsigned char *dst = NULL;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
                               //UV animation of the mesh
    if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
       lp->UpdateUV(LODC_UV1, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
@@ -1111,14 +1109,14 @@ void I3D_part_element_base::m_AddFGroups(){
       I3D_material *mat = fg->material;
       rfg.texture = (mat && (mat->mat_flags & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
                               //opaque elements are sorted by texture, the others by depth
-      if((unknown_26c & 1) && lod_fade * transparency >= 1.0f){
+      if(((unknown_26c & 1) && lod_fade * transparency >= 1.0f) == 0){
+         rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
+         ++AddFGHlpStruct.num_alpha;
+      }else{
          rfg.sort_key = 0;
          if(rfg.texture)
             rfg.sort_key = rfg.texture->uid & 0x7fff;
          ++AddFGHlpStruct.num_opaque;
-      }else{
-         rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
-         ++AddFGHlpStruct.num_alpha;
       }
       AddFGHlpStruct.fgroups.push_back(rfg);
    }

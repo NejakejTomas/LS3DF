@@ -259,8 +259,9 @@ C_string m_SearchFullNameInList(C_list<char*> *list, const char *name);
 // LS3DF 0x1006c2c0
 LS3D_RESULT IGraph::CreateITexture(char *name, char *alpha_name, unsigned int flags, ITexture **tex){
    *tex = NULL;
-   if(alpha_name && *alpha_name)
-      flags |= ITC_USE_ALPHA;
+   if(alpha_name)
+      if(*alpha_name)
+         flags |= ITC_USE_ALPHA;
    if(!(flags&(ITC_MEM_IMAGE|ITC_NOT_SHARED))){
       if(!name || !*name)
          return I3DERR_INVALIDPARAMS;
@@ -269,9 +270,7 @@ LS3D_RESULT IGraph::CreateITexture(char *name, char *alpha_name, unsigned int fl
          ITexture *cached = m_CachedTextureList[--i];
          if(cached->create_flags != flags)
             continue;
-         if(_strcmpi(cached->title, name))
-            continue;
-         if((flags&ITC_USE_ALPHA) && _strcmpi(cached->alpha_title, alpha_name))
+         if(_strcmpi(cached->title, name) || ((flags&ITC_USE_ALPHA) && _strcmpi(cached->alpha_title, alpha_name)))
             continue;
          cached->AddRef();
          *tex = cached;
@@ -290,26 +289,28 @@ LS3D_RESULT IGraph::CreateITexture(char *name, char *alpha_name, unsigned int fl
          full_name += name;
       }
    }
-   C_string full_alpha_name;
-   if(alpha_name && strlen(alpha_name)){
-      full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
-      if(!full_alpha_name.Size()){
-         full_alpha_name = "Maps\\";
-         full_alpha_name += alpha_name;
+   {
+      C_string full_alpha_name;
+      if(alpha_name && strlen(alpha_name)){
+         full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
+         if(!full_alpha_name.Size()){
+            full_alpha_name = "Maps\\";
+            full_alpha_name += alpha_name;
+         }
       }
+      const char *alpha_file = NULL;
+      if((flags&ITC_USE_ALPHA) && full_alpha_name.Size())
+         alpha_file = &full_alpha_name[0];
+      const char *file = (flags&ITC_MEM_IMAGE) ? name : &full_name[0];
+      LS3D_RESULT ir = new_tex->Create(file, alpha_file, flags, 0, 0, 0);
+      if(I3D_FAIL(ir)){
+         new_tex->Release();
+         *tex = NULL;
+         return ir;
+      }
+      *tex = new_tex;
+      return I3D_OK;
    }
-   const char *alpha_file = NULL;
-   if((flags&ITC_USE_ALPHA) && full_alpha_name.Size())
-      alpha_file = &full_alpha_name[0];
-   const char *file = (flags&ITC_MEM_IMAGE) ? name : &full_name[0];
-   LS3D_RESULT ir = new_tex->Create(file, alpha_file, flags, 0, 0, 0);
-   if(I3D_FAIL(ir)){
-      new_tex->Release();
-      *tex = NULL;
-      return ir;
-   }
-   *tex = new_tex;
-   return I3D_OK;
 }
 
 //----------------------------
@@ -2163,8 +2164,8 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
             unsigned char *z_dst = (unsigned char*)z_buffer;
             for(int y = tga.height; y; y--){
                memcpy(z_dst, z_lr.pBits, tga.width * 2);
-               z_lr.pBits = (unsigned char*)z_lr.pBits - z_lr.Pitch;
                z_dst += tga.width * 2;
+               z_lr.pBits = (unsigned char*)z_lr.pBits - z_lr.Pitch;
             }
             z_surface->UnlockRect();
             z_surface->Release();
@@ -2207,8 +2208,8 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
          }else{
             for(int y = tga.height; y; y--){
                memcpy((void*)name, lr.pBits, tga.bpp / 8 * tga.width);
-               lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
                name += tga.bpp / 8 * tga.width;
+               lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
             }
          }
       }else{
