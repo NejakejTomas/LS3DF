@@ -830,10 +830,9 @@ void I3D_object::m_AddFGroups(){
                               //env type of a material (ENV_TYPE_...)
 #define MAT_ENV_TYPE(mat) (((mat)->mat_flags >> MATF_ENV_TYPE_SHIFT) & 7)
 
-                              //the asserts (ours, 29 to 40 match) give the function LS3DF's inline budget
+                              //the asserts (ours, 43 to 54 match) give the function LS3DF's inline budget
                               // (docs/codegen.md, "Inlining")
-//not 100% (10 bytes): register choice in two places of the single pass part: ecx/edx swapped in
-// SetTexture(1, env texture) after the first switch, esi instead of ebp for fg before the fg->texture test
+//not 100% (4 bytes): esi instead of ebp for fg before the fg->texture test of the single pass part
 // LS3DF 0x10039280
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    assert(fg);
@@ -849,17 +848,23 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       I3D_object *src = (I3D_object*)unknown_08;
       assert(src);
       if(mat && (mat->mat_flags & MATF_00000800)){
+         assert(mesh->lods[0]);
          lp = src->lods[0];
          num_verts = mesh->lods[0]->num_vertices;
       }else{
+         assert(src->unknown_20c < I3D_OBJECT_NUM_LODS);
+         assert(mesh->lods[src->unknown_20c]);
          lp = src->lods[src->unknown_20c];
          num_verts = mesh->lods[src->unknown_20c]->num_vertices;
       }
    }else{
       if(mat && (mat->mat_flags & MATF_00000800)){
+         assert(mesh->lods[0]);
          lp = lods[0];
          num_verts = mesh->lods[0]->num_vertices;
       }else{
+         assert(unknown_20c < I3D_OBJECT_NUM_LODS);
+         assert(mesh->lods[unknown_20c]);
          lp = lods[unknown_20c];
          num_verts = mesh->lods[unknown_20c]->num_vertices;
       }
@@ -883,21 +888,17 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       }else{
          if(fg->env_texture){
             if(fg->texture){
-               D3DTEXTUREOP op = D3DTOP_ADD;
                switch(MAT_ENV_TYPE(mat)){
                case ENV_TYPE_FACTOR_ALPHA:
                   assert(mat->env_alpha >= 0.0f && mat->env_alpha <= 1.0f);
                   setNewColorOp1(D3DTOP_BLENDFACTORALPHA);
                   m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
                   break;
-               case ENV_TYPE_CURRENT_ALPHA:
-                  op = D3DTOP_BLENDCURRENTALPHA;
-               case ENV_TYPE_ADD:
-                  setNewColorOp1(op);
-                  break;
+               case ENV_TYPE_CURRENT_ALPHA: setNewColorOp1(D3DTOP_BLENDCURRENTALPHA); break;
                case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp1(m_Modulate2X); break;
-               default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+               case ENV_TYPE_ADD: setNewColorOp1(D3DTOP_ADD); break;
+               default: assert(0); dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
                assert(fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTexture(1, fg->env_texture->d3d_texture);
@@ -913,7 +914,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
                case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
-               default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+               default: assert(0); dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
                assert(fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
@@ -966,6 +967,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       assert(lp->vertices.vbuf->m_Stride);
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
+      assert(vb);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
       assert(fgroup->faces.ib);
       assert(fgroup->num_faces);
@@ -1041,7 +1043,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
             case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
             case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
-            default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+            default: assert(0); dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
             }
             assert(fg->env_texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
@@ -1051,6 +1053,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       }
       assert(vbuf->m_Stride);
       SetVertexFormat(vbuf->m_VertexFormat);
+      assert(vb);
       m_pD3DDevice8->SetStreamSource(0, vb, vbuf->m_Stride);
       assert(fgroup->faces.ib);
       assert(fgroup->num_faces);
@@ -1058,6 +1061,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fgroup->faces.base_index,
          fgroup->num_faces);
                               //env texture over the texture: second pass, blended with the frame buffer
+      assert(!fg->env_texture || mat);
       if(fg->env_texture && !(reset & RFG_RESET_TEXCOORDINDEX) &&
          (mat->mat_flags & MATF_ENV_TYPE_MASK) > (ENV_TYPE_CURRENT_ALPHA << MATF_ENV_TYPE_SHIFT)){
          assert(fg->env_texture->d3d_texture);
@@ -1067,7 +1071,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          case ENV_TYPE_MODULATE: setNewBlendState((BLEND_STATE)3); break;
          case ENV_TYPE_MODULATE2X: setNewBlendState((BLEND_STATE)4); break;
          case ENV_TYPE_ADD: setNewBlendState((BLEND_STATE)2); break;
-         default: dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+         default: assert(0); dbgPrintf("renderObject() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
          }
          m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
@@ -1107,6 +1111,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          assert(indices);
          verts = vbuf->m_Lock(base_index, 0);
          assert(verts);
+         assert(vbuf->m_VertexFormat == VF_TLVERTEX || vbuf->m_VertexFormat == VF_TLVERTEX2);
          if(vbuf->m_VertexFormat == VF_TLVERTEX2)
             SwapBytes(verts + offsetof(TLVERTEX, diffuse) + 3, verts + offsetof(TLVERTEX, specular) + 3,
                sizeof(TLVERTEX2), indices, fgroup->num_faces, 1);

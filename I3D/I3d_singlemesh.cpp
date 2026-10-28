@@ -184,8 +184,6 @@ void I3D_singlemesh::UpdateBoundProc(){
 
 //----------------------------
 
-                              //not 100% (11 bytes): in the sphere center LS3DF loads bbox.min first, we load
-                              // half_size first (same result)
 // LS3DF 0x10054810
 void I3D_singlemesh::UpdateBVolumeProc(){
    bound_vertex_change_count = vertex_change_count;
@@ -227,11 +225,11 @@ void I3D_singlemesh::UpdateBVolumeProc(){
       }
    }
    bound_volume.bbox = bbox;
-   S_vector half_size;
-   half_size = (bbox.max - bbox.min) * .5f;
+   S_vector half_size = (bbox.max - bbox.min) * .5f;
    bound_volume.bsphere.pos = bbox.min + half_size;
    vis_flags = (vis_flags & ~VISF_40000) | VISF_20000;
-   bound_volume.bsphere.radius = (float)sqrt(half_size.Square());
+   bound_volume.bsphere.radius = (float)sqrt(half_size.x * half_size.x + half_size.y * half_size.y +
+      half_size.z * half_size.z);
    DiscardHRBoundVol();
 }
 
