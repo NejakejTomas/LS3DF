@@ -799,13 +799,13 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
          I3D_visual *vis = (I3D_visual*)frm;
          if((vis->vis_flags & VISF_0800) && ((I3D_object*)vis)->mesh){
             I3D_object *obj = (I3D_object*)vis;
+                              //the camera is put above the object, between the ranges of the level and of
+                              // the one before it
+            float prev_dist = 0.0f;
                               //VISF_0010: only level 0 is drawn
             int num_lods = 1;
             if(!(vis->vis_flags & VISF_0010))
                num_lods = obj->mesh->num_lods;
-                              //the camera is put above the object, between the ranges of the level and of
-                              // the one before it
-            float prev_dist = 0.0f;
             for(int i = 0; i < num_lods; i++){
                if(!(vis->vis_flags & VISF_40000))
                   vis->UpdateWBoundProc();
@@ -833,7 +833,8 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
 //----------------------------
 
                               //not 100%: LS3DF has an ebp frame (as Render) and stores 0 from eax, we keep it in
-                              // ebx; tried #pragma optimize("y", off) (frame, still ebx) and an empty __asm
+                              // ebx; tried #pragma optimize("y", off) (frame, still ebx), "y" with each other
+                              // letter, an empty __asm, LS3D_RESULT return value
 // LS3DF 0x100658f0
 void I3D_driver::PrecacheScene(I3D_scene *scene){
                               //sector of the render list entries (its fog light is used)

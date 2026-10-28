@@ -135,7 +135,6 @@ unsigned int C_VBuffer::m_Alloc(unsigned int num_vertices, void *owner){
 
 //----------------------------
 
-//not 100%: other register use (LS3DF keeps joined in bl and this on the stack)
 // LS3DF 0x100690d0
 bool C_VBuffer::m_Free(unsigned int first_vertex){
    VBBlock **used = m_UsedBlocks.begin();
@@ -147,33 +146,34 @@ bool C_VBuffer::m_Free(unsigned int first_vertex){
       m_UsedBlocks.fast_remove(i);
 
                               //join with the free blocks right after (bit 1) and right before (bit 2)
-      unsigned char joined = 0;
-      unsigned int num = block->num_vertices;
       unsigned int first = block->first_vertex;
-      do{
-         std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it;
-         for(it = m_FreeBlocks.begin(); ; ++it){
-            if(it == m_FreeBlocks.end())
-               goto done;
-            VBBlock *free_block = *it;
-            if(free_block->first_vertex == first + num){
-               num += free_block->num_vertices;
-               m_FreeBlocks.erase(it);
-               delete free_block;
-               joined |= 1;
-               break;
-            }
-            if(free_block->first_vertex + free_block->num_vertices == first){
-               num += free_block->num_vertices;
-               first = free_block->first_vertex;
-               m_FreeBlocks.erase(it);
-               delete free_block;
-               joined |= 2;
-               break;
-            }
+      unsigned int num = block->num_vertices;
+      unsigned char joined = 0;
+                              //search again from the start after each join
+again:
+      for(std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it = m_FreeBlocks.begin();
+         it != m_FreeBlocks.end(); ++it){
+         VBBlock *free_block = *it;
+         if(free_block->first_vertex == first + num){
+            num += free_block->num_vertices;
+            m_FreeBlocks.erase(it);
+            delete free_block;
+            joined |= 1;
+            if(joined != 3)
+               goto again;
+            break;
          }
-      }while(joined != 3);
-done:
+         if(free_block->first_vertex + free_block->num_vertices == first){
+            first = free_block->first_vertex;
+            num += free_block->num_vertices;
+            m_FreeBlocks.erase(it);
+            delete free_block;
+            joined |= 2;
+            if(joined != 3)
+               goto again;
+            break;
+         }
+      }
       if(joined > 0){
          block->first_vertex = first;
          block->num_vertices = num;

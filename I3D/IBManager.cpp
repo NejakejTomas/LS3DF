@@ -111,10 +111,6 @@ unsigned int C_IBuffer::m_Alloc(unsigned int size, COMPLETE_IB_STRUCT &cs){
 #define MERGED_NEXT 1         //merged with the free block behind
 #define MERGED_PREV 2         //merged with the free block before
 
-//not 100%: LS3DF keeps 'merged' in bl, 'merged_start' and 'block' on the stack;
-// we keep 'merged_start' in ebx and 'merged' on the stack (2026-10-28: ~35 variants tried:
-// types of the 3 locals, declaration order and scope, loop without goto (++it then calls
-// _Inc), index access; 10508 fuzzer tries)
 // LS3DF 0x1005b1b0
 bool C_IBuffer::m_Free(unsigned int start){
    IBBlock **blocks = m_UsedBlocks.begin();
@@ -128,30 +124,30 @@ bool C_IBuffer::m_Free(unsigned int start){
       unsigned int merged_start = block->start;
       unsigned int merged_size = block->size;
       byte merged = 0;
-      do{
-         C_block_set::iterator it;
-         for(it = m_FreeBlocks.begin(); ; ++it){
-            if(it == m_FreeBlocks.end())
-               goto done;
-            IBBlock *free_block = *it;
-            if(free_block->start == merged_start + merged_size){
-               merged_size += free_block->size;
-               m_FreeBlocks.erase(it);
-               delete free_block;
-               merged |= MERGED_NEXT;
-               break;
-            }
-            if(free_block->start + free_block->size == merged_start){
-               merged_start = free_block->start;
-               merged_size += free_block->size;
-               m_FreeBlocks.erase(it);
-               delete free_block;
-               merged |= MERGED_PREV;
-               break;
-            }
+                              //search again from the start after each merge
+again:
+      for(C_block_set::iterator it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ++it){
+         IBBlock *free_block = *it;
+         if(free_block->start == merged_start + merged_size){
+            merged_size += free_block->size;
+            m_FreeBlocks.erase(it);
+            delete free_block;
+            merged |= MERGED_NEXT;
+            if(merged != (MERGED_NEXT | MERGED_PREV))
+               goto again;
+            break;
          }
-      }while(merged != (MERGED_NEXT | MERGED_PREV));
-done:
+         if(free_block->start + free_block->size == merged_start){
+            merged_start = free_block->start;
+            merged_size += free_block->size;
+            m_FreeBlocks.erase(it);
+            delete free_block;
+            merged |= MERGED_PREV;
+            if(merged != (MERGED_NEXT | MERGED_PREV))
+               goto again;
+            break;
+         }
+      }
       if(merged > 0){
          block->start = merged_start;
          block->size = merged_size;
