@@ -22,13 +22,10 @@ public:
 // LS3DF 0x1007b040
    C_list(): data(NULL), reserved(0), count(0), grow(sizeof(T) > 128 ? 1 : 128 / sizeof(T)){}
    C_list(int grow_size): data(NULL), reserved(0), count(0), grow(grow_size){}
+                              //clear() is one more inline level: LightMap::m_CreateLM's early returns then call
+                              // the vector deleting destructor as LS3DF (no other function changes)
 // LS3DF 0x1005fc90
-   ~C_list(){
-      delete[] data;
-      data = NULL;
-      count = 0;
-      reserved = 0;
-   }
+   ~C_list(){ clear(); }
 // LS3DF 0x10034350
    void clear(){
       delete[] data;

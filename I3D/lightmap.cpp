@@ -12,7 +12,6 @@
 
 //----------------------------
 
-                              //not 100%: other register use (LS3DF keeps size_x in a register)
 // LS3DF 0x1005d090
 bool LightMap::m_ConvertRGB(unsigned short size_x, unsigned short size_y, void *src, void **dst){
 
@@ -27,9 +26,8 @@ bool LightMap::m_ConvertRGB(unsigned short size_x, unsigned short size_y, void *
                               // pixel on each side
    S_vector *errors = NULL;
    if((format == D3DFMT_X1R5G5B5 || format == D3DFMT_A1R5G5B5) && renderState[RS_LMDITHER]){
-      int num_errors = (size_x + 2) * (size_y + 1);
-      errors = new S_vector[num_errors];
-      memset(errors, 0, num_errors * sizeof(S_vector));
+      errors = new S_vector[(size_x + 2) * (size_y + 1)];
+      memset(errors, 0, (size_x + 2) * (size_y + 1) * sizeof(S_vector));
    }
    unsigned char *pixel = (unsigned char*)src;
    switch(format){
@@ -40,41 +38,43 @@ bool LightMap::m_ConvertRGB(unsigned short size_x, unsigned short size_y, void *
          if(renderState[RS_LMDITHER]){
             for(int y = 0; y < size_y; y++){
                for(int x = 0; x < size_x; x++){
-                  S_vector *err = &errors[(size_x + 2) * y + x + 1];
-                  S_vector *err_below = &errors[(size_x + 2) * (y + 1) + x];
-                  float r = (float)*pixel++ + err->x;
-                  float g = (float)*pixel++ + err->y;
-                  float b = (float)*pixel++ + err->z;
+                  float r = (float)*pixel++ + errors[(size_x + 2) * y + x + 1].x;
+                  float g = (float)*pixel++ + errors[(size_x + 2) * y + x + 1].y;
+                              //the pointer moves past b at the end of the loop (LS3DF's order)
+                  float b = (float)*pixel + errors[(size_x + 2) * y + x + 1].z;
                               //Floyd-Steinberg: the 3 lost bits go 7/16 to the right, 3/16, 5/16 and 1/16
                               // to the pixels below
-                  S_vector e;
-                  e.x = (float)(fmod(r, 8.0) / 16.0);
-                  e.y = (float)(fmod(g, 8.0) / 16.0);
-                  e.z = (float)(fmod(b, 8.0) / 16.0);
-                  err[1].x += e.x * 7.0f;
-                  err[1].y += e.y * 7.0f;
-                  err[1].z += e.z * 7.0f;
-                  err_below[0].x += e.x * 3.0f;
-                  err_below[0].y += e.y * 3.0f;
-                  err_below[0].z += e.z * 3.0f;
-                  err_below[1].x += e.x * 5.0f;
-                  err_below[1].y += e.y * 5.0f;
-                  err_below[1].z += e.z * 5.0f;
-                  err_below[2].x += e.x;
-                  err_below[2].y += e.y;
-                  err_below[2].z += e.z;
+                  float lost_r = (float)(fmod(r, 8.0) / 16.0);
+                  float lost_g = (float)(fmod(g, 8.0) / 16.0);
+                  float lost_b = (float)(fmod(b, 8.0) / 16.0);
+                  errors[(size_x + 2) * y + x + 2].x += lost_r * 7.0f;
+                  errors[(size_x + 2) * y + x + 2].y += lost_g * 7.0f;
+                  errors[(size_x + 2) * y + x + 2].z += lost_b * 7.0f;
+                  errors[(size_x + 2) * (y + 1) + x].x += lost_r * 3.0f;
+                  errors[(size_x + 2) * (y + 1) + x].y += lost_g * 3.0f;
+                  errors[(size_x + 2) * (y + 1) + x].z += lost_b * 3.0f;
+                  errors[(size_x + 2) * (y + 1) + x + 1].x += lost_r * 5.0f;
+                  errors[(size_x + 2) * (y + 1) + x + 1].y += lost_g * 5.0f;
+                  errors[(size_x + 2) * (y + 1) + x + 1].z += lost_b * 5.0f;
+                  errors[(size_x + 2) * (y + 1) + x + 2].x += lost_r;
+                  errors[(size_x + 2) * (y + 1) + x + 2].y += lost_g;
+                  errors[(size_x + 2) * (y + 1) + x + 2].z += lost_b;
                   if(r > 255.0f) r = 255.0f;
                   if(g > 255.0f) g = 255.0f;
                   if(b > 255.0f) b = 255.0f;
-                  unsigned char ir = FloatToInt(r), ig = FloatToInt(g), ib = FloatToInt(b);
-                  ((unsigned short*)*dst)[y * size_x + x] = RGB_TO_1555(ir, ig, ib);
+                  int ir = FloatToInt(r), ig = FloatToInt(g), ib = FloatToInt(b);
+                              //1555 written out, not RGB_TO_1555 (the masks give other code)
+                  ((unsigned short*)*dst)[y * size_x + x] =
+                     (unsigned short)(0x8000 | ((ir & 0xf8) << 7) | ((ig & 0xf8) << 2) | ((ib >> 3) & 0x1f));
+                  pixel++;
                }
             }
          }else{
             for(int y = 0; y < size_y; y++){
                for(int x = 0; x < size_x; x++){
-                  ((unsigned short*)*dst)[y * size_x + x] = RGB_TO_1555(pixel[0], pixel[1], pixel[2]);
-                  pixel += 3;
+                  unsigned char r = *pixel++, g = *pixel++;
+                  ((unsigned short*)*dst)[y * size_x + x] =
+                     (unsigned short)(0x8000 | ((r & 0xf8) << 7) | ((g & 0xf8) << 2) | ((*pixel++ >> 3) & 0x1f));
                }
             }
          }
@@ -496,8 +496,10 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int size_x, int size_y, unsigned cha
 
 //----------------------------
 
-                              //not 100%: other inline decisions (LS3DF calls TEXBL_STRUCT::operator= and the
-                              // vector deleting destructor where we inline them) and register use
+                              //not 100%: other inline decisions (LS3DF calls TEXBL_STRUCT::operator= in remove,
+                              // new_blocks.push_back and the insert loop, inlines the vector deleting destructor
+                              // in new_blocks.push_back and insert's push_back; see docs/codegen.md), stack
+                              // layout (LS3DF's frame is 16 bytes bigger) and register use
 // LS3DF 0x1005e3f0
 bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_indices, unsigned int *lm_memory){
 
@@ -515,7 +517,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             max_index = index;
          }
       }
-      if(max_area < 1)
+      if(max_area <= 0)
          break;
       ri[max_index].u = 666.0f;
       rect_indices.push_back(max_index);
@@ -524,14 +526,14 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
    for(i = 0; i < rect_indices.size(); i++)
       total_area += ri[rect_indices[i]].area;
    for(i = 0; i < rect_indices.size(); i++){
-      RECTANGLE_INFO &rect = ri[rect_indices[i]];
-      m_ConvertRGB(rect.lm_size_x, rect.lm_size_y, rect.data, &rect.lm_data);
+      m_ConvertRGB(ri[rect_indices[i]].lm_size_x, ri[rect_indices[i]].lm_size_y, ri[rect_indices[i]].data,
+         &ri[rect_indices[i]].lm_data);
    }
                               //find an existing texture block with room for all rectangles
    TEXBL_STRUCT tb;
    TEXBL_STRUCT *best = NULL;
    for(int block_i = 0; block_i < tex_blocks.size(); block_i++){
-      if(tex_blocks[block_i].rect_area < total_area)
+      if(total_area > tex_blocks[block_i].rect_area)
          continue;
       memcpy(&tb, &tex_blocks[block_i], sizeof(tb));
       tb.first_rect = NULL;
@@ -567,16 +569,16 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                               //no room: try new textures of all sizes, take the one with the least free area
    C_list<TEXBL_STRUCT> new_blocks(3);
    unsigned int max_size_y = m_MaxTextureHeight;
-   if(max_size_y > 512)
+   if(max_size_y >= 512)
       max_size_y = 512;
    unsigned int max_size_x = m_MaxTextureWidth;
-   if(max_size_x > 512)
+   if(max_size_x >= 512)
       max_size_x = 512;
    if(!best){
       for(;;){
-         for(int size_y = 128; size_y <= (int)max_size_y; size_y *= 2){
-            for(int size_x = 128; size_x <= (int)max_size_x; size_x *= 2){
-               if(size_x * size_y < total_area)
+         for(int size_y = 128; size_y <= (int)max_size_y; size_y <<= 1){
+            for(int size_x = 128; size_x <= (int)max_size_x; size_x <<= 1){
+               if(total_area > size_x * size_y)
                   continue;
                TEXBL_STRUCT new_tb;
                new_tb.size_y = size_y;
@@ -602,15 +604,13 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             }
          }
          for(i = 0; i < new_blocks.size(); i++){
-            if(best){
-               if(new_blocks[i].rect_area >= best->rect_area)
-                  m_EraseRectList(&new_blocks[i]);
-               else{
+            if(best && new_blocks[i].rect_area >= best->rect_area)
+               m_EraseRectList(&new_blocks[i]);
+            else{
+               if(best)
                   m_EraseRectList(best);
-                  best = &new_blocks[i];
-               }
-            }else
                best = &new_blocks[i];
+            }
          }
          if(best)
             break;
@@ -666,7 +666,6 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       texture = best->texture;
       texture->AddRef();
    }
-                              //cases with equal bodies are separate (LS3DF's code needs it)
    switch(texture->format){
    case D3DFMT_R5G6B5:
       *lm_memory += total_area * 2;
@@ -699,7 +698,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                               //copy the rectangles into the texture
    for(i = 0; i < rect_indices.size(); i++){
       RECTANGLE_INFO &rect = ri[rect_indices[i]];
-      const OFFSET_STRUCT &os = best->offsets[i];
+      OFFSET_STRUCT os = best->offsets[i];
       int x = os.x, y = os.y;
       bool rotated = os.rotated;
       switch(texture->format){
@@ -867,12 +866,12 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
    best->offsets.clear();
                               //sort the block into the list by its free area
    for(i = 0; i < tex_blocks.size(); i++){
-      if(tex_blocks[i].rect_area >= best->rect_area)
+      if(tex_blocks[i].rect_area >= best->rect_area){
+         tex_blocks.insert(i, *best);
          break;
+      }
    }
-   if(i < tex_blocks.size())
-      tex_blocks.insert(i, *best);
-   else
+   if(i == tex_blocks.size())
       tex_blocks.push_back(*best);
                               //free the pixels, except the color of 3 x 3 rectangles
    for(i = 0; i < rect_indices.size(); i++){
