@@ -89,7 +89,6 @@ void morphBase::NormalizeWeights(){
 
 //----------------------------
 
-                              //not 100%: one float product has its operands swapped (initial normal)
 // LS3DF 0x10034570
 void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh){
    if(!(flags & MORPHF_WEIGHTS_CHANGED) || !(flags & MORPHF_HAS_DEF))
@@ -116,12 +115,14 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh){
                               //assigned, not initialized: the sums stay on the stack, as in LS3DF
          S_vector pos, normal;
          pos = morph_vert->pos * region_weights[0];
-         normal = morph_vert->normal * region_weights[0];
+                              //written out (not operator *): LS3DF's operand order (docs/codegen.md)
+         normal = S_vector(morph_vert->normal.x * region_weights[0], morph_vert->normal.y * region_weights[0],
+            morph_vert->normal.z * region_weights[0]);
          ++morph_vert;
          const float *weight = region_weights + 1;
          for(int k = m_numLevels - 1; k--; weight++, morph_vert++){
-            const float &w = *weight;
-            if(w > MRG_ZERO){
+            if(*weight > MRG_ZERO){
+               const float &w = *weight;
                pos += morph_vert->pos * w;
                normal += morph_vert->normal * w;
             }

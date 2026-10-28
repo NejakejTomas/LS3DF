@@ -79,6 +79,7 @@ class LightMap{
 
                               //take rs out of the list of tb and delete it
    inline void m_RemoveRectFromRectList(TEXBL_STRUCT *tb, RECT_STRUCT *rs);
+
 public:
                               //convert size_x * size_y RGB pixels into a new buffer *dst in the lightmap texture
                               // format (16-bit formats dithered with RS_LMDITHER); a 3 x 3 rectangle is one
@@ -111,9 +112,18 @@ public:
                               // until they fit); sets their u, v and adds the used memory to *lm_memory
    bool m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_indices, unsigned int *lm_memory);
 
+                              //copy 'num' 16-bit pixels from *src to *dst, *src moves by 1 pixel, *dst by 'dst_pitch'
+                              // pixels
+   void m_FillLineWord(unsigned short **src, unsigned short **dst, int num, unsigned int dst_pitch);
+
                               //copy 'num' RGB pixels from *src to *dst (swapping R and B), *src moves by 3 bytes,
                               // *dst by 'dst_pitch'
    void m_FillLineRGB(unsigned char **src, unsigned char **dst, int num, unsigned int dst_pitch);
+
+                              //copy 'num' RGB pixels from *src to the planes *dst_r, *dst_g, *dst_b, *src moves by 3
+                              // bytes, the planes by 'dst_pitch'
+   void m_FillLineRGB(unsigned char **src, unsigned char **dst_r, unsigned char **dst_g, unsigned char **dst_b,
+      int num, unsigned int dst_pitch);
 
                               //resize the pixels of 'ri' to size_x * size_y into *dst
    bool m_Resize(RECTANGLE_INFO *ri, int size_x, int size_y, unsigned char **dst);

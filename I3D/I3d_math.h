@@ -71,6 +71,30 @@ struct S_vector2{
    inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
 // LS3DF 0x100268c0
    inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
+                              //from Insanity3D, without its constructors (LS3DF's S_vector2 has none: no
+                              // constructor loop for 'new S_vector2[n]' in I3D_lit_object::Construct)
+   inline S_vector2 operator -(const S_vector2 &v) const{
+      S_vector2 r;
+      r.x = x - v.x;
+      r.y = y - v.y;
+      return r;
+   }
+                              //normalize; a too short vector stays as it is
+   inline void Normalize(){
+      float m = Magnitude();
+      if(m > MRG_ZERO){
+         m = 1.0f / m;
+         x *= m, y *= m;
+      }
+   }
+                              //signed distance to the line through p in direction dir (> 0: right side)
+   inline float DistanceToLine(const S_vector2 &p, const S_vector2 &dir) const{
+      S_vector2 n;
+      n.x = -dir.y;
+      n.y = dir.x;
+      n.Normalize();
+      return Dot(n) - p.Dot(n);
+   }
    I3D_EXPORT float I3DAPI AngleTo(const S_vector2&) const;
 #endif
 };

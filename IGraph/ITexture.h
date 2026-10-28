@@ -153,6 +153,11 @@ public:
    int AddRef(){ return ++ref; }
 
 //----------------------------
+                              //size of the texture (Insanity3D names; LightMap::m_CreateLM needs the getters)
+   unsigned short SizeX1() const{ return size_x; }
+   unsigned short SizeY1() const{ return size_y; }
+
+//----------------------------
                               //pixel of 'pixels' at texture coordinates u, v (0 .. 1, clamped to the last column
                               // and row) (name is ours)
    const unsigned char *GetPixel(float u, float v) const{

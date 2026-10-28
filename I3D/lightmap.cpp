@@ -5,6 +5,7 @@
 #include "IGraph\IGraph_i.h"
 #include "IGraph\ITexture.h"
 #include <math.h>
+#include <assert.h>
 
                               //16-bit pixel with alpha 1 from 8-bit color channels
 #define RGB_TO_1555(r, g, b)  (unsigned short)(0x8000 | ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3))
@@ -471,6 +472,18 @@ ADDTEX_RESULT LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri){
 }
 //----------------------------
 
+                              //inlined in LS3DF (no copy left after linking)
+void LightMap::m_FillLineWord(unsigned short **src, unsigned short **dst, int num, unsigned int dst_pitch){
+
+   for(int i = 0; i < num; i++){
+      **dst = **src;
+      *dst += dst_pitch;
+      ++*src;
+   }
+}
+
+//----------------------------
+
 // LS3DF 0x1005e330
 void LightMap::m_FillLineRGB(unsigned char **src, unsigned char **dst, int num, unsigned int dst_pitch){
 
@@ -480,6 +493,24 @@ void LightMap::m_FillLineRGB(unsigned char **src, unsigned char **dst, int num, 
       (*dst)[1] = g;
       (*dst)[2] = r;
       *dst += dst_pitch;
+      *src += 3;
+   }
+}
+
+//----------------------------
+
+                              //inlined in LS3DF (no copy left after linking)
+void LightMap::m_FillLineRGB(unsigned char **src, unsigned char **dst_r, unsigned char **dst_g,
+   unsigned char **dst_b, int num, unsigned int dst_pitch){
+
+   for(int i = 0; i < num; i++){
+      unsigned char r = (*src)[0], g = (*src)[1], b = (*src)[2];
+      **dst_r = r;
+      **dst_g = g;
+      **dst_b = b;
+      *dst_r += dst_pitch;
+      *dst_g += dst_pitch;
+      *dst_b += dst_pitch;
       *src += 3;
    }
 }
@@ -496,10 +527,9 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int size_x, int size_y, unsigned cha
 
 //----------------------------
 
-                              //not 100%: other inline decisions (LS3DF calls TEXBL_STRUCT::operator= in remove,
-                              // new_blocks.push_back and the insert loop, inlines the vector deleting destructor
-                              // in new_blocks.push_back and insert's push_back; see docs/codegen.md), stack
-                              // layout (LS3DF's frame is 16 bytes bigger) and register use
+                              //not 100%: stack slots (other sharing of slots), registers in the resize loop
+                              // (new_size_x, new_size_y) and in the final insert (i, shift count); calls and code
+                              // shape are LS3DF's (docs/codegen.md, "LightMap::m_CreateLM")
 // LS3DF 0x1005e3f0
 bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_indices, unsigned int *lm_memory){
 
@@ -512,8 +542,9 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       unsigned short max_index = 0;
       for(unsigned short i = 0; i < num_indices; i++){
          unsigned short index = indices[i];
-         if(ri[index].u == 0.0f && ri[index].area >= max_area){
-            max_area = ri[index].area;
+         int area = ri[index].area;
+         if(ri[index].u == 0.0f && area >= max_area){
+            max_area = area;
             max_index = index;
          }
       }
@@ -625,8 +656,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             unsigned short new_size_x = (rect->lm_size_x >> 1) < 4 ? 4 : rect->lm_size_x >> 1;
             unsigned short new_size_y = (rect->lm_size_y >> 1) < 4 ? 4 : rect->lm_size_y >> 1;
             unsigned char *resized = NULL;
-            pGlobalIGraph->ResizeImage(rect->size_x, rect->size_y, rect->size_x * 3, rect->data, new_size_x,
-               new_size_y, new_size_x * 3, &resized, 3, 1);
+            m_Resize(rect, new_size_x, new_size_y, &resized);
             rect->area = new_size_y * new_size_x;
             rect->lm_size_x = new_size_x;
             rect->lm_size_y = new_size_y;
@@ -667,22 +697,16 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       texture->AddRef();
    }
    switch(texture->format){
-   case D3DFMT_R5G6B5:
-      *lm_memory += total_area * 2;
-      break;
    case D3DFMT_A8R8G8B8:
    case D3DFMT_X8R8G8B8:
       *lm_memory += total_area * 4;
       break;
    case D3DFMT_R8G8B8:
-      *lm_memory += total_area * 3;
-      break;
    case D3DFMT_L8:
       *lm_memory += total_area * 3;
       break;
+   case D3DFMT_R5G6B5:
    case D3DFMT_X1R5G5B5:
-      *lm_memory += total_area * 2;
-      break;
    case D3DFMT_A1R5G5B5:
       *lm_memory += total_area * 2;
       break;
@@ -713,12 +737,10 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                unsigned int color = (unsigned int)rect.data;
-               unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8), b = (unsigned char)color;
-               unsigned short pixel;
-               if(texture->format == D3DFMT_R5G6B5)
-                  pixel = RGB_TO_565(r, g, b);
-               else
-                  pixel = RGB_TO_1555(r, g, b);
+               unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8),
+                  b = (unsigned char)color;
+               unsigned short pixel = texture->format == D3DFMT_R5G6B5 ? RGB_TO_565(r, g, b) :
+                  RGB_TO_1555(r, g, b);
                for(int row = LM_COLOR_RECT_SIZE; row; row--){
                   for(int col = LM_COLOR_RECT_SIZE; col; col--)
                      *dst++ = pixel;
@@ -727,21 +749,19 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             }else if(rotated){
                rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
                rect.v = (float)y / (float)best->size_y;
+                                       //the lines go down the columns
                for(int row = 0; row < rect.lm_size_y; row++){
                   unsigned short *column = dst;
-                  for(int col = rect.lm_size_x; col; col--){
-                     *column = *src++;
-                     column += pitch16;
-                  }
+                  m_FillLineWord(&src, &column, rect.lm_size_x, pitch / 2);
                   dst++;
                }
             }else{
+               int skip = pitch / 2 - rect.lm_size_x;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                for(int row = 0; row < rect.lm_size_y; row++){
-                  for(int col = rect.lm_size_x; col; col--)
-                     *dst++ = *src++;
-                  dst += pitch16 - rect.lm_size_x;
+                  m_FillLineWord(&src, &dst, rect.lm_size_x, 1);
+                  dst += skip;
                }
             }
          }
@@ -750,69 +770,61 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       case D3DFMT_X8R8G8B8:
          {
             unsigned char *src = (unsigned char*)rect.lm_data;
-            unsigned char *dst = bits + x * 4 + y * pitch;
+            unsigned char *dst = bits + y * pitch + x * 4;
             if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
+               int skip = pitch - LM_COLOR_RECT_SIZE * 4;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                unsigned int color = (unsigned int)rect.data;
+               unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8),
+                  b = (unsigned char)color;
                for(int row = LM_COLOR_RECT_SIZE; row; row--){
                   for(int col = LM_COLOR_RECT_SIZE; col; col--){
-                     dst[0] = (unsigned char)color;
-                     dst[1] = (unsigned char)(color >> 8);
-                     dst[2] = (unsigned char)(color >> 16);
-                     dst += 4;
+                     *dst++ = b;
+                     *dst++ = g;
+                     *dst++ = r;
+                     dst++;
                   }
-                  dst += pitch - LM_COLOR_RECT_SIZE * 4;
+                  dst += skip;
                }
             }else if(rotated){
-                              //the lines go down the columns
                rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
                rect.v = (float)y / (float)best->size_y;
                for(int row = 0; row < rect.lm_size_y; row++){
                   unsigned char *column = dst;
-                  for(int col = rect.lm_size_x; col; col--){
-                     column[0] = src[2];
-                     column[1] = src[1];
-                     column[2] = src[0];
-                     column += pitch;
-                     src += 3;
-                  }
+                  m_FillLineRGB(&src, &column, rect.lm_size_x, pitch);
                   dst += 4;
                }
             }else{
+               int skip = pitch - rect.lm_size_x * 4;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                for(int row = 0; row < rect.lm_size_y; row++){
-                  for(int col = rect.lm_size_x; col; col--){
-                     dst[0] = src[2];
-                     dst[1] = src[1];
-                     dst[2] = src[0];
-                     dst += 4;
-                     src += 3;
-                  }
-                  dst += pitch - rect.lm_size_x * 4;
+                  m_FillLineRGB(&src, &dst, rect.lm_size_x, 4);
+                  dst += skip;
                }
             }
          }
          break;
       case D3DFMT_L8:
          {
-                              //three planes of size_x * size_y bytes: R, G, B
+                                       //three planes of size_x * size_y bytes: R, G, B
             unsigned char *src = (unsigned char*)rect.lm_data;
-            unsigned int plane_size = texture->size_x * texture->size_y;
-            unsigned char *dst_r = bits + texture->size_x * y + x;
-            unsigned char *dst_g = dst_r + plane_size;
-            unsigned char *dst_b = dst_r + plane_size * 2;
+            unsigned char *dst_r = bits + texture->SizeX1() * y + x;
+            unsigned char *dst_g = dst_r + texture->SizeX1() * texture->SizeY1();
+            unsigned char *dst_b = dst_r + texture->SizeX1() * texture->SizeY1() * 2;
             if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
                int skip = best->size_x - LM_COLOR_RECT_SIZE;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                unsigned int color = (unsigned int)rect.data;
+               unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8),
+                  b = (unsigned char)color;
                for(int row = LM_COLOR_RECT_SIZE; row; row--){
                   for(int col = LM_COLOR_RECT_SIZE; col; col--){
-                     *dst_r++ = (unsigned char)(color >> 16);
-                     *dst_g++ = (unsigned char)(color >> 8);
-                     *dst_b++ = (unsigned char)color;
+                     *dst_r++ = r;
+                     *dst_g++ = g;
+                     *dst_b++ = b;
                   }
                   dst_r += skip;
                   dst_g += skip;
@@ -822,15 +834,8 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
                rect.v = (float)y / (float)best->size_y;
                for(int row = 0; row < rect.lm_size_y; row++){
-                  int step = texture->size_x;
-                  unsigned char *column = dst_g;
-                  for(int col = rect.lm_size_x; col; col--){
-                     column[dst_r - dst_g] = src[0];
-                     column[0] = src[1];
-                     column[dst_b - dst_g] = src[2];
-                     column += step;
-                     src += 3;
-                  }
+                  unsigned char *col_r = dst_r, *col_g = dst_g, *col_b = dst_b;
+                  m_FillLineRGB(&src, &col_r, &col_g, &col_b, rect.lm_size_x, texture->size_x);
                   dst_r++;
                   dst_g++;
                   dst_b++;
@@ -840,12 +845,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                rect.v = (float)y / (float)best->size_y;
                int skip = best->size_x - rect.lm_size_x;
                for(int row = 0; row < rect.lm_size_y; row++){
-                  for(int col = rect.lm_size_x; col; col--){
-                     *dst_r++ = src[0];
-                     *dst_g++ = src[1];
-                     *dst_b++ = src[2];
-                     src += 3;
-                  }
+                  m_FillLineRGB(&src, &dst_r, &dst_g, &dst_b, rect.lm_size_x, 1);
                   dst_r += skip;
                   dst_g += skip;
                   dst_b += skip;
@@ -865,13 +865,15 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       offsets.push_back(best->offsets[i]);
    best->offsets.clear();
                               //sort the block into the list by its free area
+   bool inserted = false;
    for(i = 0; i < tex_blocks.size(); i++){
       if(tex_blocks[i].rect_area >= best->rect_area){
          tex_blocks.insert(i, *best);
+         inserted = true;
          break;
       }
    }
-   if(i == tex_blocks.size())
+   if(!inserted)
       tex_blocks.push_back(*best);
                               //free the pixels, except the color of 3 x 3 rectangles
    for(i = 0; i < rect_indices.size(); i++){

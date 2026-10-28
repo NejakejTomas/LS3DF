@@ -9,6 +9,10 @@
 #include "I3D\render.h"
 #include <assert.h>
 
+                              //from Insanity3D's Rules.h (no shared header yet)
+template<class T> const T &Max(const T &t1, const T &t2){ return t1>t2 ? t1 : t2; }
+template<class T> const T &Min(const T &t1, const T &t2){ return t1<t2 ? t1 : t2; }
+
 extern int renderState[];     //I3d_driver.cpp
 extern D3DFORMAT m_TrueColorTexturePixelFormat; //IGraph; 0 = no true color texture format
 
@@ -281,8 +285,10 @@ static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
 };
 
-                              //not 100%: inline decisions (LS3DF calls some S_vector and S_vector2 operators and
-                              // the list destructors out of line), register use, stack layout, block order
+                              //not 100%: inline decisions (LS3DF's function is over VC6's size limit: from the
+                              // vertex color part on, it calls all inline functions except Normalize and
+                              // FloatToInt; ours is about 2500 units smaller, see docs/codegen.md), register use,
+                              // stack layout, block order
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
@@ -582,58 +588,52 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            point.x = sample_step * sx + sample_start + x;
                            point.y = sample_y;
                               //face of the group with the point in it, or the nearest one (nearest edge)
-                           int inside_face = -1, near_face = -1, near_edge = 0;
-                           float near_dist = 1e16f;
+                           int in_face_i = -1, out_face_i = -1, out_edge_i = 0;
+                           float out_face_dist = 1e16f;
                            for(int k = group.size(); k--; ){
                               const I3D_triface &f = faces[group[k]].face;
                               const S_vector2 *uv[3] = {
                                  &verts[f.vertex[0]].lm_pos, &verts[f.vertex[1]].lm_pos, &verts[f.vertex[2]].lm_pos
                               };
-                              bool inside = true, too_far = false;
-                              int edge = -1;
-                              float min_dist = 1e16f, dist_sum = 0.0f;
-                              for(int e = 3, prev = 0; e--; prev = e){
-                                 S_vector2 n;
-                                 n.x = -(uv[prev]->y - uv[e]->y);
-                                 n.y = uv[prev]->x - uv[e]->x;
-                                 float len = n.Magnitude();
-                                 if(len > MRG_ZERO){
-                                    n.x *= 1.0f / len;
-                                    n.y *= 1.0f / len;
-                                 }
-                                 float dist = point.Dot(n) - uv[e]->Dot(n);
-                                 if(dist < .001f){
-                                    inside = false;
-                                    if(!(dist > -2.1f)){
-                                       too_far = true;
+                              bool in_face = true;
+                              int out_edge_i1 = -1;
+                              float out_face_dist1 = 1e16f, out_face_dist_sum = 0.0f;
+                              int vi0 = 0;
+                              for(int e = 3; e--; ){
+                                 int vi1 = vi0;
+                                 vi0 = e;
+                                 const S_vector2 &p = *uv[vi0];
+                                 S_vector2 dir = *uv[vi1] - p;
+                                 float d = point.DistanceToLine(p, dir);
+                                 if(d < .001f){
+                                    in_face = false;
+                                    if(d > -2.1f){
+                                       d = -d;
+                                       if(out_face_dist1 > d){
+                                          out_face_dist1 = d;
+                                          out_edge_i1 = e;
+                                          out_face_dist_sum += d;
+                                       }
+                                    }else{
+                              //too far, can't be in this face
+                                       out_edge_i1 = -1;
                                        break;
                                     }
-                                    dist = -dist;
-                                    if(dist < min_dist){
-                                       min_dist = dist;
-                                       edge = e;
-                                       dist_sum += dist;
-                                    }
                                  }
                               }
-                              if(too_far)
-                                 continue;
-                              if(inside){
-                                 inside_face = k;
+                              if(in_face){
+                                 in_face_i = k;
                                  break;
-                              }
-                              if(edge != -1 && dist_sum < near_dist){
-                                 near_dist = dist_sum;
-                                 near_edge = edge;
-                                 near_face = k;
+                              }else
+                              if(out_edge_i1 != -1 && out_face_dist > out_face_dist_sum){
+                                 out_face_dist = out_face_dist_sum;
+                                 out_edge_i = out_edge_i1;
+                                 out_face_i = k;
                               }
                            }
-                           int face_i = inside_face;
-                           if(face_i == -1){
-                              face_i = near_face;
-                              if(face_i == -1)
-                                 continue;
-                           }
+                           int face_i = in_face_i != -1 ? in_face_i : out_face_i;
+                           if(face_i == -1)
+                              continue;
                               //the point in the face: from vertex 0 through the point to the opposite edge
                               // (s: position of the edge point on the first line, t: on the edge); if that
                               // fails, the same from the other vertices
@@ -675,42 +675,42 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            const I3D_vertex_mesh &mvb = mverts[tri.vertex[1]];
                            const I3D_vertex_mesh &mvc = mverts[tri.vertex[2]];
                            S_vector pos_a = mva.pos, pos_b = mverts[tri.vertex[1]].pos, pos_c = mvc.pos;
-                           S_vector pos = ((pos_c - pos_b) * t + pos_b - pos_a) * (1.0f / s) + pos_a;
+                           S_vector edge_pos = pos_b + (pos_c - pos_b) * t;
+                           S_vector pos = pos_a + (edge_pos - pos_a) / s;
                            pos *= m;
                            float u = 1.0f - t;
                            S_vector normal_a = mva.normal, normal_b = mverts[tri.vertex[1]].normal,
                               normal_c = mvc.normal;
+                           S_vector edge_normal = normal_b * u + normal_c * t;
                            s = 1.0f / s;
-                           float v = 1.0f - s;
-                           S_vector normal = (normal_b * u + normal_c * t) * s + normal_a * v;
+                           S_vector normal = normal_a * (1.0f - s) + edge_normal * s;
                            normal = normal.RotateByMatrix(m);
                            normal.Normalize();
                            S_vector sample_pos;
-                           if(inside_face == -1){
+                           if(in_face_i == -1){
                               //outside of all faces: move the point onto the nearest edge of the nearest face,
                               // a bit into the face
-                              I3D_triface near_tri = faces[group[near_face]].face;
-                              unsigned short vi0 = near_tri.vertex[near_edge];
-                              unsigned short vi1 = near_tri.vertex[(near_edge + 1) % 3];
+                              I3D_triface near_tri = faces[group[out_face_i]].face;
+                              unsigned short vi0 = near_tri.vertex[out_edge_i];
+                              unsigned short vi1 = near_tri.vertex[(out_edge_i + 1) % 3];
                               S_vector edge_pos0 = mverts[vi0].pos, edge_pos1 = mverts[vi1].pos;
                               S_vector2 edge_uv0 = verts[vi0].lm_pos, edge_uv1 = verts[vi1].lm_pos;
-                              float dy = edge_uv1.y - edge_uv0.y;
-                              float dx = edge_uv1.x - edge_uv0.x;
-                              float len_2 = dy * dy + dx * dx;
-                              if(len_2 > MRG_ZERO){
-                                 const float &max_f = .985f, &min_f = .015f;
-                                 float f = ((point.y - edge_uv0.y) * dy + (point.x - edge_uv0.x) * dx) / len_2;
-                                 const float &f1 = (max_f < f) ? max_f : f;
-                                 f = (f1 < min_f) ? min_f : f1;
-                                 sample_pos = (edge_pos1 - edge_pos0) * f + edge_pos0;
-                                 sample_pos = sample_pos * m;
-                                 S_vector face_normal = (mverts[near_tri.vertex[2]].pos - mverts[near_tri.vertex[1]].pos).
-                                    Cross(mverts[near_tri.vertex[0]].pos - mverts[near_tri.vertex[1]].pos);
-                                 S_vector in_dir = (edge_pos0 - face_normal - edge_pos1).Cross(edge_pos0 - edge_pos1);
-                                 in_dir = in_dir.RotateByMatrix(m);
-                                 float len = in_dir.Magnitude();
+                              S_vector2 edge_dir = edge_uv1 - edge_uv0;
+                              float f = edge_dir.Dot(edge_dir);
+                              if(f > MRG_ZERO){
+                                 f = edge_dir.Dot(point - edge_uv0) / f;
+                                 f = Max(LM_EDGE_OFFSET * 2.0f, Min(1.0f - LM_EDGE_OFFSET * 2.0f, f));
+                                 sample_pos = edge_pos0 + (edge_pos1 - edge_pos0) * f;
+                                 sample_pos *= m;
+                                 S_vector face_normal;
+                                 face_normal.GetNormal(mverts[near_tri.vertex[0]].pos, mverts[near_tri.vertex[1]].pos,
+                                    mverts[near_tri.vertex[2]].pos);
+                                 S_vector edge_normal;
+                                 edge_normal.GetNormal(edge_pos0, edge_pos1, edge_pos0 - face_normal);
+                                 edge_normal = edge_normal.RotateByMatrix(m);
+                                 float len = edge_normal.Magnitude();
                                  if(len > MRG_ZERO)
-                                    sample_pos += in_dir * LM_EDGE_OFFSET * (1.0f / len);
+                                    sample_pos += edge_normal * LM_EDGE_OFFSET / len;
                               }else
                                  sample_pos = pos;
                            }else

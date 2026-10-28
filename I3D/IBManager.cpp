@@ -249,18 +249,18 @@ void C_IBManager::m_FreeAllUnusedIBuffers(){
 
 //----------------------------
 
-//not 100%: LS3DF keeps 'it' on the stack and reloads it after the calls, we keep
-// it in esi and 'this' in ebx (LS3DF: edi, no ebx); 2026-10-28: ~35 variants tried (loop
-// forms, 'it = erase(it)', erase(begin()), declaration places, const_iterator, a
-// reference to begin(), end() == it, a C_IBuffer* local, asserts; 9061 fuzzer tries)
 // LS3DF 0x1005ba30
 void C_IBManager::m_FreeAllIBuffers(){
-   for(;;){
-      C_ibuffer_set::iterator it = m_IBuffers.begin();
-      if(it == m_IBuffers.end())
+   while(true){
+      C_ibuffer_set::iterator it;
+                              //the loop always breaks: its '++it' keeps 'it' on the stack, as in LS3DF
+      for(it = m_IBuffers.begin(); ; ++it){
+         if(it == m_IBuffers.end())
+            return;
+         if((*it)->m_UsedBlocks.size() || (*it)->m_FreeBlocks.size() != 1)
+            dbgPrintf("C_IBManager::m_FreeAllIBManager() - WARNING! Releasing unreleased IndexBuffer !!! Some of meshes are still unreleased ?!");
          break;
-      if((*it)->m_UsedBlocks.size() || (*it)->m_FreeBlocks.size() != 1)
-         dbgPrintf("C_IBManager::m_FreeAllIBManager() - WARNING! Releasing unreleased IndexBuffer !!! Some of meshes are still unreleased ?!");
+      }
       delete *it;
       m_IBuffers.erase(it);
    }

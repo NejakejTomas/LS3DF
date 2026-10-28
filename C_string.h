@@ -39,6 +39,7 @@ class C_string{
          memcpy(str + len1, s2, len2);
          str[size] = 0;
       }
+      int Size() const{ return size; }
 //----------------------------
 // LS3DF 0x1006fec0
       void Release(){
@@ -50,8 +51,9 @@ class C_string{
 public:
    C_string(): base(NULL){}
    C_string(const char *s){
-      base = NULL;
-      if(s){
+      if(!s)
+         base = NULL;
+      else{
          int len = strlen(s);
          base = new(len) C_str_base(s, len);
       }
@@ -93,8 +95,8 @@ public:
    C_string &operator +=(const char *s){
       if(!base)
          return operator =(s);
-      int len = strlen(s);
-      C_str_base *new_base = new(base->size + len) C_str_base(base->str, s, base->size, len);
+      size_t len = base->Size(), len1 = strlen(s);
+      C_str_base *new_base = new(len + len1) C_str_base(base->str, s, len, len1);
       base->Release();
       base = new_base;
       return *this;
@@ -108,7 +110,7 @@ public:
 // LS3DF 0x10070100
    char &operator [](int i){
       if(base->ref != 1){
-         C_str_base *new_base = new(base->size) C_str_base(base->str, base->size);
+         C_str_base *new_base = new(base->Size()) C_str_base(base->str, base->Size());
          base->Release();
          base = new_base;
       }

@@ -292,16 +292,19 @@ void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *vbuf){
 
 //----------------------------
 
-//not 100%: LS3DF keeps the iterator on the stack, we keep it in a register
 // LS3DF 0x100698e0
 void C_VBManager::m_FreeAllVBuffers(){
-   for(;;){
-      std::multiset<C_VBuffer*, C_VBuffer_Less<C_VBuffer*> >::iterator it = m_VBuffers.begin();
-      if(it == m_VBuffers.end())
+   while(true){
+      std::multiset<C_VBuffer*, C_VBuffer_Less<C_VBuffer*> >::iterator it;
+                              //the loop always breaks: its '++it' keeps 'it' on the stack, as in LS3DF
+      for(it = m_VBuffers.begin(); ; ++it){
+         if(it == m_VBuffers.end())
+            return;
+         if((*it)->m_UsedBlocks.size() || (*it)->m_FreeBlocks.size() != 1)
+            dbgPrintf("C_VBManager::m_FreeAllVBManager() - WARNING! Releasing unreleased VertexBuffer !!! "
+               "Some of meshes are still unreleased ?!");
          break;
-      if((*it)->m_UsedBlocks.size() || (*it)->m_FreeBlocks.size() != 1)
-         dbgPrintf("C_VBManager::m_FreeAllVBManager() - WARNING! Releasing unreleased VertexBuffer !!! "
-            "Some of meshes are still unreleased ?!");
+      }
       delete *it;
       m_VBuffers.erase(it);
    }

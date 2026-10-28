@@ -2080,14 +2080,14 @@ void ReleaseAllManagedTextures(){
 //----------------------------
 
 //not 100%: the list pointer in ebx points to m_CreatedTextureList[i].grow (LS3DF: .reserved), so the member
-// offsets differ (73 bytes)
+// offsets differ (73 bytes); direct m_CreatedTextureList[i] gives .count; tried: sys reference, set_grow
+// position, pointer instead of reference, ct as reference, fuzz.py
 // LS3DF 0x1007a710
 void CreateAllManagedTextures(unsigned int flags){
    ReleaseAllManagedTextures();
    D3DFORMAT format = ((flags&IGINIT_DXT_TEXTURES) && m_DXTTexturePixelFormat) ? m_DXTTexturePixelFormat :
       m_TexturePixelFormat;
    for(int i = 0; i < 3; i++){
-      CREATED_TEXTURE &sys = m_SysMemTexture[i];
       C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
       l.set_grow(0x400);
       m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format, D3DPOOL_SYSTEMMEM,

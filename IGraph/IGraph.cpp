@@ -289,28 +289,25 @@ LS3D_RESULT IGraph::CreateITexture(char *name, char *alpha_name, unsigned int fl
          full_name += name;
       }
    }
-   {
-      C_string full_alpha_name;
-      if(alpha_name && strlen(alpha_name)){
-         full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
-         if(!full_alpha_name.Size()){
-            full_alpha_name = "Maps\\";
-            full_alpha_name += alpha_name;
-         }
+   C_string full_alpha_name;
+   if(alpha_name && strlen(alpha_name)){
+      full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
+      if(!full_alpha_name.Size()){
+         full_alpha_name = "Maps\\";
+         full_alpha_name += alpha_name;
       }
-      const char *alpha_file = NULL;
-      if((flags&ITC_USE_ALPHA) && full_alpha_name.Size())
-         alpha_file = &full_alpha_name[0];
-      const char *file = (flags&ITC_MEM_IMAGE) ? name : &full_name[0];
-      LS3D_RESULT ir = new_tex->Create(file, alpha_file, flags, 0, 0, 0);
-      if(I3D_FAIL(ir)){
-         new_tex->Release();
-         *tex = NULL;
-         return ir;
-      }
-      *tex = new_tex;
-      return I3D_OK;
    }
+   const char *alpha_file = ((flags&ITC_USE_ALPHA) && full_alpha_name.Size() > 0) ?
+      &full_alpha_name[0] : NULL;
+   const char *file = !(flags&ITC_MEM_IMAGE) ? &full_name[0] : name;
+   LS3D_RESULT ir = new_tex->Create(file, alpha_file, flags, 0, 0, 0);
+   if(I3D_FAIL(ir)){
+      new_tex->Release();
+      *tex = NULL;
+      return ir;
+   }
+   *tex = new_tex;
+   return I3D_OK;
 }
 
 //----------------------------
@@ -1646,10 +1643,10 @@ static int __cdecl CompareDisplayModes(const void *p1, const void *p2){
 // LS3DF 0x1006ff80
 C_string C_string::operator +(const char *s) const{
    if(!base)
-      return C_string(s);
-   int len = strlen(s);
+      return s;
+   int l1 = Size(), l2 = strlen(s);
    C_string ret;
-   ret.base = new(base->size + len) C_str_base(base->str, s, base->size, len);
+   ret.base = new(l1 + l2) C_str_base(base->str, s, l1, l2);
    return ret;
 }
 
@@ -2765,7 +2762,6 @@ C_string m_SearchFullNameInList(C_list<char*> *list, const char *name){
 //----------------------------
                               //add a copy of dir (with '\\' at the end) to list; with recursive also all its
                               // subfolders
-//not 100%: the stores name[len] use [edi+esi] instead of LS3DF's [esi+edi] (2 bytes)
 // LS3DF 0x100723e0
 LS3D_RESULT m_AddNameToList(C_list<char*> *list, const char *dir, bool recursive){
    int len = strlen(dir);
@@ -2775,9 +2771,10 @@ LS3D_RESULT m_AddNameToList(C_list<char*> *list, const char *dir, bool recursive
       return I3DERR_OUTOFMEM;
    }
    strcpy(name, dir);
-   if(dir[len - 1] != '\\'){
-      name[len] = '\\';
-      name[len + 1] = 0;
+   int last = len - 1;
+   if(dir[last] != '\\'){
+      name[last + 1] = '\\';
+      name[last + 2] = 0;
    }
    list->push_back(name);
    if(recursive){
