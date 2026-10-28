@@ -41,11 +41,11 @@ I3D_light::I3D_light():
       dir = (const S_vector&)f_matrix.m[2];
       dir.Normalize();
    }
-   range_n_scaled = range_n * unknown_114;
+   range_n_scaled = range_n * world_scale;
 
    world_dir = dir;
    scaled_color = S_vector(1.0f, 1.0f, 1.0f);
-   float rf = (unknown_114 * range_f);
+   float rf = (world_scale * range_f);
    range_delta = rf - range_n_scaled;
    range_f_scaled = rf;
    range_f_scaled_2 = rf * rf;
@@ -62,7 +62,7 @@ I3D_light::I3D_light():
 
    change_count = rand();
    spot_radius = range_f / (2.0f * sin((PI - cone_out * .5f) * .5f));
-   spot_radius_scaled = spot_radius * unknown_114;
+   spot_radius_scaled = spot_radius * world_scale;
    S_vector z = (const S_vector&)GetMatrix().m[2];
    z.Normalize();
    spot_pos = z * spot_radius_scaled + (const S_vector&)GetMatrix().m[3];
@@ -152,9 +152,9 @@ void I3D_light::SetRange(float r_near, float r_far){
    float rf = (r_far > r_near) ? r_far : r_near;
    range_f = rf;
    if(!IsFogType(ltype)){
-      r_near *= unknown_114;
+      r_near *= world_scale;
       range_n_scaled = r_near;
-      rf *= unknown_114;
+      rf *= world_scale;
       range_f_scaled = rf;
       range_f_scaled_2 = rf * rf;
       range_delta = rf - r_near;
@@ -206,8 +206,8 @@ void I3D_light::UpdateV(){
    switch(ltype){
    case I3DLIGHT_POINT:
       world_pos = (const S_vector&)GetMatrix().m[3];
-      range_n_scaled = (range_n * unknown_114);
-      range_f_scaled = (range_f * unknown_114);
+      range_n_scaled = (range_n * world_scale);
+      range_f_scaled = (range_f * world_scale);
       range_f_scaled_2 = range_f_scaled * range_f_scaled;
       range_delta = range_f_scaled - range_n_scaled;
       break;
@@ -218,8 +218,8 @@ void I3D_light::UpdateV(){
          S_vector dir = (const S_vector&)GetMatrix().m[2];
          dir.Normalize();
          world_dir = dir;
-         range_n_scaled = range_n * unknown_114;
-         range_f_scaled = range_f * unknown_114;
+         range_n_scaled = range_n * world_scale;
+         range_f_scaled = range_f * world_scale;
          range_f_scaled_2 = range_f_scaled * range_f_scaled;
          range_delta = range_f_scaled - range_n_scaled;
 
@@ -233,7 +233,7 @@ void I3D_light::UpdateV(){
          else
             cone_k = 0.0f;
 
-         spot_radius_scaled = spot_radius * unknown_114;
+         spot_radius_scaled = spot_radius * world_scale;
          S_vector z = (const S_vector&)GetMatrix().m[2];
          z.Normalize();
          spot_pos = (const S_vector&)GetMatrix().m[3] + z * spot_radius_scaled;

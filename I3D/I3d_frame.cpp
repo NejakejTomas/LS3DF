@@ -50,7 +50,7 @@ I3D_frame::I3D_frame(){
    change_count = 0;
    scale = S_vector(1.0f, 1.0f, 1.0f);
    rot.Identity();
-   unknown_114 = 1.0f;
+   world_scale = 1.0f;
    owner = NULL;
    callback = NULL;
    unknown_08 = 0;
@@ -892,8 +892,6 @@ C_list<I3D_target*> UpdateTargetList(32);  //LS3DF 0x100c0034
 
 //----------------------------
 
-                              //not 100%: in the inlined UpdateMatrix some fmul operands are loaded in
-                              // the other order (94 bytes)
 // LS3DF 0x1001c7d0
 void I3D_frame::UpdateWMatrixProc(){
    UpdateMatrix();
@@ -901,10 +899,10 @@ void I3D_frame::UpdateWMatrixProc(){
       if(!(parent->frm_flags & FRMF_WMAT_VALID))
          parent->UpdateWMatrixProc();
       matrix = f_matrix * parent->matrix;
-      unknown_114 = (scale.x + scale.y + scale.z) * parent->unknown_114 * (1.0f / 3.0f);
+      world_scale = (scale.x + scale.y + scale.z) * parent->world_scale * (1.0f / 3.0f);
    }else{
       matrix = f_matrix;
-      unknown_114 = (scale.x + scale.y + scale.z) * (1.0f / 3.0f);
+      world_scale = (scale.x + scale.y + scale.z) * (1.0f / 3.0f);
    }
    frm_flags |= FRMF_WMAT_VALID;
 }

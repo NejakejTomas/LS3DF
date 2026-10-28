@@ -104,13 +104,13 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
          return 0;
       if(mlevel->lod_range <= 0.0f)
          return 0;
-      float scale = RSLodQuality * obj->unknown_114;
+      float scale = RSLodQuality * obj->world_scale;
       if(dist_2 / (scale * scale) > mlevel->lod_range)
          lod_index = 1;
       else
          lod_index = 0;
    }else{
-      float scale = RSLodQuality * obj->unknown_114;
+      float scale = RSLodQuality * obj->world_scale;
       lod_index = FindLevel(mesh, dist_2 / (scale * scale));
    }
    if(lod_index != obj->unknown_20c && (obj->frm_flags & OBJ_CB_LOD_CHANGE))
@@ -810,7 +810,7 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
                if(!(vis->vis_flags & VISF_40000))
                   vis->UpdateWBoundProc();
                AddFGHlpStruct.cam_pos = vis->unknown_184.bsphere.pos;
-               RSLodQuality = 1.0f / vis->unknown_114;
+               RSLodQuality = 1.0f / vis->world_scale;
                float dist = (float)sqrt(sqrt(obj->mesh->GetLOD(i)->lod_range));
                AddFGHlpStruct.cam_pos.z += (dist + prev_dist) * .5f;
                vis->m_AddFGroups();
@@ -820,7 +820,7 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
             AddFGHlpStruct.cam_pos = vis->unknown_184.bsphere.pos;
-            RSLodQuality = 1.0f / vis->unknown_114;
+            RSLodQuality = 1.0f / vis->world_scale;
             vis->m_AddFGroups();
          }
                               //the entries are not drawn

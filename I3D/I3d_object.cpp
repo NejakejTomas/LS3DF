@@ -628,7 +628,7 @@ void I3D_object::m_AddFGroups(){
       float fade_start = mlevel->lod_range * .5f;
       if(!(mesh->num_lods <= 1))
          fade_start += mesh->lods[lod_index - 1]->lod_range * .5f;
-      float scale = RSLodQuality * unknown_114;
+      float scale = RSLodQuality * world_scale;
       float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
       if(1.0f < fade)
          fade = 1.0f;

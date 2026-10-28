@@ -52,19 +52,19 @@ protected:
    S_vector world_pos;        //+0x178 (names are guesses; I3D_scene::GetLightness)
    S_vector world_dir;        //+0x184
    S_vector scaled_color;     //+0x190, color * power
-   float range_n_scaled;      //+0x19c, range_n * unknown_114 (names of the scaled values are guesses)
+   float range_n_scaled;      //+0x19c, range_n * world_scale (names of the scaled values are guesses)
    float cos_cone_out;        //+0x1a0, cos(cone_out / 2)
    unsigned char unknown_1a4[0x1b0 - 0x1a4];
    float cos_cone_in;         //+0x1b0, cos(cone_in / 2)
    unsigned char unknown_1b4[0x1c0 - 0x1b4];
    float cone_k;              //+0x1c0, 1 / (cos_cone_in - cos_cone_out), or 0
    unsigned char unknown_1c4[0x1d0 - 0x1c4];
-   float range_f_scaled;      //+0x1d0, range_f * unknown_114
+   float range_f_scaled;      //+0x1d0, range_f * world_scale
    float range_delta;         //+0x1d4, range_f_scaled - range_n_scaled
    float range_f_scaled_2;    //+0x1d8, range_f_scaled squared
    float spot_radius;         //+0x1dc, spot lights only (name is a guess)
    S_vector spot_pos;         //+0x1e0, world pos + world z axis * spot_radius_scaled (names are guesses)
-   float spot_radius_scaled;  //+0x1ec, spot_radius * unknown_114
+   float spot_radius_scaled;  //+0x1ec, spot_radius * world_scale
 
                               //types 5, 6, 7 are kept in other sector lists (SetLightType) and use ranges in
                               // percent (SetRange); Insanity3D calls this IsFogType (there with other values)

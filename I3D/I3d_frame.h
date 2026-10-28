@@ -216,8 +216,9 @@ protected:
    I3D_FRAME_CALLBACK_PROC *callback;  //+0x108
    I3D_frame *owner;          //+0x10c, model or scene owning the frame (name is a guess)
    I3D_FRAME_TYPE type;       //+0x110
-   float unknown_114;         //world scale: average of scale times the parent's (UpdateWMatrixProc);
-                              // multiplies the light ranges (I3D_light::SetRange)
+                              //+0x114, average of scale times the parent's world_scale (UpdateWMatrixProc;
+                              // name from Insanity3D's GetWorldScale); scales light and sound ranges and LOD
+   float world_scale;
    int change_count;          //+0x118, incremented when the frame changes (name not known)
    int num_children;          //+0x11c
    I3D_frame *parent;         //+0x120
@@ -285,29 +286,23 @@ private:
    }
 protected:
 //----------------------------
-// Multiply the rotation rows of f_matrix by scale.
-   inline void ScaleMatrix(){
-      (*(S_vector*)f_matrix.m[0]) *= scale.x;
-      (*(S_vector*)f_matrix.m[1]) *= scale.y;
-      (*(S_vector*)f_matrix.m[2]) *= scale.z;
-   }
-
-//----------------------------
 // Update f_matrix from rot and scale, or rot from f_matrix (not FRMF_0008).
-                              //not 100%: fmul operand order differs (same as in UpdateWMatrixProc), so
-                              // LS3DF merges the two branch tails and we don't
 // LS3DF 0x1001a6e0
    inline void UpdateMatrix(){
       if(!(frm_flags & FRMF_0010)){
          frm_flags |= FRMF_0010 | FRMF_0004;
          f_matrix.SetRot3(rot);
-         ScaleMatrix();
+         f_matrix(0) *= scale.x;
+         f_matrix(1) *= scale.y;
+         f_matrix(2) *= scale.z;
       }else
       if(!(frm_flags & FRMF_0004)){
          if(!(frm_flags & FRMF_0008))
             rot.Make(f_matrix);
          frm_flags |= FRMF_0008 | FRMF_0004;
-         ScaleMatrix();
+         f_matrix(0) *= scale.x;
+         f_matrix(1) *= scale.y;
+         f_matrix(2) *= scale.z;
       }
    }
 

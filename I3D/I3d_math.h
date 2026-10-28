@@ -233,6 +233,7 @@ struct S_matrix{
    inline float &operator()(int y, int x){ return m[y][x]; }
                               //row as a vector (Insanity3D)
    inline const S_vector &operator()(int y) const{ return *(const S_vector*)m[y]; }
+   inline S_vector &operator()(int y){ return *(S_vector*)m[y]; }
 
    I3D_EXPORT void I3DAPI Identity();
    I3D_EXPORT bool I3DAPI Inverse(const S_matrix&);

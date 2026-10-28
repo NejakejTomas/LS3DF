@@ -469,8 +469,8 @@ void I3D_sound::m_UpdateSound(){
       return;
    }
    if(snd_flags & (SNDF_UPDATERANGE | SNDF_UPDATESCALE)){
-      scaled_range_1 = range_1 * unknown_114;
-      scaled_range_2 = range_2 * unknown_114;
+      scaled_range_1 = range_1 * world_scale;
+      scaled_range_2 = range_2 * world_scale;
       scaled_range_2_2 = scaled_range_2 * scaled_range_2;
       if(scaled_range_1 >= scaled_range_2 - MRG_ZERO)
          scaled_range_1 = scaled_range_2 - MRG_ZERO;
