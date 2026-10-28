@@ -423,12 +423,11 @@ LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, unsig
 
 //----------------------------
 
-//not 100%: same code; LS3DF keeps the count from the search for the push_back compare and uses edi in
-// the search loop, we read the count again
 // LS3DF 0x10049f90
 void I3D_scene::AddTickFrame(I3D_frame *const frm){
-   if(!tick_frames.exist(frm))
-      tick_frames.push_back(frm);
+   C_list<I3D_frame*> &list = tick_frames;
+   if(!list.exist(frm))
+      list.push_back(frm);
    frm->frm_flags |= FRMF_TICK;
 }
 

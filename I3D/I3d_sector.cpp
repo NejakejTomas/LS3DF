@@ -309,8 +309,6 @@ void I3D_sector::UpdateCHPlanesW(){
 
 //----------------------------
 
-                              //not 100%: register choice differs (EBP pushed before the first test, Build's
-                              // arguments loaded into other registers); same logic
 // LS3DF 0x1004fb40
 void I3D_sector::MakeReady(){
    if(sct_flags & SCTF_READY)
@@ -321,33 +319,32 @@ void I3D_sector::MakeReady(){
    if(sct_flags & SCTF_OCCLUDER){
                               //occluder made of the bounding mesh
       I3D_occluder *occ = (I3D_occluder*)pI3DDriver->CreateFrame(FRAME_OCCLUDER);
-      if(!occ){
+      if(!occ)
          dbgPrintf(" !! Out of memory !!  I3D_sector::MakeReady() [2]");
-         UpdateV();
-         return;
-      }
-      occ->Build(bound_verts, num_bound_verts, bound_faces, num_bound_faces, 0xc);
-      if(!owner)
-         dbgPrintf("!!+ Sector has no owner. I3D_sector::MakeReady() this:0x%x %s", this, GetName());
       else{
-         if(owner->type == FRAME_SCENE)
-            ((I3D_scene*)owner)->AddFrame(occ);
-         else
-            ((I3D_model*)owner)->AddFrame(occ);
-         occ->Release();
-      }
-      if(scene){
+         occ->Build(bound_verts, num_bound_verts, bound_faces, num_bound_faces, 0xc);
+         if(!owner)
+            dbgPrintf("!!+ Sector has no owner. I3D_sector::MakeReady() this:0x%x %s", this, GetName());
+         else{
+            if(owner->type == FRAME_SCENE)
+               ((I3D_scene*)owner)->AddFrame(occ);
+            else
+               ((I3D_model*)owner)->AddFrame(occ);
+            occ->Release();
+         }
+         if(scene){
                               //same world matrix as the sector, in the scene's primary sector
-         occ->f_matrix = GetMatrix();
-         occ->scale = occ->f_matrix.GetScale();
-         occ->frm_flags = (occ->frm_flags & ~(FRMF_0008 | FRMF_WMAT_VALID)) | FRMF_0004 | FRMF_0010 |
-            FRMF_CHANGED_2;
-         occ->LinkTo(scene->primary_sector, 0);
-      }else
-         occ->LinkTo(this, 0);
-      occ->Update();
-      bound_occluder = occ;
-      occ->sector = this;
+            occ->f_matrix = GetMatrix();
+            occ->scale = occ->f_matrix.GetScale();
+            occ->frm_flags = (occ->frm_flags & ~(FRMF_0008 | FRMF_WMAT_VALID)) | FRMF_0004 | FRMF_0010 |
+               FRMF_CHANGED_2;
+            occ->LinkTo(scene->primary_sector, 0);
+         }else
+            occ->LinkTo(this, 0);
+         occ->Update();
+         bound_occluder = occ;
+         occ->sector = this;
+      }
    }
    UpdateV();
 }
@@ -386,8 +383,15 @@ inline unsigned int ClampUnitFloat(unsigned int u){
 
 //----------------------------
 
-                              //not 100%: in the vector cases LS3DF stores the copied x after the first fmul
-                              // (instruction order only)
+                              //shorten a vector to length 1 if it is longer
+inline void ClampUnitVector(S_vector &v){
+   float mag = v.Magnitude();
+   if(mag > 1.0f)
+      v *= 1.0f / mag;
+}
+
+//----------------------------
+
 // LS3DF 0x1004fdb0
 LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, unsigned int data){
    if(index >= 22)
@@ -407,9 +411,7 @@ LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, unsigned
       {
                               //vectors, at most 1 long
          S_vector v = *(const S_vector*)data;
-         float mag = v.Magnitude();
-         if(mag > 1.0f)
-            v *= 1.0f / mag;
+         ClampUnitVector(v);
          sound_props.unknown_50 = v;
          sct_flags |= SCTF_SOUND_CHANGED;
          return I3D_OK;
@@ -417,9 +419,7 @@ LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, unsigned
    case 21:
       {
          S_vector v = *(const S_vector*)data;
-         float mag = v.Magnitude();
-         if(mag > 1.0f)
-            v *= 1.0f / mag;
+         ClampUnitVector(v);
          sound_props.unknown_5c = v;
          sct_flags |= SCTF_SOUND_CHANGED;
          return I3D_OK;
