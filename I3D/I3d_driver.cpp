@@ -73,7 +73,7 @@ I3D_driver::I3D_driver():
    sounds(0x20),
    scenes(0x20)
 {
-   unknown_58 = 0;
+   next_emitor_id = 0;
 }
 
 //----------------------------

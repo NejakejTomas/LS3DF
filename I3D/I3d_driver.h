@@ -135,7 +135,6 @@ const char *FrameType2StringFunc(I3D_FRAME_TYPE type);
 
 class I3D_driver{
    friend class I3D_landscape;   //constructor adds itself to landscapes
-   friend class I3D_emitor;   //constructor reads unknown_58
    friend class BreBre;       //creates and deletes it (Globals.cpp)
    friend class I3D_scene;    //Close clears sound_fade_sectors
    friend class ISND_driver;  //SetVolume reads sounds
@@ -148,7 +147,7 @@ class I3D_driver{
    C_list<I3D_sector*> sound_fade_sectors;   //+0x28, sectors whose sound properties fade in or out (Render)
    C_list<I3D_sound*> sounds; //+0x38, I3D_sound frames made by CreateFrame
    C_list<I3D_scene*> scenes; //+0x48
-   unsigned short unknown_58; //next emitor id
+   unsigned short next_emitor_id;  //+0x58
 
    I3D_driver();
    ~I3D_driver();
@@ -187,6 +186,11 @@ public:
                               // (16 bit, 0xf000 where covered); with RS_SHADOW_SMOOTH 2 x 2 samples per texel
    LS3D_RESULT m_CreateShadowTexture(S_vector2 *verts, unsigned int num_verts, I3D_triface *faces,
       unsigned int num_faces, ITexture *const tex, const I3D_bbox &bbox);
+
+                              //new id for an emitor (name is ours, as Insanity3D's GetTextureSortID)
+   inline unsigned short GetEmitorID(){
+      return next_emitor_id++;
+   }
 
    virtual LS3D_RESULT I3DAPI Init(unsigned int);
    virtual LS3D_RESULT I3DAPI Close();
