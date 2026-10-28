@@ -23,15 +23,15 @@ int sectorVersion;            //LS3DF 0x101b4f2c (the file it belongs to is not 
 // LS3DF 0x1004e9b0
 void S_sector_sound_properties::SetupDefaults(){
    memset(this, 0, sizeof(*this));
-   unknown_00 = 1.0f;
-   unknown_04 = .99f;
-   unknown_08 = 1490;
-   unknown_0c = .38421053f;
-   unknown_10 = .67254543f;
-   unknown_14 = 7;
-   unknown_18 = .85f;
-   unknown_1c = 10;
-   unknown_20 = 1.0f;
+   room_level_lf = 1.0f;
+   room_level_hf = .99f;
+   decay_time = 1490;
+   decay_hf_ratio = .38421053f;
+   reflections = .67254543f;
+   reflections_delay = 7;
+   reverb = .85f;
+   reverb_delay = 10;
+   env_diffusion = 1.0f;
    unknown_28 = .47368422f;
    unknown_2c = 0.0f;
    unknown_50.Zero();
@@ -55,36 +55,37 @@ static inline S_vector Scale(S_vector v, const float &f){ return v * f; }
 //----------------------------
 
                               //not 100%: in the vector lines LS3DF schedules a few fmul/fstp/mov instructions
-                              // differently (same instructions)
+                              // differently (same instructions); 'v *= f; return v;' in Scale gives LS3DF's
+                              // order but other stack slots
 // LS3DF 0x1004ea50
-void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &p0, const S_sector_sound_properties &p1,
-   float blend, bool all){
+void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &ssp1, const S_sector_sound_properties &ssp2,
+   float b2, bool use_eax){
 
-   float blend_inv = 1.0f - blend;
-   if(all){
-      unknown_00 = p0.unknown_00 * blend_inv + p1.unknown_00 * blend;
-      unknown_04 = p0.unknown_04 * blend_inv + p1.unknown_04 * blend;
-      unknown_08 = (int)(p0.unknown_08 * blend_inv + p1.unknown_08 * blend);
-      unknown_0c = p0.unknown_0c * blend_inv + p1.unknown_0c * blend;
-      unknown_10 = p0.unknown_10 * blend_inv + p1.unknown_10 * blend;
-      unknown_14 = (int)(p0.unknown_14 * blend_inv + p1.unknown_14 * blend);
-      unknown_18 = p0.unknown_18 * blend_inv + p1.unknown_18 * blend;
-      unknown_1c = (int)(p0.unknown_1c * blend_inv + p1.unknown_1c * blend);
-      unknown_20 = p0.unknown_20 * blend_inv + p1.unknown_20 * blend;
-      unknown_28 = p0.unknown_28 * blend_inv + p1.unknown_28 * blend;
-      unknown_2c = p0.unknown_2c * blend_inv + p1.unknown_2c * blend;
-      unknown_50 = Scale(p0.unknown_50, blend_inv) + Scale(p1.unknown_50, blend);
-      unknown_5c = Scale(p0.unknown_5c, blend_inv) + Scale(p1.unknown_5c, blend);
-      unknown_30 = (int)(p0.unknown_30 * blend_inv + p1.unknown_30 * blend);
-      unknown_34 = p0.unknown_34 * blend_inv + p1.unknown_34 * blend;
-      unknown_38 = (int)(p0.unknown_38 * blend_inv + p1.unknown_38 * blend);
-      unknown_3c = p0.unknown_3c * blend_inv + p1.unknown_3c * blend;
-      unknown_40 = p0.unknown_40 * blend_inv + p1.unknown_40 * blend;
-      unknown_44 = p0.unknown_44 * blend_inv + p1.unknown_44 * blend;
-      unknown_48 = p0.unknown_48 * blend_inv + p1.unknown_48 * blend;
-      unknown_4c = p0.unknown_4c * blend_inv + p1.unknown_4c * blend;
+   float b1 = (1.0f - b2);
+   if(use_eax){
+      room_level_lf = b1 * ssp1.room_level_lf + b2 * ssp2.room_level_lf;
+      room_level_hf = b1 * ssp1.room_level_hf + b2 * ssp2.room_level_hf;
+      decay_time = (int)(b1 * ssp1.decay_time + b2 * ssp2.decay_time);
+      decay_hf_ratio = b1 * ssp1.decay_hf_ratio + b2 * ssp2.decay_hf_ratio;
+      reflections = b1 * ssp1.reflections + b2 * ssp2.reflections;
+      reflections_delay = (int)(b1 * ssp1.reflections_delay + b2 * ssp2.reflections_delay);
+      reverb = b1 * ssp1.reverb + b2 * ssp2.reverb;
+      reverb_delay = (int)(b1 * ssp1.reverb_delay + b2 * ssp2.reverb_delay);
+      env_diffusion = b1 * ssp1.env_diffusion + b2 * ssp2.env_diffusion;
+      unknown_28 = b1 * ssp1.unknown_28 + b2 * ssp2.unknown_28;
+      unknown_2c = b1 * ssp1.unknown_2c + b2 * ssp2.unknown_2c;
+      unknown_50 = Scale(ssp1.unknown_50, b1) + Scale(ssp2.unknown_50, b2);
+      unknown_5c = Scale(ssp1.unknown_5c, b1) + Scale(ssp2.unknown_5c, b2);
+      unknown_30 = (int)(b1 * ssp1.unknown_30 + b2 * ssp2.unknown_30);
+      unknown_34 = b1 * ssp1.unknown_34 + b2 * ssp2.unknown_34;
+      unknown_38 = (int)(b1 * ssp1.unknown_38 + b2 * ssp2.unknown_38);
+      unknown_3c = b1 * ssp1.unknown_3c + b2 * ssp2.unknown_3c;
+      unknown_40 = b1 * ssp1.unknown_40 + b2 * ssp2.unknown_40;
+      unknown_44 = b1 * ssp1.unknown_44 + b2 * ssp2.unknown_44;
+      unknown_48 = b1 * ssp1.unknown_48 + b2 * ssp2.unknown_48;
+      unknown_4c = b1 * ssp1.unknown_4c + b2 * ssp2.unknown_4c;
    }
-   unknown_24 = (int)(p0.unknown_24 * blend_inv + p1.unknown_24 * blend);
+   unknown_24 = (int)(b1 * ssp1.unknown_24 + b2 * ssp2.unknown_24);
 }
 
 //----------------------------

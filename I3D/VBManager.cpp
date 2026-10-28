@@ -39,8 +39,6 @@ C_VBuffer::C_VBuffer():
 
 //----------------------------
 
-//not 100%: LS3DF inlines ++it here and calls iterator++ in the inlined
-// multiset destructor; our build does the opposite (inline budget)
 // LS3DF 0x10068af0
 C_VBuffer::~C_VBuffer(){
    VBBlock **block = m_UsedBlocks.begin();
@@ -48,20 +46,11 @@ C_VBuffer::~C_VBuffer(){
       memset((*block)->owner, 0, sizeof(COMPLETE_VB_STRUCT));
       delete *block;
    }
-   std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it;
-   for(it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ){
+   for(std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it = m_FreeBlocks.begin();
+      it != m_FreeBlocks.end(); ++it)
       delete *it;
-      ++it;
-   }
 
-   if(m_LockedData){
-      m_VB->Unlock();
-      m_LockedData = NULL;
-                              //remove from the list of locked buffers, the last one takes our place
-      cVBMan.m_LockedVBuffers[cVBMan.m_LockedVBuffers.size() - 1]->m_LockIndex = m_LockIndex;
-      cVBMan.m_LockedVBuffers.fast_remove(m_LockIndex);
-      m_LockIndex = -1;
-   }
+   m_Unlock();
    if(m_VB)
       m_VB->Release();
    if(pI3DDriver)

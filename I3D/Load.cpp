@@ -52,7 +52,10 @@ static inline void EndLoad(){
 }
 
                               //not 100%: the two copies of EndLoad at the end are merged the other way
-                              // (LS3DF keeps the one of the I3D_OK case)
+                              // (LS3DF keeps the one of the I3D_OK case); 2026-10-28 tried: case
+                              // orders, break/return in the I3D_OK case, default case, if chains,
+                              // the I3D_OK part after the switch, EndLoad not inline or split in a
+                              // progress helper; 9815 fuzzer tries
 // LS3DF 0x100603e0
 LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context,
    I3D_frame *root){

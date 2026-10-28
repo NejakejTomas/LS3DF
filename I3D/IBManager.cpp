@@ -22,8 +22,6 @@ typedef std::multiset<C_IBuffer*, C_IBuffer_Less<C_IBuffer*> > C_ibuffer_set;
 
 //----------------------------
 
-//not 100%: LS3DF inlines ++it of the free block loop (only _Min is called), we call
-// _Inc; so the inline decisions in the member destructors differ too (6 variants)
 // LS3DF 0x1005abf0
 C_IBuffer::~C_IBuffer(){
                               //the users lose their blocks
@@ -32,27 +30,14 @@ C_IBuffer::~C_IBuffer(){
       memset((*blocks)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
       delete *blocks;
    }
-   for(C_block_set::iterator it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ){
+   for(C_block_set::iterator it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ++it)
       delete *it;
-      ++it;
-   }
 
-   if(m_pData){
-      m_pIB->Unlock();
-      if(!(m_LockFlags&D3DLOCK_READONLY)){
-         m_pIB->Lock(0, 0, &m_pData, 0);
-         m_pIB->Unlock();
-      }
-      m_pData = NULL;
-                              //remove from the locked buffers, the last one takes our place
-      C_list<C_IBuffer*> &locked = cIBMan.m_LockedIBuffers;
-      locked[locked.size() - 1]->m_LockedIndex = m_LockedIndex;
-      locked.fast_remove(m_LockedIndex);
-      m_LockedIndex = -1;
-   }
+   m_Unlock();
    if(m_pIB)
       m_pIB->Release();
-   pI3DDriver->m_RecomputeUsedVRAM();
+   if(pI3DDriver)
+      pI3DDriver->m_RecomputeUsedVRAM();
 }
 
 //----------------------------
@@ -127,7 +112,9 @@ unsigned int C_IBuffer::m_Alloc(unsigned int size, COMPLETE_IB_STRUCT &cs){
 #define MERGED_PREV 2         //merged with the free block before
 
 //not 100%: LS3DF keeps 'merged' in bl, 'merged_start' and 'block' on the stack;
-// we keep 'merged_start' in ebx and 'merged' on the stack (7 variants tried)
+// we keep 'merged_start' in ebx and 'merged' on the stack (2026-10-28: ~35 variants tried:
+// types of the 3 locals, declaration order and scope, loop without goto (++it then calls
+// _Inc), index access; 10508 fuzzer tries)
 // LS3DF 0x1005b1b0
 bool C_IBuffer::m_Free(unsigned int start){
    IBBlock **blocks = m_UsedBlocks.begin();
@@ -267,7 +254,9 @@ void C_IBManager::m_FreeAllUnusedIBuffers(){
 //----------------------------
 
 //not 100%: LS3DF keeps 'it' on the stack and reloads it after the calls, we keep
-// it in esi (6 variants tried)
+// it in esi and 'this' in ebx (LS3DF: edi, no ebx); 2026-10-28: ~35 variants tried (loop
+// forms, 'it = erase(it)', erase(begin()), declaration places, const_iterator, a
+// reference to begin(), end() == it, a C_IBuffer* local, asserts; 9061 fuzzer tries)
 // LS3DF 0x1005ba30
 void C_IBManager::m_FreeAllIBuffers(){
    for(;;){

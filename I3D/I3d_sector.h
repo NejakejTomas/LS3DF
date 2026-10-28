@@ -32,17 +32,19 @@ enum I3D_SECTOR_SOUND_DATA_INDEX{
 };
 #endif
 
-                              //sound environment of a sector (size 0x68, SetupDefaults); member names not known
+                              //sound environment of a sector (size 0x68, SetupDefaults); the first members are
+                              // Insanity3D's S_sound_env_properties, the names of the others are not known
 struct S_sector_sound_properties{
-   float unknown_00;
-   float unknown_04;
-   int unknown_08;
-   float unknown_0c;
-   float unknown_10;
-   int unknown_14;
-   float unknown_18;
-   int unknown_1c;
-   float unknown_20;
+                              //EAX properties:
+   float room_level_lf;       //room effect level - low frequencies, ratio (0.0 ... 1.0)
+   float room_level_hf;       //room effect level - high frequencies, ratio (0.0 ... 1.0)
+   int decay_time;            //reverberation decay time, in msec
+   float decay_hf_ratio;      //HF to LF decay time, ratio (0.0 ... 1.0)
+   float reflections;         //early reflections level - relative to room effect, ratio (0.0 ... 1.0)
+   int reflections_delay;     //initial reflection delay time, in msec
+   float reverb;              //late reverberation level - relative to room effect, (0.0 ... 1.0)
+   int reverb_delay;          //late reverberation delay time relative to initial reflection, in msec
+   float env_diffusion;       //environment diffusion, ratio (0.0 ... 1.0)
    int unknown_24;
    float unknown_28;
    float unknown_2c;
@@ -60,8 +62,10 @@ struct S_sector_sound_properties{
    void SetupDefaults();
 
 //----------------------------
-// Set to the blend of p0 and p1 (blend 0 = p0, 1 = p1). If all is false, only unknown_24 is blended.
-   void MakeBlend(const S_sector_sound_properties &p0, const S_sector_sound_properties &p1, float blend, bool all);
+// Compute blend between 2 input data. Parameter 'blend' is in range 0.0f (full ssp1) to 1.0f (full ssp2). If
+// use_eax is false, only unknown_24 is blended.
+   void MakeBlend(const S_sector_sound_properties &ssp1, const S_sector_sound_properties &ssp2, float blend,
+      bool use_eax);
 #endif
 };
 
