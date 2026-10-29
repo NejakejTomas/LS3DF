@@ -102,6 +102,7 @@ protected:
 
 public:
    int GetVisualType() const{ return unknown_1d4; }   //name from Insanity3D's GetVisualType1
+   unsigned int GetVisFlags() const{ return vis_flags; }   //Insanity3D name
 
 //----------------------------
 // World matrix of the geometry (identity for VISF_0040).

@@ -1,4 +1,5 @@
 #include <string.h>
+#include <new>
 #include "I3D\I3d_occluder.h"
 #include "I3D\I3d_scene.h"
 #include "I3D\I3d_sector.h"
@@ -15,11 +16,6 @@ struct TRISIDE2{
    unsigned short face;
    unsigned short side;       //0 .. 2
 };
-
-                              //key of the face side from v0 to v1
-inline unsigned int SideKey(unsigned short v0, unsigned short v1){
-   return v0 < v1 ? (v0 << 16) | v1 : (v1 << 16) | v0;
-}
 
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
@@ -236,7 +232,6 @@ LS3D_RESULT I3D_occluder::Build(const S_vector *verts, unsigned int num_verts, c
 
 //----------------------------
 
-                              //not 100%: other stack layout (LS3DF's frame is 8 bytes bigger) and register use
 // LS3DF 0x1003ad90
 LS3D_RESULT I3D_occluder::Build(){
    XSBTree<TRISIDE2> sides(num_faces * 3);
@@ -254,24 +249,27 @@ LS3D_RESULT I3D_occluder::Build(){
       TRISIDE2 ts;
       ts.face = i;
       ts.side = 0;
-      ts.key = SideKey(f[0], f[1]);
+      ts.key = f[0] < f[1] ? (f[0] << 16) | f[1] : (f[1] << 16) | f[0];
       sides.Add(ts);
       ts.side = 1;
-      ts.key = SideKey(f[1], f[2]);
+      ts.key = f[1] < f[2] ? (f[1] << 16) | f[2] : (f[2] << 16) | f[1];
       sides.Add(ts);
       ts.side = 2;
-      ts.key = SideKey(f[2], f[0]);
+      ts.key = f[2] < f[0] ? (f[2] << 16) | f[0] : (f[0] << 16) | f[2];
       sides.Add(ts);
       f += 3;
    }
                               //the neighbour of a side is the next side in its ring (itself if none)
    XSBTree<TRISIDE2>::_NODE *node = sides.Begin();
    for(int num = sides.Size(); num; num--, node++){
-      int index = node->data.face * 3 + node->data.side;
-      neighbour_faces[index] = node->next->data.face;
-      neighbour_sides[index] = (unsigned char)node->next->data.side;
+      unsigned short face = node->data.face, side = node->data.side;
+      unsigned short next_face = node->next->data.face, next_side = node->next->data.side;
+      neighbour_faces[face * 3 + side] = next_face;
+      neighbour_sides[face * 3 + side] = (unsigned char)next_side;
    }
-   memset(face_info, 0, num_faces * sizeof(unsigned short));
+   unsigned short *fi = face_info;
+   for(unsigned int j = num_faces; j; j--)
+      *fi++ = 0;
    sphere_radius = 1.0f;
    return I3D_OK;
 }

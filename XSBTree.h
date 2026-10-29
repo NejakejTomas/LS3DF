@@ -26,6 +26,8 @@ protected:
    T add_item;                //+0x10, item being added by Add_r
    unsigned char unknown_18[0x28 - 0x18];   //not used by the code decompiled so far
    int unknown_28;
+   int unknown_2c;            //not used by the code decompiled so far; LS3DF's frame of I3D_occluder::Build
+                              // has room for it (0x30 bytes, LS3D's XSBTree: 0x2c)
 
 //----------------------------
 // Add add_item below node; returns the item with the same key that it was added to, or NULL.

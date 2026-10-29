@@ -13,6 +13,14 @@
 
 //----------------------------
 
+                              //inlined in LS3DF (no copy left after linking)
+void FillRect(RECT *rc, ITexture *tex, DWORD color){
+
+   tex->Fill(rc, color, 0);
+}
+
+//----------------------------
+
 // LS3DF 0x1005d090
 bool LightMap::m_ConvertRGB(unsigned short size_x, unsigned short size_y, void *src, void **dst){
 
@@ -527,9 +535,9 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int size_x, int size_y, unsigned cha
 
 //----------------------------
 
-                              //not 100%: stack slots (other sharing of slots), registers in the resize loop
-                              // (new_size_x, new_size_y) and in the final insert (i, shift count); calls and code
-                              // shape are LS3DF's (docs/codegen.md, "LightMap::m_CreateLM")
+                              //not 100%: stack slots (other sharing of slots), one register choice in the resize
+                              // loop (address of rect); calls and code shape are LS3DF's (docs/codegen.md,
+                              // "LightMap::m_CreateLM")
 // LS3DF 0x1005e3f0
 bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_indices, unsigned int *lm_memory){
 
@@ -712,7 +720,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       break;
    }
    if(!best->texture)
-      texture->Fill(NULL, 0xffffffff, 0);
+      FillRect(NULL, texture, 0xffffffff);
    unsigned int pitch;
    unsigned char *bits = (unsigned char*)texture->Lock(NULL, pitch, 0);
    if(!bits){

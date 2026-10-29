@@ -116,15 +116,16 @@ public:
             --count;
       }
    }
-                              //insert t before element i (name not known)
+                              //insert t before element i (name not known; shift loop as Insanity3D's
+                              // C_vector_any::_Insert)
    void insert(int i, const T &t){
       if(i == count){
          push_back(t);
          return;
       }
       push_back();
-      for(int j = count - i - 1; j; j--)
-         data[i + j] = data[i + j - 1];
+      for(int j = count - i - 1; j--; )
+         data[i + 1 + j] = data[i + j];
       data[i] = t;
    }
                               //set the number of elements; call reserve first (name is a guess)

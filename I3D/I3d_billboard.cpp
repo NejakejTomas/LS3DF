@@ -979,42 +979,44 @@ void I3D_lensflare::SetSpace(bool){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines C_list::operator= but calls the reserve in it (LS3DF
-                              // 0x1000af20, inline budget?), we inline both; register use differs from there
+                              //not 100%: esi and edi swapped in the whole function; in the inlined
+                              // C_list::operator= our copy loop counts in eax, LS3DF in the num register
 // LS3DF 0x100096e0
 LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
    if(!src || src == this)
       return I3DERR_INVALIDPARAMS;
    I3D_frame::Duplicate(src);
    I3D_lensflare *lf = (I3D_lensflare*)src;
-   if(lf->type != FRAME_VISUAL)
+   if(lf->GetType() != FRAME_VISUAL)
       return I3D_OK;
-   if(lf->vis_flags & VISF_0040)
+   if(lf->GetVisFlags() & VISF_0040)
       vis_flags |= VISF_0040;
-   if(lf->unknown_1d4 != I3D_VISUAL_LENSF)
+   if(lf->GetVisualType() != I3D_VISUAL_LENSF)
       return I3D_OK;
    test_interval = lf->test_interval;
    near_scale = lf->near_scale;
    size = lf->size;
    fade_in_speed = lf->fade_in_speed;
    fade_out_speed = lf->fade_out_speed;
-   elements = lf->elements;
    max_dist = lf->max_dist;
    near_dist = lf->near_dist;
-   vis_flags = lf->vis_flags & VISF_DUPLICATE_MASK;
-   bound_volume = lf->bound_volume;
    far_dist = lf->far_dist;
-   if(lf->vis_flags & VISF_0040){
-      if(!(lf->vis_flags & VISF_40000))
+   elements = lf->elements;
+   vis_flags = lf->GetVisFlags() & VISF_DUPLICATE_MASK;
+   bound_volume = lf->bound_volume;
+   if(lf->GetVisFlags() & VISF_0040){
+      if(!(lf->GetVisFlags() & VISF_40000))
          lf->UpdateWBoundProc();
       unknown_184 = lf->unknown_184;
    }else
       vis_flags &= ~VISF_40000;
                               //the copied flares share the materials
-   S_lensflare_element *element = elements.begin();
-   for(int i = elements.size(); i; element++, i--){
-      if(element->material)
-         ++element->material->ref;
+   int num = elements.size();
+   if(num){
+      for(S_lensflare_element *element = elements.begin(); num; num--, element++){
+         if(element->material)
+            ++element->material->ref;
+      }
    }
    return I3D_OK;
 }
