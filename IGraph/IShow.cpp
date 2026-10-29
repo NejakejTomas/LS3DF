@@ -1011,7 +1011,7 @@ long IShow::m_CreateCTextureRenderer(unsigned short *file_name){
          FILTER_INFO info;
          filter->QueryFilterInfo(&info);
          WideCharToMultiByte(CP_ACP, 0, info.achName, -1, szName, sizeof(szName), NULL, NULL);
-         if(!memcmp(szName, "AVI Splitter", sizeof("AVI Splitter"))){
+         if(!strcmp(szName, "AVI Splitter")){
             pAVISplitter = filter;
             filter->AddRef();
          }

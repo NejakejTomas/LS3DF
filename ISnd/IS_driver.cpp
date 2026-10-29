@@ -106,12 +106,11 @@ LS3D_RESULT ISND_driver::InitBuffer(int mix_frequency, int num_channels, int bit
 
 //----------------------------
 
-                              //not 100%: LS3DF places the 1.0 case before the 0.0 case (same values)
 // LS3DF 0x1007b8a0
 LS3D_RESULT ISND_driver::SetVolume(float vol){
    if(!ISndIsInit || IsAbsMrgZero(vol - volume))
       return I3D_OK;
-   volume = vol < 1.0f ? (vol > 0.0f ? vol : 0.0f) : 1.0f;
+   volume = max(min(vol, 1.0f), 0.0f);
                               //the playing sounds take the new volume at their next update
    for(int i = pI3DDriver->sounds.size(); i--; ){
       I3D_sound *snd = pI3DDriver->sounds[i];

@@ -73,9 +73,8 @@ void I3D_singlemorph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
 
 //----------------------------
 
-                              //not 100% (26 instructions): register use; LS3DF increments vertex_change_count
-                              // in memory (inc [mem]; an inline morphBase method for the flags line gives it)
-                              // and swaps esi/edi in the emitor branch
+                              //not 100%: register use (eax/edx for vis_flags; esi/edi swapped in the inlined
+                              // DeleteLods of the emitor branch)
 // LS3DF 0x10057100
 LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *const src){
    if(!src || src == this)
@@ -83,7 +82,7 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *const src){
    vis_flags &= ~VISF_40000;
    I3D_frame::Duplicate(src);
    ++vertex_change_count;
-   flags &= ~(MORPHF_HAS_DEF | MORPHF_0004);
+   ResetMorphDef();
    I3D_singlemorph *smorph = (I3D_singlemorph*)src;
    if(smorph->type != FRAME_VISUAL){
       if(smorph->type == FRAME_EMITOR){

@@ -50,13 +50,10 @@ void S_sector_sound_properties::SetupDefaults(){
 //----------------------------
 
                               //v * f; v is taken by value: LS3DF copies the vector to the stack first
-static inline S_vector Scale(S_vector v, const float &f){ return v * f; }
+static inline S_vector Scale(S_vector v, float f){ return S_vector(v.x * f, v.y * f, v.z * f); }
 
 //----------------------------
 
-                              //not 100%: in the vector lines LS3DF schedules a few fmul/fstp/mov instructions
-                              // differently (same instructions); 'v *= f; return v;' in Scale gives LS3DF's
-                              // order but other stack slots
 // LS3DF 0x1004ea50
 void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &ssp1, const S_sector_sound_properties &ssp2,
    float b2, bool use_eax){

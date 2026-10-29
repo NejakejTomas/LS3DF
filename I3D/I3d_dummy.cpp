@@ -44,9 +44,8 @@ void I3D_dummy::UpdateV(){
 
 //----------------------------
 
-                              //not 100%: inline budget; LS3DF calls the S_vector constructor of center
-                              // out of line (we inline it), so the stack layout differs too; the else
-                              // branch reads bbox.min through edi in LS3DF
+                              //not 100%: the else branch reads bbox.min.y, .z through edi in LS3DF (we:
+                              // through this), 3 stack slots differ. GetScale() gives LS3DF's inline decisions
 // LS3DF 0x1001a350
 void I3D_dummy::Normalize(unsigned int mode){
    S_vector half;
@@ -56,7 +55,8 @@ void I3D_dummy::Normalize(unsigned int mode){
          SetPos(center * GetLocalMatrix());
       }
       half = (bbox.max - bbox.min) * .5f;
-      SetScale(S_vector(half.x * scale.x, half.y * scale.y, half.z * scale.z));
+      const S_vector &s = GetScale();
+      SetScale(S_vector(half.x * s.x, half.y * s.y, half.z * s.z));
       bbox.min = S_vector(-1.0f, -1.0f, -1.0f);
       bbox.max = S_vector(1.0f, 1.0f, 1.0f);
       dmy_flags &= ~(DMYF_INV_MATRIX_VALID | DMYF_NORMALIZED);
@@ -66,7 +66,8 @@ void I3D_dummy::Normalize(unsigned int mode){
       pos = bbox.min;
       SetPos(pos * GetLocalMatrix());
       S_vector size(bbox.max.x - bbox.min.x, bbox.max.y - bbox.min.y, bbox.max.z - bbox.min.z);
-      SetScale(S_vector(size.x * scale.x, size.y * scale.y, size.z * scale.z));
+      const S_vector &s = GetScale();
+      SetScale(S_vector(size.x * s.x, size.y * s.y, size.z * s.z));
       bbox.min.Zero();
       bbox.max = S_vector(1.0f, 1.0f, 1.0f);
       dmy_flags &= ~(DMYF_INV_MATRIX_VALID | DMYF_CENTERED);

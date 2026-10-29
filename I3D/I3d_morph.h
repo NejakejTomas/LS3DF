@@ -92,6 +92,10 @@ protected:
    morphBase();
    LS3D_RESULT SetWeightB(int region, int level, float weight);
    float GetWeightB(int region, int level) const;
+//----------------------------
+// Mark the morph data as not loaded (name is ours; an inline call here gives LS3DF's inc [mem] of the
+// vertex_change_count before it in I3D_singlemorph::Duplicate).
+   void ResetMorphDef(){ flags &= ~(MORPHF_HAS_DEF | MORPHF_0004); }
 public:
 //----------------------------
 // Delete the weights and the build info, release the morph data.
