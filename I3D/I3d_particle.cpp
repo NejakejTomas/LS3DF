@@ -686,7 +686,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
       return I3D_OK;
                               //take the mesh of the visual
    param_28 = false;
-   switch(((I3D_visual*)src)->unknown_1d4){
+   switch(((I3D_visual*)src)->visual_type){
    case I3D_VISUAL_BILLBOARD:
       param_28 = true;
                               //flow
@@ -760,7 +760,7 @@ void I3D_emitor::LoadImage(){
 
 // LS3DF 0x1003fa20
 I3D_part_element::I3D_part_element(){
-   unknown_1d4 = I3D_VISUAL_PART_ELEMENT;
+   visual_type = I3D_VISUAL_PART_ELEMENT;
    emitor = NULL;
    life_len = 0;
    max_life_len = 0;
@@ -798,7 +798,7 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
    if(I3D_FAIL(ir))
       return ir;
    I3D_part_element *pe = (I3D_part_element*)src;
-   if(pe->type == FRAME_VISUAL && pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT){
+   if(pe->type == FRAME_VISUAL && pe->visual_type == I3D_VISUAL_PART_ELEMENT){
       life_len = pe->life_len;
       max_life_len = pe->max_life_len;
       unknown_290 = pe->unknown_290;
@@ -910,7 +910,7 @@ void I3D_part_element::Tick(int time){
 
 // LS3DF 0x100406c0
 I3D_part_element_base::I3D_part_element_base(){
-   unknown_1d4 = I3D_VISUAL_PART_BASE;
+   visual_type = I3D_VISUAL_PART_BASE;
    elem_color = UnitVector;
    unknown_27c = true;
    rot_axis = 0;
@@ -931,7 +931,7 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
    sector = NULL;
    I3D_part_element_base *pe = (I3D_part_element_base*)src;
    if(pe->type == FRAME_VISUAL &&
-      (pe->unknown_1d4 == I3D_VISUAL_PART_BASE || pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT)){
+      (pe->visual_type == I3D_VISUAL_PART_BASE || pe->visual_type == I3D_VISUAL_PART_ELEMENT)){
       elem_color = pe->elem_color;
       unknown_27c = pe->unknown_27c;
       rot_axis = pe->rot_axis;
@@ -1125,13 +1125,13 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
       I3D_part_element_base *src = (I3D_part_element_base*)unknown_08;
-      lp = src->lods[src->unknown_20c];
+      lp = src->lods[src->curr_lod];
       setNewCullState(D3DCULL_NONE);
-      num_verts = mesh->lods[src->unknown_20c]->num_vertices;
+      num_verts = mesh->lods[src->curr_lod]->num_vertices;
    }else{
-      lp = lods[unknown_20c];
+      lp = lods[curr_lod];
       setNewCullState((mat && (mat->mat_flags & MATF_2SIDED)) ? D3DCULL_NONE : D3DCULL_CCW);
-      num_verts = mesh->lods[unknown_20c]->num_vertices;
+      num_verts = mesh->lods[curr_lod]->num_vertices;
    }
    setNewColorOp(m_Modulate2X);
    setNewAlphaOp(D3DTOP_MODULATE);

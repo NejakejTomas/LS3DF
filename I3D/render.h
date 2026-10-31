@@ -150,7 +150,7 @@ class I3D_light;
 class lod;
                               //level of detail of obj for the square of its distance from the camera; with
                               // VISF_0010 it chooses the level whose material is used instead (sets
-                              // unknown_20c) and returns 0 (LS3D name)
+                              // curr_lod) and returns 0 (LS3D name)
 int __fastcall GetObjectLOD(I3D_object *obj, const float &dist_2);
 
                               //T&l.cpp (LS3D names)

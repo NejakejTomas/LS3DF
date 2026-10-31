@@ -19,7 +19,7 @@ I3D_singlemesh::I3D_singlemesh():
    num_joints(0),
    joints(NULL)
 {
-   unknown_1d4 = I3D_VISUAL_SINGLEMESH;
+   visual_type = I3D_VISUAL_SINGLEMESH;
    vertex_change_count = -300;
    bound_vertex_change_count = -400;
 }
@@ -118,7 +118,7 @@ LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *const src){
    }
    ClearJoints();
    DeleteLods();
-   switch(smesh->unknown_1d4){
+   switch(smesh->visual_type){
    case I3D_VISUAL_SINGLEMESH:
                               //a mirrored copy only shares the mesh
       if(vis_flags & VISF_MIRROR_COPY)

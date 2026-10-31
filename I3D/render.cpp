@@ -113,8 +113,8 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
       float scale = RSLodQuality * obj->world_scale;
       lod_index = FindLevel(mesh, dist_2 / (scale * scale));
    }
-   if(lod_index != obj->unknown_20c && (obj->frm_flags & OBJ_CB_LOD_CHANGE))
-      obj->callback(obj, (LS3D_CALLBACK_MESSAGE)OBJ_CB_LOD_CHANGE, obj->unknown_20c, lod_index);
+   if(lod_index != obj->curr_lod && (obj->frm_flags & OBJ_CB_LOD_CHANGE))
+      obj->callback(obj, (LS3D_CALLBACK_MESSAGE)OBJ_CB_LOD_CHANGE, obj->curr_lod, lod_index);
    if(obj->vis_flags & VISF_0010){
                               //the level of detail chooses only the material (drawn is level 0)
       int last = mesh->num_lods - 1;
@@ -131,14 +131,14 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
             }
             lod_index = (i < last) ? i : last;
          }
-         if(obj->unknown_20c != lod_index){
-            obj->unknown_20c = lod_index;
+         if(obj->curr_lod != lod_index){
+            obj->curr_lod = lod_index;
             obj->vis_flags |= VISF_LOD_UV_CHANGED;
          }
          return 0;
       }
    }else
-      obj->unknown_20c = lod_index;
+      obj->curr_lod = lod_index;
    return lod_index;
 }
 
@@ -747,7 +747,7 @@ void __fastcall objEnumProc(I3D_frame *frm){
       vis->owner->last_render = RenderNumber;
    if(m_ProblemFlags & 2)
       vis->frm_flags |= FRMF_CLIP;
-   switch(vis->unknown_1d4){
+   switch(vis->visual_type){
    case I3D_VISUAL_PROJECTOR:
       if(renderState[RS_UNKNOWN_51])
          break;

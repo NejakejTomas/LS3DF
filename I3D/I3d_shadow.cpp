@@ -762,7 +762,7 @@ ShadowVisual::ShadowVisual():
    unknown_1f8(0),
    unknown_1fc(0)
 {
-   unknown_1d4 = 0x444853;    //'SHD'
+   visual_type = 0x444853;    //'SHD'
    unknown_258 = zero_vector;
    render_fg[0].vis = this;
    render_fg[0].clip = 1;
@@ -858,9 +858,6 @@ void __fastcall ProcessShadows(){
                               // projectors)
 extern I3D_object *recList[];
 
-                              //renderState[61]: offset of the shadow off the faces (a float)
-#define SHD_NORMAL_OFFSET (*(float*)&renderState[61])
-
                               //diffuse color from a, r, g, b (0 - 255)
 #define SHD_ARGB(a, r, g, b) (((((a) << 8) | (r)) << 8 | (g)) << 8 | (b))
 
@@ -885,7 +882,7 @@ void ShadowVisual::ProcessShadow(){
       vis = fg->vis;
       if(!vis)
          continue;
-      switch(vis->unknown_1d4){
+      switch(vis->visual_type){
       case I3D_VISUAL_LIT_OBJECT:
       case I3D_VISUAL_MORPH:
       case I3D_VISUAL_SINGLEMESH:
@@ -939,7 +936,7 @@ void ShadowVisual::ProcessShadow(){
    rec = recList;
    for(int j = num_rec; j--; rec++){
       I3D_object *obj = *rec;
-      int extra = (obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c;
+      int extra = obj->GetCurrLOD();
       receivers_sum += obj->change_count + extra;
    }
    if(num_rec != unknown_264 || receivers_sum != unknown_268){
@@ -957,7 +954,8 @@ void ShadowVisual::ProcessShadow(){
                               //clip the receivers whose bounding box reaches into the view volume
    const S_matrix &m_inv = GetInvGeoMatrix();
    BeginClipping();
-   SetClipParams(m_inv, GetGeoMatrix(), shadow->orthogonal, SHD_NORMAL_OFFSET, SHD_NORMAL_OFFSET,
+   int offset = renderState[61];      //offset of the shadow off the faces (a float)
+   SetClipParams(m_inv, GetGeoMatrix(), shadow->orthogonal, I3DIntAsFloat(offset), I3DIntAsFloat(offset),
       shadow->reverse_factor);
    rec = recList;
    for(int num_left = num_rec; num_left; num_left--, rec++){
@@ -988,23 +986,19 @@ void ShadowVisual::ProcessShadow(){
       I3D_object *obj = *rec;
       if(!obj->mesh)
          continue;
-      I3D_mesh_level *level = obj->mesh->GetLOD((obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c);
+      I3D_mesh_level *level = obj->mesh->GetLOD(obj->GetCurrLOD());
       if(!level)
          continue;
       obj = *rec;
-      if(obj->unknown_1d4 == I3D_VISUAL_SINGLEMESH || obj->unknown_1d4 == I3D_VISUAL_SINGLEMORPH){
+      if(obj->visual_type == I3D_VISUAL_SINGLEMESH || obj->visual_type == I3D_VISUAL_SINGLEMORPH){
                               //skinned vertices
          if(obj->vis_flags & VISF_0040){
-            int lod = (obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c;
-            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
-            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
-               smesh->vis_flags & VISF_SHADOW_2);
+            ClipMesh(((I3D_singlemesh*)*rec)->GetVertices((*rec)->GetCurrLOD()), level->num_vertices, level->fgroups,
+               level->NumFaces(), obj->vis_flags & VISF_SHADOW_2);
          }else{
-            const S_matrix &m_geo = obj->GetGeoMatrix();
-            int lod = ((*rec)->vis_flags & VISF_0010) ? 0 : (*rec)->unknown_20c;
-            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
-            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
-               smesh->vis_flags & VISF_SHADOW_2, m_geo);
+            const S_matrix &m_geo = (*rec)->GetGeoMatrix();
+            ClipMesh(((I3D_singlemesh*)*rec)->GetVertices((*rec)->GetCurrLOD()), level->num_vertices, level->fgroups,
+               level->NumFaces(), (*rec)->vis_flags & VISF_SHADOW_2, m_geo);
          }
       }else{
          if(obj->vis_flags & VISF_0040)

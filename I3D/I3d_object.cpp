@@ -17,11 +17,11 @@
 I3D_object::I3D_object(){
    vis_flags |= VISF_0800;
    mesh = NULL;
-   unknown_20c = 0;
+   curr_lod = 0;
    lightness = 1.0f;
    transparency = 1.0f;
    lod_fade = 1.0f;
-   unknown_1d4 = I3D_VISUAL_OBJECT;
+   visual_type = I3D_VISUAL_OBJECT;
    memset(lods, 0, sizeof(lods));
 }
 
@@ -120,7 +120,7 @@ LS3D_RESULT I3D_object::Duplicate(I3D_frame *const src){
       return I3D_OK;
    }
                               //these visuals have the I3D_object part
-   switch(obj->unknown_1d4){
+   switch(obj->visual_type){
    case I3D_VISUAL_PART_BASE:
    case I3D_VISUAL_BILLBOARD:
    case I3D_VISUAL_PART_ELEMENT:
@@ -651,12 +651,12 @@ void I3D_object::m_AddFGroups(){
                               //first UV set from the level whose material is used
       const unsigned char *uv;
       unsigned int uv_stride;
-      if(!unknown_20c){
+      if(!curr_lod){
          uv = src + offsetof(I3D_vertex_mesh, u);
          uv_stride = sizeof(I3D_vertex_mesh);
       }else{
                               //a level without vertices keeps only its UVs there (see ~I3D_mesh_level)
-         uv = (const unsigned char*)mesh->lods[unknown_20c]->vertices.vbuf;
+         uv = (const unsigned char*)mesh->lods[curr_lod]->vertices.vbuf;
          uv_stride = sizeof(I3D_text_coor);
       }
       unsigned int i;
@@ -789,14 +789,14 @@ void I3D_object::m_AddFGroups(){
                               //with VISF_0010 the textures of the level chosen by GetObjectLOD
       if(mat && (mat->mat_flags & MATF_TEXTURE)){
          if(vis_flags & VISF_0010)
-            rfg.texture = mesh->lods[unknown_20c]->fgroups->material->GetTexture();
+            rfg.texture = mesh->lods[curr_lod]->fgroups->material->GetTexture();
          else
             rfg.texture = mat->GetTexture();
       }else
          rfg.texture = NULL;
       if(mat && (mat->mat_flags & MATF_ENV_TEXTURE)){
          if(vis_flags & VISF_0010)
-            rfg.env_texture = mesh->lods[unknown_20c]->fgroups->material->GetEnvTexture();
+            rfg.env_texture = mesh->lods[curr_lod]->fgroups->material->GetEnvTexture();
          else
             rfg.env_texture = mat->GetEnvTexture();
       }else
@@ -851,10 +851,10 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          lp = src->lods[0];
          num_verts = mesh->lods[0]->num_vertices;
       }else{
-         assert(src->unknown_20c < I3D_OBJECT_NUM_LODS);
-         assert(mesh->lods[src->unknown_20c]);
-         lp = src->lods[src->unknown_20c];
-         num_verts = mesh->lods[src->unknown_20c]->num_vertices;
+         assert(src->curr_lod < I3D_OBJECT_NUM_LODS);
+         assert(mesh->lods[src->curr_lod]);
+         lp = src->lods[src->curr_lod];
+         num_verts = mesh->lods[src->curr_lod]->num_vertices;
       }
    }else{
       if(mat && (mat->mat_flags & MATF_00000800)){
@@ -862,10 +862,10 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          lp = lods[0];
          num_verts = mesh->lods[0]->num_vertices;
       }else{
-         assert(unknown_20c < I3D_OBJECT_NUM_LODS);
-         assert(mesh->lods[unknown_20c]);
-         lp = lods[unknown_20c];
-         num_verts = mesh->lods[unknown_20c]->num_vertices;
+         assert(curr_lod < I3D_OBJECT_NUM_LODS);
+         assert(mesh->lods[curr_lod]);
+         lp = lods[curr_lod];
+         num_verts = mesh->lods[curr_lod]->num_vertices;
       }
    }
    assert(lp);

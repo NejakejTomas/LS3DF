@@ -25,7 +25,7 @@ extern I3D_material *LoadMaterialy[];  //loaded materials; material IDs start at
 
 // LS3DF 0x10045e30
 I3D_projector::I3D_projector(){
-   unknown_1d4 = I3D_VISUAL_PROJECTOR;
+   visual_type = I3D_VISUAL_PROJECTOR;
    orthogonal = true;
    texture = NULL;
    bound_volume.bbox = I3D_bbox(S_vector(-1.0f, -1.0f, 0.0f), S_vector(1.0f, 1.0f, 1.0f));
@@ -34,10 +34,10 @@ I3D_projector::I3D_projector(){
    alpha = 1.0f;
    reverse_factor = .5f;
    vertices = NULL;
-   unknown_20c = 0;
+   alloc_vertices = 0;
    num_vertices = 0;
    indices = NULL;
-   unknown_230 = 0;
+   alloc_faces = 0;
    num_faces[0] = 0;
    num_faces[1] = 0;
    render_fg = NULL;
@@ -45,7 +45,7 @@ I3D_projector::I3D_projector(){
                               //sphere around the box
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
    bound_volume.bsphere.radius = (float)sqrt(1.0 + 1.0 + .5 * .5);
-   unknown_240 = zero_vector;
+   sort_pos = zero_vector;
    color = UnitVector;
    mode = (PROJECTOR_MODE)0;
    last_change_count = -1;
@@ -82,7 +82,7 @@ LS3D_RESULT I3D_projector::Duplicate(I3D_frame *const src){
    I3D_projector *prj = (I3D_projector*)src;
    if(prj->type != FRAME_VISUAL)
       return I3D_OK;
-   switch(prj->unknown_1d4){
+   switch(prj->visual_type){
    case I3D_VISUAL_PROJECTOR:
       SetTexture(prj->texture);
       SetMaterial(prj->material);
@@ -262,8 +262,8 @@ void I3D_projector::AddToRenderList(){
       render_fg[0].texture = tex;
                               //sorted by the distance from the camera's view plane
       const S_frustum_planes &fp = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL];
-      float dist = unknown_240.z * fp.normals[0].z + unknown_240.y * fp.normals[0].y +
-         unknown_240.x * fp.normals[0].x + fp.d[0];
+      float dist = sort_pos.z * fp.normals[0].z + sort_pos.y * fp.normals[0].y +
+         sort_pos.x * fp.normals[0].x + fp.d[0];
       render_fg[1].sort_key = (FloatToInt(dist * 100.0f) & 0x3fffffff) | 0x80000000;
       AddFGHlpStruct.fgroups.push_back(render_fg[1]);
       ++AddFGHlpStruct.num_alpha;
@@ -383,20 +383,17 @@ I3D_object *recList[MAX_PROJECTOR_RECEIVERS];  //LS3D type; also used by ShadowV
    vtx->diffuse = PRJ_ARGB(FloatToInt(fade * 255.0f), FloatToInt(color.x * 255.0f), FloatToInt(color.y * 255.0f), \
       FloatToInt(color.z * 255.0f))
 
-#define PRJ_NORMAL_OFFSET (*(float*)&renderState[60])
-
 //----------------------------
-                              //not 100%: register use, stack slots and one inline decision (LS3DF tests
-                              // VISF_0040 again in GetGeoMatrix where our build knows it); behavior checked
 // LS3DF 0x10046960
 void I3D_projector::ProcessRecList(){
 
    BeginClipping();
                               //renderState[60]: offset of the projection off the faces (a float)
+   int offset = renderState[60];
    if(mode == 0 || mode == 4 || mode == 8)
-      SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, PRJ_NORMAL_OFFSET, 0.0f, reverse_factor);
+      SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, I3DIntAsFloat(offset), 0.0f, reverse_factor);
    else
-      SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, PRJ_NORMAL_OFFSET, PRJ_NORMAL_OFFSET,
+      SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, I3DIntAsFloat(offset), I3DIntAsFloat(offset),
          reverse_factor);
                               //clip the receivers whose bounding box reaches into the view volume
    I3D_object **rec = recList;
@@ -428,23 +425,19 @@ void I3D_projector::ProcessRecList(){
       I3D_object *obj = (I3D_object*)*rec;
       if(!obj->mesh)
          continue;
-      I3D_mesh_level *level = obj->mesh->GetLOD((obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c);
+      I3D_mesh_level *level = obj->mesh->GetLOD(obj->GetCurrLOD());
       if(!level)
          continue;
       obj = (I3D_object*)*rec;
-      if(obj->unknown_1d4 == I3D_VISUAL_SINGLEMESH || obj->unknown_1d4 == I3D_VISUAL_SINGLEMORPH){
+      if(obj->visual_type == I3D_VISUAL_SINGLEMESH || obj->visual_type == I3D_VISUAL_SINGLEMORPH){
                               //skinned vertices
          if(obj->vis_flags & VISF_0040){
-            int lod = (obj->vis_flags & VISF_0010) ? 0 : obj->unknown_20c;
-            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
-            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
-               smesh->vis_flags & VISF_PROJECTOR_2);
+            ClipMesh(((I3D_singlemesh*)*rec)->GetVertices((*rec)->GetCurrLOD()), level->num_vertices, level->fgroups,
+               level->NumFaces(), obj->vis_flags & VISF_PROJECTOR_2);
          }else{
-            const S_matrix &m_geo = obj->GetGeoMatrix();
-            int lod = ((*rec)->vis_flags & VISF_0010) ? 0 : ((I3D_object*)*rec)->unknown_20c;
-            I3D_singlemesh *smesh = (I3D_singlemesh*)*rec;
-            ClipMesh(smesh->GetVertices(lod), level->num_vertices, level->fgroups, level->NumFaces(),
-               smesh->vis_flags & VISF_PROJECTOR_2, m_geo);
+            const S_matrix &m_geo = (*rec)->GetGeoMatrix();
+            ClipMesh(((I3D_singlemesh*)*rec)->GetVertices((*rec)->GetCurrLOD()), level->num_vertices, level->fgroups,
+               level->NumFaces(), (*rec)->vis_flags & VISF_PROJECTOR_2, m_geo);
          }
       }else{
          if(obj->vis_flags & VISF_0040)
@@ -452,7 +445,7 @@ void I3D_projector::ProcessRecList(){
                obj->vis_flags & VISF_PROJECTOR_2);
          else
             ClipMesh((LS3DVERTEX*)level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
-               (*rec)->vis_flags & VISF_PROJECTOR_2, obj->GetGeoMatrix());
+               (*rec)->vis_flags & VISF_PROJECTOR_2, (*rec)->GetGeoMatrix());
       }
    }
    if(!ClippedVertNum){
@@ -465,17 +458,17 @@ void I3D_projector::ProcessRecList(){
       if(vertices){
          delete[] vertices;
          vertices = NULL;
-         unknown_20c = 0;
+         alloc_vertices = 0;
          delete[] indices;
          indices = NULL;
-         unknown_230 = 0;
+         alloc_faces = 0;
       }
-      if(unknown_20c < ClippedVertNum || !vb.vb){
+      if(alloc_vertices < ClippedVertNum || !vb.vb){
          cVBMan.m_Free(vb);
-         unknown_20c = ClippedVertNum + 8;
+         alloc_vertices = ClippedVertNum + 8;
          if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING, sizeof(LVERTEX),
-            unknown_20c, vb, VF_LVERTEX, false)){
-            unknown_20c = 0;
+            alloc_vertices, vb, VF_LVERTEX, false)){
+            alloc_vertices = 0;
             vb.vbuf = NULL;
             dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", ClippedVertNum);
             return;
@@ -486,19 +479,19 @@ void I3D_projector::ProcessRecList(){
       if(vb.vbuf){
          cVBMan.m_Free(vb);
          vb.vbuf = NULL;
-         unknown_20c = 0;
+         alloc_vertices = 0;
          cIBMan.m_Free(ib);
          ib.ibuffer = NULL;
-         unknown_230 = 0;
+         alloc_faces = 0;
       }
-      if(unknown_20c < ClippedVertNum){
+      if(alloc_vertices < ClippedVertNum){
          delete[] vertices;
-         unknown_20c = ClippedVertNum + 16;
-         if(unknown_20c < 100)
-            unknown_20c = 100;
-         vertices = new LVERTEX[unknown_20c];
+         alloc_vertices = ClippedVertNum + 16;
+         if(alloc_vertices < 100)
+            alloc_vertices = 100;
+         vertices = new LVERTEX[alloc_vertices];
          if(!vertices){
-            unknown_20c = 0;
+            alloc_vertices = 0;
             dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", ClippedVertNum);
             return;
          }
@@ -596,10 +589,10 @@ void I3D_projector::ProcessRecList(){
                               //the faces: part 0 (opaque materials), then part 1 (transparent ones)
    unsigned short *face_vi;
    if(projector_lock){
-      if(unknown_230 < ClippedFaceNumA + ClippedFaceNum){
-         unknown_230 = ClippedFaceNumA + ClippedFaceNum + 4;
-         if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, unknown_230 * 3, ib)){
-            unknown_230 = 0;
+      if(alloc_faces < ClippedFaceNum + ClippedFaceNumA){
+         alloc_faces = ClippedFaceNum + ClippedFaceNumA + 4;
+         if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, alloc_faces * 3, ib)){
+            alloc_faces = 0;
             ib.ibuffer = NULL;
             dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedFaceNum+ClippedFaceNumA:%d",
                ClippedFaceNum + ClippedFaceNumA);
@@ -608,14 +601,14 @@ void I3D_projector::ProcessRecList(){
       }
       face_vi = ib.ibuffer->m_Lock(ib.base_index, 0);
    }else{
-      if(unknown_230 < ClippedFaceNumA + ClippedFaceNum){
+      if(alloc_faces < ClippedFaceNumA + ClippedFaceNum){
          delete[] indices;
-         unknown_230 = ClippedFaceNumA + ClippedFaceNum + 16;
-         if(unknown_230 < 100)
-            unknown_230 = 100;
-         indices = new unsigned short[unknown_230 * 3];
+         alloc_faces = ClippedFaceNumA + ClippedFaceNum + 16;
+         if(alloc_faces < 100)
+            alloc_faces = 100;
+         indices = new unsigned short[alloc_faces * 3];
          if(!indices){
-            unknown_230 = 0;
+            alloc_faces = 0;
             dbgPrintf("!! Out of memory  I3D_shadow::ProcessRecList()  ClippedFaceNum+ClippedFaceNumA:%d",
                ClippedFaceNum + ClippedFaceNumA);
             return;
@@ -632,13 +625,13 @@ void I3D_projector::ProcessRecList(){
    if(ClippedVertACnt > 0){
       const S_matrix &m_geo = GetGeoMatrix();
       S_vector center = ClippedVertAPos * (1.0f / (float)ClippedVertACnt);
-      unknown_240 = center * m_geo;
+      sort_pos = center * m_geo;
    }
    if(!render_fg){
       render_fg = new RENDER_FG_HELP_STRUCT[2];
       if(!render_fg){
                               //original bug: num_vertices stays set (AddToRenderList uses render_fg)
-         unknown_20c = 0;
+         alloc_vertices = 0;
          dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()");
          return;
       }
@@ -675,7 +668,7 @@ void I3D_projector::ProcessProjector(){
       vis = fg->vis;
       if(!vis)
          continue;
-      switch(vis->unknown_1d4){
+      switch(vis->visual_type){
       case I3D_VISUAL_LIT_OBJECT:
       case I3D_VISUAL_MORPH:
       case I3D_VISUAL_SINGLEMESH:
@@ -714,7 +707,7 @@ void I3D_projector::ProcessProjector(){
    receiver = recList;
    for(int j = num_receivers; j--; receiver++){
       I3D_visual *vis = *receiver;
-      int extra = (vis->vis_flags & VISF_0010) ? 0 : ((I3D_object*)vis)->unknown_20c;
+      int extra = (vis->vis_flags & VISF_0010) ? 0 : ((I3D_object*)vis)->curr_lod;
       receivers_sum += vis->change_count + extra;
    }
    if(last_change_count != change_count || num_receivers != last_num_receivers ||
@@ -804,7 +797,7 @@ void FindReceiversR(I3D_frame *frm){
    case FRAME_VISUAL:
       {
          I3D_visual *vis = (I3D_visual*)frm;
-         switch(vis->unknown_1d4){
+         switch(vis->visual_type){
          case I3D_VISUAL_LIT_OBJECT:
          case I3D_VISUAL_MORPH:
          case I3D_VISUAL_SINGLEMESH:

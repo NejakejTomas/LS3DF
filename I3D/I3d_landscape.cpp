@@ -44,7 +44,7 @@ extern unsigned int RenderNumber;
 
 // LS3DF 0x1001ef70
 I3D_land_patch::I3D_land_patch(){
-   unknown_1d4 = VISUAL_TYPE_LAND_PATCH;
+   visual_type = VISUAL_TYPE_LAND_PATCH;
 }
 
 //----------------------------

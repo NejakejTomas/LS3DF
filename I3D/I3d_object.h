@@ -86,7 +86,7 @@ class I3D_object: public I3D_visual{
    friend class I3D_emitor;   //Duplicate takes the mesh
    friend I3D_mesh_object *LoadMeshImage();  //takes the mesh of an earlier frame
    friend class I3D_driver;   //CreateVisual
-   friend class I3D_projector;   //ProcessProjector reads unknown_20c
+   friend class I3D_projector;   //ProcessProjector reads curr_lod
    friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend class I3D_mirror;   //ProcessMirror copies the transparency to the mirrored copy
    friend int __fastcall GetObjectLOD(I3D_object*, const float&);
@@ -98,7 +98,7 @@ protected:
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4
                               //+0x20c, level of detail chosen by GetObjectLOD; with VISF_0010 the level whose
                               // material is used (name is a guess)
-   int unknown_20c;
+   int curr_lod;
    float lightness;           //+0x210, SetLightness (name is a guess)
    float transparency;        //+0x214, SetTransparency (name is a guess)
                               //+0x218, 1.0, or less while the last level of detail fades out (name is a guess)
@@ -118,6 +118,8 @@ protected:
       memset(lods, 0, sizeof(lods));
    }
 public:
+                              //level of detail used now (name ours)
+   inline int GetCurrLOD() const{ return (vis_flags & VISF_0010) ? 0 : curr_lod; }
 //----------------------------
 // Copy the frame and, from an object visual, its mesh, lightness, flags and bound volumes (only the mesh of an
 // emitor).

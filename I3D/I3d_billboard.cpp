@@ -30,7 +30,7 @@ I3D_billboard::I3D_billboard():
    bbrd_mode(0),
    env_frame(NULL)
 {
-   unknown_1d4 = I3D_VISUAL_BILLBOARD;
+   visual_type = I3D_VISUAL_BILLBOARD;
    rot_axis = 2;
 }
 
@@ -107,7 +107,7 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
    }else
       vis_flags &= ~VISF_40000;
 
-   switch(vis->unknown_1d4){
+   switch(vis->visual_type){
    case I3D_VISUAL_BILLBOARD:
       rot_axis = vis->rot_axis;
       bbrd_mode = vis->bbrd_mode;
@@ -644,17 +644,17 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    if(vis_flags & VISF_MIRROR_COPY){
       I3D_billboard *src = (I3D_billboard*)unknown_08;
       assert(src);
-      assert(src->unknown_20c < I3D_OBJECT_NUM_LODS);
-      assert(mesh->lods[src->unknown_20c]);
-      lp = src->lods[src->unknown_20c];
+      assert(src->curr_lod < I3D_OBJECT_NUM_LODS);
+      assert(mesh->lods[src->curr_lod]);
+      lp = src->lods[src->curr_lod];
       setNewCullState(D3DCULL_NONE);
-      num_verts = mesh->lods[src->unknown_20c]->num_vertices;
+      num_verts = mesh->lods[src->curr_lod]->num_vertices;
    }else{
-      assert(unknown_20c < I3D_OBJECT_NUM_LODS);
-      assert(mesh->lods[unknown_20c]);
-      lp = lods[unknown_20c];
+      assert(curr_lod < I3D_OBJECT_NUM_LODS);
+      assert(mesh->lods[curr_lod]);
+      lp = lods[curr_lod];
       setNewCullState((mat && (mat->mat_flags & MATF_2SIDED)) ? D3DCULL_NONE : D3DCULL_CCW);
-      num_verts = mesh->lods[unknown_20c]->num_vertices;
+      num_verts = mesh->lods[curr_lod]->num_vertices;
    }
    assert(lp);
    assert(lp->vertices.vbuf);
@@ -935,7 +935,7 @@ void I3D_billboard::LoadImage(){
 I3D_lensflare::I3D_lensflare():
    elements(16)
 {
-   unknown_1d4 = I3D_VISUAL_LENSF;
+   visual_type = I3D_VISUAL_LENSF;
    lf_flags = 0;
    test_interval = 150;
    last_test_time = 0;

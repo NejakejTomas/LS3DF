@@ -26,7 +26,7 @@ extern int LoadImageHandle;
 I3D_mirror::I3D_mirror():
    copies(32)
 {
-   unknown_1d4 = I3D_VISUAL_MIRROR;
+   visual_type = I3D_VISUAL_MIRROR;
    scene = NULL;
    view_bsphere.radius = 0.0f;
    draw_dist = MIRROR_DRAW_DIST;
@@ -88,7 +88,7 @@ LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *const src){
    const I3D_mirror *src_mirror = (I3D_mirror*)src;
    if(src_mirror->type != FRAME_VISUAL)
       return I3D_OK;
-   if(src_mirror->unknown_1d4 != I3D_VISUAL_MIRROR)
+   if(src_mirror->visual_type != I3D_VISUAL_MIRROR)
       return I3D_OK;
    view_matrix = src_mirror->view_matrix;
    mirror_flags &= ~MIRF_0004;
@@ -391,7 +391,7 @@ int I3D_mirror::ProcessMirror(){
          }
       }
       if(!copy){
-         copy = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)src->unknown_1d4);
+         copy = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)src->visual_type);
          copies.push_back(copy);
          copy->vis_flags = VISF_MIRROR_COPY;
          copy->Duplicate(src);

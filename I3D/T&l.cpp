@@ -449,7 +449,7 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
          change_sum += vertex_lights[i].light->change_count;
       change_sum *= GlobalLightCount;
    }
-   int &lights_hash = ((obj->vis_flags & VISF_0010) ? obj->lods[0] : obj->lods[obj->unknown_20c])->unknown_0c;
+   int &lights_hash = ((obj->vis_flags & VISF_0010) ? obj->lods[0] : obj->lods[obj->curr_lod])->unknown_0c;
    if(!((changed && (GlobalLightCount || change_sum <= 0)) || change_sum != (unsigned int)lights_hash))
       return false;
    lights_hash = change_sum;

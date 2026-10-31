@@ -666,8 +666,8 @@ inline void __fastcall SetSpaceR(I3D_frame *frm){
       return;
                               //original bug: the lit object test doesn't check that frm is a visual
    I3D_visual *vis = (I3D_visual*)frm;
-   if((frm->type == FRAME_VISUAL && vis->unknown_1d4 == I3D_VISUAL_OBJECT) ||
-      vis->unknown_1d4 == I3D_VISUAL_LIT_OBJECT)
+   if((frm->type == FRAME_VISUAL && vis->visual_type == I3D_VISUAL_OBJECT) ||
+      vis->visual_type == I3D_VISUAL_LIT_OBJECT)
       vis->SetSpace(space_world);
    for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
       SetSpaceR(child);

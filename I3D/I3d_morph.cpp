@@ -277,7 +277,7 @@ void morphBase::LoadImageB(){
 
 // LS3DF 0x10034e30
 I3D_morph::I3D_morph(){
-   unknown_1d4 = I3D_VISUAL_MORPH;
+   visual_type = I3D_VISUAL_MORPH;
 }
 
 //----------------------------
@@ -372,7 +372,7 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    }
    memset(lods, 0, sizeof(lods));
    Clear();
-   switch(mrph->unknown_1d4){
+   switch(mrph->visual_type){
    case I3D_VISUAL_MORPH:
    case I3D_VISUAL_SINGLEMORPH:
                               //a mirrored copy only shares the mesh

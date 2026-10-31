@@ -67,7 +67,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall TestColSphereFaces(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_frame;    //UpdateChildren
    friend class I3D_scene;    //TestColSphereVisual: flags, type and world bound volume
-   friend class I3D_emitor;   //Duplicate reads unknown_1d4
+   friend class I3D_emitor;   //Duplicate reads visual_type
    friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_land_patch;  //m_Tessellate calls UpdateWBoundProc
    friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateBoundProc
@@ -88,20 +88,20 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_driver;   //Render: flags, world bound volume
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);   //flags, world bound volume
-   friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //reads unknown_1d4
-   friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace: reads unknown_1d4
+   friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //reads visual_type
+   friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace: reads visual_type
 protected:
    S_matrix inv_geo_matrix;   //+0x144, inverse of the world matrix (GetInvGeoMatrix; name is a guess)
    I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)
    I3D_bvolume bound_volume;  //+0x1ac, SetBoundVolume (name is a guess)
-   int unknown_1d4;
+   int visual_type;
    unsigned int vis_flags;    //+0x1d8
                               //+0x1dc, (distance from the camera's view plane + 10000) * 1000, set by the portal
                               // culling (CTP_EnumProcFirst; name is a guess)
    float view_depth;
 
 public:
-   int GetVisualType() const{ return unknown_1d4; }   //name from Insanity3D's GetVisualType1
+   int GetVisualType() const{ return visual_type; }   //name from Insanity3D's GetVisualType1
    unsigned int GetVisFlags() const{ return vis_flags; }   //Insanity3D name
 
 //----------------------------

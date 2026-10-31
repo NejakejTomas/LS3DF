@@ -42,7 +42,7 @@ void I3D_visual::SetSpace(bool on){
          return;
    }
    dbgPrintf("!! Unsupported for visual type:%s  I3D_visual::SetSpace()\tthis:0x%x  %s",
-      pI3DDriver->VisualType2String((I3D_VISUAL_TYPE)unknown_1d4), this, GetName());
+      pI3DDriver->VisualType2String((I3D_VISUAL_TYPE)visual_type), this, GetName());
 }
 
 //----------------------------

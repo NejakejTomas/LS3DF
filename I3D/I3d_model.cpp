@@ -293,7 +293,7 @@ LS3D_RESULT __fastcall duplicateChildren(I3D_frame *dst, I3D_frame *src){
    for(I3D_frame *child = src->first_child; child; child = child->next_sibling){
       I3D_frame *dup;
       if(child->type == FRAME_VISUAL)
-         dup = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)((I3D_visual*)child)->unknown_1d4);
+         dup = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)((I3D_visual*)child)->visual_type);
       else
       if(child->type == FRAME_MODEL)
          continue;
@@ -316,7 +316,7 @@ LS3D_RESULT __fastcall duplicateChildren(I3D_frame *dst, I3D_frame *src){
       dup->Release();
       ir = duplicateChildren(dup, child);
       if(child->type == FRAME_VISUAL){
-         I3D_VISUAL_TYPE vis_type = (I3D_VISUAL_TYPE)((I3D_visual*)child)->unknown_1d4;
+         I3D_VISUAL_TYPE vis_type = (I3D_VISUAL_TYPE)((I3D_visual*)child)->visual_type;
          if(vis_type == I3D_VISUAL_SINGLEMESH || vis_type == I3D_VISUAL_SINGLEMORPH){
                               //the joints are copied now
             ((I3D_singlemesh*)dup)->DBuild();

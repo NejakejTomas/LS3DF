@@ -23,7 +23,7 @@ extern D3DFORMAT m_TrueColorTexturePixelFormat; //IGraph; 0 = no true color text
 
 // LS3DF 0x10021570
 I3D_lit_object::I3D_lit_object(){
-   unknown_1d4 = I3D_VISUAL_LIT_OBJECT;
+   visual_type = I3D_VISUAL_LIT_OBJECT;
    active_level = 0;
    for(int i = 0; i < LIT_NUM_LEVELS; i++){
       levels[i].constructed = false;
@@ -1405,7 +1405,7 @@ LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *const src){
          SetMesh(((I3D_emitor*)src)->mesh, true);
       return I3D_OK;
    }
-   switch(lit->unknown_1d4){
+   switch(lit->visual_type){
    case I3D_VISUAL_LIT_OBJECT:
       {
          for(int i = 0; i < LIT_NUM_LEVELS; i++){
@@ -1672,8 +1672,8 @@ void I3D_lit_object::m_AddFGroups(){
                               //light the mesh vertices, then copy the color of each lit vertex
          static C_list<unsigned int> light_colors(32);
          light_colors.reserve(mlevel->num_vertices);
-                              //LightingProcess keeps its light hash in lods[unknown_20c]
-         lods[unknown_20c] = level.lods[unknown_20c];
+                              //LightingProcess keeps its light hash in lods[curr_lod]
+         lods[curr_lod] = level.lods[curr_lod];
          if(LightingProcess(&light_colors[0], sizeof(unsigned int), mlevel, src, sizeof(I3D_vertex_mesh), this,
             GetInvGeoMatrix(), 0x10, changed, NULL)){
             int i;
@@ -1687,7 +1687,7 @@ void I3D_lit_object::m_AddFGroups(){
                   v->diffuse = light_colors[lp->lverts[i].vertex];
             }
          }
-         lods[unknown_20c] = NULL;
+         lods[curr_lod] = NULL;
       }
                               //software T&L: transform the positions of the lit vertices
       if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
@@ -1777,12 +1777,12 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    if(vis_flags & VISF_MIRROR_COPY){
       const I3D_lit_object *src = (const I3D_lit_object*)unknown_08;
       level = &src->levels[src->active_level];
-      lp = level->lods[src->unknown_20c];
-      num_verts = mesh->lods[src->unknown_20c]->num_vertices;
+      lp = level->lods[src->curr_lod];
+      num_verts = mesh->lods[src->curr_lod]->num_vertices;
    }else{
       level = &levels[active_level];
-      lp = level->lods[unknown_20c];
-      num_verts = mesh->lods[unknown_20c]->num_vertices;
+      lp = level->lods[curr_lod];
+      num_verts = mesh->lods[curr_lod]->num_vertices;
    }
    assert(lp);
    assert(lp->vertices.vbuf);

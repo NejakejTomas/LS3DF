@@ -45,17 +45,17 @@ protected:
                               //the projection: triangle lists of 2 parts (render_fg[0] and [1]); the faces
                               // of part 1 follow those of part 0 (names are guesses)
    LVERTEX *vertices;         //+0x208, freed by the destructor
-   int unknown_20c;
+   int alloc_vertices;        //+0x20c, size of vertices or vb (vertices)
    int num_vertices;          //+0x210, 0 = nothing to draw
    unsigned short *indices;   //+0x214, freed by the destructor
    COMPLETE_VB_STRUCT vb;     //+0x218, copy of vertices (drawn with PRJF_USE_BUFFERS)
    COMPLETE_IB_STRUCT ib;     //+0x224, copy of indices
-   int unknown_230;
+   int alloc_faces;           //+0x230, size of indices or ib (faces)
    int num_faces[2];          //+0x234, faces of each part; render_fg[i] is added to the render list when not 0
                               //+0x23c, [2] render list entries of the projections (freed by the destructor;
                               // name as in ShadowVisual)
    RENDER_FG_HELP_STRUCT *render_fg;
-   S_vector unknown_240;      //set to a static zero vector by the constructor; sort position of render_fg[1]
+   S_vector sort_pos;         //+0x240, set to a static zero vector by the constructor; sort position of render_fg[1]
    int last_change_count;     //change_count at the last ProcessProjector (-1 after construction)
    int last_num_receivers;    //number of receivers found by the last ProcessProjector
    int last_receivers_sum;    //sum of the change counts of the receivers (0 when the projector changes)

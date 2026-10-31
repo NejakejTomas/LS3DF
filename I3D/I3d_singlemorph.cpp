@@ -7,7 +7,7 @@
 
 // LS3DF 0x10056e80
 I3D_singlemorph::I3D_singlemorph(){
-   unknown_1d4 = I3D_VISUAL_SINGLEMORPH;
+   visual_type = I3D_VISUAL_SINGLEMORPH;
 }
 
 //----------------------------
@@ -98,7 +98,7 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *const src){
    ClearJoints();
    DeleteLods();
    src->UpdateV();
-   switch(smorph->unknown_1d4){
+   switch(smorph->visual_type){
    case I3D_VISUAL_SINGLEMESH:
                               //a mirrored copy only shares the mesh
       if(vis_flags & VISF_MIRROR_COPY)

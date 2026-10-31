@@ -277,7 +277,7 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
          vis->UpdateWBoundProc();
       if(TestColGeoBSphere(vis->unknown_184.bsphere)){
          if(!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000)){
-            switch(vis->unknown_1d4){
+            switch(vis->visual_type){
             case I3D_VISUAL_LIT_OBJECT:
             case I3D_VISUAL_BILLBOARD:
             case I3D_VISUAL_MORPH:
@@ -318,7 +318,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          vis->UpdateWBoundProc();
       bbox = &vis->unknown_184.bbox;
    }else{
-      if(vis->unknown_1d4 == I3D_VISUAL_BILLBOARD){
+      if(vis->visual_type == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
          switch(bb->bbrd_mode){
          case BBRD_MODE_CAMERA:
@@ -448,12 +448,12 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       return;
    }
                               //faces (Moeller-Trumbore); distances are measured in world space
-   const S_matrix &geo = (vis->unknown_1d4 == I3D_VISUAL_BILLBOARD) ? bb_matrix : vis->GetGeoMatrix();
+   const S_matrix &geo = (vis->visual_type == I3D_VISUAL_BILLBOARD) ? bb_matrix : vis->GetGeoMatrix();
    float best_dist_2 = 1e16f;    //nearest face hit of the visual
    bool front = true;            //false: a nearest hit was on the back side of a 2-sided face
    const I3D_triface *hit_face = NULL;
    I3D_face_group *hit_fgroup = NULL;
-   if(vis->unknown_1d4 == I3D_VISUAL_MIRROR){
+   if(vis->visual_type == I3D_VISUAL_MIRROR){
       I3D_mirror *mir = (I3D_mirror*)vis;
       int num_faces;
       const S_vector *verts;
@@ -526,7 +526,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                               //positions of the vertices
    const BYTE *verts;
    int stride;
-   if(vis->unknown_1d4 == I3D_VISUAL_SINGLEMESH || vis->unknown_1d4 == I3D_VISUAL_SINGLEMORPH){
+   if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
       verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices((vis == col_lod_frame) ? col_lod_frame_lod :
          col_lod);
       stride = sizeof(POS_NORM);
@@ -902,7 +902,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
             S_vector diff(p.x - bvol.bsphere.pos.x, p.y - bvol.bsphere.pos.y, p.z - bvol.bsphere.pos.z);
             if(diff.Magnitude2() < radius * radius &&
                (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
-               switch(vis->unknown_1d4){
+               switch(vis->visual_type){
                case I3D_VISUAL_LIT_OBJECT:
                case I3D_VISUAL_BILLBOARD:
                case I3D_VISUAL_MORPH:
@@ -945,7 +945,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
       loc_to = col_to;
       loc_radius = col_radius;
    }else{
-      if(vis->unknown_1d4 == I3D_VISUAL_BILLBOARD){
+      if(vis->visual_type == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
          switch(bb->bbrd_mode){
          case BBRD_MODE_CAMERA:
@@ -996,7 +996,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                               //positions of the vertices
    const BYTE *verts;
    int stride;
-   if(vis->unknown_1d4 == I3D_VISUAL_SINGLEMESH || vis->unknown_1d4 == I3D_VISUAL_SINGLEMORPH){
+   if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
       verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices((vis == col_lod_frame) ? col_lod_frame_lod :
          col_lod);
       stride = sizeof(POS_NORM);
@@ -1358,7 +1358,7 @@ I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &
       TestColSphereBSphere(vis->unknown_184.bsphere) &&
       (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
 
-      switch(vis->unknown_1d4){
+      switch(vis->visual_type){
       case I3D_VISUAL_LIT_OBJECT:
       case I3D_VISUAL_BILLBOARD:
       case I3D_VISUAL_MORPH:
