@@ -287,13 +287,13 @@ LS3D_RESULT I3D_occluder::Build(){
       S_vector en; \
       en.GetNormal(cam_pos, vb, va); \
       en.Normalize(); \
-      edge_ptr->nx = en.x; \
-      edge_ptr->ny = en.y; \
-      edge_ptr->nz = en.z; \
+      edge_ptr->normal.x = en.x; \
+      edge_ptr->normal.y = en.y; \
+      edge_ptr->normal.z = en.z; \
       edge_ptr->d = -(en.x * cam_pos.x + en.y * cam_pos.y + en.z * cam_pos.z); \
       edge_ptr++; \
       ++num_edge_planes; \
-      float dist = vb.x * view_plane.nx + vb.y * view_plane.ny + vb.z * view_plane.nz + view_plane.d; \
+      float dist = vb.x * view_plane.normal.x + vb.y * view_plane.normal.y + vb.z * view_plane.normal.z + view_plane.d; \
       if(dist > 0.0f) \
          view_plane.d -= dist; \
    }
@@ -325,14 +325,14 @@ void I3D_occluder::UpdateShadow(){
    if(parent && !(parent->frm_flags & FRMF_ON))
       return;
                               //find the faces that face the camera
-   const S_plane_values *fp = (const S_plane_values*)face_planes;
+   const S_plane *fp = face_planes;
    unsigned short *fi = face_info;
    for(int i = num_faces; i; i--, fi++){
-      const S_plane_values &pl = *fp++;
+      const S_plane &pl = *fp++;
       I3D_frame *cam = pCurrentCamera;
       if(!(cam->frm_flags & FRMF_WMAT_VALID))
          cam->UpdateWMatrixProc();
-      if(cam->matrix.m[3][0] * pl.nx + pl.ny * cam->matrix.m[3][1] + (pl.nz * cam->matrix.m[3][2]) + pl.d > 0.0f)
+      if(cam->matrix.m[3][0] * pl.normal.x + pl.normal.y * cam->matrix.m[3][1] + (pl.normal.z * cam->matrix.m[3][2]) + pl.d > 0.0f)
          *fi |= OCCFACE_FRONT;
       else
          *fi &= ~OCCFACE_FRONT;
@@ -340,19 +340,19 @@ void I3D_occluder::UpdateShadow(){
    num_edge_planes = 0;
    const unsigned short *neighbour = neighbour_faces;
    num_front_planes = 0;
-   S_plane_values *front_ptr = front_planes;
-   S_plane_values *edge_ptr = edge_planes;
+   S_plane *front_ptr = front_planes;
+   S_plane *edge_ptr = edge_planes;
    const S_matrix &cam_mat = pCurrentCamera->GetMatrix();
    const S_vector &cam_pos = *(const S_vector*)cam_mat.m[3];
    S_vector view_dir = *(const S_vector*)pCurrentCamera->GetMatrix().m[2];
    view_dir.Normalize();
-   view_plane.nx = view_dir.x;
-   view_plane.ny = view_dir.y;
-   view_plane.nz = view_dir.z;
+   view_plane.normal.x = view_dir.x;
+   view_plane.normal.y = view_dir.y;
+   view_plane.normal.z = view_dir.z;
    view_plane.d = 0.0f;
-   view_plane.d = -(view_plane.nx * pCurrentCamera->GetMatrix().m[3][0] +
-      view_plane.ny * pCurrentCamera->GetMatrix().m[3][1] +
-      view_plane.nz * pCurrentCamera->GetMatrix().m[3][2] + view_plane.d);
+   view_plane.d = -(view_plane.normal.x * pCurrentCamera->GetMatrix().m[3][0] +
+      view_plane.normal.y * pCurrentCamera->GetMatrix().m[3][1] +
+      view_plane.normal.z * pCurrentCamera->GetMatrix().m[3][2] + view_plane.d);
    const unsigned short *face = faces;
    for(int fn = 0; fn < (int)num_faces; fn++, neighbour += 3, face += 3){
       if((face_info[fn] & OCCFACE_FRONT)){
@@ -363,9 +363,9 @@ void I3D_occluder::UpdateShadow(){
          S_vector n;
          n.GetNormal(v1, v0, v2);
          n.Normalize();
-         front_ptr->nx = n.x;
-         front_ptr->ny = n.y;
-         front_ptr->nz = n.z;
+         front_ptr->normal.x = n.x;
+         front_ptr->normal.y = n.y;
+         front_ptr->normal.z = n.z;
          front_ptr->d = -(n.x * v1.x + n.z * v1.z + n.y * v1.y);
          front_ptr++;
          ++num_front_planes;
@@ -465,19 +465,19 @@ inline void __fastcall HideOccluders(I3D_sector *sct){
          if(!(occ->occ_flags & OCCF_ACTIVE) || !(occ->distance > last_dist))
             continue;
          S_vector pos = occ->sphere_pos;
-         const S_plane_values *pl;
+         const S_plane *pl;
          int i;
-         if(!(pos.x * nearest->view_plane.nx + pos.y * nearest->view_plane.ny + pos.z * nearest->view_plane.nz +
-            nearest->view_plane.d > occ->sphere_radius)){
+         if(!(pos.x * nearest->view_plane.normal.x + pos.y * nearest->view_plane.normal.y +
+            pos.z * nearest->view_plane.normal.z + nearest->view_plane.d > occ->sphere_radius)){
             pl = nearest->front_planes;
             for(i = nearest->num_front_planes; i--; pl++){
-               if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < occ->sphere_radius)
+               if(pos.DistanceToPlane(*pl) < occ->sphere_radius)
                   goto next;
             }
          }
          pl = nearest->edge_planes;
          for(i = nearest->num_edge_planes; i--; pl++){
-            if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < occ->sphere_radius)
+            if(pos.DistanceToPlane(*pl) < occ->sphere_radius)
                goto next;
          }
          occ->occ_flags &= ~OCCF_ACTIVE;
@@ -507,20 +507,20 @@ inline void __fastcall HideFrames(I3D_frame *frm_list){
             frm->UpdateHRBoundVolW();
          S_vector pos = frm->hr_bound_w.bsphere.pos;
          float radius = frm->hr_bound_w.bsphere.radius;
-         const S_plane_values *pl;
+         const S_plane *pl;
          int i;
-         if(!(pos.x * occ->view_plane.nx + pos.y * occ->view_plane.ny + pos.z * occ->view_plane.nz +
-            occ->view_plane.d > radius)){
+         if(!(pos.x * occ->view_plane.normal.x + pos.y * occ->view_plane.normal.y +
+            pos.z * occ->view_plane.normal.z + occ->view_plane.d > radius)){
             pl = occ->front_planes;
             for(i = occ->num_front_planes; i--; pl++){
-               if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < radius)
+               if(pos.DistanceToPlane(*pl) < radius)
                   goto next;
             }
          }
          visible = false;
          pl = occ->edge_planes;
          for(i = occ->num_edge_planes; i--; pl++){
-            if(pos.x * pl->nx + pos.y * pl->ny + pos.z * pl->nz + pl->d < radius){
+            if(pos.DistanceToPlane(*pl) < radius){
                visible = true;
                break;
             }
@@ -550,8 +550,9 @@ inline void __fastcall ProcessOccludersInSector(I3D_sector *sct){
 
 //----------------------------
 
-                              //not 100%: inline budget; LS3DF inlines HideOccluders for the primary sector but
-                              // calls HideFrames there (tail jump), we inline both; the logic is the same
+                              //the plane tests of HideOccluders and HideFrames are written with
+                              // S_vector::DistanceToPlane (the view plane test written out): with that
+                              // weight VC6 calls HideFrames for the primary sector, as LS3DF
 // LS3DF 0x1003c070
 void __fastcall ProcessOccluders(I3D_scene *scn){
    if(!renderState[RS_USE_OCCLUSION] || !scn)
@@ -578,12 +579,12 @@ void __fastcall ProcessOccluders(I3D_scene *scn){
 inline bool IsPortalHidden(const I3D_occluder *occ, const I3D_portal *prt){
    const S_vector *v = prt->world_vertices;
    for(int i = prt->num_vertices; i--; v++){
-      if(v->z * occ->view_plane.nz + v->y * occ->view_plane.ny + occ->view_plane.nx * v->x +
+      if(v->z * occ->view_plane.normal.z + v->y * occ->view_plane.normal.y + occ->view_plane.normal.x * v->x +
          occ->view_plane.d < .01)
          return false;
-      const S_plane_values *pl = occ->edge_planes;
+      const S_plane *pl = occ->edge_planes;
       for(int j = occ->num_edge_planes; j--; pl++){
-         if(pl->nx * v->x + pl->nz * v->z + pl->ny * v->y + pl->d < 0.0f)
+         if(pl->normal.x * v->x + pl->normal.z * v->z + pl->normal.y * v->y + pl->d < 0.0f)
             return false;
       }
    }

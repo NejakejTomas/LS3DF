@@ -11,12 +11,6 @@
 class I3D_scene;
 class I3D_sector;
 class I3D_portal;
-                              //plane in the occluder (S_plane has constructors; a member array of it would
-                              // make the occluder constructor call a vector constructor)
-struct S_plane_values{
-   float nx, ny, nz, d;
-};
-
                               //face_info flags
 #define OCCFACE_FRONT         0x0001  //the face faces the camera (name is a guess)
 
@@ -53,11 +47,11 @@ class I3D_occluder: public I3D_frame{
    S_plane *face_planes;      //+0x164, [num_faces] (type is a guess: 16 bytes each, not set by Build)
    unsigned short *face_info; //+0x168, [num_faces] OCCFACE_... flags, cleared by Build (name is a guess)
                               //planes made by UpdateShadow from the camera's point of view (names are guesses)
-   S_plane_values edge_planes[OCC_MAX_EDGE_PLANES]; //+0x16c, planes through the camera and a silhouette edge
+   S_plane edge_planes[OCC_MAX_EDGE_PLANES]; //+0x16c, planes through the camera and a silhouette edge
    unsigned int num_edge_planes;   //+0x39c
-   S_plane_values front_planes[OCC_MAX_FRONT_PLANES];  //+0x3a0, planes of the faces that face the camera
+   S_plane front_planes[OCC_MAX_FRONT_PLANES];  //+0x3a0, planes of the faces that face the camera
    unsigned int num_front_planes;  //+0x5b0
-   S_plane_values view_plane; //+0x5b4, plane across the camera's view direction, behind the silhouette
+   S_plane view_plane; //+0x5b4, plane across the camera's view direction, behind the silhouette
    unsigned int occ_flags;    //+0x5c4, OCCF_...
    I3D_scene *scene;          //+0x5c8, scene whose ring the occluder is in
    S_vector sphere_pos;       //+0x5cc, bounding sphere in the world space (name is a guess)

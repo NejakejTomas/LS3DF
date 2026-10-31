@@ -114,6 +114,8 @@ struct S_vector{
    inline void Zero(){ x = 0.0f, y = 0.0f, z = 0.0f; }
 // LS3DF 0x1000ddb0
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
+                              //signed distance to the plane (Insanity3D)
+   inline float DistanceToPlane(const struct S_plane&) const;
    inline float Square() const{ return x*x + y*y + z*z; }
                               //brightness of a color (name from Insanity3D)
    inline float GetBrightness() const{ return x*.3f + y*.6f + z*.1f; }
@@ -341,6 +343,10 @@ struct S_plane{
 };
 
 #ifndef GHIDRA_TYPES
+inline float S_vector::DistanceToPlane(const S_plane &pl) const{
+   return x*pl.normal.x + y*pl.normal.y + z*pl.normal.z + pl.d;
+}
+
 I3D_EXPORT S_matrix I3DAPI RotateXMatrix(float angle);
 I3D_EXPORT S_matrix I3DAPI RotateYMatrix(float angle);
 I3D_EXPORT S_matrix I3DAPI RotateZMatrix(float angle);
