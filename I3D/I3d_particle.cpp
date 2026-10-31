@@ -115,9 +115,9 @@ void I3D_particle_element_render::m_AddFGroups(){
 
                               //LS3DF converts blue first, alpha last
 inline unsigned int I3D_particle_element_render::GetElementColor(I3D_part_element_base *pe){
-   int blue = FloatToInt(Float128 * pe->unknown_270.z);
-   int green = FloatToInt(Float128 * pe->unknown_270.y);
-   int red = FloatToInt(Float128 * pe->unknown_270.x);
+   int blue = FloatToInt(Float128 * pe->elem_color.z);
+   int green = FloatToInt(Float128 * pe->elem_color.y);
+   int red = FloatToInt(Float128 * pe->elem_color.x);
    int alpha = FloatToInt(pe->lod_fade * pe->transparency * 255.0f);
    return (((alpha << 8 | red) << 8 | green) << 8) | blue;
 }
@@ -593,42 +593,42 @@ void I3D_emitor::Tick(int time){
                               //directions, in world space unless param_21 / param_22 is set
       S_matrix m = GetMatrix();
       if(param_21)
-         elem->unknown_294 = params_13;
+         elem->base_dir = params_13;
       else
-         elem->unknown_294 = params_13.RotateByMatrix(m);
+         elem->base_dir = params_13.RotateByMatrix(m);
       if(param_22)
-         elem->unknown_2a0 = params_16;
+         elem->dest_dir = params_16;
       else
-         elem->unknown_2a0 = params_16.RotateByMatrix(m);
+         elem->dest_dir = params_16.RotateByMatrix(m);
                               //speeds by the length of the directions
-      elem->unknown_304 = elem->unknown_2c8 = params_13.Magnitude();
-      elem->unknown_2cc = params_16.Magnitude();
-      elem->unknown_294.Normalize();
-      elem->unknown_2a0.Normalize();
-      elem->unknown_2f4 = elem->unknown_294;
-      elem->unknown_2ac = elem->unknown_2a0;
-      elem->unknown_2ac.x = elem->unknown_2ac.x + (param_7 * .5 - RandFloat() * param_7);
-      elem->unknown_2ac.y += param_7 * .5 - param_7 * RandFloat();
-      elem->unknown_2ac.z = elem->unknown_2ac.z + (param_7 * .5 - RandFloat() * param_7);
-      elem->unknown_2ac.Normalize();
+      elem->speed = elem->speed_start = params_13.Magnitude();
+      elem->speed_end = params_16.Magnitude();
+      elem->base_dir.Normalize();
+      elem->dest_dir.Normalize();
+      elem->prev_dir = elem->base_dir;
+      elem->curr_dir = elem->dest_dir;
+      elem->curr_dir.x = elem->curr_dir.x + (param_7 * .5 - RandFloat() * param_7);
+      elem->curr_dir.y += param_7 * .5 - param_7 * RandFloat();
+      elem->curr_dir.z = elem->curr_dir.z + (param_7 * .5 - RandFloat() * param_7);
+      elem->curr_dir.Normalize();
       elem->Update();
 
-      elem->unknown_288 = (int)(RandFloat() * life_len_thresh + life_len);
-      elem->unknown_28c = life_len + life_len_thresh;
-      elem->unknown_2b8 = param_8;
-      elem->unknown_2bc = param_9;
-      elem->unknown_308 = (int)(RandFloat() * param_9 + param_8);
-      elem->unknown_2c0 = param_10;
-      elem->unknown_2d0 = (int)(elem->unknown_288 * param_11);
-      elem->unknown_2d4 = (int)(elem->unknown_288 - elem->unknown_288 * param_12);
-      elem->unknown_270 = color_start;
+      elem->life_len = (int)(RandFloat() * life_len_thresh + life_len);
+      elem->max_life_len = life_len + life_len_thresh;
+      elem->affect_time = param_8;
+      elem->affect_time_thresh = param_9;
+      elem->curr_affect_time = (int)(RandFloat() * param_9 + param_8);
+      elem->affect_dir_thresh = param_10;
+      elem->opacity_in_time = (int)(elem->life_len * param_11);
+      elem->opacity_out_time = (int)(elem->life_len - elem->life_len * param_12);
+      elem->elem_color = color_start;
       elem->vis_flags |= VISF_0004;
-      elem->unknown_2dc = color_start;
-      elem->unknown_2e8 = color_end;
-      elem->unknown_2c4 = (RandFloat() * (rotation_speed_max - rotation_speed_min) + rotation_speed_min) * .001;
+      elem->color_start = color_start;
+      elem->color_end = color_end;
+      elem->rotation_speed = (RandFloat() * (rotation_speed_max - rotation_speed_min) + rotation_speed_min) * .001;
       float grow_min = scale_grow_max > scale_grow_min ? scale_grow_min : scale_grow_max;
       float grow_max = scale_grow_max < scale_grow_min ? scale_grow_min : scale_grow_max;
-      elem->unknown_2d8 = (RandFloat() * (grow_max - grow_min) + grow_min) * .001;
+      elem->scale_dir = (RandFloat() * (grow_max - grow_min) + grow_min) * .001;
 
       next_out_time = (int)(RandFloat() * out_time_thresh + out_time);
       if(out_time_count > next_out_time){
@@ -762,24 +762,24 @@ void I3D_emitor::LoadImage(){
 I3D_part_element::I3D_part_element(){
    unknown_1d4 = I3D_VISUAL_PART_ELEMENT;
    emitor = NULL;
-   unknown_288 = 0;
-   unknown_28c = 0;
+   life_len = 0;
+   max_life_len = 0;
    unknown_290 = 0;
-   unknown_294 = S_vector(0.0f, 0.0f, 0.0f);
-   unknown_2a0 = S_vector(0.0f, 0.0f, 0.0f);
-   unknown_2ac = S_vector(0.0f, 0.0f, 0.0f);
-   unknown_2f4 = S_vector(0.0f, 0.0f, 0.0f);
-   unknown_2b8 = 0;
-   unknown_2c0 = 0;
-   unknown_2c8 = 0;
-   unknown_2cc = 0;
-   unknown_2d8 = 0;
-   unknown_2dc = S_vector(1.0f, 1.0f, 1.0f);
-   unknown_2e8 = S_vector(1.0f, 1.0f, 1.0f);
-   unknown_300 = 0;
-   unknown_304 = 0;
-   unknown_308 = 0;
-   unknown_30c = 0;
+   base_dir = S_vector(0.0f, 0.0f, 0.0f);
+   dest_dir = S_vector(0.0f, 0.0f, 0.0f);
+   curr_dir = S_vector(0.0f, 0.0f, 0.0f);
+   prev_dir = S_vector(0.0f, 0.0f, 0.0f);
+   affect_time = 0;
+   affect_dir_thresh = 0;
+   speed_start = 0;
+   speed_end = 0;
+   scale_dir = 0;
+   color_start = S_vector(1.0f, 1.0f, 1.0f);
+   color_end = S_vector(1.0f, 1.0f, 1.0f);
+   age = 0;
+   speed = 0;
+   curr_affect_time = 0;
+   affect_cnt = 0;
 }
 
 //----------------------------
@@ -799,24 +799,24 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
       return ir;
    I3D_part_element *pe = (I3D_part_element*)src;
    if(pe->type == FRAME_VISUAL && pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT){
-      unknown_288 = pe->unknown_288;
-      unknown_28c = pe->unknown_28c;
+      life_len = pe->life_len;
+      max_life_len = pe->max_life_len;
       unknown_290 = pe->unknown_290;
-      unknown_294 = pe->unknown_294;
-      unknown_2a0 = pe->unknown_2a0;
-      unknown_2ac = pe->unknown_2ac;
-      unknown_2f4 = pe->unknown_2f4;
-      unknown_2b8 = pe->unknown_2b8;
-      unknown_2c0 = pe->unknown_2c0;
-      unknown_2c8 = pe->unknown_2c8;
-      unknown_2cc = pe->unknown_2cc;
-      unknown_2d8 = pe->unknown_2d8;
-      unknown_2dc = pe->unknown_2dc;
-      unknown_2e8 = pe->unknown_2e8;
-      unknown_300 = pe->unknown_300;
-      unknown_304 = pe->unknown_304;
-      unknown_308 = pe->unknown_308;
-      unknown_30c = pe->unknown_30c;
+      base_dir = pe->base_dir;
+      dest_dir = pe->dest_dir;
+      curr_dir = pe->curr_dir;
+      prev_dir = pe->prev_dir;
+      affect_time = pe->affect_time;
+      affect_dir_thresh = pe->affect_dir_thresh;
+      speed_start = pe->speed_start;
+      speed_end = pe->speed_end;
+      scale_dir = pe->scale_dir;
+      color_start = pe->color_start;
+      color_end = pe->color_end;
+      age = pe->age;
+      speed = pe->speed;
+      curr_affect_time = pe->curr_affect_time;
+      affect_cnt = pe->affect_cnt;
       lightness = pe->lightness;
       transparency = pe->transparency;
       lod_fade = pe->lod_fade;
@@ -826,15 +826,12 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: stack slots; LS3DF computes the speed before the color (our order
-                              // gives more equal instructions) and converts step to float again for the
-                              // speed (fimul), our build reuses the conversion from the rotation
 // LS3DF 0x1003fe40
 void I3D_part_element::Tick(int time){
    if(!(frm_flags & FRMF_ON))
       return;
-   unknown_300 += time;
-   if(unknown_300 >= unknown_288){
+   age += time;
+   if(age >= life_len){
                               //end of life
       pI3DDriver->DeleteFromSceneTickList(this);
       LinkTo(NULL, 0);
@@ -848,23 +845,23 @@ void I3D_part_element::Tick(int time){
    while(time > 0){
       int step = time >= 10 ? 10 : time;
       time -= 10;
-      if(unknown_308 > 0){
-         unknown_30c += step;
-         if(unknown_30c >= unknown_308){
-                              //new direction: the base direction, randomly changed
-            unknown_30c = 0;
-            unknown_308 = (int)(RandFloat() * unknown_2bc + unknown_2b8);
-            unknown_2f4 = unknown_2ac;
-            unknown_2ac = unknown_2a0;
-            unknown_2ac.x += unknown_2c0 * .5 - RandFloat() * unknown_2c0;
-            unknown_2ac.y += unknown_2c0 * .5 - RandFloat() * unknown_2c0;
-            unknown_2ac.z += unknown_2c0 * .5 - RandFloat() * unknown_2c0;
-            unknown_2ac.Normalize();
+      if(curr_affect_time > 0){
+         affect_cnt += step;
+         if(affect_cnt >= curr_affect_time){
+                              //new direction: dest_dir, randomly changed
+            affect_cnt = 0;
+            curr_affect_time = (int)(RandFloat() * affect_time_thresh + affect_time);
+            prev_dir = curr_dir;
+            curr_dir = dest_dir;
+            curr_dir.x += affect_dir_thresh * .5 - RandFloat() * affect_dir_thresh;
+            curr_dir.y += affect_dir_thresh * .5 - RandFloat() * affect_dir_thresh;
+            curr_dir.z += affect_dir_thresh * .5 - RandFloat() * affect_dir_thresh;
+            curr_dir.Normalize();
          }
       }
                               //turn around z
       S_quat rot_step;
-      rot_step.Make(S_vector(0.0f, 0.0f, 1.0f), step * unknown_2c4);
+      rot_step.Make(S_vector(0.0f, 0.0f, 1.0f), step * rotation_speed);
                               //written out, not an inline GetRot: with one more inline call SetPos below
                               // is not inlined (inline budget)
       if(!(frm_flags & FRMF_0008)){
@@ -873,15 +870,15 @@ void I3D_part_element::Tick(int time){
       }
       SetRot(rot * rot_step);
                               //grow
-      float scale_grow = (step * unknown_2d8) + 1.0;
+      double scale_grow = (step * scale_dir) + 1.0;
       SetScale(scale * scale_grow);
                               //fade in and out
       float alpha;
-      if(unknown_300 < unknown_2d0)
-         alpha = (float)unknown_300 / unknown_2d0;
+      if(age < opacity_in_time)
+         alpha = (float)age / opacity_in_time;
       else
-      if(unknown_300 > unknown_288 - unknown_2d4)
-         alpha = (float)(unknown_288 - unknown_300) / unknown_2d4;
+      if(age > life_len - opacity_out_time)
+         alpha = (float)(life_len - age) / opacity_out_time;
       else
          alpha = 1.0f;
       if(!IsAbsMrgZero(alpha - transparency)){
@@ -889,22 +886,22 @@ void I3D_part_element::Tick(int time){
          vis_flags |= VISF_0004;
       }
                               //speed and color by the age
-      S_vector color = (unknown_2e8 - unknown_2dc) / (float)unknown_288 * (float)unknown_300 + unknown_2dc;
-      unknown_304 = (unknown_2cc - unknown_2c8) / unknown_288 * unknown_300 + unknown_2c8;
-      if(!IsAbsMrgZero(color.x - unknown_270.x) || !IsAbsMrgZero(color.y - unknown_270.y) ||
-         !IsAbsMrgZero(color.z - unknown_270.z)){
-         unknown_270 = color;
+      speed = (speed_end - speed_start) / life_len * age + speed_start;
+      S_vector color = (color_end - color_start) / (float)life_len * (float)age + color_start;
+      if(!IsAbsMrgZero(color.x - elem_color.x) || !IsAbsMrgZero(color.y - elem_color.y) ||
+         !IsAbsMrgZero(color.z - elem_color.z)){
+         elem_color = color;
          vis_flags |= VISF_0004;
       }
                               //move from the previous to the current direction
       float dir_ratio;
-      if(unknown_308 > 0){
-         int dir_time = unknown_308 < unknown_28c - unknown_300 ? unknown_308 : unknown_28c - unknown_300;
-         dir_ratio = (float)unknown_30c / dir_time;
+      if(curr_affect_time > 0){
+         int dir_time = curr_affect_time < max_life_len - age ? curr_affect_time : max_life_len - age;
+         dir_ratio = (float)affect_cnt / dir_time;
       }else
-         dir_ratio = (float)unknown_300 / unknown_28c;
-      S_vector dir = unknown_2ac * dir_ratio + unknown_2f4 * (1.0f - dir_ratio);
-      SetPos(dir * (unknown_304 * step * .001) + *(S_vector*)f_matrix.m[3]);
+         dir_ratio = (float)age / max_life_len;
+      S_vector dir = curr_dir * dir_ratio + prev_dir * (1.0f - dir_ratio);
+      SetPos(dir * (speed * .001 * step) + *(S_vector*)f_matrix.m[3]);
    }
    Update();
 }
@@ -914,7 +911,7 @@ void I3D_part_element::Tick(int time){
 // LS3DF 0x100406c0
 I3D_part_element_base::I3D_part_element_base(){
    unknown_1d4 = I3D_VISUAL_PART_BASE;
-   unknown_270 = UnitVector;
+   elem_color = UnitVector;
    unknown_27c = true;
    rot_axis = 0;
    bbrd_mode = 3;
@@ -935,7 +932,7 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
    I3D_part_element_base *pe = (I3D_part_element_base*)src;
    if(pe->type == FRAME_VISUAL &&
       (pe->unknown_1d4 == I3D_VISUAL_PART_BASE || pe->unknown_1d4 == I3D_VISUAL_PART_ELEMENT)){
-      unknown_270 = pe->unknown_270;
+      elem_color = pe->elem_color;
       unknown_27c = pe->unknown_27c;
       rot_axis = pe->rot_axis;
       bbrd_mode = pe->bbrd_mode;
