@@ -166,10 +166,11 @@ struct S_vector{
             y = (v.y < 0.0f) ? -1.0f : 1.0f;
          return;
       }
-      float inv_mag = 1.0f / (float)sqrt(sq);
-      x = inv_mag * v.x;
-      y = inv_mag * v.y;
-      z = inv_mag * v.z;
+                              //sq reused for 1 / length (LS3DF: one stack slot, products from memory)
+      sq = 1.0f / (float)sqrt(sq);
+      x = sq * v.x;
+      y = sq * v.y;
+      z = sq * v.z;
    }
 
                               //normalize; a too short vector becomes an axis by the sign of its first

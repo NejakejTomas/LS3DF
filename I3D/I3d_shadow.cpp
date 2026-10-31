@@ -476,10 +476,6 @@ bool I3D_shadow::UpdateShadowMesh(){
 
 //----------------------------
 
-//not 100%: same code order and logic; the three float zeros are stored from ebx (LS3DF: immediates), the
-// inline Normalize of the spot light direction and SetNormalized of the light direction use another x87
-// operand order, one load in the cone test is scheduled earlier, the center sums load the other operand first
-// and the inline SetPos keeps the flags in a register (LS3DF reads them again)
 // LS3DF 0x10051c00
 bool I3D_shadow::UpdateShadowBox(){
    if(shadow_lock >= 2 && (shadow_flags & SHDF_DIR_VALID))
@@ -499,13 +495,13 @@ bool I3D_shadow::UpdateShadowBox(){
             light_change_count = new_change_count;
             shadow_flags &= ~SHDF_DIR_VALID;
          }
-         const S_vector &pos = (const S_vector&)GetMatrix().m[3];
+         const S_vector &pos = GetMatrix()(3);
          if(!(shadow_flags & SHDF_DIR_VALID)){
                               //find the strongest light
             I3D_light **lights = &sector->lights[0];
             int num_lights = sector->lights.size();
-            I3D_light *best_light = NULL;
             float best_power = 0.0f, second_power = 0.0f, total_power = 0.0f;
+            I3D_light *best_light = NULL;
             for(; num_lights; num_lights--, lights++){
                if(!((*lights)->mode & I3DLIGHTMODE_SHADOW) || !((*lights)->frm_flags & FRMF_ON))
                   continue;
@@ -516,7 +512,9 @@ bool I3D_shadow::UpdateShadowBox(){
                   continue;
                case I3DLIGHT_SPOT:
                   {
-                     S_vector dir = pos - (const S_vector&)(*lights)->GetMatrix().m[3];
+                     const S_vector &lpos = (*lights)->GetMatrix()(3);
+                              //the constructor (not pos - lpos) gives LS3DF's order of the sums of dir
+                     S_vector dir(pos.x - lpos.x, pos.y - lpos.y, pos.z - lpos.z);
                      float dist_2 = dir.Square();
                      if((*lights)->range_f_scaled_2 <= dist_2)
                         continue;
@@ -525,7 +523,7 @@ bool I3D_shadow::UpdateShadowBox(){
                         float dist = (float)sqrt(dist_2);
                         if(dist > (*lights)->range_n_scaled)
                            power *= ((*lights)->range_f_scaled - dist) / (*lights)->range_delta;
-                        S_vector ldir = (const S_vector&)(*lights)->GetMatrix().m[2];
+                        S_vector ldir = (*lights)->GetMatrix()(2);
                         ldir.Normalize();
                         float cos_angle = ldir.Dot(dir) / dist;
                         if(cos_angle <= (*lights)->cos_cone_out)
@@ -537,7 +535,7 @@ bool I3D_shadow::UpdateShadowBox(){
                   break;
                case I3DLIGHT_POINT:
                   {
-                     float dist_2 = ((const S_vector&)(*lights)->GetMatrix().m[3] - pos).Square();
+                     float dist_2 = ((*lights)->GetMatrix()(3) - pos).Square();
                      if((*lights)->range_f_scaled_2 <= dist_2)
                         continue;
                      power = (*lights)->GetPower();
@@ -551,7 +549,7 @@ bool I3D_shadow::UpdateShadowBox(){
                   break;
                case I3DLIGHT_8:      //adds to the total only
                   {
-                     float dist_2 = ((const S_vector&)(*lights)->GetMatrix().m[3] - pos).Square();
+                     float dist_2 = ((*lights)->GetMatrix()(3) - pos).Square();
                      if((*lights)->range_f_scaled_2 <= dist_2)
                         continue;
                      float p = (*lights)->GetPower();
@@ -602,11 +600,11 @@ bool I3D_shadow::UpdateShadowBox(){
             }
             S_vector dir;
             if(best_light->ltype == I3DLIGHT_DIRECTIONAL){
-               S_vector light_world_dir = (const S_vector&)best_light->GetMatrix().m[2];
+               S_vector light_world_dir = best_light->GetMatrix()(2);
                light_world_dir.Normalize();
                dir = light_world_dir;
             }else
-               dir.SetNormalized(pos - (const S_vector&)best_light->GetMatrix().m[3]);
+               dir.SetNormalized(pos - best_light->GetMatrix()(3));
             float dir_change = (float)(fabs(dir.x - light_dir.x) + fabs(dir.y - light_dir.y) +
                fabs(dir.z - light_dir.z));
             if(!IsMrgZeroLess(dir_change)){
