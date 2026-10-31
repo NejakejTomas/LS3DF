@@ -56,7 +56,7 @@ static bool in_render;        //LS3DF 0x101c4d15, Render is running
 bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in the data section not checked)
 
 // LS3DF 0x10061d70 `dynamic initializer for 'AddFGHlpStruct''
-ADD_FG_HELP_STRUCT AddFGHlpStruct;     //LS3DF 0x101c4c60
+_MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;   //LS3DF 0x101c4c60
 // LS3DF 0x10061dd0 `dynamic initializer for 'AddPrtEHlpStruct''
 ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0
 
@@ -788,8 +788,6 @@ void __fastcall objEnumProc(I3D_frame *frm){
 
 //----------------------------
 
-                              //not 100%: we keep the address of the bounding sphere in ebx during the LOD loop
-                              // (one more register), LS3DF computes it in each pass; the code does the same
 // LS3DF 0x10065770
 void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
    for(; frm; frm = frm->next_sibling){
@@ -832,9 +830,6 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
 
 //----------------------------
 
-                              //not 100%: LS3DF has an ebp frame (as Render) and stores 0 from eax, we keep it in
-                              // ebx; tried #pragma optimize("y", off) (frame, still ebx), "y" with each other
-                              // letter, an empty __asm, LS3D_RESULT return value
 // LS3DF 0x100658f0
 void I3D_driver::PrecacheScene(I3D_scene *scene){
                               //sector of the render list entries (its fog light is used)

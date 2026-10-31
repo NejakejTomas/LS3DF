@@ -5,6 +5,7 @@
 #define __RENDER_H
 
 #include <stddef.h>
+#include <xmmintrin.h>
 #include "I3D\I3d_math.h"
 
 #include "Sortlist.hpp"
@@ -94,7 +95,9 @@ struct ADD_FG_HELP_STRUCT{
    }
 };
 
-extern ADD_FG_HELP_STRUCT AddFGHlpStruct;   //render.cpp; render list of the frame
+                              //render.cpp; render list of the frame; 16-byte aligned (LS3DF: functions with
+                              // stack parameters that use it get an ebp frame and no ebx, e.g. PrecacheScene)
+extern _MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;
 
 //----------------------------
                               //element of ADD_PRTE_HELP_STRUCT::elements (LS3D name; member names are guesses)
