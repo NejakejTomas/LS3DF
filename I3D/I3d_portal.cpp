@@ -312,9 +312,11 @@ inline bool AddIfInFrustum(I3D_frame *frm, const S_vector &pos, float radius){
                               //first pass on the frames under 'root' in this frame: test them against the view
                               // ranges (and without a portal against the side planes); set the occluders'
                               // distances and FRMF_IN_VIEW of the occluders in view when 'root' is a sector
-                              //not 100%: LS3DF has an ebp stack frame here and in CTP_EnumProc (maybe inline
-                              // assembly in the box test) and inlines all helpers; we call some of them out
-                              // of line (inline budget); the logic is the same
+                              //not 100%: LS3DF has an ebp stack frame here and in CTP_EnumProc and inlines all
+                              // helpers; we call some of them out of line (inline budget); the logic is the
+                              // same. The frame is not from __asm (LS3DF inlines) and not from an aligned global
+                              // (LS3DF uses ebx); #pragma optimize("y", off) gives it, but changes little
+                              // (2026-10-31)
 // LS3DF 0x10041df0
 void __fastcall CTP_EnumProcFirst(I3D_frame *root){
    for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){

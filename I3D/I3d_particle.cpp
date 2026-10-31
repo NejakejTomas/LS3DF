@@ -48,9 +48,6 @@ inline I3D_part_element_base *GetSortedElement(int i){
 
 //----------------------------
 
-                              //not 100%: other register use; LS3DF keeps 'this' on the stack and needs no
-                              // ebp (i in ebx, the count in edx), we keep 'this' in ebx and i in ebp; the code
-                              // does the same
 // LS3DF 0x1003cd40
 void I3D_particle_element_render::m_AddFGroups(){
                               //sort the elements by their sort key
@@ -68,17 +65,17 @@ void I3D_particle_element_render::m_AddFGroups(){
                               //one render list entry for each group of elements; from the end of the
                               // sorted list
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.vis = this;
    rfg.clip = 1;
+   rfg.vis = this;
    I3D_part_element_base *pe;
    I3D_material *mat;
    while(true){
       pe = GetSortedElement(i);
       rfg.sector = pe->GetSector() ? pe->GetSector() : AddFGHlpStruct.sector;
-      rfg.fgroup = pe->mesh->lods[0]->fgroups;
-      mat = rfg.fgroup->material;
       rfg.unknown_0c = i;
       rfg.num_elements = 1;
+      rfg.fgroup = pe->mesh->lods[0]->fgroups;
+      mat = rfg.fgroup->material;
       rfg.texture = (mat && (mat->mat_flags & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
       if(--i < 0)
          break;
