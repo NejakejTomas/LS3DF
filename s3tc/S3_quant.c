@@ -7,19 +7,32 @@
 #include <string.h>
 #include "S3_quant.h"
 
+                              //twice the smaller of x and y, without branches
+#define MIN2(x, y)            ((x) + (y) - fabs((x) - (y)))
+
                               //v clamped to [lo, hi] (lo <= hi), without branches; CLAMP0: 0 clamped
 #define CLAMP(v, lo, hi)      (((fabs((lo) - (v)) + (lo)) + ((hi) - fabs((hi) - (v)))) * 0.5)
 #define CLAMP0(lo, hi)        (((fabs(lo) + (lo)) + ((hi) - fabs(hi))) * 0.5)
-                              //twice the smaller value, without branches (2 forms: the operand order of
-                              // fabs gives other code)
-#define MIN2A(x, y)           ((x) + (y) - fabs((x) - (y)))
-#define MIN2B(x, y)           ((x) + (y) - fabs((y) - (x)))
                               //error of point k/3 (3 colors) or k/4 (4 colors) with its best color, times 4,
                               // for the channel combination e0, e1, e2 of RefineEnds
 #define SUM(k)                (e2[k] + e1[k] + e0[k])
-#define POINT3_ERR(k)         a = SUM(k); b = SUM((k) + 1); m01 = MIN2A(a, b); err += MIN2B(m01, 2.0*SUM((k) + 2))
-#define POINT4_ERR(k)         a = SUM(k); b = SUM((k) + 1); m01 = MIN2A(a, b); \
-                              a = SUM((k) + 2); b = SUM((k) + 3); m23 = MIN2A(a, b); err += MIN2B(m01, m23)
+#define POINT3_ERR(k)         a = SUM(k); b = SUM((k) + 1); m01 = MIN2(a, b); a = 2.0*SUM((k) + 2); err += MIN2(a, m01)
+
+//----------------------------
+                              //the 4-color case of POINT3_ERR; a function, not a macro: its parameters and
+                              // locals give LS3DF's operand orders (VC6's symbol numbering)
+static __inline double Point4Err(const double *e0, const double *e1, const double *e2, int k){
+
+   double a, b, m01;
+
+   a = SUM(k);
+   b = SUM(k + 1);
+   m01 = MIN2(a, b);
+   a = SUM(k + 2);
+   b = SUM(k + 3);
+   a = MIN2(a, b);
+   return MIN2(a, m01);
+}
 
                               //scratch values of the quantizer
 static double max_dist;
@@ -73,7 +86,7 @@ static double cand_err[2];
                               // mode; the pair with the smallest difference
 struct S_single_match{
    char valid;
-   unsigned char lo, hi;
+   unsigned char end[2];
 };
 static struct S_single_match single_match[256][3][3];   //[value][channel][mode]
 static int single_match_ready;
@@ -138,20 +151,17 @@ static double AlphaFit(int num_colors, int num_points, double *values, int *ends
 //----------------------------
                               //unique colors, the 2 sort/split passes (ring of the last 16 sort orders: stop
                               // when an order repeats), a clamped pass if the ends are out of range, FitEnds
-//not 100%: register and stack slot choice differ in places (the num_unique counter is incremented at
-// another place, the clamped pass keeps other values in registers; the frame is 8 bytes smaller). Same logic
 // LS3DF 0x100820e0
 void CodeRGBBlock(struct S_rgb_block *block){
 
    int all_same = 1;
-   int n, c, i, j, num_unique, k, s, best, stable, found, wrapped, tries, k2, outside;
+   int n, c, i, j, num_unique, k, s, best, stable, found, wrapped, tries, outside;
    double num_d;
    int nc[2];
    int fit_indices[MAX_BLOCK_POINTS];
    int point_unique[MAX_BLOCK_POINTS];
    int split_order[2][MAX_BLOCK_POINTS];
    int orders[16][MAX_BLOCK_POINTS];
-   int *cur;
 
    if(!block || !(n = block->num_points))
       return;
@@ -187,11 +197,11 @@ void CodeRGBBlock(struct S_rgb_block *block){
             unique_points[j][2] == rgb_points[i][2])
             break;
       if(j == num_unique){
-         unique_weights[j] = 1.0;
-         num_unique++;
          unique_points[j][0] = rgb_points[i][0];
          unique_points[j][1] = rgb_points[i][1];
          unique_points[j][2] = rgb_points[i][2];
+         unique_weights[j] = 1.0;
+         num_unique++;
          unique_centered[j][0] = rgb_centered[i][0];
          unique_centered[j][1] = rgb_centered[i][1];
          unique_centered[j][2] = rgb_centered[i][2];
@@ -234,15 +244,14 @@ void CodeRGBBlock(struct S_rgb_block *block){
             FarthestPairAxis(num_unique, unique_points, rgb_axis);
          k = (k + 1) % 16;
          wrapped |= (k == 0);
-         cur = orders[k];
          for(stable = 0; stable < 2; stable++){
-            SortAlongAxis(num_unique, unique_points, rgb_axis, cur, stable);
+            SortAlongAxis(num_unique, unique_points, rgb_axis, orders[k], stable);
             for(j = k - 1; j >= 0; j--)
-               if((found = SameOrReversed(num_unique, orders[j], cur)) != 0)
+               if((found = SameOrReversed(num_unique, orders[j], orders[k])) != 0)
                   break;
             if(!found && wrapped)
                for(j = k + 1; j < 16; j++)
-                  if((found = SameOrReversed(num_unique, orders[j], cur)) != 0)
+                  if((found = SameOrReversed(num_unique, orders[j], orders[k])) != 0)
                      break;
             if(!found || !tries)
                break;
@@ -254,39 +263,38 @@ void CodeRGBBlock(struct S_rgb_block *block){
    if(best == 1)
       best = (split_errs[0] < split_errs[1]) ? 0 : 1;
    outside = 0;
-   for(k2 = 0; k2 < 2; k2++)
+   for(s = 0; s < 2; s++)
       for(c = 0; c < 3; c++)
-         outside = (outside || split_ends[best][k2][c] < rgb_range[0][c] || split_ends[best][k2][c] > rgb_range[1][c]);
+         outside = (outside || split_ends[best][s][c] < rgb_range[0][c] || split_ends[best][s][c] > rgb_range[1][c]);
    if(outside){
       for(i = 0; i < num_unique; i++)
          orders[0][i] = split_order[best][i];
-      k = 0;
-      wrapped = 0;
       tries = 8;
+      wrapped = 0;
+      k = 0;
       do{
          nc[best] = block->num_colors - 1;
          split_errs[best] = BestSplitClamped(&nc[best], num_unique, unique_centered, unique_weights, orders[k],
             rgb_range, split_ends[best], rgb_axis);
          k = (k + 1) % 16;
-         cur = orders[k];
          wrapped |= (k == 0);
          for(stable = 0; stable < 2; stable++){
-            SortAlongAxis(num_unique, unique_points, rgb_axis, cur, stable);
+            SortAlongAxis(num_unique, unique_points, rgb_axis, orders[k], stable);
             for(j = k - 1; j >= 0; j--)
-               if((found = SameOrReversed(num_unique, orders[j], cur)) != 0)
+               if((found = SameOrReversed(num_unique, orders[j], orders[k])) != 0)
                   break;
             if(!found && wrapped)
                for(j = k + 1; j < 16; j++)
-                  if((found = SameOrReversed(num_unique, orders[j], cur)) != 0)
+                  if((found = SameOrReversed(num_unique, orders[j], orders[k])) != 0)
                      break;
             if(!found)
                break;
          }
       }while(tries-- && !found);
    }
-   for(k2 = 0; k2 < 2; k2++)
+   for(i = 0; i < 2; i++)
       for(c = 0; c < 3; c++)
-         split_ends[1 - best][k2][c] = split_ends[best][k2][c] + rgb_mean[c];
+         split_ends[1 - best][i][c] = split_ends[best][i][c] + rgb_mean[c];
    block->out_colors = nc[best] + 1;
    FitEnds(&block->out_colors, block->num_colors, num_unique, unique_points, unique_weights, rgb_scale,
       split_ends[1 - best], block->ends, fit_indices);
@@ -689,9 +697,9 @@ static double BestSplitClamped(int *num_colors, int num_points, double (*points)
                               // interpolation mode allowed by *num_colors the best 565 end values per channel;
                               // returns the error of the best mode, writes the end values and the color index
                               // of each point (all the same)
-//not 100%: register and stack slot choice differ in places (the order of the 2 shifts of b_exp, 2 swapped
-// pairs of stack slots in the second part). The same variables are used in both parts (ch, i, w), and
-// 'valid' is a char: that gives LS3DF's stack slots in the first part. Same logic
+//not 100%: in the inner loop of the table setup LS3DF reloads a_exp, i, 8 - bits, bits (we: bits, a_exp,
+// 8 - bits, i) and does the >> of b_exp first (we: the <<); 5 instructions. Same logic. The same variables
+// are used in both parts (ch, i, w), and 'valid' is a char: that gives LS3DF's stack slots
 // LS3DF 0x10084250
 static double SingleColorFit(int *num_colors, int num_points, double (*points)[3], double *scale, int (*ends)[3],
    int *indices){
@@ -717,10 +725,10 @@ static double SingleColorFit(int *num_colors, int num_points, double (*points)[3
                   v = (interp_modes[w][0]*a_exp + interp_modes[w][1]*b_exp + interp_modes[w][2]) /
                      interp_modes[w][3];
                   e = &single_match[v][c][w];
-                  if(!e->valid || abs(e->lo - e->hi) > abs(b_exp - a_exp)){
+                  if(!e->valid || abs(e->end[0] - e->end[1]) > abs(b_exp - a_exp)){
                      e->valid = 1;
-                     e->lo = ch << (8 - bits);
-                     e->hi = i << (8 - bits);
+                     e->end[0] = ch << (8 - bits);
+                     e->end[1] = i << (8 - bits);
                   }
                }
             }
@@ -740,7 +748,7 @@ static double SingleColorFit(int *num_colors, int num_points, double (*points)[3
                               //the nearest valid value in each direction
          dir = 1;
          valid = single_match[v][ch][i].valid;
-         for(k = 0; k < 2; k++){
+         for(k = 0; k < 2; k++, dir = -dir){
             w = v;
             if(!valid || (points[0][ch]*255.0/scale[ch] - v)*dir > 0.0){
                w = v + dir;
@@ -757,38 +765,36 @@ static double SingleColorFit(int *num_colors, int num_points, double (*points)[3
                d = w*scale[ch] - points[n][ch]*255.0;
                cand_err[k] += d*d;
             }
-            dir = -dir;
             cand[k] = w;
          }
          if(cand_err[0] < cand_err[1]){
             mode_err[i] += cand_err[0];
             choice[ch][i] = cand[0];
+         }else
+         if(cand_err[0] > cand_err[1]){
+            mode_err[i] += cand_err[1];
+            choice[ch][i] = cand[1];
          }else{
             mode_err[i] += cand_err[1];
-            if(cand_err[0] > cand_err[1])
-               choice[ch][i] = cand[1];
-            else
-               choice[ch][i] = (v & 1) ? cand[0] : cand[1];
+            choice[ch][i] = (v & 1) ? cand[0] : cand[1];
          }
       }
    }
                               //best mode (with 2 colors, i stays at the end value of the loop)
    if(*num_colors == 4){
-      if(mode_err[0] > mode_err[1])
-         i = (mode_err[1] > mode_err[2]) ? 2 : 1;
+      if(mode_err[0] <= mode_err[1])
+         i = (mode_err[0] <= mode_err[2]) ? 0 : 2;
       else
-         i = (mode_err[0] > mode_err[2]) ? 2 : 0;
+         i = (mode_err[1] <= mode_err[2]) ? 1 : 2;
    }else
    if(*num_colors == 3){
       i = 0;
       if(mode_err[0] > mode_err[1])
          i = 1;
    }
-   for(ch = 0; ch < 3; ch++){
-      e = &single_match[choice[ch][i]][ch][i];
+   for(ch = 0; ch < 3; ch++)
       for(k = 0; k < 2; k++)
-         ends[k][ch] = (&e->lo)[k] >> (8 - channel_bits[ch]);
-   }
+         ends[k][ch] = single_match[choice[ch][i]][ch][i].end[k] >> (8 - channel_bits[ch]);
    for(n = 0; n < num_points; n++)
       indices[n] = i + 1;
    if(i)
@@ -840,8 +846,6 @@ static double FitEnds(int *num_colors, int num_modes, int num_points, double (*p
                               // value (4 combinations), all 64 combinations of the 3 channels are tried with
                               // num_colors colors; writes the end values and the color index of each point,
                               // returns the error
-//not 100%: register choice differs (the 32 outer MIN2B sums are added in the other order, which gives the
-// same value; in the last part the channel loop is strength-reduced). Same logic
 // LS3DF 0x10084980
 static double RefineEnds(int num_colors, int num_points, double (*points)[3], double *weights, double *scale,
    double (*ends_in)[3], int (*ends)[3], int *indices){
@@ -849,7 +853,7 @@ static double RefineEnds(int num_colors, int num_points, double (*points)[3], do
    int comb[3][4][4];         //[channel][end combination][end values, then the colors between]
    int c, k, r, m, n, i, q, step, mask, best, idx;
    double *e0, *e1, *e2, *p, *c0, *c1, *c2;
-   double err, min, e, a, b, m01, m23;
+   double err, min, e, a, b, m01;
 
    for(c = 0; c < 3; c++){
       step = 1 << (8 - refine_bits[c]);
@@ -866,28 +870,83 @@ static double RefineEnds(int num_colors, int num_points, double (*points)[3], do
          if(q >= 256)
             q = mask;
          q &= mask;
-         if(((q >> refine_bits[c]) + q <= refine_x) == 0 && q - step >= 0)
+         if(!((q >> refine_bits[c]) + q <= refine_x) && q - step >= 0)
             q -= step;
          comb[c][0][k] = comb[c][1 + k][k] = (q >> refine_bits[c]) + q;
          if(q + step < 256)
             q += step;
-         comb[c][2 - k][k] = comb[c][3][k] = q + (q >> refine_bits[c]);
+         comb[c][2 - k][k] = comb[c][3][k] = (q >> refine_bits[c]) + q;
       }
    }
+                              //colors of each end combination and their error for each point
    if(num_colors == 3){
       for(c = 0; c < 3; c++){
          for(r = 0; r < 4; r++){
-            comb[c][r][2] = (comb[c][r][1] + comb[c][r][0]) / 2;
+            comb[c][r][2] = (comb[c][r][0] + comb[c][r][1]) / 2;
             for(m = 0; m < 3; m++)
                comb_colors[c][r][m] = comb[c][r][m] * scale[c] * (1.0/255.0);
             p = comb_err[c][r];
             for(n = 0; n < num_points; n++){
-               *p++ = (points[n][c] - comb_colors[c][r][0]) * weights[n] * (points[n][c] - comb_colors[c][r][0]);
-               *p++ = (points[n][c] - comb_colors[c][r][1]) * weights[n] * (points[n][c] - comb_colors[c][r][1]);
+               *p++ = (points[n][c] - comb_colors[c][r][0]) * (points[n][c] - comb_colors[c][r][0]) * weights[n];
+                              //the brackets give LS3DF's factor order (VC6's symbol numbering)
+               *p++ = (points[n][c] - comb_colors[c][r][1]) * ((points[n][c] - comb_colors[c][r][1]) * weights[n]);
                *p++ = (points[n][c] - comb_colors[c][r][2]) * (points[n][c] - comb_colors[c][r][2]) * weights[n];
             }
          }
       }
+   }else
+   if(num_colors == 4){
+      for(c = 0; c < 3; c++){
+         for(r = 0; r < 4; r++){
+            comb[c][r][2] = (comb[c][r][0]*2 + comb[c][r][1] + 1) / 3;
+            comb[c][r][3] = (comb[c][r][1]*2 + comb[c][r][0] + 1) / 3;
+            for(m = 0; m < 4; m++)
+               comb_colors[c][r][m] = comb[c][r][m] * scale[c] * (1.0/255.0);
+            p = comb_err[c][r];
+            for(n = 0; n < num_points; n++){
+               *p++ = (points[n][c] - comb_colors[c][r][0]) * (points[n][c] - comb_colors[c][r][0]) * weights[n];
+               *p++ = (points[n][c] - comb_colors[c][r][1]) * (points[n][c] - comb_colors[c][r][1]) * weights[n];
+               *p++ = (points[n][c] - comb_colors[c][r][2]) * (points[n][c] - comb_colors[c][r][2]) * weights[n];
+               *p++ = (points[n][c] - comb_colors[c][r][3]) * (points[n][c] - comb_colors[c][r][3]) * weights[n];
+            }
+         }
+      }
+   }
+                              //the best of the 64 combinations of the 3 channels
+   if(num_colors == 4){
+      best = -1;
+      refine_min = (scale[2]*scale[2] + scale[1]*scale[1] + scale[0]*scale[0]) * 32.0;
+      for(i = 0; i < 64; i++){
+         e0 = comb_err[0][i & 3];
+         e1 = comb_err[1][(i >> 2) & 3];
+         e2 = comb_err[2][i >> 4];
+         err = 0.0;
+                              //fall through: the points from num_points - 1 down to 0
+         switch(num_points){
+         case 16:  err += Point4Err(e0, e1, e2, 60);
+         case 15:  err += Point4Err(e0, e1, e2, 56);
+         case 14:  err += Point4Err(e0, e1, e2, 52);
+         case 13:  err += Point4Err(e0, e1, e2, 48);
+         case 12:  err += Point4Err(e0, e1, e2, 44);
+         case 11:  err += Point4Err(e0, e1, e2, 40);
+         case 10:  err += Point4Err(e0, e1, e2, 36);
+         case 9:  err += Point4Err(e0, e1, e2, 32);
+         case 8:  err += Point4Err(e0, e1, e2, 28);
+         case 7:  err += Point4Err(e0, e1, e2, 24);
+         case 6:  err += Point4Err(e0, e1, e2, 20);
+         case 5:  err += Point4Err(e0, e1, e2, 16);
+         case 4:  err += Point4Err(e0, e1, e2, 12);
+         case 3:  err += Point4Err(e0, e1, e2, 8);
+         case 2:  err += Point4Err(e0, e1, e2, 4);
+         case 1:  err += Point4Err(e0, e1, e2, 0);
+         }
+         if(err < refine_min){
+            refine_min = err;
+            best = i;
+         }
+      }
+   }else
+   if(num_colors == 3){
       best = -1;
       refine_min = (scale[2]*scale[2] + scale[1]*scale[1] + scale[0]*scale[0]) * 32.0;
       for(i = 0; i < 64; i++){
@@ -919,71 +978,21 @@ static double RefineEnds(int num_colors, int num_points, double (*points)[3], do
             best = i;
          }
       }
-   }else
-   if(num_colors == 4){
-      for(c = 0; c < 3; c++){
-         for(r = 0; r < 4; r++){
-            comb[c][r][2] = (comb[c][r][1] + 1 + comb[c][r][0]*2) / 3;
-            comb[c][r][3] = (comb[c][r][0] + 1 + comb[c][r][1]*2) / 3;
-            for(m = 0; m < 4; m++)
-               comb_colors[c][r][m] = comb[c][r][m] * scale[c] * (1.0/255.0);
-            p = comb_err[c][r];
-            for(n = 0; num_points > n; n++){
-               *p++ = (points[n][c] - comb_colors[c][r][0]) * (points[n][c] - comb_colors[c][r][0]) * weights[n];
-               *p++ = (points[n][c] - comb_colors[c][r][1]) * (points[n][c] - comb_colors[c][r][1]) * weights[n];
-               *p++ = (points[n][c] - comb_colors[c][r][2]) * (points[n][c] - comb_colors[c][r][2]) * weights[n];
-               *p++ = (points[n][c] - comb_colors[c][r][3]) * (points[n][c] - comb_colors[c][r][3]) * weights[n];
-            }
-         }
-      }
-      best = -1;
-      refine_min = (scale[2]*scale[2] + scale[1]*scale[1] + scale[0]*scale[0]) * 32.0;
-      for(i = 0; i < 64; i++){
-         e0 = comb_err[0][i & 3];
-         e1 = comb_err[1][(i >> 2) & 3];
-         e2 = comb_err[2][i >> 4];
-         err = 0.0;
-                              //fall through: the points from num_points - 1 down to 0
-         switch(num_points){
-         case 16:  POINT4_ERR(60);
-         case 15:  POINT4_ERR(56);
-         case 14:  POINT4_ERR(52);
-         case 13:  POINT4_ERR(48);
-         case 12:  POINT4_ERR(44);
-         case 11:  POINT4_ERR(40);
-         case 10:  POINT4_ERR(36);
-         case 9:  POINT4_ERR(32);
-         case 8:  POINT4_ERR(28);
-         case 7:  POINT4_ERR(24);
-         case 6:  POINT4_ERR(20);
-         case 5:  POINT4_ERR(16);
-         case 4:  POINT4_ERR(12);
-         case 3:  POINT4_ERR(8);
-         case 2:  POINT4_ERR(4);
-         case 1:  POINT4_ERR(0);
-         }
-         if(err < refine_min){
-            refine_min = err;
-            best = i;
-         }
-      }
    }
    c0 = comb_colors[0][best & 3];
    c1 = comb_colors[1][(best >> 2) & 3];
    c2 = comb_colors[2][best >> 4];
-   for(c = 0; c < 3; c++){
-      r = (best >> (2*c)) & 3;
+   for(c = 0; c < 3; c++)
       for(k = 0; k < 2; k++)
-         ends[k][c] = comb[c][r][k] >> (8 - refine_bits[c]);
-   }
+         ends[k][c] = comb[c][(best >> (c << 1)) & 3][k] >> (8 - refine_bits[c]);
    err = 0.0;
    for(n = 0; n < num_points; n++){
       idx = -1;
       min = scale[2]*scale[2] + scale[1]*scale[1] + scale[0]*scale[0];
       min += min;
       for(m = 0; m < num_colors; m++){
-         e = ((points[n][1] - c1[m])*(points[n][1] - c1[m]) + (points[n][2] - c2[m])*(points[n][2] - c2[m]) +
-            (points[n][0] - c0[m])*(points[n][0] - c0[m])) * weights[n];
+         e = ((points[n][0] - c0[m])*(points[n][0] - c0[m]) + (points[n][1] - c1[m])*(points[n][1] - c1[m]) +
+            (points[n][2] - c2[m])*(points[n][2] - c2[m])) * weights[n];
          if(e < min){
             min = e;
             idx = m;
