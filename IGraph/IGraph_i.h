@@ -238,13 +238,14 @@ inline void setNewCullState(D3DCULL cull){
 }
 
 //----------------------------
-                              //set the color operation of texture stage 1 if it changed
+                              //set the color operation of texture stage 1 if it changed (the early return
+                              // gives LS3DF's registers in the callers, docs/codegen.md)
 // LS3DF 0x10029f30
 inline void setNewColorOp1(D3DTEXTUREOP op){
-   if(m_CurrColorOp1 != op){
-      m_CurrColorOp1 = op;
-      m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
-   }
+   if(m_CurrColorOp1 == op)
+      return;
+   m_CurrColorOp1 = op;
+   m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
 }
 
 //----------------------------

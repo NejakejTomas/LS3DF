@@ -629,12 +629,8 @@ void I3D_billboard::m_AddFGroups(){
 #define IS_BLACK(c) (!*(const int*)&(c).x && !*(const int*)&(c).y && !*(const int*)&(c).z)
 #define HAS_ZERO_COMPONENT(c) (!*(const int*)&(c).x || !*(const int*)&(c).y || !*(const int*)&(c).z)
 
-                              //the asserts (ours, 18 to 30 match) give the function LS3DF's inline budget
-                              // (docs/codegen.md, "Inlining")
-//not 100% (1267 of 1299 instructions): register choice in the mirror test; LS3DF computes the env type
-// and the switch index once before if(fg->texture) (we in each branch; a local variable gives only
-// part of it and other code); ecx/edx swapped in SetTexture(1, env texture); LS3DF reads fg from the
-// stack before the fg->texture test (we keep it in ebp)
+                              //the asserts (ours) give the function LS3DF's inline budget (docs/codegen.md,
+                              // "Inlining")
 // LS3DF 0x100083b0
 void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    assert(fg);
@@ -648,10 +644,14 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    if(vis_flags & VISF_MIRROR_COPY){
       I3D_billboard *src = (I3D_billboard*)unknown_08;
       assert(src);
+      assert(src->unknown_20c < I3D_OBJECT_NUM_LODS);
+      assert(mesh->lods[src->unknown_20c]);
       lp = src->lods[src->unknown_20c];
       setNewCullState(D3DCULL_NONE);
       num_verts = mesh->lods[src->unknown_20c]->num_vertices;
    }else{
+      assert(unknown_20c < I3D_OBJECT_NUM_LODS);
+      assert(mesh->lods[unknown_20c]);
       lp = lods[unknown_20c];
       setNewCullState((mat && (mat->mat_flags & MATF_2SIDED)) ? D3DCULL_NONE : D3DCULL_CCW);
       num_verts = mesh->lods[unknown_20c]->num_vertices;
@@ -662,6 +662,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    assert(num_verts);
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
    unsigned int reset = 0;    //RFG_RESET_...
+   assert(m_pD3DDevice8);
    setNewAlphaOp(D3DTOP_MODULATE);
 
    if(m_HardwareCaps & 0x80){
@@ -673,7 +674,6 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTexture(0, NULL);
       }else{
          if(fg->env_texture){
-            D3DTEXTUREOP op = D3DTOP_ADD;
             if(fg->texture){
                switch(MAT_ENV_TYPE(mat)){
                case ENV_TYPE_FACTOR_ALPHA:
@@ -681,14 +681,11 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                   setNewColorOp1(D3DTOP_BLENDFACTORALPHA);
                   m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (BYTE)(mat->env_alpha * 255.0f) << 24);
                   break;
-               case ENV_TYPE_CURRENT_ALPHA:
-                  op = D3DTOP_BLENDCURRENTALPHA;
-               case ENV_TYPE_ADD:
-                  setNewColorOp1(op);
-                  break;
+               case ENV_TYPE_CURRENT_ALPHA: setNewColorOp1(D3DTOP_BLENDCURRENTALPHA); break;
                case ENV_TYPE_MODULATE: setNewColorOp1(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp1(m_Modulate2X); break;
-               default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+               case ENV_TYPE_ADD: setNewColorOp1(D3DTOP_ADD); break;
+               default: assert(0); dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
                assert(fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTexture(1, fg->env_texture->d3d_texture);
@@ -704,7 +701,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
                case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
                case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
-               default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+               default: assert(0); dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
                }
                assert(fg->env_texture->d3d_texture);
                m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
@@ -831,7 +828,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             case ENV_TYPE_MODULATE: setNewColorOp(D3DTOP_MODULATE); break;
             case ENV_TYPE_MODULATE2X: setNewColorOp(m_Modulate2X); break;
             case ENV_TYPE_ADD: setNewColorOp(D3DTOP_ADD); break;
-            default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+            default: assert(0); dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
             }
             assert(fg->env_texture->d3d_texture);
             m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
@@ -857,7 +854,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          case ENV_TYPE_MODULATE: setNewBlendState((BLEND_STATE)3); break;
          case ENV_TYPE_MODULATE2X: setNewBlendState((BLEND_STATE)4); break;
          case ENV_TYPE_ADD: setNewBlendState((BLEND_STATE)2); break;
-         default: dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
+         default: assert(0); dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!", MAT_ENV_TYPE(mat));
          }
          m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);

@@ -830,9 +830,8 @@ void I3D_object::m_AddFGroups(){
                               //env type of a material (ENV_TYPE_...)
 #define MAT_ENV_TYPE(mat) (((mat)->mat_flags >> MATF_ENV_TYPE_SHIFT) & 7)
 
-                              //the asserts (ours, 43 to 54 match) give the function LS3DF's inline budget
-                              // (docs/codegen.md, "Inlining")
-//not 100% (4 bytes): esi instead of ebp for fg before the fg->texture test of the single pass part
+                              //the asserts (ours) give the function LS3DF's inline budget (docs/codegen.md,
+                              // "Inlining")
 // LS3DF 0x10039280
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    assert(fg);
