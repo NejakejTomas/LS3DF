@@ -627,8 +627,6 @@ I3D_frame *I3D_frame::GetChild(int index) const{
                               //upper case of an ASCII letter
 static inline int ToUpper(int c){ return (c >= 'a' && c <= 'z') ? c - ('a' - 'A') : c; }
 
-                              //not 100%: in the wildcard loops LS3DF computes orig_name - mask once before
-                              // the loop and keeps the count in another register (161 bytes)
 // LS3DF 0x1001c020
 LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsigned int flags,
    const char *mask) const{
@@ -667,8 +665,9 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
       }else{
                               //compare up to the shorter string (incl. its terminator); '*' matches
                               // the rest, '?' any character
+         const char *frm_name = orig_name;
          if(flags & ENUMF_CASESENS){
-            size_t len = min(strlen(mask), strlen(orig_name)) + 1;
+            size_t len = min(strlen(mask), strlen(frm_name)) + 1;
             for(const char *m = mask; len; m++){
                char c = *m;
                --len;
@@ -676,11 +675,11 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
                   break;
                if(c == '?')
                   continue;
-               if(c != orig_name[m - mask])
+               if(c != frm_name[m - mask])
                   goto children;
             }
          }else{
-            size_t len = min(strlen(mask), strlen(orig_name)) + 1;
+            size_t len = min(strlen(mask), strlen(frm_name)) + 1;
             for(const char *m = mask; len; m++){
                char c = *m;
                --len;
@@ -688,7 +687,7 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
                   break;
                if(c == '?')
                   continue;
-               if(ToUpper(c) != ToUpper(orig_name[m - mask]))
+               if(ToUpper(c) != ToUpper(frm_name[m - mask]))
                   goto children;
             }
          }

@@ -13,7 +13,6 @@ extern "C" int __stdcall dtaClose(int handle);
 
 #define LAND_MAX_VERTS        30000       //vertices in the vertex buffer
 #define LAND_DETAIL_SCALE     40          //detail texture repeats per texture
-#define LAND_TEX_SCALE        (1.0f / LAND_PATCH_SIZE)
 
                               //vertex of the landscape vertex buffer
 struct S_land_vertex{
@@ -30,6 +29,9 @@ static ITexture *land_tex[4], *land_detail_tex;
 static IDirect3DVertexBuffer8 *land_vb;
 static S_land_vertex *land_verts;   //locked vertex buffer
 static int num_land_verts;
+                              //texture coordinates per height map step (LS3DF 0x100a710c: a variable in
+                              // .data, so its reads stay after the vertex stores)
+static float land_tex_scale = 1.0f / LAND_PATCH_SIZE;
 // LS3DF 0x1001ef60 `dynamic initializer for 'land_eye_pos''
 static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
                               //set by I3D_land_patch::m_Tessellate, not used (LS3DF 0x101b42dc; ROAM's
@@ -129,13 +131,12 @@ void I3D_land_patch::m_RecursTessellate(TRI_TREE_NODE *tri, int left_x, int left
    land_verts[num_land_verts].y = vy; \
    land_verts[num_land_verts].z = (float)vz; \
    land_verts[num_land_verts].diffuse = 0xffffffff; \
-   land_verts[num_land_verts].u = (float)vx * LAND_TEX_SCALE; \
-   land_verts[num_land_verts].v = (float)vz * LAND_TEX_SCALE; \
-   land_verts[num_land_verts].detail_u = (float)(vx * LAND_DETAIL_SCALE) * LAND_TEX_SCALE; \
-   land_verts[num_land_verts].detail_v = (float)(vz * LAND_DETAIL_SCALE) * LAND_TEX_SCALE; \
+   land_verts[num_land_verts].u = (float)vx * land_tex_scale; \
+   land_verts[num_land_verts].v = (float)vz * land_tex_scale; \
+   land_verts[num_land_verts].detail_u = (float)(vx * LAND_DETAIL_SCALE) * land_tex_scale; \
+   land_verts[num_land_verts].detail_v = (float)(vz * LAND_DETAIL_SCALE) * land_tex_scale; \
    num_land_verts++;
 
-//not 100%: the fmul of the first u of each vertex is scheduled before the diffuse store (LS3DF: after)
 // LS3DF 0x1001f1e0
 void I3D_land_patch::m_RecursRender(TRI_TREE_NODE *tri, int left_x, int left_y, int right_x, int right_y,
    int apex_x, int apex_y){

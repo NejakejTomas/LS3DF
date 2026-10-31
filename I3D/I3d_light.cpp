@@ -191,11 +191,10 @@ void I3D_light::SetCone(float inner, float outer){
 
 //----------------------------
 
-                              //not 100%: other instruction order in the point light case and in
-                              // the first spot Normalize; in the fog case LS3DF keeps FRMF_ON in
-                              // bl and the sector index in ebp (we: ebx). The fog test is
-                              // written out: IsFogType here takes inline budget that LS3DF gives
-                              // to the Square of the directional Normalize
+                              //not 100%: other instruction order in the point light case (world_pos
+                              // copy) and in the first spot Normalize. The fog test is written out:
+                              // IsFogType here takes inline budget that LS3DF gives to the Square of
+                              // the directional Normalize
 // LS3DF 0x10020d10
 void I3D_light::UpdateV(){
    ++change_count;
@@ -266,10 +265,9 @@ void I3D_light::UpdateV(){
             sct->fog_light = NULL;
             I3D_light **lights = sct->lights.begin();
             for(int j = sct->lights.size(); j--; lights++){
-               I3D_light *lp = *lights;
-               if((lp->frm_flags & FRMF_ON) &&
-                  (lp->ltype == I3DLIGHT_FOG || lp->ltype == I3DLIGHT_FOG_EXP || lp->ltype == I3DLIGHT_FOG_EXP2)){
-                  sct->fog_light = lp;
+               if((*lights)->IsOn() && ((*lights)->ltype == I3DLIGHT_FOG ||
+                  (*lights)->ltype == I3DLIGHT_FOG_EXP || (*lights)->ltype == I3DLIGHT_FOG_EXP2)){
+                  sct->fog_light = *lights;
                   break;
                }
             }

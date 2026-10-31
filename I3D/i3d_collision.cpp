@@ -674,22 +674,28 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                               //default texel callback (TCF_COLORKEY): solid if the texel's alpha (brightness for
                               // MATF_80000000) times the material's alpha is at least .1; without texture
                               // pixels only the material's alpha counts
-                              //not 100%: LS3DF copies u and v first (u on the FPU stack, v in a stack slot),
-                              // reads tex->pixels again after the size math and keeps mat in a stack slot; the
-                              // tail (* mat->alpha, compare) is shared by both branches there
+                              //not 100%: LS3DF keeps u on the FPU stack and v in a stack slot (we: the other
+                              // way round) and reads tex->pixels again after the size math (we keep it in ebp)
 // LS3DF 0x10011300
 int I3DAPI TestColTexel(const S_vector&, float, I3D_frame*, void*, void *data){
    const S_col_texel *texel = (const S_col_texel*)data;
    const I3D_material *mat = texel->material;
    const ITexture *tex = mat->texture;
    if(tex && tex->pixels){
-      const unsigned char *pixel = tex->GetPixel(texel->u, texel->v);
+      float u = texel->u, v = texel->v;
+      unsigned int x = (int)(u * tex->size_x);
+      if(x >= tex->size_x - 1u)
+         x = tex->size_x - 1;
+      unsigned int y = (int)(v * tex->size_y);
+      if(y >= tex->size_y - 1u)
+         y = tex->size_y - 1;
       float alpha;
       if(mat->mat_flags & MATF_80000000){
+         const unsigned char *pixel = (const unsigned char*)&tex->pixels[tex->size_x * y + x];
          alpha = S_vector(pixel[1] * (1.0f / 255.0f), pixel[2] * (1.0f / 255.0f),
             pixel[3] * (1.0f / 255.0f)).GetBrightness();
       }else
-         alpha = pixel[0] * (1.0f / 255.0f);
+         alpha = ((const unsigned char*)&tex->pixels[tex->size_x * y + x])[0] * (1.0f / 255.0f);
       alpha *= mat->alpha;
       if(!(alpha < .1))
          return COL_TEXEL_SOLID;

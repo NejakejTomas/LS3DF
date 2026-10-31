@@ -155,8 +155,8 @@ public:
       int num = l.count;
       reserve(num);
       count = num;
-      for(int i = num; i--; )
-         data[i] = l.data[i];
+      while(num--)
+         data[num] = l.data[num];
       return *this;
    }
 };

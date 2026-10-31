@@ -84,9 +84,9 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: the start (register setup before the orthogonal test) and the
-                              // perspective part differ: LS3DF keeps ctg * aspect_ratio on the FPU stack
-                              // for near_half_y, we compute it again. Elements are written with
+                              //not 100%: LS3DF sets up the registers of the m_proj_backdrop copy before
+                              // the orthogonal test (we: in each branch); we pop esi/edi before the last
+                              // fchs of the orthogonal part (LS3DF: after). Elements are written with
                               // S_matrix::operator() (m[0][0] and m_proj_backdrop directly): it keeps
                               // the store order of LS3DF
 // LS3DF 0x1000b400
@@ -116,14 +116,15 @@ void I3D_camera::UpdateCameraMatrices(){
       return;
    }
    float ctg = (float)(cos(fov * .5f) / sin(fov * .5f));
+   float ctg_y = ctg * aspect_ratio;
    m_proj.m[0][0] = ctg;
-   m_proj(1, 1) = ctg * aspect_ratio;
+   m_proj(1, 1) = ctg_y;
    float scale_z = range_f / (range_f - range_n);
    m_proj(2, 2) = scale_z;
    m_proj(2, 3) = 1.0f;
    m_proj(3, 2) = -(scale_z * range_n);
    near_half_x = range_n / ctg;
-   near_half_y = range_n / (ctg * aspect_ratio);
+   near_half_y = range_n / ctg_y;
    m_proj_backdrop = m_proj;
    if(scene){
       scale_z = scene->backdrop_range_f / (scene->backdrop_range_f - scene->backdrop_range_n);
@@ -137,15 +138,16 @@ void I3D_camera::UpdateCameraMatrices(){
    }
    memset(&m_proj_near, 0, sizeof(m_proj_near));
    ctg = (float)(cos(near_fov * .5f) / sin(near_fov * .5f));
+   ctg_y = ctg * aspect_ratio;
    m_proj_near.m[0][0] = ctg;
-   m_proj_near(1, 1) = ctg * aspect_ratio;
+   m_proj_near(1, 1) = ctg_y;
    scale_z = near_range_f / (near_range_f - near_range_n);
    m_proj_near(2, 2) = scale_z;
    m_proj_near(2, 3) = 1.0f;
    m_proj_near(3, 2) = -(scale_z * near_range_n);
    ++change_count;
    near_proj_half_x = near_range_n / ctg;
-   near_proj_half_y = near_range_n / (ctg * aspect_ratio);
+   near_proj_half_y = near_range_n / ctg_y;
 }
 
 //----------------------------

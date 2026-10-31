@@ -129,7 +129,7 @@ LS3D_RESULT I3D_area::LinkTo(I3D_frame *frm, unsigned int flags){
                               //not 100%: in the inlined Normalize LS3DF sums the squares as x, y, z (we as
                               // z, y, x; the sum can differ in the last bit) and stores y = +-1 as an immediate
                               // (an if/else there fixes it but breaks S_quat::Inverse and other callers);
-                              // the order of the last multiply and of the Dot differs too
+                              // the last multiply of Normalize differs too
 // LS3DF 0x100055d0
 void I3D_area::UpdateV(){
    if(!num_verts)
@@ -144,9 +144,7 @@ void I3D_area::UpdateV(){
    S_plane *plane = planes;
    for(i = num_planes; i--; face += 3, plane++){
       S_plane face_plane;
-      face_plane.normal.GetNormal(world_verts[face[0]], world_verts[face[1]], world_verts[face[2]]);
-      face_plane.normal.Normalize();
-      face_plane.d = -face_plane.normal.Dot(world_verts[face[0]]);
+      face_plane.ComputePlane(world_verts[face[0]], world_verts[face[1]], world_verts[face[2]]);
       *plane = face_plane;
    }
 }

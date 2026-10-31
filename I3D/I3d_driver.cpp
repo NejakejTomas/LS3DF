@@ -868,8 +868,6 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
 
 //----------------------------
 
-                              //not 100%: register use (LS3DF keeps 0 in esi, we in ebx), LS3DF keeps the
-                              // loop counter in the num_segments slot
 // LS3DF 0x10017580
 void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vector &color, int num_segments,
    unsigned int flags){
@@ -888,13 +886,14 @@ void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vec
    setNewBlendState((BLEND_STATE)0);
 
    S_matrix m_step = RotateZMatrix(PI * 2.0f / (float)num_segments);
-   unsigned int num_verts = num_segments + 1;
-   TLVertList.reserve(num_verts);
-   TLVertList.set_count(num_verts);
+                              //one more vertex: the last closes the circle
+   ++num_segments;
+   TLVertList.reserve(num_segments);
+   TLVertList.set_count(num_segments);
    TLVERTEX *v = TLVertList.begin();
                               //start at the top of the circle
    S_vector dir(0.0f, -radius, 0.0f);
-   for(unsigned int i = 0; i < num_verts; v++, i++){
+   for(int i = num_segments; i; v++, i--){
       v->x = dir.x + center.x;
       v->y = dir.y + center.y;
       v->z = 0.0f;
@@ -903,7 +902,8 @@ void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vec
       v->specular = 0;
       dir = dir.RotateByMatrix(m_step);
    }
-                              //the last vertex closes the circle
+   --num_segments;
+                              //the last vertex is the first one
    TLVertList.begin()[num_segments] = TLVertList.begin()[0];
    m_pD3DDevice8->SetTexture(0, NULL);
    SetVertexFormat(VF_TLVERTEX);
