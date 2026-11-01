@@ -67,12 +67,15 @@ struct S_plane;
 struct S_vector2{
    float x, y;
 #ifndef GHIDRA_TYPES
+                              //constructors from Insanity3D (the empty one gives no constructor loop for 'new
+                              // S_vector2[n]'; they change I3D_lit_object::Construct's inline weight)
+   inline S_vector2(){}
+   inline S_vector2(float x1, float y1): x(x1), y(y1){}
 // LS3DF 0x100268e0
    inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
 // LS3DF 0x100268c0
    inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
-                              //from Insanity3D, without its constructors (LS3DF's S_vector2 has none: no
-                              // constructor loop for 'new S_vector2[n]' in I3D_lit_object::Construct)
+                              //from Insanity3D
    inline S_vector2 operator -(const S_vector2 &v) const{
       S_vector2 r;
       r.x = x - v.x;

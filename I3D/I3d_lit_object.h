@@ -130,6 +130,7 @@ struct S_lit_level{
                               // VLPF_SHADOWS)
 #define LITCF_SHADOWS         0x01  //shadows of the lights (rays tested in the scene)
 #define LITCF_BLUR            0x04  //blur the lightmaps
+#define LITCF_ALLOW_CANCEL    0x08  //ESC cancels (Insanity3D's I3D_LIGHT_ALLOW_CANCEL; LS3DF never cancels)
 #define LITCF_ONE_RECT        0x10  //all faces into one lightmap rectangle, projected along 'dir'
 #define LITCF_TEST_PATTERN    0x20  //no lighting: a test pattern (borders, checker board)
 
