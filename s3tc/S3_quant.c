@@ -392,8 +392,6 @@ static int sameOrder(int count, int a[], int b[]){
                               // *num_colors < 3 into 2 clusters at most); returns the error measure and
                               // writes the 2 end colors and the sum of the cluster colors; *num_colors gets
                               // the number of clusters used
-//not 100%: loop 2 of the num_changes == 1 case sets its counter before its pointer (LS3DF: the pointer
-// first), and m and the &best[m] pointer of the cluster loop have swapped stack slots. Same logic
 // LS3DF 0x10083130
 static double search43Mult(int *num_colors, int num_points, double (*points)[3], double *weights, int order[],
    double ends[][3], double sum[]){
@@ -505,11 +503,9 @@ static double search43Mult(int *num_colors, int num_points, double (*points)[3],
 
 //----------------------------
                               //search43Mult with the end colors clamped to range[0]..range[1] (per channel)
-//not 100%: the registers of the num_changes sum and of the cluster loop; the factor order of k2[2]*fh*fh in
-// the search loop (we: fh*fh*k2[2]), the operand order of scale*k2[2] in the return, the register order in
-// the sum[] copy; stack slots and frame size (ours 8 bytes more): LS3DF gives the search loop and the last
-// part their own slots for a, b, aa, ... Same logic, but the other order of k2[2]*fh*fh can round
-// differently in the last bit
+//not 100%: register choice only: the num_changes sum (order of the 3 compares; LS3DF adds into the
+// register of loop 1's index), the &best[m] pointer and an address temporary of the cluster loop, and the
+// order of the two registers in range[0][m] and the sum[] copy of the last part. Same logic
 // LS3DF 0x10083820
 static double searchClipped43Mult(int *num_colors, int num_points, double (*points)[3], double *weights, int order[],
    double range[][3], double ends[][3], double sum[]){
@@ -560,7 +556,7 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
             scale = (double)num_used*num_used*k2[2]*det*det;
             err_sum = 0.0;
             for(m = 0; m < 3; m++){
-               double p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, gab, h, f, fh, d;
+               double p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, gab, h, f, d;
 
                p0 = k2[2]*range[0][m];
                p1 = k2[2]*range[1][m];
@@ -571,15 +567,16 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
                lo1 = (p0 - r)*aa;
                hi1 = (p1 - r)*aa;
                z = CLAMP0(lo0, hi0)*ab;
-               lo0 *= det;
+               lo0 = lo0 * det;
                hi0 *= det;
                g = CLAMP(z, lo1, hi1);
                gab = g*ab;
                h = g*bb;
                f = CLAMP(gab, lo0, hi0);
-               fh = f - h;
+                              //lo0 reused for f - h
+               lo0 = f - h;
                d = h*a - f*b;
-               err_sum += d*d + k2[2]*fh*fh - kq[2][m]*kq[2][m]*scale;
+               err_sum += d*d + lo0*lo0*k2[2] - kq[2][m]*kq[2][m]*scale;
             }
             scale = k2[2]*scale;
             if(numer*scale >= err_sum*denom){
@@ -618,12 +615,12 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
       sK[2] = sK[1] = sK[0] += mult[i];
    }
    best[3] = num_points;
-   num_changes = (best[1] != best[2]) + (best[2] != best[3]) + (best[0] != best[1]);
+   m = num_changes = (best[1] != best[2]) + (best[2] != best[3]) + (best[0] != best[1]);
                               //one change: border 0 also ends cluster 1 (clusters 0 and 2, or 0 and 3); the
                               // tests are always true here. A guess that gives LS3DF's two loops: VC6 drops
                               // such tests only after it has built the loops (docs/codegen.md)
    if(num_changes == 1){
-      for(m = num_changes, u = 2; u > 0 && m + num_changes - 1 == m; u--, m--)
+      for(u = 2; u > 0 && m + num_changes - 1 == m; u--, m--)
          ;
       for(p = &best[1], u = num_changes; u > 0 && p - best == (p - best) * num_changes; u--, p++)
          *p = p[-1];
@@ -669,7 +666,7 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
       f = CLAMP(gab, lo0, hi0);
       fh = f - h;
       d = h*a - f*b;
-      err_sum += d*d + fh*fh*k2[2] - kq[2][m]*kq[2][m]*scale;
+      err_sum += d*d + fh*fh*k2[2] - (kq[2][m]*kq[2][m])*scale;
       ends[0][m] = (f/det + a*kq[2][m]) / k2[2];
       ends[1][m] = (b*kq[2][m] + h/det) / k2[2];
       sum[m] = kq[2][m];

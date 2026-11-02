@@ -263,8 +263,6 @@ void I3D_sector::UpdateV(){
 
 //----------------------------
 
-                              //not 100%: LS3DF calls S_vector::GetNormal out of line (inline budget) and so
-                              // allocates registers and stack differently; same logic
 // LS3DF 0x1004f710
 void I3D_sector::UpdateCHPlanesW(){
    if(!(sct_flags & SCTF_READY))
@@ -281,19 +279,18 @@ void I3D_sector::UpdateCHPlanesW(){
       v1 = bound_verts[*face++] * m;
       v2 = bound_verts[*face++] * m;
       S_plane pl;
-      pl.normal.GetNormal(v0, v1, v2);
-      pl.normal.NormalizeNormal();
-      pl.d = -v0.Dot(pl.normal);
+      pl = S_plane(v0, v1, v2);
                               //add the plane only once
-      const S_plane *p;
-      for(p = planes.begin(); p < planes.end(); p++){
+      bool found = false;
+      for(const S_plane *p = planes.begin(); p < planes.end(); p++){
          if(fabs(p->d - pl.d) < .001 && fabs(p->normal.x - pl.normal.x) < .001 &&
-            fabs(p->normal.y - pl.normal.y) < .001 && fabs(p->normal.z - pl.normal.z) < .001)
+            fabs(p->normal.y - pl.normal.y) < .001 && fabs(p->normal.z - pl.normal.z) < .001){
+            found = true;
             break;
+         }
       }
-      if(p < planes.end())
-         continue;
-      planes.push_back(pl);
+      if(!found)
+         planes.push_back(pl);
    }
    num_ch_planes = planes.size();
    ch_planes = new S_plane[num_ch_planes];
@@ -301,8 +298,9 @@ void I3D_sector::UpdateCHPlanesW(){
       dbgPrintf(" !! Out of memory !!  I3D_sector::UpdateCHPlanesW() [1]");
       return;
    }
+   S_plane *dst = ch_planes;
    for(const S_plane *src = planes.begin(); src < planes.end(); src++)
-      ch_planes[src - planes.begin()] = *src;
+      *dst++ = *src;
 }
 
 //----------------------------

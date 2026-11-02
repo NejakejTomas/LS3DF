@@ -360,7 +360,17 @@ struct S_plane{
    S_vector normal;
    float d;
 #ifndef GHIDRA_TYPES
+                              //constructors from Insanity3D
    S_plane(){}
+   S_plane(const S_vector &n, float d1): normal(n), d(d1){}
+   S_plane(float x, float y, float z, float d1): normal(x, y, z), d(d1){}
+                              //plane of the triangle v0, v1, v2; Insanity3D calls ComputePlane here, LS3DF
+                              // inlines Dot here (I3D_sector::UpdateCHPlanesW), one inline level less
+   S_plane(const S_vector &v0, const S_vector &v1, const S_vector &v2){
+      normal.GetNormal(v0, v1, v2);
+      normal.NormalizeNormal();
+      d = -normal.Dot(v0);
+   }
 
 //----------------------------
 // Compute the plane of the triangle v0, v1, v2 (name from Insanity3D).

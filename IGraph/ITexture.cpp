@@ -2134,7 +2134,10 @@ bool ITexture::IsAvailable(){
 //----------------------------
 
                               //not 100%: ebx and ebp swapped (LS3DF: tex in ebx, the list offset
-                              // size_class * 16 in ebp); one more real load of either flips them
+                              // size_class * 16 in ebp). 100% with C_list::push_back() written as
+                              // `T *t = end(); ++count; return t;` (or `T *t = &data[count]; ...`), but
+                              // then its out-of-line copy 0x10060190 (lightmap.cpp, now 100%) drops to
+                              // 30-74%; the original body that fits both is not found yet
 // LS3DF 0x1007a9b0
 DWORD WINAPI TextureManagerProc(void *param){
    while(m_TextureManagerThreadCanRun){
