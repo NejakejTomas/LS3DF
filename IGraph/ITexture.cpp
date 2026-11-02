@@ -2133,12 +2133,14 @@ bool ITexture::IsAvailable(){
 
 //----------------------------
 
-                              //not 100%: same code, other register use (LS3DF keeps index in edi
-                              // and mt on the stack)
+                              //not 100%: ebx and ebp swapped (LS3DF: tex in ebx, the list offset
+                              // size_class * 16 in ebp); one more real load of either flips them
 // LS3DF 0x1007a9b0
 DWORD WINAPI TextureManagerProc(void *param){
    while(m_TextureManagerThreadCanRun){
-      if(m_CurrentRingCnt){
+      if(!m_CurrentRingCnt)
+         Sleep(0);
+      else{
          EnterCriticalSection(&m_TextureManagerCriticalSection);
                               //skip the requests that are not used anymore
          ITexture *tex;
@@ -2163,7 +2165,7 @@ DWORD WINAPI TextureManagerProc(void *param){
          int size_class = mt->name_digit;
                               //find a free texture or the one not used for the longest time
          int index = 0;
-         CREATED_TEXTURE *ct;
+         CREATED_TEXTURE *ct = NULL;  //NULL: use the one at 'index'
          ITexture *first_used = m_CreatedTextureList[size_class][0].texture;
          if(first_used){
             EnterCriticalSection(&m_TextureManagerCriticalSection);
@@ -2180,16 +2182,7 @@ DWORD WINAPI TextureManagerProc(void *param){
                   index = i;
                }
             }
-            if(oldest_use < m_TotalFrameCounter - 1){
-                              //take it from its texture
-               ITexture *used = m_CreatedTextureList[size_class][index].texture;
-               if(used){
-                  used->d3d_texture = NULL;
-                  used->flags &= ~(TEXTF_REQUESTED | TEXTF_CREATED);
-               }
-               LeaveCriticalSection(&m_TextureManagerCriticalSection);
-               ct = &m_CreatedTextureList[size_class][index];
-            }else{
+            if(oldest_use >= m_TotalFrameCounter - 1){
                               //all are in use: create a new one
                LeaveCriticalSection(&m_TextureManagerCriticalSection);
                D3DFORMAT format = mt->format;
@@ -2200,8 +2193,17 @@ DWORD WINAPI TextureManagerProc(void *param){
                ct->surface->GetDesc(&ct->desc);
                ct->texture = NULL;
                m_CurrentAllocatedVRAM[size_class] += ct->desc.Size;
+            }else{
+                              //take it from its texture
+               ITexture *used = m_CreatedTextureList[size_class][index].texture;
+               if(used){
+                  used->d3d_texture = NULL;
+                  used->flags &= ~(TEXTF_REQUESTED | TEXTF_CREATED);
+               }
+               LeaveCriticalSection(&m_TextureManagerCriticalSection);
             }
-         }else
+         }
+         if(!ct)
             ct = &m_CreatedTextureList[size_class][index];
                               //read the cache file into the system memory texture, then copy it to video
                               // memory
@@ -2226,8 +2228,8 @@ DWORD WINAPI TextureManagerProc(void *param){
             m_CurrentRingStart = 0;
          m_CurrentRingCnt--;
          LeaveCriticalSection(&m_TextureManagerCriticalSection);
+         Sleep(0);
       }
-      Sleep(0);
    }
    return 0;
 }

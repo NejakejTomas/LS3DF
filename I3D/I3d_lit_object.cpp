@@ -243,20 +243,17 @@ inline DWORD GetTime(){
 
                               //Construct can be canceled with ESC (name is ours): LS3D's code, LS3DF has none of it.
                               // Guess (docs/todo-after-matching.md): the cancel blocks are dead code in LS3DF,
-                              // they give Construct LS3DF's size (inline decisions, see docs/codegen.md)
+                              // they give Construct LS3DF's size (inline decisions, see docs/codegen.md); LS3D's
+                              // blocks also call pGlobalIGraph->ProcessWinMessages(), delete lit_lod and test
+                              // GetFocus() == GetMainHWND(), left out here for that size
 static const bool allow_cancel = false;
 
                               //face normal from its 3 vertices, scaled up for small faces (name is ours)
 static inline void FaceNormal(S_vector &n, const S_vector &v0, const S_vector &v1, const S_vector &v2){
    S_vector a = (v2 - v1) * 10000.0f, b = (v0 - v1) * 10000.0f;
-   n = S_vector(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-}
-
-                              //inverse of m (name is ours)
-static inline S_matrix GetInverse(const S_matrix &m){
-   S_matrix inv = m;
-   inv.Inverse(S_matrix(m));
-   return inv;
+   n.x = a.y * b.z - a.z * b.y;
+   n.y = a.z * b.x - a.x * b.z;
+   n.z = a.x * b.y - a.y * b.x;
 }
 
                               //lightmap pixel not lit yet (magenta)
@@ -276,10 +273,9 @@ static inline void CopyWithBorder(unsigned char *dst, const unsigned char *src, 
             g = 0;
             b = 0xff;
          }else{
-            const unsigned char *p = &src[((y - 1) * size_x + x - 1) * 3];
-            r = p[0];
-            g = p[1];
-            b = p[2];
+            r = src[((y - 1) * size_x + x - 1) * 3];
+            g = src[((y - 1) * size_x + x - 1) * 3 + 1];
+            b = src[((y - 1) * size_x + x - 1) * 3 + 2];
          }
          unsigned char *d = &dst[(y * dst_size_x + x) * 3];
          d[0] = r;
@@ -289,11 +285,6 @@ static inline void CopyWithBorder(unsigned char *dst, const unsigned char *src, 
    }
 }
 
-                              //the smaller of the two bytes
-static inline unsigned char MinByte(unsigned char a, unsigned char b){
-   return (a < b) ? a : b;
-}
-
                               //weights of the blur
 static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
@@ -301,14 +292,17 @@ static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
 };
 
-                              //not 100%: inline decisions (LS3DF's function is over VC6's size limit: from the
-                              // vertex color part on, it calls all inline functions except Normalize and
-                              // FloatToInt; the dead cancel blocks give about LS3DF's size, see docs/codegen.md;
-                              // LS3DF calls operator- and operator* of the face normals), register use, stack
-                              // layout (LS3DF's frame is 0x60 bytes larger), tail merging of the error paths
+                              //not 100%: register use, stack layout (LS3DF's frame is 0xC bytes larger), FPU
+                              // operand order (Square of the face normal, LineLineIntersect arguments), UV loop
+                              // counter (LS3DF: byte offset), constants of the sample loop counters (LS3DF doesn't
+                              // propagate them); the inline decisions are LS3DF's only with the dead cancel and
+                              // debug blocks (LS3DF's function is over VC6's size limit, docs/codegen.md)
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
+   S_matrix plane_m;
+   S_vector face_normal;
+   S_vector sample_pos;
 
    Destruct(0);
    if(!mesh){
@@ -333,9 +327,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
    float progress = 0.0f;
    unsigned int faces_left = (int)total_faces;
 
-   for(unsigned int lod_i = 0; lod_i < mesh->num_lods; lod_i++){
-      litLod *lit_lod = level->lods[lod_i];
+   for(int lod_i = 0; lod_i < mesh->num_lods; lod_i++){
       I3D_mesh_level *mlevel = mesh->lods[lod_i];
+      litLod *lit_lod = level->lods[lod_i];
       if(!lit_lod){
          lit_lod = new litLod;
          if(!lit_lod){
@@ -405,14 +399,14 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             S_vector group_normal;
             if(flags & LITCF_ONE_RECT){
                group.reset();
-               if(!faces_left)
+               if(faces_left <= 0)
                   break;
                group_normal = dir;
                for(int i = 0; i < faces.size(); i++){
                   group.push_back((unsigned short)i);
                   faces[i].is_free = false;
                   if(cb)
-                     (*cb)(LIT_CB_MESSAGE, 0x10000 | (unsigned short)--faces_left, LITCB_GROUP, context);
+                     (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, 1), LITCB_GROUP, context);
                }
             }else{
                group.reset();
@@ -424,7 +418,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      group_normal = faces[i].normal;
                      faces[i].is_free = false;
                      if(cb)
-                        (*cb)(LIT_CB_MESSAGE, 0x10000 | (unsigned short)--faces_left, LITCB_GROUP, context);
+                        (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, 1), LITCB_GROUP, context);
                      continue;
                   }
                   for(int k = 0; k < group.size(); k++){
@@ -432,9 +426,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               //vertices at the same position
                      unsigned char num_shared = 0;
                      for(int a = 0; a < 3; a++){
-                        const S_vector &pos = verts[group_face.face.vertex[a]].pos;
                         for(int b = 0; b < 3; b++){
-                           if((pos - verts[faces[i].face.vertex[b]].pos).Square() <= .000001)
+                           float d = (verts[group_face.face.vertex[a]].pos - verts[faces[i].face.vertex[b]].pos).Square();
+                           if(d <= .000001)
                               num_shared++;
                         }
                      }
@@ -444,13 +438,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         group.push_back((unsigned short)i);
                         group_normal += faces[i].normal;
                         if(cb){
-                           (*cb)(LIT_CB_MESSAGE, (group.size() << 16) | (unsigned short)--faces_left, LITCB_GROUP,
+                           (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, group.size()), LITCB_GROUP,
                               context);
                         }
                         if(allow_cancel && (flags & LITCF_ALLOW_CANCEL)){
-                           pGlobalIGraph->ProcessWinMessages();
-                           if(GetAsyncKeyState(VK_ESCAPE) && GetFocus() == pGlobalIGraph->GetMainHWND()){
-                              delete lit_lod;
+                           if(GetAsyncKeyState(VK_ESCAPE)){
                               return I3DERR_CANCELED;
                            }
                         }
@@ -479,20 +471,17 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               // between two of the projected vertices
             float best_area = 1e16f;
             float plane_d = -group_normal.Dot(verts[group_verts[0]].pos);
-            S_matrix plane_m;
             plane_m.Identity();
             (S_vector&)plane_m.m[2] = -group_normal;
             S_matrix best_m;
             I3D_bbox best_box;
             for(int j = group_verts.size(); j--; ){
                if(cb){
-                  (*cb)(LIT_CB_MESSAGE, ((group_verts.size() - j) << 16) | (unsigned short)group_verts.size(),
+                  (*cb)(LIT_CB_MESSAGE, MAKELONG(group_verts.size(), group_verts.size() - j),
                      LITCB_PLANE, context);
                }
                if(allow_cancel && (flags & LITCF_ALLOW_CANCEL)){
-                  pGlobalIGraph->ProcessWinMessages();
-                  if(GetAsyncKeyState(VK_ESCAPE) && GetFocus() == pGlobalIGraph->GetMainHWND()){
-                     delete lit_lod;
+                  if(GetAsyncKeyState(VK_ESCAPE)){
                      return I3DERR_CANCELED;
                   }
                }
@@ -506,11 +495,12 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   (S_vector&)plane_m.m[0] = edge;
                   ((S_vector&)plane_m.m[0]).Normalize();
                   (S_vector&)plane_m.m[1] = plane_m(0).Cross(plane_m(2));
-                  S_matrix inv_m = GetInverse(plane_m);
+                  S_matrix inv_m = ~plane_m;
                   I3D_bbox box;
                   box.min = box.max = verts[group_verts[group_verts.size() - 1]].pos * inv_m;
                   for(int n = group_verts.size() - 1; n--; ){
-                     S_vector p = verts[group_verts[n]].pos * inv_m;
+                     S_vector p;
+                     p = verts[group_verts[n]].pos * inv_m;
                      AbsorbVertex(box, p);
                   }
                   float area = (box.max.x - box.min.x) * (box.max.y - box.min.y);
@@ -523,15 +513,13 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             }
                               //size of the lightmap by the density; smaller for the higher LODs
             S_matrix lm_m = best_m;
-            float lod_scale = (float)(lod_i + 1);
-            float size_x = ((best_box.max.x - best_box.min.x) * level->resolution + 1.0f) / lod_scale;
-            int lm_size_x = (int)size_x;
-            lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_x));
-            float size_y = ((best_box.max.y - best_box.min.y) * level->resolution + 1.0f) / lod_scale;
-            int lm_size_y = (int)size_y;
-            lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_y));
+            S_vector bbox_diag = best_box.max - best_box.min;
+            float size_x = (bbox_diag.x * level->resolution + 1.0f) / (lod_i + 1);
+            float lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, (int)size_x));
+            float size_y = (bbox_diag.y * level->resolution + 1.0f) / (lod_i + 1);
+            float lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, (int)size_y));
                               //border of half a pixel
-            float border = lod_scale * .5f / level->resolution;
+            float border = ((lod_i + 1) * .5f) / level->resolution;
             float border_x = (size_x / lm_size_x + 1.0f) * border;
             float border_y = (size_y / lm_size_y + 1.0f) * border;
             best_box.min.x -= border_x;
@@ -540,21 +528,20 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             best_box.max.y += border_y;
                               //lm_m: world space -> 0 .. 1 in the rectangle
             S_vector origin = best_box.min.RotateByMatrix(lm_m);
-            float rect_size_y = best_box.max.y - best_box.min.y;
-            float rect_size_x = best_box.max.x - best_box.min.x;
+            bbox_diag = best_box.max - best_box.min;
             S_matrix scale_m;
             scale_m.Identity();
-            scale_m.m[0][0] = rect_size_x;
-            scale_m.m[1][1] = rect_size_y;
+            scale_m.m[0][0] = bbox_diag.x;
+            scale_m.m[1][1] = bbox_diag.y;
             lm_m = scale_m.RotateByMatrix(lm_m);
             (S_vector&)lm_m.m[3] = origin;
             lm_m.Inverse(S_matrix(lm_m));
             RECTANGLE_INFO ri;
             memset(&ri, 0, sizeof(ri));
-            lm_size_x = (int)((rect_size_x * level->resolution + 1.0f) / lod_scale);
-            ri.lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_x));
-            lm_size_y = (int)((rect_size_y * level->resolution + 1.0f) / lod_scale);
-            ri.lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, lm_size_y));
+            int rect_size_x = (int)((bbox_diag.x * level->resolution + 1.0f) / (lod_i + 1));
+            ri.lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, rect_size_x));
+            int rect_size_y = (int)((bbox_diag.y * level->resolution + 1.0f) / (lod_i + 1));
+            ri.lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, rect_size_y));
                               //UVs of the group's vertices in the rectangle
             for(k = 0; k < group.size(); k++){
                const I3D_triface &f = faces[group[k]].face;
@@ -568,12 +555,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                }
             }
                               //positions of all vertices in pixels
-            float pixel_scale_x = (float)(ri.lm_size_x - 1);
-            float pixel_scale_y = (float)(ri.lm_size_y - 1);
             for(int i = 0; i < verts.size(); i++){
                S_vector p = verts[i].pos * lm_m;
-               verts[i].lm_pos.x = p.x * pixel_scale_x;
-               verts[i].lm_pos.y = p.y * pixel_scale_y;
+               verts[i].lm_pos.x = p.x * (float)(ri.lm_size_x - 1);
+               verts[i].lm_pos.y = p.y * (float)(ri.lm_size_y - 1);
             }
             ri.size_x = ri.lm_size_x;
             ri.size_y = ri.lm_size_y;
@@ -581,8 +566,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             int lm_h = ri.lm_size_y;
             int num_pixels = lm_w * lm_h;
             unsigned char *pixels = new unsigned char[num_pixels * 3];
-            memset(pixels, 0xff, num_pixels * 3);
             ri.data = pixels;
+            memset(pixels, 0xff, num_pixels * 3);
                               //sample points of a pixel: num_samples x num_samples
             float num_samples = (float)renderState[40];
             float sample_start = .5 * (1.0 / num_samples) - .5;
@@ -596,9 +581,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               //test pattern: red, green and blue border, checker board inside; the first three
                               // pixels empty
                int is_odd_row = false;
-               unsigned char *pixel = pixels;
                for(int y = 0; y < lm_h; y++){
-                  for(int x = 0; x < lm_w; x++, pixel += 3){
+                  for(int x = 0; x < lm_w; x++){
                      unsigned char r, g, b;
                      if(!x || x == lm_w - 1 || !y || y == lm_h - 1){
                         r = 0xff;
@@ -616,6 +600,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         b = 0xff;
                      }else
                         r = g = b = ((x + is_odd_row) % 2) ? 0 : 0xff;
+                     unsigned char *pixel = &pixels[(y * lm_w + x) * 3];
                      pixel[0] = r;
                      pixel[1] = g;
                      pixel[2] = b;
@@ -632,17 +617,16 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                pixels[7] = 0;
                pixels[8] = 0xff;
             }else{
-               unsigned char *pixel = pixels;
-               for(int y = 0, row_start = 0; y < lm_h; y++, row_start += lm_w){
-                  for(int x = 0; x < lm_w; pixel += 3, x++){
+               S_vector2 point(0.0f, 0.0f);
+               for(int y = 0; y < lm_h; y++){
+                  int row_start = y * lm_w;
+                  for(int x = 0; x < lm_w; x++){
+                     S_vector sum(0.0f, 0.0f, 0.0f);
                      int num_lit = 0;
-                     float sum_r = 0.0f, sum_g = 0.0f, sum_b = 0.0f;
                      for(int sy = 0; sy < num_samples; sy++){
-                        float sample_y = sample_step * sy + sample_start + y;
                         for(int sx = 0; sx < num_samples; sx++){
-                           S_vector2 point;
                            point.x = sample_step * sx + sample_start + x;
-                           point.y = sample_y;
+                           point.y = sample_step * sy + sample_start + y;
                               //face of the group with the point in it, or the nearest one (nearest edge)
                            int in_face_i = -1, out_face_i = -1, out_edge_i = 0;
                            float out_face_dist = 1e16f;
@@ -700,49 +684,55 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            const S_vector2 &uv1 = verts[tri.vertex[1]].lm_pos;
                            const S_vector2 &uv2 = verts[tri.vertex[2]].lm_pos;
                            float s, t;
-                           if(!LineLineIntersect(S_vector(uv0.x, uv0.y, 0.0f),
-                              S_vector(point.x - uv0.x, point.y - uv0.y, 0.0f), S_vector(uv1.x, uv1.y, 0.0f),
-                              S_vector(uv2.x - uv1.x, uv2.y - uv1.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
+                           S_vector2 edge_dir = uv2 - uv1;
+                           S_vector2 p_dir = point - uv0;
+                           if(!LineLineIntersect(S_vector(uv0.x, uv0.y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(uv1.x, uv1.y, 0.0f),
+                              S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
 
-                              unsigned short tmp = tri.vertex[0];
-                              tri.vertex[0] = tri.vertex[1];
-                              tri.vertex[1] = tmp;
-                              tmp = tri.vertex[0];
-                              tri.vertex[0] = tri.vertex[2];
-                              tri.vertex[2] = tmp;
-                              if(!LineLineIntersect(S_vector(uv2.x, uv2.y, 0.0f),
-                                 S_vector(point.x - uv2.x, point.y - uv2.y, 0.0f), S_vector(uv0.x, uv0.y, 0.0f),
-                                 S_vector(uv1.x - uv0.x, uv1.y - uv0.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
-
-                                 tmp = tri.vertex[0];
+                              {
+                                 unsigned short tmp = tri.vertex[0];
                                  tri.vertex[0] = tri.vertex[1];
                                  tri.vertex[1] = tmp;
-                                 tmp = tri.vertex[0];
+                              }
+                              {
+                                 unsigned short tmp = tri.vertex[0];
                                  tri.vertex[0] = tri.vertex[2];
                                  tri.vertex[2] = tmp;
-                                 if(!LineLineIntersect(S_vector(uv1.x, uv1.y, 0.0f),
-                                    S_vector(point.x - uv1.x, point.y - uv1.y, 0.0f), S_vector(uv2.x, uv2.y, 0.0f),
-                                    S_vector(uv0.x - uv2.x, uv0.y - uv2.y, 0.0f), s, t) || IsAbsMrgZero(s))
+                              }
+                              edge_dir = uv1 - uv0;
+                              p_dir = point - uv2;
+                              if(!LineLineIntersect(S_vector(uv2.x, uv2.y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(uv0.x, uv0.y, 0.0f),
+                                 S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
+
+                                 {
+                                    unsigned short tmp = tri.vertex[0];
+                                    tri.vertex[0] = tri.vertex[1];
+                                    tri.vertex[1] = tmp;
+                                 }
+                                 {
+                                    unsigned short tmp = tri.vertex[0];
+                                    tri.vertex[0] = tri.vertex[2];
+                                    tri.vertex[2] = tmp;
+                                 }
+                                 edge_dir = uv0 - uv2;
+                                 p_dir = point - uv1;
+                                 if(!LineLineIntersect(S_vector(uv1.x, uv1.y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(uv2.x, uv2.y, 0.0f),
+                                    S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || IsAbsMrgZero(s))
                                     continue;
                               }
                            }
                               //position and normal at the point
-                           const I3D_vertex_mesh &mva = mverts[tri.vertex[0]];
-                           const I3D_vertex_mesh &mvb = mverts[tri.vertex[1]];
-                           const I3D_vertex_mesh &mvc = mverts[tri.vertex[2]];
-                           S_vector pos_a = mva.pos, pos_b = mverts[tri.vertex[1]].pos, pos_c = mvc.pos;
+                           S_vector pos_a = mverts[tri.vertex[0]].pos, pos_b = mverts[tri.vertex[1]].pos, pos_c = mverts[tri.vertex[2]].pos;
                            S_vector edge_pos = pos_b + (pos_c - pos_b) * t;
-                           S_vector pos = pos_a + (edge_pos - pos_a) / s;
+                           S_vector pos = (edge_pos - pos_a) / s + pos_a;
                            pos *= m;
-                           float u = 1.0f - t;
-                           S_vector normal_a = mva.normal, normal_b = mverts[tri.vertex[1]].normal,
-                              normal_c = mvc.normal;
-                           S_vector edge_normal = normal_b * u + normal_c * t;
+                           S_vector normal_a = mverts[tri.vertex[0]].normal, normal_b = mverts[tri.vertex[1]].normal,
+                              normal_c = mverts[tri.vertex[2]].normal;
+                           S_vector edge_normal = normal_b * (1.0f - t) + normal_c * t;
                            s = 1.0f / s;
                            S_vector normal = normal_a * (1.0f - s) + edge_normal * s;
                            normal = normal.RotateByMatrix(m);
                            normal.Normalize();
-                           S_vector sample_pos;
                            if(in_face_i == -1){
                               //outside of all faces: move the point onto the nearest edge of the nearest face,
                               // a bit into the face
@@ -758,7 +748,6 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                  f = Max(LM_EDGE_OFFSET * 2.0f, Min(1.0f - LM_EDGE_OFFSET * 2.0f, f));
                                  sample_pos = edge_pos0 + (edge_pos1 - edge_pos0) * f;
                                  sample_pos *= m;
-                                 S_vector face_normal;
                                  face_normal.GetNormal(mverts[near_tri.vertex[0]].pos, mverts[near_tri.vertex[1]].pos,
                                     mverts[near_tri.vertex[2]].pos);
                                  S_vector edge_normal;
@@ -777,9 +766,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               lod_i);
                            if(!shadowed){
                               num_lit++;
-                              sum_r += color.x;
-                              sum_g += color.y;
-                              sum_b += color.z;
+                              sum += color;
                            }
                         }
                      }
@@ -791,13 +778,18 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         b = 0xff;
                      }else{
                         float n = (float)num_lit;
-                        r = (unsigned char)FloatToInt(sum_r * 127.5 / n);
-                        g = (unsigned char)FloatToInt(sum_g * 127.5 / n);
-                        b = (unsigned char)FloatToInt(sum_b * 127.5 / n);
+                        r = (unsigned char)FloatToInt(sum.x * 127.5 / n);
+                        g = (unsigned char)FloatToInt(sum.y * 127.5 / n);
+                        b = (unsigned char)FloatToInt(sum.z * 127.5 / n);
                      }
-                     pixel[0] = r;
-                     pixel[1] = g;
-                     pixel[2] = b;
+                     pixels[(row_start + x) * 3] = r;
+                     pixels[(row_start + x) * 3 + 1] = g;
+                     pixels[(row_start + x) * 3 + 2] = b;
+                     if(allow_cancel && (flags & LITCF_ALLOW_CANCEL)){
+                        if(GetAsyncKeyState(VK_ESCAPE)){
+                           return I3DERR_CANCELED;
+                        }
+                     }
                      if(cb){
                         DWORD time = GetTime();
                         if((int)(time - last_time) >= 250){
@@ -810,8 +802,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   }
                }
                               //fill the empty pixels from their neighbors (one pixel wider each pass)
-               int border_size_y = (unsigned short)(ri.lm_size_y + 2);
-               int border_size_x = (unsigned short)(ri.lm_size_x + 2);
+               unsigned short border_size_x = ri.lm_size_x + 2;
+               unsigned short border_size_y = ri.lm_size_y + 2;
                unsigned char *bordered = new unsigned char[border_size_x * border_size_y * 3];
                if(!bordered){
                               //bug of the original: m_DisableSleeping stays set and pixels is not freed
@@ -833,33 +825,31 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         if(!IsEmptyPixel(&bordered[(y * border_size_x + x) * 3]))
                            continue;
                         num_empty++;
-                        float r = 0.0f, g = 0.0f, b = 0.0f, num = 0.0f;
+                        S_vector col(0.0f, 0.0f, 0.0f);
+                        float num = 0.0f;
                         for(int dy = -1; dy < 2; dy++){
                            for(int dx = -1; dx < 2; dx++){
                               if(!dy && !dx)
                                  continue;
                               const unsigned char *p = &bordered[((y + dy) * border_size_x + x + dx) * 3];
-                              if(IsEmptyPixel(p))
+                              unsigned char pr = p[0], pg = p[1], pb = p[2];
+                              if(pr == 0xff && !pg && pb == 0xff)
                                  continue;
-                              r += p[0];
-                              g += p[1];
-                              b += p[2];
+                              col.x += pr;
+                              col.y += pg;
+                              col.z += pb;
                               num += 1.0f;
                            }
                         }
                         if(num != 0.0f){
-                           float k = 1.0f / num;
-                           r *= k;
-                           g *= k;
-                           b *= k;
-                           unsigned char *p = &pixels[((y - 1) * lm_w + x - 1) * 3];
-                           p[0] = (unsigned char)r;
-                           p[1] = (unsigned char)g;
-                           p[2] = (unsigned char)b;
+                           col /= num;
+                           pixels[((y - 1) * lm_w + x - 1) * 3] = (unsigned char)col.x;
+                           pixels[((y - 1) * lm_w + x - 1) * 3 + 1] = (unsigned char)col.y;
+                           pixels[((y - 1) * lm_w + x - 1) * 3 + 2] = (unsigned char)col.z;
                         }
                      }
                   }
-               }while(num_empty && num_empty != (unsigned int)num_pixels);
+               }while(num_empty > 0 && num_empty != (unsigned int)num_pixels);
                               //all pixels of one color: a 3 x 3 rectangle with the color in 'data'
                unsigned char color_r = pixels[0], color_g = pixels[1], color_b = pixels[2];
                bool is_one_color = true;
@@ -888,30 +878,28 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      if(cb)
                         (*cb)(LIT_CB_MESSAGE, 0, LITCB_BLUR, context);
                      CopyWithBorder(bordered, pixels, lm_w, lm_h, border_size_x, border_size_y);
-                     unsigned char *dst = pixels;
-                     for(int y = 0; lm_h > y; y++){
-                        for(int x = 0; x < lm_w; x++, dst += 3){
-                           float r = 0.0f, g = 0.0f, b = 0.0f;
+                     for(int y = 0; y < lm_h; y++){
+                        for(int x = 0; x < lm_w; x++){
+                           S_vector col(0.0f, 0.0f, 0.0f);
                            unsigned short weight = 0;
                            for(int dy = -1; dy < 2; dy++){
                               for(int dx = -1; dx < 2; dx++){
                                  const unsigned char *p = &bordered[((y + 1 + dy) * border_size_x + x + 1 + dx) * 3];
-                                 if(IsEmptyPixel(p))
+                                 unsigned char pr = p[0], pg = p[1], pb = p[2];
+                                 if(pr == 0xff && !pg && pb == 0xff)
                                     continue;
                                  float k = blur_kernel[dy + 1][dx + 1];
-                                 r += p[0] * k;
-                                 g += p[1] * k;
-                                 b += p[2] * k;
+                                 col.x += pr * k;
+                                 col.y += pg * k;
+                                 col.z += pb * k;
                                  weight += k;
                               }
                            }
-                           float k = 1.0f / weight;
-                           b *= k;
-                           r *= k;
-                           g *= k;
-                           dst[0] = MinByte(255, (unsigned char)r);
-                           dst[1] = MinByte(255, (unsigned char)g);
-                           dst[2] = MinByte(255, (unsigned char)b);
+                           col /= weight;
+                           unsigned char *dst = &pixels[(y * lm_w + x) * 3];
+                           dst[0] = min(255, (unsigned char)col.x);
+                           dst[1] = min(255, (unsigned char)col.y);
+                           dst[2] = min(255, (unsigned char)col.z);
                         }
                      }
                   }
@@ -931,8 +919,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      continue;
                   NEW_VERTEX_STRUCT lit_vert;
                   lit_vert.vertex = verts[faces[group[k]].face.vertex[a]].index;
-                  lit_vert.rect = (unsigned short)(rects.size() - 1);
                   lit_vert.lm_uv = verts[faces[group[k]].face.vertex[a]].lm_uv;
+                  lit_vert.rect = (unsigned short)(rects.size() - 1);
                   lit_verts.push_back(lit_vert);
                   verts[faces[group[k]].face.vertex[a]].marked = false;
                }
@@ -1030,7 +1018,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
       }else{
                               //vertex colors
          lit_lod->num_lverts = mlevel->num_vertices;
-         lit_lod->colors = new unsigned int[mlevel->num_vertices];
+         lit_lod->colors = new unsigned int[lit_lod->num_lverts];
          if(!lit_lod->colors){
             dbgPrintf("!! out of memory   I3D_lit_object::Construct()  this:0x%x %s", this, I3D_frame::GetName());
             delete lit_lod;
@@ -1043,46 +1031,20 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
          const I3D_vertex_mesh *mv = mlevel->LockVertices(1);
          for(unsigned int i = 0; i < mlevel->num_vertices; i++){
             VERTEX_STRUCT vs;
-            vs.pos = mv->pos * m;
+            vs.pos = mv[i].pos * m;
             vs.marked = false;
             vs.index = (unsigned short)i;
-            vs.normal = mv->normal.RotateByMatrix(m);
-                              //<S_vector::Normalize> written out (docs/todo-after-matching.md)
-            {
-               float sq = vs.normal.x * vs.normal.x + vs.normal.y * vs.normal.y + vs.normal.z * vs.normal.z;
-               if(fabs(sq - 1.0f) >= MRG_ZERO){
-                  if(sq < MRG_ZERO){
-                     if(vs.normal.x != 0.0f)
-                        vs.normal.x = (vs.normal.x < 0.0f) ? -1.0f : 1.0f;
-                     else if(vs.normal.z != 0.0f)
-                        vs.normal.z = (vs.normal.z < 0.0f) ? -1.0f : 1.0f;
-                     else
-                        vs.normal.y = (vs.normal.y < 0.0f) ? -1.0f : 1.0f;
-                  }else{
-                     float inv_mag = 1.0f / (float)sqrt(sq);
-                     vs.normal.x = inv_mag * vs.normal.x;
-                     vs.normal.y = inv_mag * vs.normal.y;
-                     vs.normal.z = inv_mag * vs.normal.z;
-                  }
-               }
-            }
-                              //</S_vector::Normalize>
+            vs.normal = mv[i].normal.RotateByMatrix(m);
+            vs.normal.Normalize();
             verts.push_back(vs);
-            mv++;
          }
          mlevel->UnlockVertices();
          int num_done = 0;
          I3D_face_group *fg = mlevel->fgroups;
          for(unsigned int fg_i = 0; fg_i < mlevel->num_fgroups; fg_i++){
             unsigned int alpha = 0xff000000;
-            if(fg->GetMaterial()){
-                              //<FloatToInt> written out (docs/todo-after-matching.md)
-               float f = fg->GetMaterial()->GetAlpha() * 255.0f;
-               __asm fld f
-               __asm fistp f
-                              //</FloatToInt>
-               alpha = *(int*)&f << 24;
-            }
+            if(fg->GetMaterial())
+               alpha = FloatToInt(fg->GetMaterial()->GetAlpha() * 255.0f) << 24;
             for(unsigned int j = 0; j < fg->GetNumFaces(); j++){
                num_done++;
                for(int k = 3; k--; ){
@@ -1091,31 +1053,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      S_vector color;
                      VertexLightingProcess(color, verts[vi].pos, verts[vi].normal, fg->GetMaterial(), scene, flags,
                         NULL, this, lod_i);
-                              //<FloatToInt> written out (docs/todo-after-matching.md)
-                     float r = color.x * 127.5;
-                     __asm fld r
-                     __asm fistp r
-                              //</FloatToInt>
-                              //<FloatToInt> written out (docs/todo-after-matching.md)
-                     float g = color.y * 127.5;
-                     __asm fld g
-                     __asm fistp g
-                              //</FloatToInt>
-                              //<FloatToInt> written out (docs/todo-after-matching.md)
-                     float b = color.z * 127.5;
-                     __asm fld b
-                     __asm fistp b
-                              //</FloatToInt>
-                     lit_lod->colors[vi] = ((*(int*)&r << 8 | *(int*)&g) << 8) | alpha | *(int*)&b;
+                     lit_lod->colors[vi] = ((FloatToInt(color.x * 127.5) << 8 | FloatToInt(color.y * 127.5)) << 8) |
+                        alpha | FloatToInt(color.z * 127.5);
                      verts[vi].marked = true;
-                  }
-                  if(allow_cancel && (flags & LITCF_ALLOW_CANCEL)){
-                     pGlobalIGraph->ProcessWinMessages();
-                     if(GetAsyncKeyState(VK_ESCAPE) && GetFocus() == pGlobalIGraph->GetMainHWND()){
-                        delete lit_lod;
-                        m_DisableSleeping = false;
-                        return I3DERR_CANCELED;
-                     }
                   }
                   if(cb){
                      DWORD time = GetTime();

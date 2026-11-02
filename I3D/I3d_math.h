@@ -47,8 +47,9 @@ inline bool IsAbsMrgZero(float f){
                               //the bits of i as float (Insanity3D's I3D2.h)
 inline float I3DIntAsFloat(int i){ return *(float*)&i; }
                               //round to the nearest integer (FPU rounding mode)
-                              //__asm: same code as Insanity3D's FloatToInt (fld, fistp into the parameter)
-inline int FloatToInt(float f){
+                              //__asm: same code as Insanity3D's FloatToInt (fld, fistp into the parameter);
+                              // __forceinline: LS3DF inlines it past VC6's size limit (docs/codegen.md)
+__forceinline int FloatToInt(float f){
    __asm{
       fld f
       fistp f
@@ -75,13 +76,7 @@ struct S_vector2{
    inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
 // LS3DF 0x100268c0
    inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
-                              //from Insanity3D
-   inline S_vector2 operator -(const S_vector2 &v) const{
-      S_vector2 r;
-      r.x = x - v.x;
-      r.y = y - v.y;
-      return r;
-   }
+   inline S_vector2 operator -(const S_vector2 &v) const{ return S_vector2(x - v.x, y - v.y); }
                               //normalize; a too short vector stays as it is
    inline void Normalize(){
       float m = Magnitude();
@@ -122,9 +117,12 @@ struct S_vector{
    inline float Square() const{ return x*x + y*y + z*z; }
                               //brightness of a color (name from Insanity3D)
    inline float GetBrightness() const{ return x*.3f + y*.6f + z*.1f; }
+                              //the square written out, not Square() (Insanity3D's form): LS3D/LS3DF have no
+                              // out-of-line Square anywhere, our build called it from Magnitude in
+                              // m_PrepareDummyStruct and S_quat::Make; a guess, see docs/todo-after-matching.md
 // LS3DF 0x1002f9f0
    inline float Magnitude() const{
-      float sq = Square();
+      float sq = x*x + y*y + z*z;
       if(IsMrgZeroLess(sq))
          return 0.0f;
       if(fabs(sq - 1.0f) < MRG_ZERO)
@@ -177,9 +175,10 @@ struct S_vector{
    }
 
                               //normalize; a too short vector becomes an axis by the sign of its first
-                              // non-zero component (x, z, y)
-   inline void Normalize(){
-      float sq = Square();
+                              // non-zero component (x, z, y); __forceinline and the square written out: LS3DF
+                              // inlines both past VC6's size limit (docs/codegen.md)
+   __forceinline void Normalize(){
+      float sq = x*x + y*y + z*z;
       if(fabs(sq - 1.0f) < MRG_ZERO)
          return;
       if(sq < MRG_ZERO){
@@ -189,6 +188,29 @@ struct S_vector{
             z = (z < 0.0f) ? -1.0f : 1.0f;
          else
             y = (y < 0.0f) ? -1.0f : 1.0f;
+         return;
+      }
+      float inv_mag = 1.0f / (float)sqrt(sq);
+      x = inv_mag * x;
+      y = inv_mag * y;
+      z = inv_mag * z;
+   }
+
+                              //the same as Normalize, for plane normals (name ours): LS3DF stores the axis
+                              // values there with mov (if/else), elsewhere with fld/fstp (Normalize's
+                              // ternaries); __forceinline as Normalize (docs/codegen.md, user 2026-11-02)
+   __forceinline void NormalizeNormal(){
+      float sq = x*x + y*y + z*z;
+      if(fabs(sq - 1.0f) < MRG_ZERO)
+         return;
+      if(sq < MRG_ZERO){
+         if(x != 0.0f){
+            if(x < 0.0f) x = -1.0f; else x = 1.0f;
+         }else if(z != 0.0f){
+            if(z < 0.0f) z = -1.0f; else z = 1.0f;
+         }else{
+            if(y < 0.0f) y = -1.0f; else y = 1.0f;
+         }
          return;
       }
       float inv_mag = 1.0f / (float)sqrt(sq);
@@ -224,12 +246,10 @@ struct S_vector{
       z *= f;
       return *this;
    }
-                              //LS3D: out-of-line copy in T&l.obj
+                              //Insanity3D's form (f reused); LS3D: out-of-line copy in T&l.obj
    inline S_vector &operator /=(float f){
-      float r = 1.0f / f;
-      x *= r;
-      y *= r;
-      z *= r;
+      f = 1.0f / f;
+      x *= f, y *= f, z *= f;
       return *this;
    }
 
@@ -270,6 +290,13 @@ struct S_matrix{
 
    I3D_EXPORT void I3DAPI Identity();
    I3D_EXPORT bool I3DAPI Inverse(const S_matrix&);
+                              //inverse matrix (Insanity3D's operator; LS3D has only Inverse, so the copy
+                              // is inverted from a temporary)
+   inline S_matrix operator ~() const{
+      S_matrix rtn = *this;
+      rtn.Inverse(S_matrix(*this));
+      return rtn;
+   }
    I3D_EXPORT S_matrix I3DAPI operator *(const S_matrix&) const;
    I3D_EXPORT S_matrix &I3DAPI operator *=(const S_matrix&);
    I3D_EXPORT S_matrix I3DAPI Mult4X4(const S_matrix&) const;
@@ -339,7 +366,7 @@ struct S_plane{
 // Compute the plane of the triangle v0, v1, v2 (name from Insanity3D).
    void ComputePlane(const S_vector &v0, const S_vector &v1, const S_vector &v2){
       normal.GetNormal(v0, v1, v2);
-      normal.Normalize();
+      normal.NormalizeNormal();
       d = -normal.Dot(v0);
    }
    I3D_EXPORT bool I3DAPI IntersectionLine(const S_plane&, S_vector &xpt, S_vector &xdir) const;

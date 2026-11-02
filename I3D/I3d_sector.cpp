@@ -282,7 +282,7 @@ void I3D_sector::UpdateCHPlanesW(){
       v2 = bound_verts[*face++] * m;
       S_plane pl;
       pl.normal.GetNormal(v0, v1, v2);
-      pl.normal.Normalize();
+      pl.normal.NormalizeNormal();
       pl.d = -v0.Dot(pl.normal);
                               //add the plane only once
       const S_plane *p;

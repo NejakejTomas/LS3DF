@@ -107,10 +107,10 @@ public:
    }
                               //inline (I3D_lit_object::Load inlines it); set the face rectangles of face group i
    void AddFGindex(unsigned short *face_rects, int i){
-      if(i < num_fgroups)
-         fg_rects[i] = face_rects;
-      else
+      if(i >= num_fgroups)
          dbgPrintf("!! Illegal order:%d  m_numPIndex:%d   litLod::AddFGindex()", i, num_fgroups);
+      else
+         fg_rects[i] = face_rects;
    }
 };
 #endif   //!GHIDRA_TYPES

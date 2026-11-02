@@ -941,10 +941,9 @@ void I3D_scene::WeatherSystemReset(){
 
 //----------------------------
 
-                              //not 100%: the code order matches, but VC6's inline budget comes out differently:
-                              // LS3DF calls GetNormal, Dot, operator-, Magnitude and the S_vector constructor
-                              // out of line and inlines Normalize and Square; our build does other ones (1504
-                              // bytes, LS3DF 1697)
+                              //not 100%: inline decisions (LS3DF calls the operator- of size[1]), so one
+                              // temporary more and other stack slots; y/z of the Normalize axis stores are
+                              // fld/fstp, LS3DF mov (docs/codegen.md, "Open problems")
 // LS3DF 0x1004b510
 void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
    S_matrix m = dmy->GetMatrix();
@@ -967,17 +966,11 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
    }
                               //side planes
    S_plane pl;
-   pl.normal.GetNormal(p4, p3, p2);
-   pl.normal.Normalize();
-   pl.d = -pl.normal.Dot(p4);
+   pl.ComputePlane(p4, p3, p2);
    ds->planes[0] = pl;
-   pl.normal.GetNormal(p4, p_max, p3);
-   pl.normal.Normalize();
-   pl.d = -pl.normal.Dot(p4);
+   pl.ComputePlane(p4, p_max, p3);
    ds->planes[1] = pl;
-   pl.normal.GetNormal(p3, p_max, p2);
-   pl.normal.Normalize();
-   pl.d = -pl.normal.Dot(p3);
+   pl.ComputePlane(p3, p_max, p2);
    ds->planes[2] = pl;
    ds->size[0] = (p3 - p_max).Magnitude();
    ds->size[1] = (p2 - p3).Magnitude();

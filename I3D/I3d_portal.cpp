@@ -107,15 +107,12 @@ bool I3D_portal::IsOn() const{
 //----------------------------
 
                               //not 100%: 'this' and the destination pointer are in swapped registers
-                              // (esi/edi) and the operand order of center differs (266 bytes). The
-                              // out-of-line S_vector constructor and operator- calls come from VC6's inline
-                              // budget: they match only with bb_min set by the constructor and bb_max by
-                              // assignments, and GetNormal
+                              // (esi/edi), LS3DF's frame is 4 bytes bigger and the plane tail differs;
+                              // calls as LS3DF
 // LS3DF 0x100419e0
 void I3D_portal::UpdatePortal(){
    S_vector bb_min(1e6f, 1e6f, 1e6f);
-   S_vector bb_max;
-   bb_max.x = bb_max.y = bb_max.z = -1e6f;
+   S_vector bb_max(-1e6f, -1e6f, -1e6f);
    I3D_sector *sct = sector;
    int i = num_vertices;
    const S_vector *src = vertices;
@@ -144,7 +141,7 @@ void I3D_portal::UpdatePortal(){
                               //plane from the first, second and last vertex
    S_vector n;
    n.GetNormal(world_vertices[num_vertices - 1], world_vertices[0], world_vertices[1]);
-   n.Normalize();
+   n.NormalizeNormal();
    plane.normal = n;
    plane.d = -n.Dot(world_vertices[num_vertices - 1]);
    if(sector)
@@ -365,16 +362,16 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
    S_frustum_normal view_n = cam->frustum[I3D_FRUSTUM_NORMAL].normals[0];
    S_plane planes[4];
    planes[0].normal.GetNormal(cam_pos, c0, c1);
-   planes[0].normal.Normalize();
+   planes[0].normal.NormalizeNormal();
    planes[0].d = -planes[0].normal.Dot(cam_pos);
    planes[1].normal.GetNormal(cam_pos, c3, c2);
-   planes[1].normal.Normalize();
+   planes[1].normal.NormalizeNormal();
    planes[1].d = -planes[1].normal.Dot(cam_pos);
    planes[2].normal.GetNormal(cam_pos, c2, c0);
-   planes[2].normal.Normalize();
+   planes[2].normal.NormalizeNormal();
    planes[2].d = -planes[2].normal.Dot(cam_pos);
    planes[3].normal.GetNormal(cam_pos, c1, c3);
-   planes[3].normal.Normalize();
+   planes[3].normal.NormalizeNormal();
    planes[3].d = -planes[3].normal.Dot(cam_pos);
    for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
       float dist = view_n.x * occ->sphere_pos.x + occ->sphere_pos.y * view_n.y + occ->sphere_pos.z * view_n.z +
@@ -493,25 +490,25 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
                               //side planes through the camera and two corners each
    S_vector n;
    n.GetNormal(cam_pos, c3, c0);
-   n.Normalize();
+   n.NormalizeNormal();
    ctp_plane_n[0][0] = n.x;
    ctp_plane_n[0][1] = n.y;
    ctp_plane_n[0][2] = n.z;
    ctp_plane_d[0] = -n.Dot(cam_pos);
    n.GetNormal(cam_pos, c2, c1);
-   n.Normalize();
+   n.NormalizeNormal();
    ctp_plane_n[1][0] = n.x;
    ctp_plane_n[1][1] = n.y;
    ctp_plane_n[1][2] = n.z;
    ctp_plane_d[1] = -n.Dot(cam_pos);
    n.GetNormal(cam_pos, c1, c3);
-   n.Normalize();
+   n.NormalizeNormal();
    ctp_plane_n[2][0] = n.x;
    ctp_plane_n[2][1] = n.y;
    ctp_plane_n[2][2] = n.z;
    ctp_plane_d[2] = -n.Dot(cam_pos);
    n.GetNormal(cam_pos, c0, c2);
-   n.Normalize();
+   n.NormalizeNormal();
    ctp_plane_n[3][0] = n.x;
    ctp_plane_n[3][1] = n.y;
    ctp_plane_n[3][2] = n.z;
