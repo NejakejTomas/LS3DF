@@ -330,7 +330,9 @@ static inline unsigned int LightVertex(){
 
 //----------------------------
 
-
+                              //not 100%: LS3DF has no ebx here (frame 0xAC, push esi, edi), so register use and
+                              // stack slots differ; maybe an aligned global (not used, docs/codegen.md, "Open
+                              // problems")
 // LS3DF 0x10065a70
 bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, void *src, unsigned int src_stride,
    I3D_object *obj, const S_matrix &m, unsigned int light_mode, bool changed, lod *lp){
@@ -363,8 +365,8 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
                               //choose the strongest lights; sum the ambient lights
    int num_lights = pCurrentSector->lights.size();
    GlobalLightCount = 0;
-   I3D_light *const *lights = pCurrentSector->lights.begin();
    unsigned int change_sum = 0;
+   I3D_light *const *lights = pCurrentSector->lights.begin();
    for(; num_lights; num_lights--, lights++){
       current_light = *lights;
       if(!(current_light->mode & light_mode) || !(current_light->frm_flags & FRMF_ON))
@@ -372,6 +374,10 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
       if(IsAbsMrgZero(current_light->power))
          continue;
       switch(current_light->ltype){
+      case I3DLIGHT_NULL:
+      case I3DLIGHT_FOG_EXP2:
+         continue;
+
       case I3DLIGHT_AMBIENT:
          GlobalAmbientEmissive += current_light->scaled_color * obj->lightness;
          change_sum += current_light->change_count;
@@ -379,7 +385,8 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
 
       case I3DLIGHT_SPOT:
          {
-            float dist_2 = (obj_pos - current_light->spot_pos).Square();
+            S_vector dir = obj_pos - current_light->spot_pos;
+            float dist_2 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
             float range = obj_radius + current_light->spot_radius_scaled;
             if(range * range <= dist_2)
                break;
@@ -407,7 +414,8 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
       case I3DLIGHT_POINT:
          {
             const S_matrix &lm = current_light->GetMatrix();
-            float dist_2 = (obj_pos - lm(3)).Square();
+            S_vector dir = obj_pos - lm(3);
+            float dist_2 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
             float range = obj_radius + current_light->range_f_scaled;
             if(range * range <= dist_2)
                break;
@@ -449,7 +457,7 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
          change_sum += vertex_lights[i].light->change_count;
       change_sum *= GlobalLightCount;
    }
-   int &lights_hash = ((obj->vis_flags & VISF_0010) ? obj->lods[0] : obj->lods[obj->curr_lod])->unknown_0c;
+   int &lights_hash = (obj->vis_flags & VISF_0010) ? obj->lods[0]->unknown_0c : obj->lods[obj->curr_lod]->unknown_0c;
    if(!((changed && (GlobalLightCount || change_sum <= 0)) || change_sum != (unsigned int)lights_hash))
       return false;
    lights_hash = change_sum;
@@ -463,35 +471,32 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
       GlobalAmbientEmissive.y += mat->emissive.y;
       GlobalAmbientEmissive.z += mat->emissive.z;
    }
-   unsigned int num_verts = mlevel->num_vertices;
+   unsigned char *dst_ptr = (unsigned char*)dst;
    pCurrentVert = (S_vector*)src;
+   unsigned int num_verts = mlevel->num_vertices;
    if(obj->vis_flags & VISF_LIGHT_AVERAGE){
                               //one color for all vertices: the average
       unsigned int sum_r = 0, sum_g = 0, sum_b = 0;
       for(; num_verts; num_verts--){
          unsigned int color = LightVertex();
-         sum_r += ((unsigned char*)&color)[2];
-         sum_g += ((unsigned char*)&color)[1];
-         sum_b += ((unsigned char*)&color)[0];
+         sum_r += (color >> 16) & 0xff;
+         sum_g += (color >> 8) & 0xff;
+         sum_b += color & 0xff;
          pCurrentVert = (S_vector*)((unsigned char*)pCurrentVert + src_stride);
       }
       num_verts = mlevel->num_vertices;
-      unsigned int r = 255, g = 255, b = 255;
-      if(sum_r / num_verts <= 255)
-         r = sum_r / num_verts;
-      if(sum_g / num_verts <= 255)
-         g = sum_g / num_verts;
-      if(sum_b / num_verts <= 255)
-         b = sum_b / num_verts;
+      unsigned int r = min(255, sum_r / num_verts);
+      unsigned int g = min(255, sum_g / num_verts);
+      unsigned int b = min(255, sum_b / num_verts);
       unsigned int color = (((r << 8) | g) << 8) | b | AlphaDWord;
       for(; num_verts; num_verts--){
-         *(unsigned int*)dst = color;
-         dst = (unsigned char*)dst + dst_stride;
+         *(unsigned int*)dst_ptr = color;
+         dst_ptr += dst_stride;
       }
    }else{
       for(; num_verts; num_verts--){
-         *(unsigned int*)dst = LightVertex();
-         dst = (unsigned char*)dst + dst_stride;
+         *(unsigned int*)dst_ptr = LightVertex();
+         dst_ptr += dst_stride;
          pCurrentVert = (S_vector*)((unsigned char*)pCurrentVert + src_stride);
       }
    }
@@ -620,7 +625,7 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
                               //bug of the original: a light type above 7 (I3DLIGHT_8) skips the switch and uses
                               // the values of the previous light (docs/original-bugs.md)
       switch(lp->GetLightType()){
-      case 0:
+      case I3DLIGHT_NULL:
       case I3DLIGHT_FOG:
          continue;
       case I3DLIGHT_FOG_EXP:

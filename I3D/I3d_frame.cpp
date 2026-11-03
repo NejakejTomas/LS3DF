@@ -1005,41 +1005,41 @@ void I3D_frame::SaveImage(){
 }
 
 //----------------------------
-                              //not 100%: LS3DF calls UpdateMatrix out of line (inline budget), we
-                              // inline it; registers differ
 // LS3DF 0x1001cc50
 void I3D_frame::UpdateHRBoundVol(){
-   if(type != FRAME_SECTOR){
-      if(type == FRAME_VISUAL){
-         I3D_visual *vis = (I3D_visual*)this;
-         if(!(vis->vis_flags & VISF_20000))
-            vis->UpdateBoundProc();
-         hr_bound.bbox = vis->bound_volume.bbox;
-      }else
-         hr_bound.bbox.Invalidate();
-                              //add the boxes of the children, in local space
-      for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
-         if(frm->type == FRAME_VOLUME || !(frm->frm_flags & FRMF_ON))
-            continue;
-                              //"0 ==" first: closer code than "!(...)" or "(...) == 0" (fuzzer)
-         if(0 == (frm->frm_flags & FRMF_HR_BOUND_VALID))
-            frm->UpdateHRBoundVol();
-         if(!frm->hr_bound.bbox.IsValid())
-            continue;
-         const S_vector *verts = BBoxVertices(frm->hr_bound.bbox);
-         const S_matrix &m = frm->GetLocalMatrix();
-         for(int i = 0; i < 8; i++){
-            AbsorbVertex(hr_bound.bbox, verts[i] * m);
-         }
-      }
-      if(hr_bound.bbox.IsValid()){
-         S_vector half_size;
-         half_size = (hr_bound.bbox.max - hr_bound.bbox.min) * .5f;
-         hr_bound.bsphere.pos = hr_bound.bbox.min + half_size;
-         hr_bound.bsphere.radius = (float)sqrt(half_size.Square());
-      }else
-         hr_bound.bsphere.radius = 0.0f;
+   if(type == FRAME_SECTOR){
+      frm_flags |= FRMF_HR_BOUND_VALID;
+      return;
    }
+   if(type == FRAME_VISUAL){
+      I3D_visual *vis = (I3D_visual*)this;
+      if(!(vis->vis_flags & VISF_20000))
+         vis->UpdateBoundProc();
+      hr_bound.bbox = vis->bound_volume.bbox;
+   }else
+      hr_bound.bbox.Invalidate();
+                              //add the boxes of the children, in local space
+   for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
+      if(frm->type == FRAME_VOLUME || !(frm->frm_flags & FRMF_ON))
+         continue;
+      if(!(frm->frm_flags & FRMF_HR_BOUND_VALID))
+         frm->UpdateHRBoundVol();
+      if(!frm->hr_bound.bbox.IsValid())
+         continue;
+      const S_vector *verts = BBoxVertices(frm->hr_bound.bbox);
+      const S_matrix &m = frm->GetLocalMatrix();
+      for(int i = 8; i--; ){
+         AbsorbVertex(hr_bound.bbox, *verts * m);
+         ++verts;
+      }
+   }
+   if(hr_bound.bbox.IsValid()){
+      S_vector half_size;
+      half_size = (hr_bound.bbox.max - hr_bound.bbox.min) * .5f;
+      hr_bound.bsphere.pos = hr_bound.bbox.min + half_size;
+      hr_bound.bsphere.radius = (float)sqrt(half_size.Square());
+   }else
+      hr_bound.bsphere.radius = 0.0f;
    frm_flags |= FRMF_HR_BOUND_VALID;
 }
 

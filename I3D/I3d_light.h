@@ -11,7 +11,8 @@
                               //only verified values; I3DLIGHT_SPOT: name and value as in Insanity3D, the
                               // cone values are computed for it
 enum I3D_LIGHTTYPE{
-   I3DLIGHT_POINT = 1,        //names of 1, 3, 4 from Insanity3D; use in I3D_shadow::UpdateShadowBox fits
+   I3DLIGHT_NULL = 0,
+   I3DLIGHT_POINT = 1,       //names of 1, 3, 4 from Insanity3D; use in I3D_shadow::UpdateShadowBox fits
    I3DLIGHT_SPOT = 2,
    I3DLIGHT_DIRECTIONAL = 3,
    I3DLIGHT_AMBIENT = 4,
