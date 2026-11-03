@@ -121,21 +121,18 @@ inline unsigned int I3D_particle_element_render::GetElementColor(I3D_part_elemen
 
 //----------------------------
 
-                              //not 100%: LS3DF has an ebp frame and uses no ebx (as ProductBillMatrix,
-                              // docs/codegen.md), so register use, stack slots and block order differ; the code
-                              // does the same
 // LS3DF 0x1003d0e0
 void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
+   unsigned short num_vertices = 0;
+   LVERTEX *verts = NULL;
+   unsigned int num_faces = 0;
                               //the elements of the entry: from place 'first' of the sorted list down
-   int num_elements = fg->num_elements;
    int first = fg->unknown_0c;
+   int num_elements = fg->num_elements;
    int last = first - num_elements + 1;
                               //all elements of the entry have the same flags
    unsigned int pe_flags = GetSortedElement(first)->unknown_26c;
-   unsigned int num_faces = 0;
    unsigned int is_mesh = pe_flags & PEF_MESH;
-   unsigned short num_vertices = 0;
-   LVERTEX *verts = NULL;
    if(is_mesh){
       if(!mesh_vertices.vb && !cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
          D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX), PE_MAX_VERTICES,
@@ -212,15 +209,13 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //2 triangles for each quad
          WORD *indices = quad_indices.ibuffer->m_Lock(quad_indices.base_index, 0);
          WORD vi = 0;
-         for(int i = PE_MAX_QUADS; i; i--){
-            indices[0] = vi + 2;
-            indices[1] = vi;
-            indices[2] = vi + 3;
-            indices[3] = vi + 1;
-            indices[4] = vi;
-            indices[5] = vi + 2;
-            indices += 6;
-            vi += 4;
+         for(int i = 0; i < PE_MAX_QUADS; i++, vi += 4){
+            indices[i * 6 + 0] = vi + 2;
+            indices[i * 6 + 1] = vi;
+            indices[i * 6 + 2] = vi + 3;
+            indices[i * 6 + 3] = vi + 1;
+            indices[i * 6 + 4] = vi;
+            indices[i * 6 + 5] = vi + 2;
          }
          quad_indices.ibuffer->m_Unlock();
       }
@@ -237,14 +232,30 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             m = pe->GetGeoMatrix();
          unsigned int color = GetElementColor(pe);
                               //unit quad around the element's position
-         (S_vector&)verts[0].x = S_vector(-.5f, -.5f, 0.0f) * m;
-         verts[0].diffuse = color;
-         (S_vector&)verts[1].x = S_vector(.5f, -.5f, 0.0f) * m;
-         verts[1].diffuse = color;
-         (S_vector&)verts[2].x = S_vector(.5f, .5f, 0.0f) * m;
-         verts[2].diffuse = color;
-         (S_vector&)verts[3].x = S_vector(-.5f, .5f, 0.0f) * m;
-         verts[3].diffuse = color;
+         {
+            S_vector v;
+            v.x = -.5f; v.y = -.5f; v.z = 0.0f;
+            (S_vector&)verts[0].x = v * m;
+            verts[0].diffuse = color;
+         }
+         {
+            S_vector v;
+            v.x = .5f; v.y = -.5f; v.z = 0.0f;
+            (S_vector&)verts[1].x = v * m;
+            verts[1].diffuse = color;
+         }
+         {
+            S_vector v;
+            v.x = .5f; v.y = .5f; v.z = 0.0f;
+            (S_vector&)verts[2].x = v * m;
+            verts[2].diffuse = color;
+         }
+         {
+            S_vector v;
+            v.x = -.5f; v.y = .5f; v.z = 0.0f;
+            (S_vector&)verts[3].x = v * m;
+            verts[3].diffuse = color;
+         }
          verts += 4;
       }
       quad_vertices.vbuf->m_Unlock();
@@ -270,20 +281,23 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          setNewAlphaState((ALPHA_STATE)1);
          setNewBlendState((BLEND_STATE)1);
       }
-      m_pD3DDevice8->SetTexture(0, fg->texture ? fg->texture->d3d_texture : NULL);
+      if(fg->texture)
+         m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
+      else
+         m_pD3DDevice8->SetTexture(0, NULL);
    }
    pGlobalIGraph->SetWorldMatrix(*(S_matrix*)I3D_identity_matrix);
    SetVertexFormat(VF_LVERTEX);
-   if(!is_mesh){
+   if(is_mesh){
+      m_pD3DDevice8->SetStreamSource(0, mesh_vertices.vb, sizeof(LVERTEX));
+      m_pD3DDevice8->SetIndices(mesh_indices.ib, mesh_vertices.base_index);
+      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, mesh_indices.base_index, num_faces);
+   }else{
                               //original bug: 6 vertices for each quad, the quads have 4 (also in LS3D)
       m_pD3DDevice8->SetStreamSource(0, quad_vertices.vb, sizeof(LVERTEX));
       m_pD3DDevice8->SetIndices(quad_indices.ib, quad_vertices.base_index);
       m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_elements * 6, quad_indices.base_index,
          num_elements * 2);
-   }else{
-      m_pD3DDevice8->SetStreamSource(0, mesh_vertices.vb, sizeof(LVERTEX));
-      m_pD3DDevice8->SetIndices(mesh_indices.ib, mesh_vertices.base_index);
-      m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_vertices, mesh_indices.base_index, num_faces);
    }
    if(zwrite_off > 0)
       m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);

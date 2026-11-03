@@ -862,7 +862,7 @@ extern I3D_object *recList[];
 #define SHD_ARGB(a, r, g, b) (((((a) << 8) | (r)) << 8 | (g)) << 8 | (b))
 
 //----------------------------
-                              //not 100%: register use and stack slots; behavior checked
+
 // LS3DF 0x10053280
 void ShadowVisual::ProcessShadow(){
 
@@ -1006,7 +1006,7 @@ void ShadowVisual::ProcessShadow(){
                obj->vis_flags & VISF_SHADOW_2);
          else
             ClipMesh((LS3DVERTEX*)level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
-               (*rec)->vis_flags & VISF_SHADOW_2, obj->GetGeoMatrix());
+               (*rec)->vis_flags & VISF_SHADOW_2, (*rec)->GetGeoMatrix());
       }
    }
    if(!ClippedVertNum){
@@ -1032,8 +1032,8 @@ void ShadowVisual::ProcessShadow(){
          max_vertices = ClippedVertNum + 8;
          if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING, sizeof(LVERTEX),
             max_vertices, vb, VF_LVERTEX, false)){
-            vb.vbuf = NULL;
             max_vertices = 0;
+            vb.vbuf = NULL;
             dbgPrintf("!! Out of memory  I3D_projector::ProcessShadow()");
             ReportError(I3DERR_OUTOFMEM, 3);
             return;
@@ -1078,8 +1078,8 @@ void ShadowVisual::ProcessShadow(){
                               //the faces: part 0 (opaque materials), then part 1 (transparent ones)
    unsigned short *face_vi;
    if(shadow->shadow_lock == 3){
-      if(max_faces < ClippedFaceNumA + ClippedFaceNum){
-         max_faces = ClippedFaceNumA + ClippedFaceNum + 4;
+      if(max_faces < ClippedFaceNum + ClippedFaceNumA){
+         max_faces = ClippedFaceNum + ClippedFaceNumA + 4;
          if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, max_faces * 3, ib)){
             max_faces = 0;
             ib.ibuffer = NULL;
