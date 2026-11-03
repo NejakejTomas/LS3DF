@@ -750,11 +750,10 @@ I3D_frame *I3D_frame::FindChildFrame(const char *name, unsigned int flags) const
 
 //----------------------------
 
-                              //not 100%: the found child's return jumps into the `return this` epilogue
-                              // (LS3DF: into the `return NULL` one), so 2 epilogues are scheduled otherwise
 // LS3DF 0x1001c360
 I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
    unsigned int type_mask = flags & ENUMF_ALL;
+   bool match = true;
    if(type_mask != ENUMF_ALL){
       switch(type){
       case FRAME_VISUAL: type_mask &= ENUMF_VISUAL; break;
@@ -774,47 +773,53 @@ I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
       if(!type_mask)
          goto children;
    }
-   if(!mask)
-      return this;
-   if(!name)
-      goto children;
-   if(!(flags & ENUMF_WILDMASK)){
-      if(flags & ENUMF_CASESENS){
-         if(strcmp(mask, name))
-            goto children;
-      }else
-      if(_strcmpi(mask, name))
+   if(mask){
+      if(!name)
          goto children;
-   }else{
+      if(!(flags & ENUMF_WILDMASK)){
+         if(flags & ENUMF_CASESENS){
+            if(strcmp(mask, name))
+               goto children;
+         }else
+         if(_strcmpi(mask, name))
+            goto children;
+      }else{
                               //compare up to the shorter string (incl. its terminator); '*' matches
                               // the rest, '?' any character
-      if(flags & ENUMF_CASESENS){
-         size_t len = min(strlen(mask), strlen(name)) + 1;
-         const char *frm_name = name;
-         for(const char *m = mask; len; m++){
-            char c = *m;
-            --len;
-            if(c == '*')
-               break;
-            if(c == '?')
-               continue;
-            if(c != frm_name[m - mask])
-               goto children;
-         }
-      }else{
-         size_t len = min(strlen(mask), strlen(name)) + 1;
-         for(const char *m = mask, *n = name; len; m++, n++){
-            --len;
-            if(*m == '*')
-               break;
-            if(*m == '?')
-               continue;
-            if(toupper(*m) != toupper(*n))
-               goto children;
+         size_t len;
+         if(flags & ENUMF_CASESENS){
+            len = min(strlen(mask), strlen(name)) + 1;
+            const char *frm_name = name;
+            for(const char *m = mask; len; m++){
+               char c = *m;
+               --len;
+               if(c == '*')
+                  break;
+               if(c == '?')
+                  continue;
+               if(c != frm_name[m - mask]){
+                  match = false;
+                  break;
+               }
+            }
+         }else{
+            len = min(strlen(mask), strlen(name)) + 1;
+            for(const char *m = mask, *n = name; len; m++, n++){
+               --len;
+               if(*m == '*')
+                  break;
+               if(*m == '?')
+                  continue;
+               if(toupper(*m) != toupper(*n)){
+                  match = false;
+                  break;
+               }
+            }
          }
       }
    }
-   return this;
+   if(match)
+      return this;
 children:
    for(I3D_frame *frm = first_child; frm; frm = frm->next_sibling){
       I3D_frame *found = frm->GetChildFrame(mask, flags);

@@ -2079,22 +2079,23 @@ void ReleaseAllManagedTextures(){
 
 //----------------------------
 
-//not 100%: the list pointer in ebx points to m_CreatedTextureList[i].grow (LS3DF: .reserved), so the member
-// offsets differ (73 bytes); direct m_CreatedTextureList[i] gives .count; tried: sys reference, set_grow
-// position, pointer instead of reference, ct as reference, fuzz.py
+//not 100%: the list pointer in ebx points to m_CreatedTextureList[i].count (LS3DF: .reserved), so the member
+// offsets differ; 100% with a no-op `l.reserved = l.reserved;` after `l` (VC6 picks the member referenced
+// through `l` in the loop, docs/codegen.md); no natural statement found that does the same (tried: push_back
+// forms, reads, empty branches, reserve calls, loop forms, symbol counts)
 // LS3DF 0x1007a710
 void CreateAllManagedTextures(unsigned int flags){
    ReleaseAllManagedTextures();
    D3DFORMAT format = ((flags&IGINIT_DXT_TEXTURES) && m_DXTTexturePixelFormat) ? m_DXTTexturePixelFormat :
       m_TexturePixelFormat;
    for(int i = 0; i < 3; i++){
-      C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
-      l.set_grow(0x400);
+      m_CreatedTextureList[i].set_grow(0x400);
       m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
          &m_SysMemTexture[i].d3d_texture);
       m_SysMemTexture[i].d3d_texture->GetSurfaceLevel(0, &m_SysMemTexture[i].surface);
       m_SysMemTexture[i].surface->GetDesc(&m_SysMemTexture[i].desc);
       m_SysMemTexture[i].texture = NULL;
+      C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
       while(m_MaxAllocatedVRAM[i] > m_CurrentAllocatedVRAM[i]){
          CREATED_TEXTURE *ct = l.push_back();
          m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format,
