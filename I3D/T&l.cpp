@@ -330,13 +330,13 @@ static inline unsigned int LightVertex(){
 
 //----------------------------
 
-                              //not 100%: LS3DF has no ebx here (frame 0xAC, push esi, edi), so register use and
-                              // stack slots differ; maybe an aligned global (not used, docs/codegen.md, "Open
-                              // problems")
 // LS3DF 0x10065a70
 bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel, void *src, unsigned int src_stride,
    I3D_object *obj, const S_matrix &m, unsigned int light_mode, bool changed, lod *lp){
 
+                              //unused (a guess): naming the 16-byte aligned AddFGHlpStruct takes ebx away from
+                              // this function, as in LS3DF (docs/todo-after-matching.md)
+   ADD_FG_HELP_STRUCT &hlp = AddFGHlpStruct;
    if(!mlevel || !mlevel->fgroups)
       return false;
    GlobalAmbientEmissive.x = 0.0f;
@@ -364,8 +364,8 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
    float scale = m.GetUScale();
                               //choose the strongest lights; sum the ambient lights
    int num_lights = pCurrentSector->lights.size();
-   GlobalLightCount = 0;
    unsigned int change_sum = 0;
+   GlobalLightCount = 0;
    I3D_light *const *lights = pCurrentSector->lights.begin();
    for(; num_lights; num_lights--, lights++){
       current_light = *lights;
@@ -473,18 +473,17 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
    }
    unsigned char *dst_ptr = (unsigned char*)dst;
    pCurrentVert = (S_vector*)src;
-   unsigned int num_verts = mlevel->num_vertices;
    if(obj->vis_flags & VISF_LIGHT_AVERAGE){
                               //one color for all vertices: the average
       unsigned int sum_r = 0, sum_g = 0, sum_b = 0;
-      for(; num_verts; num_verts--){
+      for(unsigned int i = mlevel->num_vertices; i; i--){
          unsigned int color = LightVertex();
          sum_r += (color >> 16) & 0xff;
          sum_g += (color >> 8) & 0xff;
          sum_b += color & 0xff;
          pCurrentVert = (S_vector*)((unsigned char*)pCurrentVert + src_stride);
       }
-      num_verts = mlevel->num_vertices;
+      unsigned int num_verts = mlevel->num_vertices;
       unsigned int r = min(255, sum_r / num_verts);
       unsigned int g = min(255, sum_g / num_verts);
       unsigned int b = min(255, sum_b / num_verts);
@@ -494,7 +493,7 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
          dst_ptr += dst_stride;
       }
    }else{
-      for(; num_verts; num_verts--){
+      for(unsigned int i = mlevel->num_vertices; i; i--){
          *(unsigned int*)dst_ptr = LightVertex();
          dst_ptr += dst_stride;
          pCurrentVert = (S_vector*)((unsigned char*)pCurrentVert + src_stride);

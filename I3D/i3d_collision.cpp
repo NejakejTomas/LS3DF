@@ -753,8 +753,6 @@ I3D_frame *I3D_scene::TestColGeo1(const S_vector &from, const S_vector &dir, uns
 
 //----------------------------
 
-                              //not 100%: register use around lod (LS3DF loads it in each branch, we once
-                              // before them) and the order of the first stores
 // LS3DF 0x100118e0
 I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir, I3D_frame *frm,
    I3D_COLLISION &col, unsigned int flags, I3D_frame *special_frm, int lod, COLL_ENUMPROC *cb) const{
@@ -774,22 +772,24 @@ I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir
                               //bug: with TCF_EXCLUDE_FRAME col_skip_visual keeps the value of the last test
                               // (also in TestColGeo)
    if(flags & TCF_EXCLUDE_FRAME){
-      col_skip_frame = special_frm;
+      col_lod_frame_lod = lod;
       col_lod = lod;
+      col_skip_frame = special_frm;
       col_lod_frame = NULL;
    }else{
       col_skip_frame = NULL;
       if(flags & TCF_LOD_FRAME){
+         col_lod_frame_lod = lod;
          col_lod = 0;
          col_lod_frame = special_frm;
          col_skip_visual = NULL;
       }else{
-         col_skip_visual = special_frm;
+         col_lod_frame_lod = lod;
          col_lod = lod;
+         col_skip_visual = special_frm;
          col_lod_frame = NULL;
       }
    }
-   col_lod_frame_lod = lod;
                               //the normal is always made
    static S_vector normal_out;
    col_normal_out = &normal_out;
