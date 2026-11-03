@@ -2082,7 +2082,9 @@ void ReleaseAllManagedTextures(){
                               //add a new video memory texture to m_CreatedTextureList[size_class] (name ours;
                               // inlined into its two callers)
 static CREATED_TEXTURE *CreateVideoTexture(int size_class, D3DFORMAT format){
-   CREATED_TEXTURE *ct = m_CreatedTextureList[size_class].push_back();
+   C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[size_class];
+   CREATED_TEXTURE *ct = l.push_back();
+   l.touch_reserved();        //invented, no code (see C_list::touch_reserved)
    m_pD3DDevice8->CreateTexture(m_TextureLevelSize[size_class], m_TextureLevelSize[size_class], 1, 0, format,
       D3DPOOL_DEFAULT, &ct->d3d_texture);
    ct->d3d_texture->GetSurfaceLevel(0, &ct->surface);
@@ -2094,10 +2096,6 @@ static CREATED_TEXTURE *CreateVideoTexture(int size_class, D3DFORMAT format){
 
 //----------------------------
 
-//not 100%: the list pointer in ebx points to m_CreatedTextureList[i].count (LS3DF: .reserved), so the member
-// offsets differ; 100% with a no-op `l.reserved = l.reserved;` (or a branch on `l.reserved` whose body is
-// optimized away) in CreateVideoTexture after push_back (list passed as `C_list<CREATED_TEXTURE> &l`), which
-// keeps TextureManagerProc 100% (docs/codegen.md); no natural statement found that does the same
 // LS3DF 0x1007a710
 void CreateAllManagedTextures(unsigned int flags){
    ReleaseAllManagedTextures();

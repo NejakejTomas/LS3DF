@@ -89,11 +89,12 @@ inline int FindLevel(I3D_mesh_object *mesh, float dist){
    }
    I3D_mesh_level *mlevel = mesh->lods[i];
    if(mlevel && mlevel->lod_range > 0.0f && dist > mlevel->lod_range)
-      return last + 1;
+      return mesh->num_lods;
    return i;
 }
 
-//not 100%: other registers (LS3DF keeps obj in ebx, the mesh in edi; we swap them); the code shape matches
+//not 100%: other registers (LS3DF keeps the mesh in edi and num_lods in ecx; we: ebp, esi); the code shape
+// matches
 // LS3DF 0x10061e30
 int GetObjectLOD(I3D_object *obj, const float &dist_2){
    I3D_mesh_object *mesh = obj->mesh;

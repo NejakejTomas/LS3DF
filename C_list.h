@@ -132,6 +132,9 @@ public:
    void set_count(int n){ count = n; }
                               //set the grow step (name is a guess)
    void set_grow(int n){ grow = n; }
+                              //no code; invented (not in the original): it makes VC6 walk the lists of
+                              // CreateAllManagedTextures with a pointer to 'reserved' as LS3DF does (todo)
+   void touch_reserved(){ reserved = reserved; }
                               //remove all elements, keep the memory (name not known)
    void reset(){ count = 0; }
 // LS3DF 0x100508d0

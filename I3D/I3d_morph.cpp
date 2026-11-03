@@ -309,15 +309,15 @@ int I3D_morph::NumRegions() const{
 
 //----------------------------
 
-                              //not 100%: LS3DF uses ecx for change_count (we: ebx, so we save ebx at the
-                              // start), keeps esi for flags and changes vis_flags by load/and/store (we:
-                              // "and [mem]")
+                              //not 100%: LS3DF increments change_count first (load/inc/store) and reads
+                              // m_numLevels again after it; this order gives LS3DF's other registers and
+                              // the load/and/store of vis_flags (the increment first gives "and [mem]")
 // LS3DF 0x10035000
 LS3D_RESULT I3D_morph::SetWeight(int region, int level, float weight){
    if(region >= 0 && region < m_numRegions && level >= 0 && level < m_numLevels){
-      IncChangeCount();
       SetWeightB(region, level, weight);
       vis_flags &= ~VISF_40000;
+      ++change_count;
       return I3D_OK;
    }
    dbgPrintf("!! index out of range  I3D_morph::SetWeight()  this:0x%x  %s  region:%d m_numRegions:%d  level:%d m_numLevels:%d",

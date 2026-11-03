@@ -287,20 +287,11 @@ inline void SetPlane(S_frustum_normal &n, float &d, S_vector &normal, const S_ve
 
                               //set n, d to the plane of the triangle a, b, c (normalized; name ours);
                               // reference parameters, not frustum indices: LS3DF's scheduling of the
-                              // stores; the asserts are ours and give LS3DF's inline weight (about 54
+                              // stores; the asserts are ours and give LS3DF's inline weight (about 22
                               // units; docs/todo-after-matching.md)
 inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, const S_vector &b,
    const S_vector &c){
-   assert((void*)&d != (void*)&b);
-   assert(_finite(a.x));
-   assert(_finite(a.y));
-   assert(_finite(a.z));
-   assert(_finite(b.x));
-   assert(_finite(b.y));
-   assert(_finite(b.z));
-   assert(_finite(c.x));
-   assert(_finite(c.y));
-   assert(_finite(c.z));
+   assert(&a != &b && &a != &c && &b != &c);
    assert(a.x != b.x || a.y != b.y || a.z != b.z);
    assert(a.x != c.x || a.y != c.y || a.z != c.z);
    assert(b.x != c.x || b.y != c.y || b.z != c.z);
@@ -325,9 +316,10 @@ inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, co
 
                               //the asserts (ours, also in SetFrustumPlane) give the function LS3DF's inline
                               // budget (docs/codegen.md, "Inlining")
-                              //not 100%: FP operand orders (the square order and tail of some normalizes,
-                              // the last near plane), three temporaries at the frame end in another
-                              // order; docs/codegen.md, "Open problems"
+                              //not 100%: FP operand orders (square order of the normalizes of the
+                              // perspective planes normal 1, normal 4 and backdrop 1-4, the Dot of near
+                              // planes 3-4), three temporaries at the frame end in another order;
+                              // docs/codegen.md, "Open problems"
 // LS3DF 0x1000ba30
 void I3D_camera::UpdateV(){
                               //corners of the view volume in world space (name from Insanity3D;
@@ -375,35 +367,24 @@ void I3D_camera::UpdateV(){
       assert(aspect_ratio > 0.0f);
                               //corners of the view box on the camera plane (z = 0) and
                               // two far corners (z = 1); a temp vector per corner (LS3DF shares
-                              // their stack slots with other locals)
+                              // their stack slots with other locals; not a loop: VC6 doesn't unroll
+                              // it, LS3DF has 4 calls)
       float size_x = 1.0f / ortho_scale;
       float size_y = size_x / aspect_ratio;
       {
-         S_vector v;
-         v.x = -size_x;
-         v.y = size_y;
-         v.z = 0.0f;
+         S_vector v(-size_x, size_y, 0.0f);
          frustum_pts[0] = v * matrix;
       }
       {
-         S_vector v;
-         v.x = -size_x;
-         v.y = -size_y;
-         v.z = 0.0f;
+         S_vector v(-size_x, -size_y, 0.0f);
          frustum_pts[1] = v * matrix;
       }
       {
-         S_vector v;
-         v.x = size_x;
-         v.y = size_y;
-         v.z = 0.0f;
+         S_vector v(size_x, size_y, 0.0f);
          frustum_pts[2] = v * matrix;
       }
       {
-         S_vector v;
-         v.x = size_x;
-         v.y = -size_y;
-         v.z = 0.0f;
+         S_vector v(size_x, -size_y, 0.0f);
          frustum_pts[3] = v * matrix;
       }
       S_vector far_0 = S_vector(-size_x, -size_y, 1.0f) * matrix;
@@ -455,8 +436,7 @@ void I3D_camera::UpdateV(){
          S_vector v(near_half_x * CORNER_SCALE, near_half_y * -CORNER_SCALE, range_n * CORNER_SCALE);
          frustum_pts[3] = v * matrix;
       }
-                              //side planes through the camera position (the matrix row, not pos:
-                              // other FP operand order in the Dot)
+                              //side planes through the camera position
       SetFrustumPlane(frustum[I3D_FRUSTUM_NORMAL].normals[1], frustum[I3D_FRUSTUM_NORMAL].d[1],
          pos, frustum_pts[0], frustum_pts[1]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_NORMAL].normals[2], frustum[I3D_FRUSTUM_NORMAL].d[2],
