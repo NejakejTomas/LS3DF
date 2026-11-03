@@ -508,9 +508,9 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frm, unsigned int flags){
          ancestor->frm_flags |= child_flags;
       }
       I3D_scene *old_scene = NULL, *new_scene = NULL;
-      for(ancestor = old_parent; ancestor; ancestor = ancestor->parent){
-         if(ancestor->type == FRAME_SECTOR){
-            old_scene = ((I3D_sector*)ancestor)->scene;
+      for(; old_parent; old_parent = old_parent->parent){
+         if(old_parent->type == FRAME_SECTOR){
+            old_scene = ((I3D_sector*)old_parent)->scene;
             break;
          }
       }
