@@ -502,9 +502,6 @@ static double search43Mult(int *num_colors, int num_points, double (*points)[3],
 
 //----------------------------
                               //search43Mult with the end colors clamped to range[0]..range[1] (per channel)
-//not 100%: register choice only: the num_changes sum (order of the 3 compares; LS3DF adds into the
-// register of loop 1's index), the &best[m] pointer and an address temporary of the cluster loop, and the
-// order of the two registers in range[0][m] and the sum[] copy of the last part. Same logic
 // LS3DF 0x10083820
 static double searchClipped43Mult(int *num_colors, int num_points, double (*points)[3], double *weights, int order[],
    double range[][3], double ends[][3], double sum[]){
@@ -527,6 +524,8 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
    unsigned u;
    double a, b, aa, ab, bb, det, scale, err_sum, sq_sum;
 
+   i = best[0];               //guess: VC6 drops these reads; they give LS3DF's order of the num_changes sum
+   j = best[1];               // (docs/codegen.md)
    num_used = 0;
    for(i = 0; i < num_points; i++){
       for(j = 0; j < 3; j++){
@@ -614,12 +613,12 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
       sK[2] = sK[1] = sK[0] += mult[i];
    }
    best[3] = num_points;
-   m = num_changes = (best[1] != best[2]) + (best[2] != best[3]) + (best[0] != best[1]);
+   num_changes = (best[0] != best[1]) + (best[1] != best[2]) + (best[2] != best[3]);
                               //one change: border 0 also ends cluster 1 (clusters 0 and 2, or 0 and 3); the
                               // tests are always true here. A guess that gives LS3DF's two loops: VC6 drops
                               // such tests only after it has built the loops (docs/codegen.md)
    if(num_changes == 1){
-      for(u = 2; u > 0 && m + num_changes - 1 == m; u--, m--)
+      for(m = num_changes, u = 2; u > 0 && m + num_changes - 1 == m; u--, m--)
          ;
       for(p = &best[1], u = num_changes; u > 0 && p - best == (p - best) * num_changes; u--, p++)
          *p = p[-1];

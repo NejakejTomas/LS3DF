@@ -185,8 +185,6 @@ unsigned char I3D_land_patch::m_RecursComputeVariance(int left_x, int left_y, un
 //----------------------------
 
                               //ROAM's bug again: base_right.right_child is not cleared
-//not 100%: LS3DF stores height_map later (after world_y) and swaps ecx/esi in the height loop; statement order
-// and the member reads in the loop as in ROAM's Patch::Init
 // LS3DF 0x1001f690
 void I3D_land_patch::m_Init(int height_x, int height_y, int world_x, int world_y, unsigned char *hmap){
 
@@ -203,7 +201,7 @@ void I3D_land_patch::m_Init(int height_x, int height_y, int world_x, int world_y
    float max_height = 0.0f, min_height = 255.0f;
    for(int y = this->world_y; y < this->world_y + LAND_PATCH_SIZE; y++){
       for(int x = this->world_x; x < this->world_x + LAND_PATCH_SIZE; x++){
-         float h = hmap[y * LAND_MAP_SIZE + x];
+         unsigned char h = hmap[y * LAND_MAP_SIZE + x];
          if(h > max_height)
             max_height = h;
          if(h < min_height)
@@ -223,11 +221,12 @@ void I3D_land_patch::m_Init(int height_x, int height_y, int world_x, int world_y
       vis_flags &= ~VISF_40000;
 
    frm_flags &= ~(FRMF_HR_BOUND_VALID | FRMF_HR_BOUND_VALID_W);
-                              //frame position (as LS3D's I3D_frame::SetPos); frm_flags 0x80 not known
-   if(!(frm_flags & 0x80)){
-      f_matrix.m[3][0] = (float)this->world_x;
+                              //frame position (as LS3D's I3D_frame::SetPos)
+   if(!(frm_flags & FRMF_POS_LOCKED)){
+      float x = (float)this->world_x, z = (float)this->world_y;
+      f_matrix.m[3][0] = x;
       f_matrix.m[3][1] = 0.0f;
-      f_matrix.m[3][2] = (float)this->world_y;
+      f_matrix.m[3][2] = z;
       frm_flags = (frm_flags & ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W)) | FRMF_CHANGED_2;
    }
 }
