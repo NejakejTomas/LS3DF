@@ -291,13 +291,6 @@ inline void SetPlane(S_frustum_normal &n, float &d, S_vector &normal, const S_ve
                               // units; docs/todo-after-matching.md)
 inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, const S_vector &b,
    const S_vector &c){
-   assert(&a != &b);
-   assert(&a != &c);
-   assert(&b != &c);
-   assert((void*)&n != (void*)&a);
-   assert((void*)&n != (void*)&b);
-   assert((void*)&n != (void*)&c);
-   assert((void*)&d != (void*)&a);
    assert((void*)&d != (void*)&b);
    assert(_finite(a.x));
    assert(_finite(a.y));
@@ -354,8 +347,12 @@ void I3D_camera::UpdateV(){
    view_matrix.m[2][0] = matrix.m[0][2];
    view_matrix.m[2][1] = matrix.m[1][2];
    view_matrix.m[2][2] = matrix.m[2][2];
-   const S_vector &pos = (const S_vector&)matrix.m[3];
-   (S_vector&)view_matrix.m[3] = S_vector(-pos.x, -pos.y, -pos.z) * view_matrix;
+   const S_vector &pos = matrix(3);
+   assert(_finite(pos.x));
+   assert(_finite(pos.y));
+   assert(_finite(pos.z));
+   assert(!IsAbsMrgZero(view_matrix(2).Square()));
+   view_matrix(3) = S_vector(-pos.x, -pos.y, -pos.z) * view_matrix;
    unknown_224.Inverse(view_matrix);
    view_proj.Make4X4(view_matrix, m_proj);
                               //backdrop: no translation
@@ -372,8 +369,7 @@ void I3D_camera::UpdateV(){
                               //view plane
    const S_vector &z_axis = matrix(2);
    (S_vector&)frustum[I3D_FRUSTUM_NORMAL].normals[0] = z_axis;
-                              //the matrix rows, not z_axis and pos: LS3DF's Dot order
-   frustum[I3D_FRUSTUM_NORMAL].d[0] = -matrix(2).Dot(matrix(3));
+   frustum[I3D_FRUSTUM_NORMAL].d[0] = -z_axis.Dot(pos);
    if(orthogonal){
       assert(ortho_scale > 0.0f);
       assert(aspect_ratio > 0.0f);
@@ -462,24 +458,24 @@ void I3D_camera::UpdateV(){
                               //side planes through the camera position (the matrix row, not pos:
                               // other FP operand order in the Dot)
       SetFrustumPlane(frustum[I3D_FRUSTUM_NORMAL].normals[1], frustum[I3D_FRUSTUM_NORMAL].d[1],
-         (const S_vector&)matrix.m[3], frustum_pts[0], frustum_pts[1]);
+         pos, frustum_pts[0], frustum_pts[1]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_NORMAL].normals[2], frustum[I3D_FRUSTUM_NORMAL].d[2],
-         (const S_vector&)matrix.m[3], frustum_pts[3], frustum_pts[2]);
+         pos, frustum_pts[3], frustum_pts[2]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_NORMAL].normals[3], frustum[I3D_FRUSTUM_NORMAL].d[3],
-         (const S_vector&)matrix.m[3], frustum_pts[2], frustum_pts[0]);
+         pos, frustum_pts[2], frustum_pts[0]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_NORMAL].normals[4], frustum[I3D_FRUSTUM_NORMAL].d[4],
-         (const S_vector&)matrix.m[3], frustum_pts[1], frustum_pts[3]);
+         pos, frustum_pts[1], frustum_pts[3]);
                               //backdrop: the view plane goes through the camera
       (S_vector&)frustum[I3D_FRUSTUM_BACKDROP].normals[0] = z_axis;
       frustum[I3D_FRUSTUM_BACKDROP].d[0] = 0.0f;
       SetFrustumPlane(frustum[I3D_FRUSTUM_BACKDROP].normals[1], frustum[I3D_FRUSTUM_BACKDROP].d[1],
-         (const S_vector&)matrix.m[3], frustum_pts[0], frustum_pts[1]);
+         pos, frustum_pts[0], frustum_pts[1]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_BACKDROP].normals[2], frustum[I3D_FRUSTUM_BACKDROP].d[2],
-         (const S_vector&)matrix.m[3], frustum_pts[3], frustum_pts[2]);
+         pos, frustum_pts[3], frustum_pts[2]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_BACKDROP].normals[3], frustum[I3D_FRUSTUM_BACKDROP].d[3],
-         (const S_vector&)matrix.m[3], frustum_pts[2], frustum_pts[0]);
+         pos, frustum_pts[2], frustum_pts[0]);
       SetFrustumPlane(frustum[I3D_FRUSTUM_BACKDROP].normals[4], frustum[I3D_FRUSTUM_BACKDROP].d[4],
-         (const S_vector&)matrix.m[3], frustum_pts[1], frustum_pts[3]);
+         pos, frustum_pts[1], frustum_pts[3]);
                               //near: the view plane of the normal frustum, the sides of
                               // the near projection (written out here, not SetFrustumPlane:
                               // LS3D and LS3DF inline GetNormal only in these 4 planes)
@@ -495,30 +491,30 @@ void I3D_camera::UpdateV(){
          near_range_n * CORNER_SCALE) * matrix;
       {
          S_plane pl;
-         pl.normal.GetNormal((const S_vector&)matrix.m[3], near_corner_0, near_corner_1);
+         pl.normal.GetNormal(pos, near_corner_0, near_corner_1);
          SetPlane(frustum[I3D_FRUSTUM_NEAR].normals[1], frustum[I3D_FRUSTUM_NEAR].d[1], pl.normal, pos);
       }
       {
          S_plane pl;
-         pl.normal.GetNormal((const S_vector&)matrix.m[3], near_corner_3, near_corner_2);
+         pl.normal.GetNormal(pos, near_corner_3, near_corner_2);
          NormalizePlaneNormal(pl.normal);
-         pl.d = -pl.normal.Dot((const S_vector&)matrix.m[3]);
+         pl.d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[2] = pl.normal;
          frustum[I3D_FRUSTUM_NEAR].d[2] = pl.d;
       }
       {
          S_plane pl;
-         pl.normal.GetNormal((const S_vector&)matrix.m[3], near_corner_2, near_corner_0);
+         pl.normal.GetNormal(pos, near_corner_2, near_corner_0);
          NormalizePlaneNormal(pl.normal);
-         pl.d = -pl.normal.Dot((const S_vector&)matrix.m[3]);
+         pl.d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[3] = pl.normal;
          frustum[I3D_FRUSTUM_NEAR].d[3] = pl.d;
       }
       {
          S_plane pl;
-         pl.normal.GetNormal((const S_vector&)matrix.m[3], near_corner_1, near_corner_3);
+         pl.normal.GetNormal(pos, near_corner_1, near_corner_3);
          NormalizePlaneNormal(pl.normal);
-         pl.d = -pl.normal.Dot((const S_vector&)matrix.m[3]);
+         pl.d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[4] = pl.normal;
          frustum[I3D_FRUSTUM_NEAR].d[4] = pl.d;
       }

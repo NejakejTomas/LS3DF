@@ -2079,10 +2079,25 @@ void ReleaseAllManagedTextures(){
 
 //----------------------------
 
+                              //add a new video memory texture to m_CreatedTextureList[size_class] (name ours;
+                              // inlined into its two callers)
+static CREATED_TEXTURE *CreateVideoTexture(int size_class, D3DFORMAT format){
+   CREATED_TEXTURE *ct = m_CreatedTextureList[size_class].push_back();
+   m_pD3DDevice8->CreateTexture(m_TextureLevelSize[size_class], m_TextureLevelSize[size_class], 1, 0, format,
+      D3DPOOL_DEFAULT, &ct->d3d_texture);
+   ct->d3d_texture->GetSurfaceLevel(0, &ct->surface);
+   ct->surface->GetDesc(&ct->desc);
+   ct->texture = NULL;
+   m_CurrentAllocatedVRAM[size_class] += ct->desc.Size;
+   return ct;
+}
+
+//----------------------------
+
 //not 100%: the list pointer in ebx points to m_CreatedTextureList[i].count (LS3DF: .reserved), so the member
-// offsets differ; 100% with a no-op `l.reserved = l.reserved;` after `l` (VC6 picks the member referenced
-// through `l` in the loop, docs/codegen.md); no natural statement found that does the same (tried: push_back
-// forms, reads, empty branches, reserve calls, loop forms, symbol counts)
+// offsets differ; 100% with a no-op `l.reserved = l.reserved;` (or a branch on `l.reserved` whose body is
+// optimized away) in CreateVideoTexture after push_back (list passed as `C_list<CREATED_TEXTURE> &l`), which
+// keeps TextureManagerProc 100% (docs/codegen.md); no natural statement found that does the same
 // LS3DF 0x1007a710
 void CreateAllManagedTextures(unsigned int flags){
    ReleaseAllManagedTextures();
@@ -2095,16 +2110,8 @@ void CreateAllManagedTextures(unsigned int flags){
       m_SysMemTexture[i].d3d_texture->GetSurfaceLevel(0, &m_SysMemTexture[i].surface);
       m_SysMemTexture[i].surface->GetDesc(&m_SysMemTexture[i].desc);
       m_SysMemTexture[i].texture = NULL;
-      C_list<CREATED_TEXTURE> &l = m_CreatedTextureList[i];
-      while(m_MaxAllocatedVRAM[i] > m_CurrentAllocatedVRAM[i]){
-         CREATED_TEXTURE *ct = l.push_back();
-         m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format,
-            D3DPOOL_DEFAULT, &ct->d3d_texture);
-         ct->d3d_texture->GetSurfaceLevel(0, &ct->surface);
-         ct->surface->GetDesc(&ct->desc);
-         ct->texture = NULL;
-         m_CurrentAllocatedVRAM[i] += ct->desc.Size;
-      }
+      while(m_MaxAllocatedVRAM[i] > m_CurrentAllocatedVRAM[i])
+         CreateVideoTexture(i, format);
    }
    m_ManagedTextureList.reserve(0x1000);
 }
@@ -2134,11 +2141,6 @@ bool ITexture::IsAvailable(){
 
 //----------------------------
 
-                              //not 100%: ebx and ebp swapped (LS3DF: tex in ebx, the list offset
-                              // size_class * 16 in ebp). 100% with C_list::push_back() written as
-                              // `T *t = end(); ++count; return t;` (or `T *t = &data[count]; ...`), but
-                              // then its out-of-line copy 0x10060190 (lightmap.cpp, now 100%) drops to
-                              // 30-74%; the original body that fits both is not found yet
 // LS3DF 0x1007a9b0
 DWORD WINAPI TextureManagerProc(void *param){
    while(m_TextureManagerThreadCanRun){
@@ -2190,13 +2192,7 @@ DWORD WINAPI TextureManagerProc(void *param){
                               //all are in use: create a new one
                LeaveCriticalSection(&m_TextureManagerCriticalSection);
                D3DFORMAT format = mt->format;
-               ct = m_CreatedTextureList[size_class].push_back();
-               m_pD3DDevice8->CreateTexture(m_TextureLevelSize[size_class], m_TextureLevelSize[size_class], 1, 0,
-                  format, D3DPOOL_DEFAULT, &ct->d3d_texture);
-               ct->d3d_texture->GetSurfaceLevel(0, &ct->surface);
-               ct->surface->GetDesc(&ct->desc);
-               ct->texture = NULL;
-               m_CurrentAllocatedVRAM[size_class] += ct->desc.Size;
+               ct = CreateVideoTexture(size_class, format);
             }else{
                               //take it from its texture
                ITexture *used = m_CreatedTextureList[size_class][index].texture;
