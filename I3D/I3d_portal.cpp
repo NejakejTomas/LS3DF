@@ -179,154 +179,32 @@ static I3D_sector *ctp_sector; //LS3DF 0x101b45e0, sector whose visible list get
 static I3D_sector **sector_stack_top;  //LS3DF 0x101b45e4
 static bool sector_stack_overflow;     //LS3DF 0x101b45e8
 
-                              //float bits: negative and not -0 (LS3DF tests the bits)
-#define IS_NEGATIVE(f)        (*(unsigned int*)&(f) > 0x80000000)
-
-//----------------------------
-                              //true if the box is completely behind side plane 'i': all eight corners are
-                              // tested (name is ours)
-inline bool IsBoxOutside(int i, const S_vector &bb_min, const S_vector &bb_max){
-   const float *n = ctp_plane_n[i];
-   float x = n[0] * bb_min.x;
-   float y = n[1] * bb_min.y;
-   float z = n[2] * bb_min.z;
-   float d = ctp_plane_d[i] + x + y + z;
-   if(!IS_NEGATIVE(d))
-      return false;
-   float dz = n[2] * bb_max.z - z;
-   d += dz;
-   if(!IS_NEGATIVE(d))
-      return false;
-   float dy = n[1] * bb_max.y - y;
-   d += dy;
-   if(!IS_NEGATIVE(d))
-      return false;
-   d -= dz;
-   if(!IS_NEGATIVE(d))
-      return false;
-   d += n[0] * bb_max.x - x;
-   if(!IS_NEGATIVE(d))
-      return false;
-   d += dz;
-   if(!IS_NEGATIVE(d))
-      return false;
-   d -= dy;
-   if(!IS_NEGATIVE(d))
-      return false;
-   d -= dz;
-   return IS_NEGATIVE(d);
-}
-
-//----------------------------
-                              //test the sphere (and the box) of 'frm' against the side planes; if it is in, set
-                              // FRMF_CLIP when it crosses a frustum plane, mark it visible in this frame and
-                              // add a visual to the visible list of ctp_sector (name is ours)
-inline bool AddIfInFrustum(I3D_frame *frm, const S_vector &pos, float radius){
-   float neg_radius = -radius;
-   float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
-   if(!(d0 > neg_radius))
-      return false;
-   float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
-   if(!(d1 > neg_radius))
-      return false;
-   float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
-   if(!(d2 > neg_radius))
-      return false;
-   float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
-   if(!(d3 > neg_radius))
-      return false;
-                              //the planes the sphere crosses: the box must be in front of them too
-   unsigned int crossed = 0;
-   if(d0 < radius)
-      crossed |= 1;
-   if(d1 < radius)
-      crossed |= 2;
-   if(d2 < radius)
-      crossed |= 4;
-   if(d3 < radius)
-      crossed |= 8;
-   if(crossed){
-      S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
-      S_vector bb_max = frm->GetHRBoundVolW().bbox.max;
-      if((crossed & 1) && !IsBoxOutside(0, bb_min, bb_max))
-         crossed ^= 1;
-      if((crossed & 2) && !IsBoxOutside(1, bb_min, bb_max))
-         crossed ^= 2;
-      if((crossed & 4) && !IsBoxOutside(2, bb_min, bb_max))
-         crossed ^= 4;
-      if((crossed & 8) && !IsBoxOutside(3, bb_min, bb_max))
-         crossed ^= 8;
-      if(crossed)
-         return false;
-   }
-   unsigned int clip = 0;
-   if(!ctp_portal){
-      if(d0 < radius)
-         clip = FRMF_CLIP;
-      if(d1 < radius)
-         clip = FRMF_CLIP;
-      if(d2 < radius)
-         clip = FRMF_CLIP;
-      if(d3 < radius)
-         clip = FRMF_CLIP;
-   }else{
-                              //LS3DF steps through the planes by whole arrays (normals[i * 5], d[i * 5]), so
-                              // planes 1 - 4 read other camera data (original bug, also in LS3D)
-      const S_frustum_normal (*normals)[5];
-      const float (*d)[5];
-      I3D_camera *cam = pCurrentCamera;
-      if(ctp_mode == CTP_MODE_BACKDROP){
-         normals = &cam->frustum[I3D_FRUSTUM_BACKDROP].normals;
-         d = &cam->frustum[I3D_FRUSTUM_BACKDROP].d;
-      }else
-      if(ctp_mode == CTP_MODE_NEAR){
-         normals = &cam->frustum[I3D_FRUSTUM_NEAR].normals;
-         d = &cam->frustum[I3D_FRUSTUM_NEAR].d;
-      }else{
-         normals = &cam->frustum[I3D_FRUSTUM_NORMAL].normals;
-         d = &cam->frustum[I3D_FRUSTUM_NORMAL].d;
-      }
-      if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < radius)
-         clip = FRMF_CLIP;
-      if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < radius)
-         clip |= FRMF_CLIP;
-      if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < radius)
-         clip |= FRMF_CLIP;
-      if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < radius)
-         clip |= FRMF_CLIP;
-   }
-   frm->frm_flags |= clip;
-   frm->last_render = RenderNumber;
-   if(frm->type == FRAME_VISUAL){
-      ctp_sector->last_visible->next_visible = frm;
-      frm->next_visible = NULL;
-      ctp_sector->last_visible = frm;
-   }
-   return true;
-}
-
 //----------------------------
                               //first pass on the frames under 'root' in this frame: test them against the view
                               // ranges (and without a portal against the side planes); set the occluders'
                               // distances and FRMF_IN_VIEW of the occluders in view when 'root' is a sector
-                              //not 100%: LS3DF has an ebp stack frame here and in CTP_EnumProc and inlines all
-                              // helpers; we call some of them out of line (inline budget); the logic is the
-                              // same. The frame is not from __asm (LS3DF inlines) and not from an aligned global
-                              // (LS3DF uses ebx); #pragma optimize("y", off) gives it, but changes little
-                              // (2026-10-31)
+                              //not 100%: stack layout (LS3DF's frame 0x114, ours 0xCC); 'clip' is stored after
+                              // every change, LS3DF only before the box tests (and keeps radius on the FPU);
+                              // root in edi; the occluder planes inline less than LS3DF (LS3DF also inlines
+                              // the second operator- of planes 1 and 2, constructor called, and the first one
+                              // of plane 3 whole; our build does that only with about 310 more ((void)0););
+                              // the logic is the same
 // LS3DF 0x10041df0
 void __fastcall CTP_EnumProcFirst(I3D_frame *root){
    for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){
-      unsigned int flags = frm->frm_flags;
-      frm->frm_flags = flags & ~(FRMF_IN_VIEW | FRMF_CLIP);
-      if((flags & FRMF_08000000) || !(flags & FRMF_ON))
+      frm->frm_flags &= ~(FRMF_IN_VIEW | FRMF_CLIP);
+      if((frm->frm_flags & FRMF_08000000) || !(frm->frm_flags & FRMF_ON))
          continue;
       const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
-      float radius = bs.radius;
       S_vector pos = bs.pos;
+      float radius = bs.radius;
       float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
       if(frm->type == FRAME_VISUAL){
-         ((I3D_visual*)frm)->view_depth = view_dist + 10000.0f < 0.0f ? 0.0f : 1000.0f * (view_dist + 10000.0f);
+         float depth = view_dist + 10000.0f;
+         if(depth < 0.0f)
+            ((I3D_visual*)frm)->view_depth = 0.0f;
+         else
+            ((I3D_visual*)frm)->view_depth = depth * 1000.0f;
       }
       if(view_dist + radius < ctp_near_range)
          continue;
@@ -337,8 +215,422 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       if(ctp_far_range - view_dist <= radius)
          frm->frm_flags |= FRMF_CLIP;
       if(!ctp_portal){
-         if(!AddIfInFrustum(frm, pos, radius))
+                              //the side planes: if the sphere is in, set FRMF_CLIP when it crosses a frustum
+                              // plane, mark it visible in this frame and add a visual to the visible list of
+                              // ctp_sector (the same code in CTP_EnumProc, as in LS3D and LS3DF)
+         float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
+         if(!(d0 > -radius))
             continue;
+         float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
+         if(!(d1 > -radius))
+            continue;
+         float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
+         if(!(d2 > -radius))
+            continue;
+         float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
+         if(!(d3 > -radius))
+            continue;
+                              //'clip': first the bits of the planes the sphere crosses (the box must be in
+                              // front of them too), then the frame's FRMF_CLIP
+         unsigned int clip = 0;
+         if(radius > d0)
+            clip |= 1;
+         if(radius > d1)
+            clip |= 2;
+         if(radius > d2)
+            clip |= 4;
+         if(radius > d3)
+            clip |= 8;
+         if(clip){
+            S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
+            S_vector bb_max = frm->GetHRBoundVolW().bbox.max;
+                              //hand-written in the original (LS3D and LS3DF: fcompp pops, sign tests on the
+                              // float bits; no C form gives it): the box is outside plane i when all eight
+                              // corners are behind it (d negative and not -0), else the plane's bit is
+                              // cleared; asm indexes the arrays in bytes
+            if(clip & 1){
+               float d;
+               __asm{
+                  fld ctp_plane_n[0]
+                  fmul bb_min.x
+                  fld ctp_plane_n[4]
+                  fmul bb_min.y
+                  fld ctp_plane_n[8]
+                  fmul bb_min.z
+                  fld ctp_plane_d[0]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop0
+                  fld ctp_plane_n[8]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop1
+                  fld ctp_plane_n[4]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop2
+                  fld ctp_plane_n[0]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p0_done
+p0_pop3:
+                  fstp st(0)
+p0_pop2:
+                  fstp st(0)
+p0_pop1:
+                  fstp st(0)
+p0_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 1
+                  mov clip, edx
+p0_done:
+               }
+            }
+            if(clip & 2){
+               float d;
+               __asm{
+                  fld ctp_plane_n[12]
+                  fmul bb_min.x
+                  fld ctp_plane_n[16]
+                  fmul bb_min.y
+                  fld ctp_plane_n[20]
+                  fmul bb_min.z
+                  fld ctp_plane_d[4]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop0
+                  fld ctp_plane_n[20]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop1
+                  fld ctp_plane_n[16]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop2
+                  fld ctp_plane_n[12]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p1_done
+p1_pop3:
+                  fstp st(0)
+p1_pop2:
+                  fstp st(0)
+p1_pop1:
+                  fstp st(0)
+p1_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 2
+                  mov clip, edx
+p1_done:
+               }
+            }
+            if(clip & 4){
+               float d;
+               __asm{
+                  fld ctp_plane_n[24]
+                  fmul bb_min.x
+                  fld ctp_plane_n[28]
+                  fmul bb_min.y
+                  fld ctp_plane_n[32]
+                  fmul bb_min.z
+                  fld ctp_plane_d[8]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop0
+                  fld ctp_plane_n[32]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop1
+                  fld ctp_plane_n[28]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop2
+                  fld ctp_plane_n[24]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p2_done
+p2_pop3:
+                  fstp st(0)
+p2_pop2:
+                  fstp st(0)
+p2_pop1:
+                  fstp st(0)
+p2_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 4
+                  mov clip, edx
+p2_done:
+               }
+            }
+            if(clip & 8){
+               float d;
+               __asm{
+                  fld ctp_plane_n[36]
+                  fmul bb_min.x
+                  fld ctp_plane_n[40]
+                  fmul bb_min.y
+                  fld ctp_plane_n[44]
+                  fmul bb_min.z
+                  fld ctp_plane_d[12]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop0
+                  fld ctp_plane_n[44]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop1
+                  fld ctp_plane_n[40]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop2
+                  fld ctp_plane_n[36]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p3_done
+p3_pop3:
+                  fstp st(0)
+p3_pop2:
+                  fstp st(0)
+p3_pop1:
+                  fstp st(0)
+p3_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 8
+                  mov clip, edx
+p3_done:
+               }
+            }
+            if(clip)
+               continue;
+         }
+         clip = 0;
+         if(!ctp_portal){
+            if(radius > d0)
+               clip |= FRMF_CLIP;
+            if(radius > d1)
+               clip |= FRMF_CLIP;
+            if(radius > d2)
+               clip |= FRMF_CLIP;
+            if(radius > d3)
+               clip |= FRMF_CLIP;
+         }else{
+                              //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
+                              // read other camera data (original bug, also in LS3D and LS3DF)
+            const S_frustum_normal (*normals)[5];
+            const float (*d)[5];
+            switch(ctp_mode){
+            case CTP_MODE_BACKDROP:
+               normals = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals;
+               d = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d;
+               break;
+            case CTP_MODE_NEAR:
+               normals = &pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals;
+               d = &pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d;
+               break;
+            default:
+               normals = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals;
+               d = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d;
+            }
+            if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < radius)
+               clip = FRMF_CLIP;
+            if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < radius)
+               clip |= FRMF_CLIP;
+            if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < radius)
+               clip |= FRMF_CLIP;
+            if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < radius)
+               clip |= FRMF_CLIP;
+         }
+         frm->frm_flags |= clip;
+         frm->last_render = RenderNumber;
+         if(frm->type == FRAME_VISUAL){
+            ctp_sector->last_visible->next_visible = frm;
+            frm->next_visible = NULL;
+            ctp_sector->last_visible = frm;
+         }
       }else
          frm->frm_flags |= FRMF_IN_VIEW;
       if(frm->first_child)
@@ -348,41 +640,31 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       return;
                               //the occluders of the sector: distance from the view plane, FRMF_IN_VIEW if in
                               // the view frustum (side planes through the corners of the near plane)
-   I3D_camera *cam = pCurrentCamera;
-   float near_z = cam->range_n * 100.0f;
-   float half_y = cam->near_half_y * 100.0f;
-   float half_x = cam->near_half_x * 100.0f;
-   S_vector c0 = S_vector(-half_x, half_y, near_z) * cam->unknown_224;
-   S_vector c1;
-   c1 = S_vector(-half_x, -half_y, near_z) * cam->unknown_224;
-   S_vector c2 = S_vector(half_x, half_y, near_z) * cam->unknown_224;
-   S_vector c3 = S_vector(half_x, -half_y, near_z) * cam->unknown_224;
-   S_vector cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
-   float view_d = cam->frustum[I3D_FRUSTUM_NORMAL].d[0];
-   S_frustum_normal view_n = cam->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+   float half_x = pCurrentCamera->near_half_x * 100.0f;
+   float half_y = pCurrentCamera->near_half_y * 100.0f;
+   float near_z = pCurrentCamera->range_n * 100.0f;
+   S_vector c0 = S_vector(-half_x, half_y, near_z) * pCurrentCamera->unknown_224;
+   S_vector c1 = S_vector(-half_x, -half_y, near_z) * pCurrentCamera->unknown_224;
+   S_vector c2 = S_vector(half_x, half_y, near_z) * pCurrentCamera->unknown_224;
+   S_vector c3 = S_vector(half_x, -half_y, near_z) * pCurrentCamera->unknown_224;
+   S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+   float view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
+   S_frustum_normal view_n = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
    S_plane planes[4];
-   planes[0].normal.GetNormal(cam_pos, c0, c1);
-   planes[0].normal.NormalizeNormal();
-   planes[0].d = -planes[0].normal.Dot(cam_pos);
-   planes[1].normal.GetNormal(cam_pos, c3, c2);
-   planes[1].normal.NormalizeNormal();
-   planes[1].d = -planes[1].normal.Dot(cam_pos);
-   planes[2].normal.GetNormal(cam_pos, c2, c0);
-   planes[2].normal.NormalizeNormal();
-   planes[2].d = -planes[2].normal.Dot(cam_pos);
-   planes[3].normal.GetNormal(cam_pos, c1, c3);
-   planes[3].normal.NormalizeNormal();
-   planes[3].d = -planes[3].normal.Dot(cam_pos);
+   planes[0].ComputePlane(cam_pos, c0, c1);
+   planes[1].ComputePlane(cam_pos, c3, c2);
+   planes[2].ComputePlane(cam_pos, c2, c0);
+   planes[3].ComputePlane(cam_pos, c1, c3);
    for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
-      float dist = view_n.x * occ->sphere_pos.x + occ->sphere_pos.y * view_n.y + occ->sphere_pos.z * view_n.z +
-         view_d;
+      S_vector pos = occ->sphere_pos;
+      float dist = view_n.x * pos.x + pos.y * view_n.y + pos.z * view_n.z + view_d;
       occ->distance = dist;
-      if(!(occ->sphere_radius + dist <= cam->range_n) && !(dist - occ->sphere_radius >= cam->range_f)){
+      if(!(occ->sphere_radius + dist <= pCurrentCamera->range_n) && !(dist - occ->sphere_radius >= pCurrentCamera->range_f)){
          float neg_radius = -occ->sphere_radius;
-         if(neg_radius < planes[0].normal.Dot(occ->sphere_pos) + planes[0].d &&
-            neg_radius < planes[1].normal.Dot(occ->sphere_pos) + planes[1].d &&
-            neg_radius < planes[2].normal.Dot(occ->sphere_pos) + planes[2].d &&
-            neg_radius < planes[3].d + planes[3].normal.Dot(occ->sphere_pos))
+         if(neg_radius < planes[0].normal.Dot(pos) + planes[0].d &&
+            neg_radius < planes[1].normal.Dot(pos) + planes[1].d &&
+            neg_radius < planes[2].normal.Dot(pos) + planes[2].d &&
+            neg_radius < planes[3].d + planes[3].normal.Dot(pos))
             occ->frm_flags |= FRMF_IN_VIEW;
       }
    }
@@ -391,7 +673,8 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
 //----------------------------
                               //next passes through other portals: add the frames under 'root' that are in view
                               // and pass the side planes
-                              //not 100%: see CTP_EnumProcFirst (ebp frame, inlining); the logic is the same
+                              //not 100%: stack layout and 'clip' stores as in CTP_EnumProcFirst; LS3DF keeps
+                              // FRMF_HR_BOUND_VALID's 0x100 in edi; the logic is the same
 // LS3DF 0x10043000
 void __fastcall CTP_EnumProc(I3D_frame *root){
    if(!ctp_portal)
@@ -401,10 +684,422 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
          if(!(frm->frm_flags & FRMF_IN_VIEW))
             continue;
          const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
-         float radius = bs.radius;
          S_vector pos = bs.pos;
-         if(!AddIfInFrustum(frm, pos, radius))
+         float radius = bs.radius;
+                              //the side planes (the same code as in CTP_EnumProcFirst)
+         float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
+         if(!(d0 > -radius))
             continue;
+         float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
+         if(!(d1 > -radius))
+            continue;
+         float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
+         if(!(d2 > -radius))
+            continue;
+         float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
+         if(!(d3 > -radius))
+            continue;
+                              //'clip': first the bits of the planes the sphere crosses (the box must be in
+                              // front of them too), then the frame's FRMF_CLIP
+         unsigned int clip = 0;
+         if(radius > d0)
+            clip |= 1;
+         if(radius > d1)
+            clip |= 2;
+         if(radius > d2)
+            clip |= 4;
+         if(radius > d3)
+            clip |= 8;
+         if(clip){
+            S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
+            S_vector bb_max = frm->GetHRBoundVolW().bbox.max;
+                              //hand-written in the original (LS3D and LS3DF: fcompp pops, sign tests on the
+                              // float bits; no C form gives it): the box is outside plane i when all eight
+                              // corners are behind it (d negative and not -0), else the plane's bit is
+                              // cleared; asm indexes the arrays in bytes
+            if(clip & 1){
+               float d;
+               __asm{
+                  fld ctp_plane_n[0]
+                  fmul bb_min.x
+                  fld ctp_plane_n[4]
+                  fmul bb_min.y
+                  fld ctp_plane_n[8]
+                  fmul bb_min.z
+                  fld ctp_plane_d[0]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop0
+                  fld ctp_plane_n[8]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop1
+                  fld ctp_plane_n[4]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop2
+                  fld ctp_plane_n[0]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p0_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p0_done
+p0_pop3:
+                  fstp st(0)
+p0_pop2:
+                  fstp st(0)
+p0_pop1:
+                  fstp st(0)
+p0_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 1
+                  mov clip, edx
+p0_done:
+               }
+            }
+            if(clip & 2){
+               float d;
+               __asm{
+                  fld ctp_plane_n[12]
+                  fmul bb_min.x
+                  fld ctp_plane_n[16]
+                  fmul bb_min.y
+                  fld ctp_plane_n[20]
+                  fmul bb_min.z
+                  fld ctp_plane_d[4]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop0
+                  fld ctp_plane_n[20]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop1
+                  fld ctp_plane_n[16]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop2
+                  fld ctp_plane_n[12]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p1_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p1_done
+p1_pop3:
+                  fstp st(0)
+p1_pop2:
+                  fstp st(0)
+p1_pop1:
+                  fstp st(0)
+p1_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 2
+                  mov clip, edx
+p1_done:
+               }
+            }
+            if(clip & 4){
+               float d;
+               __asm{
+                  fld ctp_plane_n[24]
+                  fmul bb_min.x
+                  fld ctp_plane_n[28]
+                  fmul bb_min.y
+                  fld ctp_plane_n[32]
+                  fmul bb_min.z
+                  fld ctp_plane_d[8]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop0
+                  fld ctp_plane_n[32]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop1
+                  fld ctp_plane_n[28]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop2
+                  fld ctp_plane_n[24]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p2_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p2_done
+p2_pop3:
+                  fstp st(0)
+p2_pop2:
+                  fstp st(0)
+p2_pop1:
+                  fstp st(0)
+p2_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 4
+                  mov clip, edx
+p2_done:
+               }
+            }
+            if(clip & 8){
+               float d;
+               __asm{
+                  fld ctp_plane_n[36]
+                  fmul bb_min.x
+                  fld ctp_plane_n[40]
+                  fmul bb_min.y
+                  fld ctp_plane_n[44]
+                  fmul bb_min.z
+                  fld ctp_plane_d[12]
+                  fadd st, st(3)
+                  fadd st, st(2)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop0
+                  fld ctp_plane_n[44]
+                  fmul bb_max.z
+                  fsub st, st(2)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop1
+                  fld ctp_plane_n[40]
+                  fmul bb_max.y
+                  fsub st, st(4)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop2
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop2
+                  fld ctp_plane_n[36]
+                  fmul bb_max.x
+                  fsub st, st(6)
+                  fxch st(1)
+                  fadd st, st(1)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fadd st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fsub st, st(2)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fsub st, st(3)
+                  fst d
+                  mov eax, d
+                  cmp eax, 0x80000000
+                  jbe p3_pop3
+                  fcompp
+                  fcompp
+                  fcompp
+                  fstp st(0)
+                  jmp p3_done
+p3_pop3:
+                  fstp st(0)
+p3_pop2:
+                  fstp st(0)
+p3_pop1:
+                  fstp st(0)
+p3_pop0:
+                  fcompp
+                  fcompp
+                  mov edx, clip
+                  xor edx, 8
+                  mov clip, edx
+p3_done:
+               }
+            }
+            if(clip)
+               continue;
+         }
+         clip = 0;
+         if(!ctp_portal){
+            if(radius > d0)
+               clip |= FRMF_CLIP;
+            if(radius > d1)
+               clip |= FRMF_CLIP;
+            if(radius > d2)
+               clip |= FRMF_CLIP;
+            if(radius > d3)
+               clip |= FRMF_CLIP;
+         }else{
+                              //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
+                              // read other camera data (original bug, also in LS3D and LS3DF)
+            const S_frustum_normal (*normals)[5];
+            const float (*d)[5];
+            switch(ctp_mode){
+            case CTP_MODE_BACKDROP:
+               normals = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals;
+               d = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d;
+               break;
+            case CTP_MODE_NEAR:
+               normals = &pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals;
+               d = &pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d;
+               break;
+            default:
+               normals = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals;
+               d = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d;
+            }
+            if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < radius)
+               clip = FRMF_CLIP;
+            if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < radius)
+               clip |= FRMF_CLIP;
+            if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < radius)
+               clip |= FRMF_CLIP;
+            if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < radius)
+               clip |= FRMF_CLIP;
+         }
+         frm->frm_flags |= clip;
+         frm->last_render = RenderNumber;
+         if(frm->type == FRAME_VISUAL){
+            ctp_sector->last_visible->next_visible = frm;
+            frm->next_visible = NULL;
+            ctp_sector->last_visible = frm;
+         }
       }
                               //through a small or far portal only the direct children of sectors are tested
       if(frm->first_child && (!ctp_far_portal ||
