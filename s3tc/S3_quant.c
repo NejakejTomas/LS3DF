@@ -236,8 +236,6 @@ void CodeRGBBlock(struct S_rgb_block *block){
 //----------------------------
                               //main axis of the points: eigenvector of the largest eigenvalue of their
                               // covariance, found by squaring the matrix (power iteration)
-//not 100%: one dec eax at another place. The parentheses in the s[0][2] line load the operands of
-// x*z and y*z in LS3DF's order; without them (or with +=) the other operand comes first
 // LS3DF 0x10082a20
 static void getAxis(int num_points, double (*points)[3], double axis[]){
 
@@ -252,8 +250,8 @@ static void getAxis(int num_points, double (*points)[3], double axis[]){
    s[0][0] = s[0][1] = s[0][2] = s[1][1] = s[1][2] = s[2][2] = 0.0;
    for(i = 0; i < num_points; i++){
       s[0][0] += points[i][0]*points[i][0];
-      s[0][1] += points[i][1]*points[i][0];
-      s[0][2] = s[0][2] + (points[i][0]*points[i][2]);
+      s[0][1] += points[i][0]*points[i][1];
+      s[0][2] += points[i][0]*points[i][2];
       s[1][1] += points[i][1]*points[i][1];
       s[1][2] += points[i][1]*points[i][2];
       s[2][2] += points[i][2]*points[i][2];
@@ -265,13 +263,14 @@ static void getAxis(int num_points, double (*points)[3], double axis[]){
       for(i = 0; i < 3; i++)
          for(j = i; j < 3; j++)
             s[i][j] *= scale;
-                              //s = s^16
+                              //s = s^16; t = s*s written as the matrix product, s = t*t factored (VC6 factors
+                              // a*c + b*c itself; the forms decide where the loop counter's dec is scheduled)
       for(step = 0; step < 4; step++){
          t[0][0] = s[0][0]*s[0][0] + s[0][1]*s[0][1] + s[0][2]*s[0][2];
-         t[0][1] = (s[0][0] + s[1][1])*s[0][1] + s[0][2]*s[1][2];
-         t[0][2] = (s[0][0] + s[2][2])*s[0][2] + s[0][1]*s[1][2];
+         t[0][1] = s[0][0]*s[0][1] + s[0][1]*s[1][1] + s[0][2]*s[1][2];
+         t[0][2] = s[0][0]*s[0][2] + s[0][1]*s[1][2] + s[0][2]*s[2][2];
          t[1][1] = s[0][1]*s[0][1] + s[1][1]*s[1][1] + s[1][2]*s[1][2];
-         t[1][2] = (s[1][1] + s[2][2])*s[1][2] + s[0][1]*s[0][2];
+         t[1][2] = s[0][1]*s[0][2] + s[1][1]*s[1][2] + s[1][2]*s[2][2];
          t[2][2] = s[0][2]*s[0][2] + s[1][2]*s[1][2] + s[2][2]*s[2][2];
 
          s[0][0] = t[0][0]*t[0][0] + t[0][1]*t[0][1] + t[0][2]*t[0][2];
@@ -626,15 +625,15 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
          *p = p[-1];
    }
    kq[2][0] = kq[2][1] = kq[2][2] = sK[2] = sq_sum = 0.0;
-   for(m = 0, start = 0, num_used = 0; m < 4; m++){
-      for(; start < best[m]; start++){
+   for(m = 0, start = 0, num_used = 0, p = best; m < 4; m++, p++){
+      for(; start < *p; start++){
          sK[2] = sK[2] + (mult[start]*m);
          sq_sum = sq_sum + (mult[start]*m*m);
          kq[2][0] += m*qs[start][0];
          kq[2][1] += m*qs[start][1];
          kq[2][2] += m*qs[start][2];
       }
-      num_used += (best[m] != num_points);
+      num_used += (*p != num_points);
    }
    k2[2] = sq_sum - sK[2]*sK[2];
    a = -sK[2];
@@ -646,13 +645,13 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
    scale = (double)num_used*num_used*det*det;
    scale *= k2[2];
    err_sum = 0.0;
-   for(m = 0; m < 3; m++){
+   for(j = 0; j < 3; j++){
       double p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, gab, h, f, fh, d;
 
-      p0 = k2[2]*range[0][m];
-      p1 = k2[2]*range[1][m];
-      q = a*kq[2][m];
-      r = b*kq[2][m];
+      p0 = k2[2]*range[0][j];
+      p1 = k2[2]*range[1][j];
+      q = a*kq[2][j];
+      r = b*kq[2][j];
       lo0 = p0 - q;
       hi0 = p1 - q;
       lo1 = (p0 - r)*aa;
@@ -666,10 +665,10 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
       f = CLAMP(gab, lo0, hi0);
       fh = f - h;
       d = h*a - f*b;
-      err_sum += d*d + fh*fh*k2[2] - (kq[2][m]*kq[2][m])*scale;
-      ends[0][m] = (f/det + a*kq[2][m]) / k2[2];
-      ends[1][m] = (b*kq[2][m] + h/det) / k2[2];
-      sum[m] = kq[2][m];
+      err_sum += d*d + fh*fh*k2[2] - (kq[2][j]*kq[2][j])*scale;
+      ends[0][j] = (f/det + a*kq[2][j]) / k2[2];
+      ends[1][j] = (b*kq[2][j] + h/det) / k2[2];
+      sum[j] = kq[2][j];
    }
    *num_colors = (num_changes == 1) ? 1 : num_used;
    return err_sum / (scale*k2[2]);
