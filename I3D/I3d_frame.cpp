@@ -447,16 +447,15 @@ LS3D_RESULT I3D_frame::ResetModelName(){
 
 //----------------------------
 
-                              //not 100%: LS3DF stores old_parent after the first branch and reads
-                              // frm_flags again in the inlined SetPos
 // LS3DF 0x1001b9d0
 LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frm, unsigned int flags){
-   if(frm == parent)
+   I3D_frame *prnt = parent;
+   if(frm == prnt)
       return I3D_OK;
-   I3D_frame *old_parent = parent;
+   I3D_frame *old_parent = prnt;
    if((flags & I3DLINK_UPDMATRIX) && !(frm_flags & FRMF_WMAT_VALID))
       UpdateWMatrixProc();
-   I3D_frame *prnt = parent;
+   prnt = parent;
    if(prnt){
       prnt->RemoveChild(this);
       if(flags & I3DLINK_DISCARD_HR)
@@ -508,9 +507,9 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frm, unsigned int flags){
          ancestor->frm_flags |= child_flags;
       }
       I3D_scene *old_scene = NULL, *new_scene = NULL;
-      for(; old_parent; old_parent = old_parent->parent){
-         if(old_parent->type == FRAME_SECTOR){
-            old_scene = ((I3D_sector*)old_parent)->scene;
+      for(ancestor = old_parent; ancestor; ancestor = ancestor->parent){
+         if(ancestor->type == FRAME_SECTOR){
+            old_scene = ((I3D_sector*)ancestor)->scene;
             break;
          }
       }

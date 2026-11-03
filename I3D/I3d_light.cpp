@@ -191,10 +191,6 @@ void I3D_light::SetCone(float inner, float outer){
 
 //----------------------------
 
-                              //not 100%: other instruction order in the point light case (world_pos
-                              // copy) and in the first spot Normalize. The fog test is written out:
-                              // IsFogType here takes inline budget that LS3DF gives to the Square of
-                              // the directional Normalize
 // LS3DF 0x10020d10
 void I3D_light::UpdateV(){
    ++change_count;
@@ -204,19 +200,17 @@ void I3D_light::UpdateV(){
 
    switch(ltype){
    case I3DLIGHT_POINT:
-      world_pos = (const S_vector&)GetMatrix().m[3];
-      range_n_scaled = (range_n * world_scale);
-      range_f_scaled = (range_f * world_scale);
+      world_pos = GetMatrix()(3);
+      range_n_scaled = range_n * world_scale;
+      range_f_scaled = range_f * world_scale;
       range_f_scaled_2 = range_f_scaled * range_f_scaled;
       range_delta = range_f_scaled - range_n_scaled;
       break;
 
    case I3DLIGHT_SPOT:
       {
-         world_pos = (const S_vector&)GetMatrix().m[3];
-         S_vector dir = (const S_vector&)GetMatrix().m[2];
-         dir.Normalize();
-         world_dir = dir;
+         world_pos = GetMatrix()(3);
+         world_dir = GetWorldDir();
          range_n_scaled = range_n * world_scale;
          range_f_scaled = range_f * world_scale;
          range_f_scaled_2 = range_f_scaled * range_f_scaled;
@@ -233,18 +227,12 @@ void I3D_light::UpdateV(){
             cone_k = 0.0f;
 
          spot_radius_scaled = spot_radius * world_scale;
-         S_vector z = (const S_vector&)GetMatrix().m[2];
-         z.Normalize();
-         spot_pos = (const S_vector&)GetMatrix().m[3] + z * spot_radius_scaled;
+         spot_pos = GetMatrix()(3) + GetWorldDir() * spot_radius_scaled;
       }
       break;
 
    case I3DLIGHT_DIRECTIONAL:
-      {
-         S_vector dir = (const S_vector&)GetMatrix().m[2];
-         dir.Normalize();
-         world_dir = dir;
-      }
+      world_dir = GetWorldDir();
       break;
 
    case I3DLIGHT_FOG:
