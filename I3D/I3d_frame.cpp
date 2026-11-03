@@ -750,8 +750,8 @@ I3D_frame *I3D_frame::FindChildFrame(const char *name, unsigned int flags) const
 
 //----------------------------
 
-                              //not 100%: in the wildcard loops LS3DF keeps the count in another register
-                              // and reads *m again for toupper (call order of toupper differs)
+                              //not 100%: the found child's return jumps into the `return this` epilogue
+                              // (LS3DF: into the `return NULL` one), so 2 epilogues are scheduled otherwise
 // LS3DF 0x1001c360
 I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
    unsigned int type_mask = flags & ENUMF_ALL;
@@ -790,7 +790,7 @@ I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
                               // the rest, '?' any character
       if(flags & ENUMF_CASESENS){
          size_t len = min(strlen(mask), strlen(name)) + 1;
-         int name_offset = name - mask;
+         const char *frm_name = name;
          for(const char *m = mask; len; m++){
             char c = *m;
             --len;
@@ -798,19 +798,18 @@ I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
                break;
             if(c == '?')
                continue;
-            if(c != m[name_offset])
+            if(c != frm_name[m - mask])
                goto children;
          }
       }else{
          size_t len = min(strlen(mask), strlen(name)) + 1;
-         const char *n = name;
-         for(const char *m = mask; len; m++, n++){
+         for(const char *m = mask, *n = name; len; m++, n++){
             --len;
             if(*m == '*')
                break;
             if(*m == '?')
                continue;
-            if(toupper(*n) != toupper(*m))
+            if(toupper(*m) != toupper(*n))
                goto children;
          }
       }

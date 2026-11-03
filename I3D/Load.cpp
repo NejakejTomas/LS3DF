@@ -51,11 +51,6 @@ static inline void EndLoad(){
    loading = false;
 }
 
-                              //not 100%: the two copies of EndLoad at the end are merged the other way
-                              // (LS3DF keeps the one of the I3D_OK case); 2026-10-28 tried: case
-                              // orders, break/return in the I3D_OK case, default case, if chains,
-                              // the I3D_OK part after the switch, EndLoad not inline or split in a
-                              // progress helper; 9815 fuzzer tries
 // LS3DF 0x100603e0
 LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb, void *context,
    I3D_frame *root){
@@ -129,38 +124,44 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
          ++frm;
       }
    }
+                              //goto: only form found that gives LS3DF's bytes (the error end must be the
+                              // default case, before the I3D_OK end; without goto VC6 merges the two ends
+                              // the other way or completely)
    switch(ret){
-   case I3DERR_FILESYSTEM:
-      dbgPrintf("!! Filesystem error while loading %s, deleting file  load.cpp  ?::Open()", name);
-      dtaDelete(name);
+   case I3D_OK:
       break;
    case I3DERR_BADVERSION:
       dbgPrintf("!! Bad file version load.cpp  ?::Open() %s", fname);
-      break;
-   case I3D_OK:
-      if(LoadAnimCount){
-                              //the animation of the file
-         I3D_animation_set *as = pI3DDriver->CreateAnimationSet();
-         if(!as){
-            dbgPrintf(" !! Out of memory  load.cpp  ?::Open()  %s", fname);
-            EndLoad();
-            return I3DERR_OUTOFMEM;
-         }
-         ret = as->Open(fname, flags, NULL, NULL);
-         if(ret == I3D_OK){
-            as->default_options = I3DANIMOP_LOOP;
-            if(root->type == FRAME_MODEL)
-               ((I3D_model*)root)->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
-            else
-               ((I3D_sector*)root)->scene->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
-         }
-         as->Release();
-      }
-      root->frm_flags = (root->frm_flags & ~FRMF_HR_BOUND_VALID_W) | FRMF_CHANGED_2;
-      root->Update();
+      goto end_load;
+   case I3DERR_FILESYSTEM:
+      dbgPrintf("!! Filesystem error while loading %s, deleting file  load.cpp  ?::Open()", name);
+      dtaDelete(name);
+                              //flow...
+   default:
+end_load:
       EndLoad();
       return ret;
    }
+   if(LoadAnimCount){
+                              //the animation of the file
+      I3D_animation_set *as = pI3DDriver->CreateAnimationSet();
+      if(!as){
+         dbgPrintf(" !! Out of memory  load.cpp  ?::Open()  %s", fname);
+         EndLoad();
+         return I3DERR_OUTOFMEM;
+      }
+      ret = as->Open(fname, flags, NULL, NULL);
+      if(ret == I3D_OK){
+         as->default_options = I3DANIMOP_LOOP;
+         if(root->type == FRAME_MODEL)
+            ((I3D_model*)root)->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
+         else
+            ((I3D_sector*)root)->scene->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
+      }
+      as->Release();
+   }
+   root->frm_flags = (root->frm_flags & ~FRMF_HR_BOUND_VALID_W) | FRMF_CHANGED_2;
+   root->Update();
    EndLoad();
    return ret;
 }
