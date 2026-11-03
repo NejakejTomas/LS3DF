@@ -1089,8 +1089,6 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, unsigned char transp
                               //I3D_material::mat_flags bit used by DrawSprite: additive blending (name is a guess)
 #define MATF_ADDITIVE         0x80000000
 
-//not 100%: other x87 code for the vertex floats (LS3DF stores s1 three times with fst, then computes s2), one
-// load order in the position copy and the jump at the end
 // LS3DF 0x100182f0
 void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char transparency,
    float size){
@@ -1100,42 +1098,39 @@ void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsign
    if(!pCurrentCamera)
       return;
                               //the camera's matrix moved to pos: the sprite faces the camera
-                              // (the separate position and color parts give LS3DF's inline decisions)
    S_matrix m = pCurrentCamera->GetMatrix();
-   m(3, 0) = pos.x;
-   m(3, 1) = pos.y;
-   m(3, 2) = pos.z;
+   m(3) = pos;
    pGlobalIGraph->SetWorldMatrix(m);
 
    float alpha = (float)(0xff - transparency) * (1.0f / 255.0f);
    int a = FloatToInt(alpha * 255.0f);
-   int r = FloatToInt(mat->diffuse.x * 255.0f);
-   int g = FloatToInt(mat->diffuse.y * 255.0f);
-   int b = FloatToInt(mat->diffuse.z * 255.0f);
+   int r = FloatToInt(mat->GetDiffuse().x * 255.0f);
+   int g = FloatToInt(mat->GetDiffuse().y * 255.0f);
+   int b = FloatToInt(mat->GetDiffuse().z * 255.0f);
    unsigned int diffuse = (((a << 8 | r) << 8 | g) << 8) | b;
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
 
-   float s1 = size * -.5f, s2 = size * .5f;
    LVERTEX v[4] = {
-      {s1, s1, 0.0f, diffuse, .001f, .999f},
-      {s1, s2, 0.0f, diffuse, .001f, .001f},
-      {s2, s1, 0.0f, diffuse, .999f, .999f},
-      {s2, s2, 0.0f, diffuse, .999f, .001f},
+      {size * -.5f, size * -.5f, 0.0f, diffuse, .001f, .999f},
+      {size * -.5f, size * .5f, 0.0f, diffuse, .001f, .001f},
+      {size * .5f, size * -.5f, 0.0f, diffuse, .999f, .999f},
+      {size * .5f, size * .5f, 0.0f, diffuse, .999f, .001f},
    };
-   if(mat->mat_flags & MATF_ADDITIVE){
+   if(mat->GetMatFlags() & MATF_ADDITIVE){
       setNewAlphaState((ALPHA_STATE)1);
       setNewBlendState((BLEND_STATE)1);
    }else
-   if(mat->mat_flags & MATF_TXT_ALPHA){
+   if(mat->GetMatFlags() & MATF_TXT_ALPHA){
       setNewAlphaState((ALPHA_STATE)1);
                               //emissive compared as integer bits
-      if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
+      if(!*(int*)&mat->GetEmissive().x && !*(int*)&mat->GetEmissive().y &&
+         !*(int*)&mat->GetEmissive().z)
          setNewBlendState((BLEND_STATE)0);
       else
          setNewBlendState((BLEND_STATE)1);
    }else
-   if(mat->mat_flags & MATF_CKEY){
+   if(mat->GetMatFlags() & MATF_CKEY){
       setNewAlphaState((ALPHA_STATE)3);
       setNewBlendState((BLEND_STATE)0);
    }else
