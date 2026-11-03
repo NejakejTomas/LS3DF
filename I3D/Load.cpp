@@ -124,24 +124,24 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
          ++frm;
       }
    }
-                              //goto: only form found that gives LS3DF's bytes (the error end must be the
-                              // default case, before the I3D_OK end; without goto VC6 merges the two ends
-                              // the other way or completely)
-   switch(ret){
-   case I3D_OK:
-      break;
-   case I3DERR_BADVERSION:
-      dbgPrintf("!! Bad file version load.cpp  ?::Open() %s", fname);
-      goto end_load;
-   case I3DERR_FILESYSTEM:
-      dbgPrintf("!! Filesystem error while loading %s, deleting file  load.cpp  ?::Open()", name);
-      dtaDelete(name);
-                              //flow...
-   default:
-end_load:
+                              //error handling in a break-out block, left by continue on success (the error end
+                              // must come before the I3D_OK end, in its own block; docs/codegen.md, "Which copy
+                              // of an identical tail VC6 keeps")
+   do{
+      switch(ret){
+      case I3D_OK:
+         continue;
+      case I3DERR_FILESYSTEM:
+         dbgPrintf("!! Filesystem error while loading %s, deleting file  load.cpp  ?::Open()", name);
+         dtaDelete(name);
+         break;
+      case I3DERR_BADVERSION:
+         dbgPrintf("!! Bad file version load.cpp  ?::Open() %s", fname);
+         break;
+      }
       EndLoad();
       return ret;
-   }
+   }while(false);
    if(LoadAnimCount){
                               //the animation of the file
       I3D_animation_set *as = pI3DDriver->CreateAnimationSet();
