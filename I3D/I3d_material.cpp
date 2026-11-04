@@ -476,31 +476,30 @@ void I3D_material::LoadImage(){
    }
    int name_len = 0;
    dtaRead(LoadImageHandle, &name_len, 1);
-   if(!name_len){
-      mat_flags &= ~0x800;
-      return;
-   }
-   dtaRead(LoadImageHandle, name, name_len);
-   name[name_len] = 0;
-   char alpha_name[256];
-   if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & 0xa1000000)){
-      int alpha_len = 0;
-      dtaRead(LoadImageHandle, &alpha_len, 1);
-      if(alpha_len){
-         dtaRead(LoadImageHandle, alpha_name, alpha_len);
-         alpha_name[alpha_len] = 0;
-      }else{
+   if(name_len){
+      dtaRead(LoadImageHandle, name, name_len);
+      name[name_len] = 0;
+      char alpha_name[256];
+      if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & 0xa1000000)){
+         int alpha_len = 0;
+         dtaRead(LoadImageHandle, &alpha_len, 1);
+         if(alpha_len){
+            dtaRead(LoadImageHandle, alpha_name, alpha_len);
+            alpha_name[alpha_len] = 0;
+         }else{
+            alpha_name[0] = 0;
+            tex_flags &= ~4;
+         }
+      }else
          alpha_name[0] = 0;
-         tex_flags &= ~4;
+      LS3D_RESULT ret = pGlobalIGraph->CreateITexture(name, alpha_name, tex_flags, &texture);
+      if(I3D_FAIL(ret)){
+         mat_flags &= ~0x800;
+         dbgPrintf(" !! ERROR creating texture %s,%s  result:%s   ?::Open()  %s", name, alpha_name,
+            I3DGetResultMessage(ret), ImageFileName);
       }
    }else
-      alpha_name[0] = 0;
-   LS3D_RESULT ret = pGlobalIGraph->CreateITexture(name, alpha_name, tex_flags, &texture);
-   if(I3D_FAIL(ret)){
       mat_flags &= ~0x800;
-      dbgPrintf(" !! ERROR creating texture %s,%s  result:%s   ?::Open()  %s", name, alpha_name,
-         I3DGetResultMessage(ret), ImageFileName);
-   }
 }
 
 //----------------------------

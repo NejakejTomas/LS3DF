@@ -525,8 +525,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
    const BYTE *verts;
    int stride;
    if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
-      verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices((vis == col_lod_frame) ? col_lod_frame_lod :
-         col_lod);
+      verts = vis == col_lod_frame ? (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(col_lod_frame_lod) :
+         (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(col_lod);
       stride = sizeof(POS_NORM);
    }else{
       verts = (const BYTE*)level->LockVertices(MESH_LOCK_READONLY);
@@ -995,8 +995,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
    const BYTE *verts;
    int stride;
    if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
-      verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices((vis == col_lod_frame) ? col_lod_frame_lod :
-         col_lod);
+      verts = vis == col_lod_frame ? (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(col_lod_frame_lod) :
+         (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(col_lod);
       stride = sizeof(POS_NORM);
    }else{
       verts = (const BYTE*)level->LockVertices(MESH_LOCK_READONLY);

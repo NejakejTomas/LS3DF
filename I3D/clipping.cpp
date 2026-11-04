@@ -769,7 +769,7 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
                dst++;
                int lo = 1, lo_prev = 0, hi_prev = hi;
                hi = clip_poly_num - 3;
-               while(lo < hi){
+               while(hi > lo){
                   if(clip_verts_buf[rest[hi]].pos.z < clip_verts_buf[rest[lo]].pos.z){
                      dst->vertex[0] = rest[hi_prev];
                      dst->vertex[1] = rest[lo_prev];

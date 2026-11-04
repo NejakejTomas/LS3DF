@@ -1186,10 +1186,7 @@ void I3D_lensflare::Draw(bool visible){
          verts[3].specular = 0;
          verts[3].u = 1.0f;
          verts[3].v = 1.0f;
-         if(mat->texture)
-            m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
-         else
-            m_pD3DDevice8->SetTexture(0, NULL);
+         m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
          SetVertexFormat(VF_TLVERTEX);
          m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
       }else{

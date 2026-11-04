@@ -102,7 +102,10 @@ void I3D_interpolator::Update(){
                val = q0 + last;
             else{
                S_quat *q1;
-               if(!(last == 1)){
+               if(last == 1){
+                  t1 = times[1];
+                  q1 = 1 + q0;
+               }else{
                   int k = 1;
                   unsigned short *tp = times + 1;
                   for(; k < last; k++, tp++){
@@ -113,9 +116,6 @@ void I3D_interpolator::Update(){
                   t1 = *tp;
                   q1 = q0 + k;
                   q0 = q1 - 1;
-               }else{
-                  t1 = times[1];
-                  q1 = 1 + q0;
                }
                rot_key = q0->Slerp(*q1, ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0), false);
                val = &rot_key;
@@ -223,12 +223,12 @@ void I3D_interpolator::Update(){
             }
          }else
          if(flags & POSEF_ABS_ROT){
-            if(num_rot != 0){
-               rot = rot.Slerp(pose->rot, pose_blend, false);
-               ++num_rot;
-            }else{
+            if(!num_rot){
                rot = pose->rot;
                num_rot = 1;
+            }else{
+               rot = rot.Slerp(pose->rot, pose_blend, false);
+               ++num_rot;
             }
          }
       }

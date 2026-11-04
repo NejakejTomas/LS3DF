@@ -48,9 +48,9 @@ I3D_light::I3D_light():
    world_dir = dir;
    scaled_color = S_vector(1.0f, 1.0f, 1.0f);
    float rf = (world_scale * range_f);
-   range_delta = rf - range_n_scaled;
    range_f_scaled = rf;
    range_f_scaled_2 = rf * rf;
+   range_delta = rf - range_n_scaled;
 
    float co = (float)cos(cone_out * .5);
    cos_cone_out = co;

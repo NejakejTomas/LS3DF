@@ -308,8 +308,8 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       if(this->flags&ITC_HALF_SIZE){
          size_x = sx;
          size_y = sy;
-         sy >>= 1;
          sx >>= 1;
+         sy >>= 1;
       }
       else{
          size_x = sx;
@@ -1238,8 +1238,8 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
          unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8), b = (unsigned char)color;
          unsigned int plane_size = desc.Width * desc.Height;
          unsigned char *p0 = bits;
+         unsigned char *p2 = bits + 2 * plane_size;
          unsigned char *p1 = bits + plane_size;
-         unsigned char *p2 = bits + plane_size * 2;
          for(unsigned int y = sy; y; y--){
             for(unsigned int x = sx; x; x--){
                *p0++ = r;
@@ -1449,8 +1449,8 @@ bool LoadImage(const char *name, unsigned int sx, unsigned int sy, unsigned int 
    BITMAPINFOHEADER bi;
 
    if(mem_image){
-      bi = *(const BITMAPINFOHEADER*)mem;
       type = IMAGE_BMP;
+      bi = *(const BITMAPINFOHEADER*)mem;
       mem += sizeof(BITMAPINFOHEADER);
    }else{
                               //the type is given by the first letter of the last extension; bug of the
@@ -1516,9 +1516,11 @@ bool LoadImage(const char *name, unsigned int sx, unsigned int sy, unsigned int 
       dtaClose(file_handle);
       return false;
    }
-   bytes_per_pixel = bi.biBitCount / 8;
                               //bytes per row: .bmp rows are padded to 4 bytes
-   if(type == IMAGE_BMP){
+   if(type != IMAGE_BMP)
+      bytes_per_pixel = bi.biBitCount / 8;
+   else{
+      bytes_per_pixel = bi.biBitCount / 8;
       int row_size = bytes_per_pixel * bi.biWidth;
       if(!(flags&ITC_NO_ROW_PADDING) && row_size / 4 * 4 != row_size)
          bi.biXPelsPerMeter = row_size / 4 * 4 + 4;
@@ -1836,7 +1838,7 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
                   if(r > 255.0f) r = 255.0f;
                   if(g > 255.0f) g = 255.0f;
                   if(b > 255.0f) b = 255.0f;
-                  bits[y * pitch + x] = (unsigned short)(((FloatToInt(r) & 0xf8) << 8) | ((FloatToInt(g) & 0xfc) << 3) |
+                  bits[y * pitch + x] = (unsigned short)(((FloatToInt(r) & 0xf8) << 8) | ((FloatToInt(g) & 0xfc) * 8) |
                      ((FloatToInt(b) & 0xf8) >> 3));
                }
             }
@@ -1974,8 +1976,8 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
                               //R, G and B as three planes of sx * sy bytes; the pitch is not used (as in
                               // LS3DF)
          unsigned char *dst_r = (unsigned char*)lr.pBits;
-         unsigned char *dst_b = dst_r + sx * sy * 2;
          unsigned char *dst_g = dst_r + sx * sy;
+         unsigned char *dst_b = dst_r + sx * sy * 2;
          for(unsigned int y = sy; y--; ){
             for(unsigned int x = sx; x--; ){
                *dst_r++ = src[1];

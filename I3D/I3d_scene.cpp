@@ -1290,8 +1290,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //blend the direction in slowly
       if(!IsMrgZeroLess((ws_dir_2 - dir).Square())){
          float blend = (float)time_delta * .01f;
-         if(blend > 1.0f)
-            blend = 1.0f;
+         blend = 1.0f < blend ? 1.0f : blend;
          ws_dir_2 = dir * blend + ws_dir_2 * (1.0f - blend);
       }
    }
@@ -1316,7 +1315,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
    int num_elements = ws_elements.size();
    if(num_elements < ws_param_10){
       ws_elements.reserve(ws_param_10);
-      for(int i = num_elements; i < ws_param_10; i++){
+      for(int i = num_elements; ws_param_10 > i; i++){
          WE_STRUCT we;
          we.pos = RandomElementPos(cam_pos, ws_area_size, ws_area_height);
          we.min_y = cam_pos.y - ws_area_height;
@@ -1443,7 +1442,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
          for(j = ws_dummies.size(); j--; ){
             if(ws_dummies[j].dummy->change_count != ws_dummies[j].change_count)
                m_PrepareDummyStruct(&ws_dummies[j], ws_dummies[j].dummy);
-            if((ws_dummies[j].center - pos).Square() <= ws_dummies[j].radius_2 || (ws_dummies[j].center - end).Square() <= ws_dummies[j].radius_2)
+            if(!((ws_dummies[j].center - pos).Square() > ws_dummies[j].radius_2) || !((ws_dummies[j].center - end).Square() > ws_dummies[j].radius_2))
             if(IsInDummyBox(ws_dummies[j], pos) || IsInDummyBox(ws_dummies[j], end))
                break;
          }
@@ -1453,10 +1452,10 @@ void I3D_scene::m_UpdateWeatherSystem(){
          }
       }
                               //4 triangles from the corners to the position
-      S_vector c0 = pos + we->corners[0] * ws_matrix;
       S_vector c1 = pos + we->corners[1] * ws_matrix;
-      S_vector c2 = pos + we->corners[2] * ws_matrix;
+      S_vector c0 = pos + we->corners[0] * ws_matrix;
       S_vector c3 = pos + we->corners[3] * ws_matrix;
+      S_vector c2 = pos + we->corners[2] * ws_matrix;
       SetVertexPos(verts[0], c1);
       SetVertexPos(verts[1], c0);
       SetVertexPos(verts[2], pos);

@@ -1,4 +1,5 @@
 #include <string.h>
+#include <assert.h>
 #include <new>
 #include "I3D\I3d_occluder.h"
 #include "I3D\I3d_scene.h"
@@ -146,26 +147,54 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
 
 //----------------------------
 
-                              //not 100%: inline budget: LS3DF inlines Normalize and Dot of ComputePlane and
-                              // calls the two operator- of GetNormal; we call all four (same logic)
+                              //not 100%: register use, one operand order
+                              //the 26 asserts are invented: their count gives LS3DF's inline decisions in
+                              // ComputePlane (see docs/todo-after-matching.md)
 // LS3DF 0x1003a800
 void I3D_occluder::UpdateV(){
    int num_verts = num_vertices;
+   assert(num_verts >= 0);
+   assert(num_faces >= 0);
    if(!num_verts)
       return;
+   assert(vertices);
+   assert(world_vertices);
+   assert(face_planes);
+   assert(faces);
                               //vertices to world space
    const S_vector *vert = vertices;
    S_vector *world_vert = world_vertices;
    const S_matrix &m = GetMatrix();
+   assert(vert);
+   assert(world_vert);
    int i;
-   for(i = num_verts; i; i--)
+   for(i = num_verts; i; i--){
+      assert(i <= num_verts);
+      assert(vert);
+      assert(world_vert);
       *world_vert++ = *vert++ * m;
+   }
                               //face planes
    S_plane *plane = face_planes;
    const unsigned short *face = faces;
+   assert(plane);
+   assert(face);
    for(int j = num_faces; j; j--, face += 3, plane++){
+      assert(j > 0);
+      assert(plane);
+      assert(plane >= face_planes);
+      assert(plane < face_planes + num_faces);
+      assert(face);
+      assert(face >= faces);
+      assert(face[0] < num_vertices);
+      assert(face[1] < num_vertices);
+      assert(face[2] < num_vertices);
+      assert(face[0] != face[1]);
+      assert(face[1] != face[2]);
+      assert(face[0] != face[2]);
       S_plane face_plane;
       face_plane.ComputePlane(world_vertices[face[0]], world_vertices[face[1]], world_vertices[face[2]]);
+      assert(&face_plane != plane);
       *plane = face_plane;
    }
                               //bounding sphere around the box of the world vertices

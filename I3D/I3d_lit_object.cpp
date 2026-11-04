@@ -183,14 +183,15 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
                light_map->m_FillLineRGB(&src, &column, rect->lm_size_x, pitch);
                dst += LM_PIXEL_SIZE;
             }
+            delete[] resized;
          }else{
             int row_skip = pitch - rect->lm_size_x * LM_PIXEL_SIZE;
             for(int line = 0; line < rect->lm_size_y; line++){
                light_map->m_FillLineRGB(&src, &dst, rect->lm_size_x, LM_PIXEL_SIZE);
                dst += row_skip;
             }
+            delete[] resized;
          }
-         delete[] resized;
       }
    }
    light_map->texture->Unlock();
@@ -909,11 +910,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             rects.push_back(ri);
                               //remember the rectangle of the group's faces and add their lit vertices
             for(k = 0; k < group.size(); k++){
-               const FACE_STRUCT &face = faces[group[k]];
                NEW_FACE_STRUCT face_rect;
-               face_rect.face = face.face_index;
+               face_rect.face = faces[group[k]].face_index;
                face_rect.rect = (unsigned short)(rects.size() - 1);
-               fg_faces[face.fgroup_index].push_back(face_rect);
+               fg_faces[faces[group[k]].fgroup_index].push_back(face_rect);
                for(int a = 0; a < 3; a++){
                   if(!verts[faces[group[k]].face.vertex[a]].marked)
                      continue;

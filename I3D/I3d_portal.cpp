@@ -1326,7 +1326,7 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
             ++p;
             if(min_x > p->x)
                min_x = p->x;
-            if(p->y < min_y)
+            if(min_y > p->y)
                min_y = p->y;
             if(max_x < p->x)
                max_x = p->x;

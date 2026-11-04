@@ -381,40 +381,39 @@ int I3D_mirror::ProcessMirror(){
                               // render list
    I3D_visual **vis = found_visuals.begin();
    for(i = found_visuals.size(); i; i--, vis++){
-      I3D_visual *src = *vis;
       I3D_visual *copy = NULL;
       I3D_visual **cp = copies.begin();
       for(int j = copies.size(); j; j--, cp++){
-         if((I3D_visual*)(*cp)->unknown_08 == src){
+         if((I3D_visual*)(*cp)->unknown_08 == *vis){
             copy = *cp;
             break;
          }
       }
       if(!copy){
-         copy = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)src->visual_type);
+         copy = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)(*vis)->visual_type);
          copies.push_back(copy);
          copy->vis_flags = VISF_MIRROR_COPY;
-         copy->Duplicate(src);
-         copy->unknown_08 = (int)src;
-         ++src->ref;
+         copy->Duplicate(*vis);
+         copy->unknown_08 = (int)*vis;
+         ++(*vis)->ref;
          copy->vis_flags = (copy->vis_flags & ~VISF_0040) | VISF_MIRROR_COPY;
          copy->frm_flags |= FRMF_CLIP;
          copy->SetCallback(NULL, FRMF_CALLBACK_MASK);
       }
-      if(copy->change_count != src->change_count){
+      if(copy->change_count != (*vis)->change_count){
                               //the source changed: mirror its matrix, copy its bound volume
-         copy->f_matrix = src->GetGeoMatrix() * mirror_matrix;
+         copy->f_matrix = (*vis)->GetGeoMatrix() * mirror_matrix;
          copy->scale = copy->f_matrix.GetScale();
          copy->frm_flags = (copy->frm_flags & ~(FRMF_0008 | FRMF_WMAT_VALID)) | FRMF_CHANGED_2 | FRMF_0010 |
             FRMF_0004;
          copy->Update();
-         if(!(src->vis_flags & VISF_20000))
-            src->UpdateBoundProc();
-         copy->SetBoundVolume(src->bound_volume);
-         copy->change_count = src->change_count;
+         if(!((*vis)->vis_flags & VISF_20000))
+            (*vis)->UpdateBoundProc();
+         copy->SetBoundVolume((*vis)->bound_volume);
+         copy->change_count = (*vis)->change_count;
       }
       if(copy->vis_flags & VISF_0800)
-         ((I3D_object*)copy)->transparency = ((I3D_object*)src)->transparency;
+         ((I3D_object*)copy)->transparency = ((I3D_object*)*vis)->transparency;
       copy->m_AddFGroups();
       copy->last_render = RenderNumber;
    }
