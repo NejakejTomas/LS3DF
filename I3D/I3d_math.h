@@ -213,10 +213,10 @@ struct S_vector{
          }
          return;
       }
-      float inv_mag = 1.0f / (float)sqrt(sq);
-      x = inv_mag * x;
-      y = inv_mag * y;
-      z = inv_mag * z;
+      sq = 1.0f / (float)sqrt(sq);
+      x = sq * x;
+      y = sq * y;
+      z = sq * z;
    }
 // LS3DF 0x100112d0
    S_vector operator +(const S_vector &v) const{ return S_vector(x + v.x, y + v.y, z + v.z); }
