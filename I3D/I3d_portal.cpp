@@ -1293,7 +1293,7 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
       while(p->z > 0.0f){
          if(prt->rect_min.x > p->x)
             prt->rect_min.x = p->x;
-         if(p->y < prt->rect_min.y)
+         if(prt->rect_min.y > p->y)
             prt->rect_min.y = p->y;
          if(prt->rect_max.x < p->x)
             prt->rect_max.x = p->x;
@@ -1373,7 +1373,7 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
          return;
       if(!(prev_prt->clip_max.y >= prt->rect_min.y))
          return;
-      if(!(prev_prt->clip_min.x <= prt->rect_min.x))
+      if(prev_prt->clip_min.x > prt->rect_min.x)
          prt->clip_min.x = prev_prt->clip_min.x;
       else
          prt->clip_min.x = prt->rect_min.x;

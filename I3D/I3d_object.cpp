@@ -556,8 +556,6 @@ void *I3D_object::GetLodVertices(int lod_index, unsigned int unused){
 
 //----------------------------
 
-//not 100%: other inline decisions (LS3DF calls C_list::push_back out of line in the first 4
-// C_VBuffer::m_Lock; we inline it in all 6) and other register use (we need ebp)
 // LS3DF 0x10038020
 void I3D_object::m_AddFGroups(){
    if(!mesh)
@@ -566,12 +564,12 @@ void I3D_object::m_AddFGroups(){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
       I3D_visual *src_vis = (I3D_visual*)unknown_08;
-      for(I3D_frame *frm = src_vis->parent; ; frm = frm->parent){
+      for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
          }
-         if(frm->type == FRAME_SECTOR){
+         if(frm->GetType() == FRAME_SECTOR){
             AddFGHlpStruct.sector = (I3D_sector*)frm;
             break;
          }
@@ -584,7 +582,8 @@ void I3D_object::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
    if(!mlevel)
@@ -622,18 +621,17 @@ void I3D_object::m_AddFGroups(){
          vis_flags |= VISF_LOD_UV_CHANGED;
    }
                               //the last level of detail fades out in the second half of its range
-   if((lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f) == 0){
-      m_SetLastLodDistTransparency(1.0f);
-   }else{
+   if(lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f){
       float fade_start = mlevel->lod_range * .5f;
-      if(!(mesh->num_lods <= 1))
+      if(mesh->num_lods > 1)
          fade_start += mesh->lods[lod_index - 1]->lod_range * .5f;
       float scale = RSLodQuality * world_scale;
       float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
-      if(1.0f < fade)
+      if(fade > 1.0f)
          fade = 1.0f;
       m_SetLastLodDistTransparency(fade);
-   }
+   }else
+      m_SetLastLodDistTransparency(1.0f);
 
    bool changed;
    if(lp->frame_change_count != change_count){
@@ -641,23 +639,23 @@ void I3D_object::m_AddFGroups(){
       lp->frame_change_count = change_count;
    }else
       changed = false;
-   unsigned int base_index = lp->vertices.base_index;
-   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
                               //locked when needed
    unsigned char *dst = NULL;
+   unsigned int base_index = lp->vertices.base_index;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
    if(vis_flags & VISF_LOD_UV_CHANGED){
       vis_flags &= ~VISF_LOD_UV_CHANGED;
       dst = lp->vertices.vbuf->m_Lock(base_index, 0);
                               //first UV set from the level whose material is used
       const unsigned char *uv;
       unsigned int uv_stride;
-      if(!curr_lod){
-         uv = src + offsetof(I3D_vertex_mesh, u);
-         uv_stride = sizeof(I3D_vertex_mesh);
-      }else{
+      if(curr_lod > 0){
                               //a level without vertices keeps only its UVs there (see ~I3D_mesh_level)
-         uv = (const unsigned char*)mesh->lods[curr_lod]->vertices.vbuf;
          uv_stride = sizeof(I3D_text_coor);
+         uv = (const unsigned char*)mesh->lods[curr_lod]->vertices.vbuf;
+      }else{
+         uv_stride = sizeof(I3D_vertex_mesh);
+         uv = src + offsetof(I3D_vertex_mesh, u);
       }
       unsigned int i;
       if(m_HardwareCaps & 1){
@@ -758,14 +756,15 @@ void I3D_object::m_AddFGroups(){
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)1);
+         m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }else{
          m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)0);
+         m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }
-      m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
                               //vertex fog when the device has no table fog
       if(!(m_HardwareCaps & 4)){
          if(!dst)
@@ -780,16 +779,16 @@ void I3D_object::m_AddFGroups(){
    }
                               //add the face groups to the render list
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.sector = AddFGHlpStruct.sector;
    rfg.clip = frm_flags & FRMF_CLIP;
    rfg.vis = this;
+   rfg.sector = AddFGHlpStruct.sector;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
       rfg.fgroup = fg;
-      I3D_material *mat = fg->material;
+      I3D_material *mat = fg->GetMaterial();
                               //with VISF_0010 the textures of the level chosen by GetObjectLOD
-      if(mat && (mat->mat_flags & MATF_TEXTURE)){
+      if(mat && (mat->GetMatFlags() & MATF_TEXTURE)){
          if(vis_flags & VISF_0010)
-            rfg.texture = mesh->lods[curr_lod]->fgroups->material->GetTexture();
+            rfg.texture = mesh->lods[curr_lod]->fgroups->GetMaterial()->GetTexture();
          else
             rfg.texture = mat->GetTexture();
       }else
@@ -806,8 +805,8 @@ void I3D_object::m_AddFGroups(){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
-         if(mat->mat_flags & MATF_CKEY)
+      if(!(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->GetAlpha() * lod_fade * transparency < 1.0f)){
+         if(mat->GetMatFlags() & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
             rfg.sort_key = (rfg.texture ? rfg.texture->uid : 0) & 0x7fff;

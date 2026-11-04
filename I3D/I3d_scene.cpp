@@ -957,8 +957,7 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
    p2 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
    S_vector p3;
    p3 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
-   S_vector p4;
-   p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
+   S_vector p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
    {
       S_vector half = (p_max - p_min) * .5f;
       ds->center = half + p_min;
@@ -1068,13 +1067,13 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       ws_color_1 = value;
       update = WS_UPDATE_COLORS;
       break;
-   case WS_PARAM_COLOR_2:
-      ws_color_2 = value;
-      update = WS_UPDATE_COLORS;
-      break;
    case WS_PARAM_6:
       ws_param_6 = I3DIntAsFloat(value);
       update = WS_UPDATE_SHAPES;
+      break;
+   case WS_PARAM_COLOR_2:
+      ws_color_2 = value;
+      update = WS_UPDATE_COLORS;
       break;
    case WS_PARAM_5:
       ws_param_5 = I3DIntAsFloat(value) * .001f;
@@ -1113,22 +1112,24 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       ws_dir.z = I3DIntAsFloat(value);
       return;
    case WS_PARAM_FLAG_0040:
-      if(value == 1)
+      if(value == 1){
          ws_flags |= WSF_0040;
-      else
+         update = WS_UPDATE_SHAPES;
+      }else{
          ws_flags &= ~WSF_0040;
-      update = WS_UPDATE_SHAPES;
+         update = WS_UPDATE_SHAPES;
+      }
       break;
-   case WS_PARAM_15:
-      if(value == 1)
-         ws_flags |= WSF_0200;
-      else
-      if(value == 2)
-         ws_flags |= WSF_0400;
-      else
-         ws_flags &= ~(WSF_0200 | WSF_0400);
-      return;
    default:
+      return;
+   case WS_PARAM_15:
+      if(value != 1){
+         if(value != 2)
+            ws_flags &= ~(WSF_0200 | WSF_0400);
+         else
+            ws_flags |= WSF_0400;
+      }else
+         ws_flags |= WSF_0200;
       return;
    }
 
@@ -1440,11 +1441,10 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //elements in a dummy's box are not drawn (e.g. under a roof)
          int j;
          for(j = ws_dummies.size(); j--; ){
-            DUMMY_STRUCT &ds = ws_dummies[j];
-            if(ds.change_count != ds.dummy->change_count)
-               m_PrepareDummyStruct(&ds, ds.dummy);
-            if((ds.center - pos).Square() <= ds.radius_2 || (ds.center - end).Square() <= ds.radius_2)
-            if(IsInDummyBox(ds, pos) || IsInDummyBox(ds, end))
+            if(ws_dummies[j].dummy->change_count != ws_dummies[j].change_count)
+               m_PrepareDummyStruct(&ws_dummies[j], ws_dummies[j].dummy);
+            if((ws_dummies[j].center - pos).Square() <= ws_dummies[j].radius_2 || (ws_dummies[j].center - end).Square() <= ws_dummies[j].radius_2)
+            if(IsInDummyBox(ws_dummies[j], pos) || IsInDummyBox(ws_dummies[j], end))
                break;
          }
          if(j >= 0){

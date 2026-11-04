@@ -186,7 +186,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
    switch(bbrd_mode){
    case BBRD_MODE_EYE:
       switch(rot_axis){
-      case 0:
+      case 2:
          {
             S_vector loc = pos * GetInvGeoMatrix();
             S_vector dir = loc;
@@ -196,18 +196,18 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             elev.y = loc.y;
             Normalize2(elev.x, elev.y);
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = elev.y * m.m[1][0] + (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
-            mat->m[0][1] = elev.y * m.m[1][1] + (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.x;
-            mat->m[0][2] = elev.y * m.m[1][2] + (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.x;
-            mat->m[0][3] = elev.y * m.m[1][3] + (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.x;
+            mat->m[0][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
+            mat->m[0][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
+            mat->m[0][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
+            mat->m[0][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
             mat->m[1][0] = elev.x * m.m[1][0] - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.y;
-            mat->m[1][1] = elev.x * m.m[1][1] - (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.y;
-            mat->m[1][2] = elev.x * m.m[1][2] - (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.y;
-            mat->m[1][3] = elev.x * m.m[1][3] - (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.y;
-            mat->m[2][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
-            mat->m[2][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
-            mat->m[2][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
-            mat->m[2][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
+            mat->m[1][1] = elev.x * m.m[1][1] - (dir.z * m.m[2][1] + dir.x * m.m[0][1]) * elev.y;
+            mat->m[1][2] = elev.x * m.m[1][2] - (dir.z * m.m[2][2] + dir.x * m.m[0][2]) * elev.y;
+            mat->m[1][3] = elev.x * m.m[1][3] - (dir.z * m.m[2][3] + dir.x * m.m[0][3]) * elev.y;
+            mat->m[2][0] = -(elev.y * m.m[1][0]) - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
+            mat->m[2][1] = -(elev.y * m.m[1][1]) - (dir.z * m.m[2][1] + dir.x * m.m[0][1]) * elev.x;
+            mat->m[2][2] = -(elev.y * m.m[1][2]) - (dir.z * m.m[2][2] + dir.x * m.m[0][2]) * elev.x;
+            mat->m[2][3] = -(elev.y * m.m[1][3]) - (dir.z * m.m[2][3] + dir.x * m.m[0][3]) * elev.x;
             COPY_ROW_3(mat, m);
          }
          break;
@@ -234,7 +234,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             COPY_ROW_3(mat, m);
          }
          break;
-      case 2:
+      case 0:
          {
             S_vector loc = pos * GetInvGeoMatrix();
             S_vector dir = loc;
@@ -244,18 +244,18 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             elev.y = loc.y;
             Normalize2(elev.x, elev.y);
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
-            mat->m[0][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
-            mat->m[0][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
-            mat->m[0][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
+            mat->m[0][0] = elev.y * m.m[1][0] + (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
+            mat->m[0][1] = elev.y * m.m[1][1] + (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.x;
+            mat->m[0][2] = elev.y * m.m[1][2] + (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.x;
+            mat->m[0][3] = elev.y * m.m[1][3] + (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.x;
             mat->m[1][0] = elev.x * m.m[1][0] - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.y;
-            mat->m[1][1] = elev.x * m.m[1][1] - (dir.z * m.m[2][1] + dir.x * m.m[0][1]) * elev.y;
-            mat->m[1][2] = elev.x * m.m[1][2] - (dir.z * m.m[2][2] + dir.x * m.m[0][2]) * elev.y;
-            mat->m[1][3] = elev.x * m.m[1][3] - (dir.z * m.m[2][3] + dir.x * m.m[0][3]) * elev.y;
-            mat->m[2][0] = -(elev.y * m.m[1][0]) - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
-            mat->m[2][1] = -(elev.y * m.m[1][1]) - (dir.z * m.m[2][1] + dir.x * m.m[0][1]) * elev.x;
-            mat->m[2][2] = -(elev.y * m.m[1][2]) - (dir.z * m.m[2][2] + dir.x * m.m[0][2]) * elev.x;
-            mat->m[2][3] = -(elev.y * m.m[1][3]) - (dir.z * m.m[2][3] + dir.x * m.m[0][3]) * elev.x;
+            mat->m[1][1] = elev.x * m.m[1][1] - (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.y;
+            mat->m[1][2] = elev.x * m.m[1][2] - (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.y;
+            mat->m[1][3] = elev.x * m.m[1][3] - (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.y;
+            mat->m[2][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
+            mat->m[2][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
+            mat->m[2][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
+            mat->m[2][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
             COPY_ROW_3(mat, m);
          }
          break;
@@ -337,7 +337,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             elev.y = m_inv.m[0][1] * pos.x + m_inv.m[2][1] * pos.z + m_inv.m[1][1] * pos.y + m_inv.m[3][1];
             Normalize2(elev.x, elev.y);
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = elev.y * m.m[0][0] - elev.x * m.m[1][0];
+            mat->m[0][0] = elev.y * m.m[0][0] - (elev.x * m.m[1][0]);
             mat->m[0][1] = elev.y * m.m[0][1] - elev.x * m.m[1][1];
             mat->m[0][2] = elev.y * m.m[0][2] - elev.x * m.m[1][2];
             mat->m[0][3] = elev.y * m.m[0][3] - elev.x * m.m[1][3];
@@ -387,10 +387,8 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
 
 //----------------------------
 
-//not 100% (66% of the instructions): as I3D_object::m_AddFGroups, LS3DF calls
-// C_list::push_back out of line in the first C_VBuffer::m_Lock (we inline it), keeps this
-// on the stack (we need ebp), its sector search loop is not rotated, and it has 4
-// TransparencyProcess calls (we merge 2); the calls and their order are the same
+//not 100%: other inline decision: LS3DF calls C_list::push_back out of line in the first
+// C_VBuffer::m_Lock, we inline it (dummy statements don't change that)
 // LS3DF 0x100073c0
 void I3D_billboard::m_AddFGroups(){
    if(!mesh)
@@ -401,7 +399,7 @@ void I3D_billboard::m_AddFGroups(){
       I3D_billboard *src_vis = (I3D_billboard*)unknown_08;
       rot_axis = src_vis->rot_axis;
       bbrd_mode = src_vis->bbrd_mode;
-      for(I3D_frame *frm = src_vis->GetParent(); ; frm = frm->GetParent()){
+      for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
@@ -420,7 +418,8 @@ void I3D_billboard::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
    if(!mlevel)
@@ -453,17 +452,17 @@ void I3D_billboard::m_AddFGroups(){
    }
                               //the last level of detail fades out; unlike I3D_object the range of the level
                               // before it is added whole
-   float fade = 1.0f;
    if(lod_index == (int)mesh->num_lods - 1 && mlevel->lod_range > 0.0f){
       float fade_start = mlevel->lod_range * .5f;
       if(mesh->num_lods > 1)
          fade_start += mesh->lods[lod_index - 1]->lod_range;
       float scale = RSLodQuality * world_scale;
-      fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
+      float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
       if(fade > 1.0f)
          fade = 1.0f;
-   }
-   m_SetLastLodDistTransparency(fade);
+      m_SetLastLodDistTransparency(fade);
+   }else
+      m_SetLastLodDistTransparency(1.0f);
 
    bool changed;
    if(lp->frame_change_count != change_count){
@@ -471,18 +470,14 @@ void I3D_billboard::m_AddFGroups(){
       lp->frame_change_count = change_count;
    }else
       changed = false;
-   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
-   unsigned int base_index = lp->vertices.base_index;
                               //locked when needed
    unsigned char *dst = NULL;
+   unsigned int base_index = lp->vertices.base_index;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
                               //UV animation of the mesh
    if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
-      if(mlevel->level_flags & MLF_ENV_TEXTURE)
-         lp->UpdateUV(LODC_UV2, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
-            mesh->u_offset, mesh->v_offset);
-      else
-         lp->UpdateUV(LODC_UV1, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
-            mesh->u_offset, mesh->v_offset);
+      lp->UpdateUV((mlevel->level_flags & MLF_ENV_TEXTURE) ? LODC_UV2 : LODC_UV1, mlevel->num_vertices,
+         src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh), mesh->u_offset, mesh->v_offset);
    }
    ProductBillMatrix(AddFGHlpStruct.cam_pos, &bill_matrix);
                               //lighting; the billboard turns with the camera
@@ -558,36 +553,40 @@ void I3D_billboard::m_AddFGroups(){
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)1);
+         m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }else{
          m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&bill_matrix);
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)0);
+         m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }
-      m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
                               //vertex fog when the device has no table fog
       if(!(m_HardwareCaps & 4)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-         FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-            (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), num_verts,
-            AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         else
+            FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
+               sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
       }
    }
                               //add the face groups to the render list
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.sector = AddFGHlpStruct.sector;
    rfg.clip = frm_flags & FRMF_CLIP;
    rfg.vis = this;
-   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
+   rfg.sector = AddFGHlpStruct.sector;
+   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->GetNextFGroup()){
       rfg.fgroup = fg;
-      I3D_material *mat = fg->material;
-      if(mat && (mat->mat_flags & MATF_TEXTURE))
+      I3D_material *mat = fg->GetMaterial();
+      if(mat && (mat->GetMatFlags() & MATF_TEXTURE))
          rfg.texture = mat->GetTexture();
       else
          rfg.texture = NULL;
-      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+      if(mat && (mat->GetMatFlags() & MATF_ENV_TEXTURE))
          rfg.env_texture = mat->GetEnvTexture();
       else
          rfg.env_texture = NULL;
@@ -597,7 +596,7 @@ void I3D_billboard::m_AddFGroups(){
          ++AddFGHlpStruct.num_opaque;
       }else
       if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
-         if(mat->mat_flags & MATF_CKEY)
+         if(mat->GetMatFlags() & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
             rfg.sort_key = (rfg.texture ? rfg.texture->uid : 0) & 0x7fff;
@@ -1081,148 +1080,80 @@ void I3D_lensflare::Draw(bool visible){
                               // max_dist); more flares: 1000 into the lens flare's direction (its position)
    S_vector dir;
    float dist;
-   if(elements.size() == 1){
-      dir = pos - cam_pos;
-      dist = (float)sqrt(dir.Square());
-      if(dist > max_dist){
-         visibility = 0.0f;
-         return;
+   {
+      if(elements.size() == 1){
+         dir = pos - cam_pos;
+         dist = (float)sqrt(dir.Square());
+         if(dist > max_dist){
+            visibility = 0.0f;
+            return;
+         }
+      }else{
+         dir = pos;
+         dir.Normalize();
+         dir = dir * 1000.0f;
       }
-   }else{
-      dir = pos;
-      dir.Normalize();
-      dir *= 1000.0f;
-   }
-   unsigned int time = timeGetTime();
-   if(visible){
-      if(time - last_test_time >= test_interval){
-                              //the faces on the way filter target_color (TexelCallback); hidden when no light
-                              // gets through
-         target_color = S_vector(1.0f, 1.0f, 1.0f);
-         last_test_time = time;
-         target_visibility = 1.0f;
-         if(pCurrentScene->TestColGeo(cam_pos, dir, TCF_EXTRA_SECTOR_3 | TCF_EXTRA_SECTOR_2 | TCF_FIRST_HIT |
-            TCF_COLORKEY | TCF_IGNORE_NEARER, NULL, NULL, NULL, &target_color, TexelCallback, parent, 0) &&
-            IsMrgZeroLess(target_color.Square()))
-            target_visibility = 0.0f;
-      }
-   }else
-      target_visibility = 0.0f;
-                              //the brightest channel at most 1
-   float max_channel = max(target_color.x, max(target_color.y, target_color.z));
-   if(max_channel > 1.0)
-      target_color *= 1.0f / max_channel;
-                              //fade the visibility and the color
-   if(time != last_update_time){
-      float speed = IsMrgZeroLess(target_visibility) ? fade_out_speed : fade_in_speed;
-      float step = (float)(time - last_update_time) * speed * .001f;
-      last_update_time = time;
-      MoveToward(visibility, target_visibility, step);
-      MoveToward(color.x, target_color.x, step);
-      MoveToward(color.y, target_color.y, step);
-      MoveToward(color.z, target_color.z, step);
-   }
-   if(IsMrgZeroLess(visibility))
-      return;
-
-   if(elements.size() == 1){
-                              //one flare at the center of the world bounding sphere, scaled by the distance
-      if(!(vis_flags & VISF_40000))
-         UpdateWBoundProc();
-      pos = unknown_184.bsphere.pos;
-      I3D_material *mat = elements[0].material;
-      int size_x, size_y;
-      GetFlareSize(mat, size_x, size_y);
-      float scale;
-      if(dist < near_dist){
-         scale = (1.0f - dist / near_dist) * near_scale;
-         if(scale < 1.0f)
-            scale = 1.0f;
+      unsigned int time = timeGetTime();
+      if(visible){
+         if(time - last_test_time >= test_interval){
+                                 //the faces on the way filter target_color (TexelCallback); hidden when no light
+                                 // gets through
+            target_color = S_vector(1.0f, 1.0f, 1.0f);
+            last_test_time = time;
+            target_visibility = 1.0f;
+            if(pCurrentScene->TestColGeo(cam_pos, dir, TCF_EXTRA_SECTOR_3 | TCF_EXTRA_SECTOR_2 | TCF_FIRST_HIT |
+               TCF_COLORKEY | TCF_IGNORE_NEARER, NULL, NULL, NULL, &target_color, TexelCallback, parent, 0))
+               if(IsMrgZeroLess(target_color.Square()))
+                  target_visibility = 0.0f;
+         }
       }else
-      if(dist > far_dist)
-         scale = 1.0f - (dist - far_dist) / (max_dist - far_dist);
-      else
-         scale = 1.0f;
-      float flare_size = size * visibility;
-      float w = (float)size_x * flare_size * scale;
-      float h = (float)size_y * flare_size * scale;
-      if(!ProjectToScreen(pos)){
-         visibility = 0.0f;
-         return;
+         target_visibility = 0.0f;
+                                 //the brightest channel at most 1
+      {
+         float max_channel = max(target_color.x, max(target_color.y, target_color.z));
+         if(max_channel > 1.0)
+            target_color *= 1.0f / max_channel;
+                                    //fade the visibility and the color
+         if(time != last_update_time){
+            float speed = IsMrgZeroLess(target_visibility) ? fade_out_speed : fade_in_speed;
+            float step = (float)(time - last_update_time) * speed * .001f;
+            last_update_time = time;
+            MoveToward(visibility, target_visibility, step);
+            MoveToward(color.x, target_color.x, step);
+            MoveToward(color.y, target_color.y, step);
+            MoveToward(color.z, target_color.z, step);
+         }
       }
-                              //the flare as a screen quad (triangle strip)
-      float x0 = pos.x - w * .5f, y0 = pos.y - h * .5f, x1 = w * .5f + pos.x, y1 = h * .5f + pos.y;
-      TLVERTEX verts[4];
-      unsigned int diffuse = FlareColor(alpha * visibility, color);
-      verts[0].x = x0;
-      verts[0].y = y0;
-      verts[0].z = 0.0f;
-      verts[0].rhw = 1.0f;
-      verts[0].diffuse = diffuse;
-      verts[0].specular = 0;
-      verts[0].u = 0.0f;
-      verts[0].v = 0.0f;
-      verts[1].x = x1;
-      verts[1].y = y0;
-      verts[1].z = 0.0f;
-      verts[1].rhw = 1.0f;
-      verts[1].diffuse = diffuse;
-      verts[1].specular = 0;
-      verts[1].u = 1.0f;
-      verts[1].v = 0.0f;
-      verts[2].x = x0;
-      verts[2].y = y1;
-      verts[2].z = 0.0f;
-      verts[2].rhw = 1.0f;
-      verts[2].diffuse = diffuse;
-      verts[2].specular = 0;
-      verts[2].u = 0.0f;
-      verts[2].v = 1.0f;
-      verts[3].x = x1;
-      verts[3].y = y1;
-      verts[3].z = 0.0f;
-      verts[3].rhw = 1.0f;
-      verts[3].diffuse = diffuse;
-      verts[3].specular = 0;
-      verts[3].u = 1.0f;
-      verts[3].v = 1.0f;
-      m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
-      SetVertexFormat(VF_TLVERTEX);
-      m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
-   }else{
-                              //flares on the line from the point 2 in front of the camera into the lens flare's
-                              // direction; the first one grows and the others get brighter the more the camera
-                              // looks into that direction
-      pos.Normalize();
-      S_vector cam_dir = pCurrentCamera->GetWorldDir();
-      float half_fov = pCurrentCamera->fov * .5f;
-      float glow = (float)((1.0 - acos(cam_dir.Dot(pos)) / half_fov) * .8 + .2f);
-      if(glow < 0.0)
-         glow = 0.0f;
-      S_vector center = cam_dir * 2.0f + cam_pos;
-      for(int i = elements.size(); i--; ){
-         const S_lensflare_element &element = elements[i];
-         S_vector p = pos * element.line_pos + center;
-         I3D_material *mat = element.material;
+   }
+   bool hidden = IsMrgZeroLess(visibility);
+   if(!hidden){
+      if(1 == elements.size()){
+         if(!(vis_flags & VISF_40000))
+            UpdateWBoundProc();
+         I3D_material *mat = elements[0].material;
+         pos = unknown_184.bsphere.pos;
          int size_x, size_y;
          GetFlareSize(mat, size_x, size_y);
-         float flare_size = visibility * size;
-         float w = (float)size_x * flare_size;
-         float h = (float)size_y * flare_size;
-         if(!i){
-            w *= glow + 1.0f;
-            h *= glow + 1.0f;
-         }
-         if(!ProjectToScreen(p))
-            continue;
-                              //the flare as a screen quad (triangle strip)
-         float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
-         TLVERTEX verts[4];
-         unsigned int diffuse;
-         if(!i)
-            diffuse = FlareColor(alpha * visibility, color);
+         float scale;
+         if(dist < near_dist){
+            scale = (1.0f - dist / near_dist) * near_scale;
+            if(1.0f > scale)
+               scale = 1.0f;
+         }else
+         if(dist > far_dist)
+            scale = 1.0f - (dist - far_dist) / (max_dist - far_dist);
          else
-            diffuse = FlareColor(glow * alpha * visibility, color);
+            scale = 1.0f;
+         float flare_size = size * visibility;
+         float h = (float)size_y * flare_size * scale;
+         float w = (float)size_x * flare_size * scale;
+         if(!ProjectToScreen(pos)){
+            visibility = 0.0f;
+            return;
+         }
+         float x0 = pos.x - w * .5f, y0 = pos.y - h * .5f, x1 = w * .5f + pos.x, y1 = h * .5f + pos.y;
+         TLVERTEX verts[4];
+         unsigned int diffuse = FlareColor(alpha * visibility, color);
          verts[0].x = x0;
          verts[0].y = y0;
          verts[0].z = 0.0f;
@@ -1261,6 +1192,76 @@ void I3D_lensflare::Draw(bool visible){
             m_pD3DDevice8->SetTexture(0, NULL);
          SetVertexFormat(VF_TLVERTEX);
          m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
+      }else{
+         pos.Normalize();
+         S_vector cam_dir = pCurrentCamera->GetWorldDir();
+         float half_fov = pCurrentCamera->fov * .5f;
+         float glow;
+         glow = (float)((1.0 - acos(cam_dir.Dot(pos)) / half_fov) * .8 + .2f);
+         if(glow < 0.0)
+            glow = 0.0f;
+         S_vector center;
+         center = cam_dir * 2.0f + cam_pos;
+         for(int i = elements.size(); i--; ){
+            S_vector p = pos * elements[i].line_pos + center;
+            I3D_material *mat = elements[i].material;
+            int size_x, size_y;
+            GetFlareSize(mat, size_x, size_y);
+            float flare_size = visibility * size;
+            float h = (float)size_y * flare_size;
+            float w = (float)size_x * flare_size;
+            if(!i){
+               w = w * (glow + 1.0f);
+               h *= glow + 1.0f;
+            }
+            w = w * (glow + 1.0f);
+            h *= glow + 1.0f;
+            if(ProjectToScreen(p)){
+               float x0 = p.x - (w * .5f), y0 = p.y - (h * .5f), x1 = p.x + w * .5f, y1 = p.y + .5f * h;
+               TLVERTEX verts[4];
+               unsigned int diffuse;
+               diffuse = FlareColor(!i ? visibility * alpha : (glow * alpha) * visibility, color);
+               verts[0].x = x0;
+               verts[0].y = y0;
+               verts[0].z = 0.0f;
+               verts[0].rhw = 1.0f;
+               verts[0].diffuse = diffuse;
+               verts[0].specular = 0;
+               verts[0].u = 0.0f;
+               verts[0].v = 0.0f;
+               verts[1].x = x1;
+               verts[1].y = y0;
+               verts[1].z = 0.0f;
+               verts[1].rhw = 1.0f;
+               verts[1].diffuse = diffuse;
+               verts[1].specular = 0;
+               verts[1].u = 1.0f;
+               verts[1].v = 0.0f;
+               verts[2].x = x0;
+               verts[2].y = y1;
+               verts[2].z = 0.0f;
+               verts[2].rhw = 1.0f;
+               verts[2].diffuse = diffuse;
+               verts[2].specular = 0;
+               verts[2].u = 0.0f;
+               verts[2].v = 1.0f;
+               verts[3].x = x1;
+               verts[3].y = y1;
+               verts[3].z = 0.0f;
+               verts[3].rhw = 1.0f;
+               verts[3].diffuse = diffuse;
+               verts[3].specular = 0;
+               verts[3].u = 1.0f;
+               verts[3].v = 1.0f;
+               if(mat->texture)
+                  m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
+               else
+                  m_pD3DDevice8->SetTexture(0, NULL);
+               SetVertexFormat(VF_TLVERTEX);
+               m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
+            }
+         }
+         return;
       }
    }
 }

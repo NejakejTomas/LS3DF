@@ -724,7 +724,7 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       *shadowed = true;
       return;
    }
-   color = mat_ambient * ambient_sum + light_sum * mat_diffuse + mat_emissive;
+   color = mat_ambient * ambient_sum + mat_diffuse * light_sum + mat_emissive;
    {
       float max_c = max(color.x, max(color.y, color.z));
       if(max_c > 2.0){

@@ -101,12 +101,14 @@ void I3D_camera::UpdateCameraMatrices(){
       m_proj(2, 2) = scale_z;
       m_proj(3, 2) = -(scale_z * range_n);
       m_proj(3, 3) = 1.0f;
-      m_proj_backdrop = m_proj;
       if(scene){
+         m_proj_backdrop = m_proj;
          scale_z = 1.0f / (scene->backdrop_range_f - scene->backdrop_range_n);
          m_proj_backdrop.m[2][2] = scale_z;
          m_proj_backdrop.m[3][2] = -(scale_z * scene->backdrop_range_n);
-      }else{
+      }
+      else{
+         m_proj_backdrop = m_proj;
          scale_z = 1.0f / (range_f * 1000.0f - range_n * 10.0f);
          m_proj_backdrop.m[2][2] = scale_z;
          m_proj_backdrop.m[3][2] = scale_z * range_n * -10.0f;

@@ -537,9 +537,8 @@ void I3D_emitor::UpdateV(){
 //----------------------------
 
                               //not 100%: other register use at the loop start (LS3DF keeps FRAME_SECTOR
-                              // in edx), stack frame 8 bytes larger; LS3DF writes r * p - p * .5 as
-                              // r * p + -p * .5 (fchs, same result); the grow range is copied with integer
-                              // moves instead of the FPU
+                              // in edx); LS3DF has fchs + faddp for r * p - p * .5 (written + -p * .5 it stays
+                              // fsubp here; open)
 // LS3DF 0x1003eb30
 void I3D_emitor::Tick(int time){
    if(!(frm_flags & FRMF_ON))
@@ -637,8 +636,8 @@ void I3D_emitor::Tick(int time){
       elem->color_start = color_start;
       elem->color_end = color_end;
       elem->rotation_speed = (RandFloat() * (rotation_speed_max - rotation_speed_min) + rotation_speed_min) * .001;
-      float grow_min = scale_grow_max > scale_grow_min ? scale_grow_min : scale_grow_max;
-      float grow_max = scale_grow_max < scale_grow_min ? scale_grow_min : scale_grow_max;
+      float grow_min = min(scale_grow_min, scale_grow_max);
+      float grow_max = max(scale_grow_min, scale_grow_max);
       elem->scale_dir = (RandFloat() * (grow_max - grow_min) + grow_min) * .001;
 
       next_out_time = (int)(RandFloat() * out_time_thresh + out_time);
@@ -956,10 +955,8 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: as I3D_object::m_AddFGroups: LS3DF calls C_list::push_back out of line
-                              // in the first C_VBuffer::m_Lock (we inline it) and keeps lp on the stack (we need
-                              // ebp); its sector search loop is not rotated; the calls and their order are the
-                              // same
+                              //not 100%: other stack slots (lod_index and num_verts swapped, rfg 8 bytes lower);
+                              // the calls and their order are the same
 // LS3DF 0x10040820
 void I3D_part_element_base::m_AddFGroups(){
    if(!mesh)
@@ -972,7 +969,7 @@ void I3D_part_element_base::m_AddFGroups(){
       if(src->GetSector())
          AddFGHlpStruct.sector = src->GetSector();
       else{
-         for(I3D_frame *frm = src->parent; ; frm = frm->GetParent()){
+         for(I3D_frame *frm = src->parent; true; frm = frm->GetParent()){
             if(!frm){
                AddFGHlpStruct.sector = pCurrentScene->primary_sector;
                break;
@@ -1107,12 +1104,12 @@ void I3D_part_element_base::m_AddFGroups(){
    rfg.vis = this;
    rfg.clip = frm_flags & FRMF_CLIP;
    rfg.sector = sector ? sector : AddFGHlpStruct.sector;
-   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
+   for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->GetNextFGroup()){
       rfg.fgroup = fg;
-      I3D_material *mat = fg->material;
-      rfg.texture = (mat && (mat->mat_flags & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
+      I3D_material *mat = fg->GetMaterial();
+      rfg.texture = (mat && (mat->GetMatFlags() & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
                               //opaque elements are sorted by texture, the others by depth
-      if(((unknown_26c & 1) && lod_fade * transparency >= 1.0f) == 0){
+      if(!((unknown_26c & 1) && lod_fade * transparency >= 1.0f)){
          rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
          ++AddFGHlpStruct.num_alpha;
       }else{

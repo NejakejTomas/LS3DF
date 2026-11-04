@@ -1281,11 +1281,7 @@ again:
 done:
    for(k = 0; k < 2; k++){
       counts[k] = (int)floor((qS + endPoint[k])*255.0 + 0.5);
-      if(counts[k] < 0)
-         counts[k] = 0;
-      else
-      if(counts[k] > 255)
-         counts[k] = 255;
+      counts[k] = counts[k] < 0 ? 0 : (counts[k] > 255 ? 255 : counts[k]);
    }
    for(k = 2; k < num_colors; k++)
       counts[k] = ((num_colors - k)*counts[0] + (k - 1)*counts[1] + (num_colors - 2)/2) / m1;

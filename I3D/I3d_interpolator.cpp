@@ -121,12 +121,12 @@ void I3D_interpolator::Update(){
                val = &rot_key;
             }
          }
-         if(!((!num_rot || st.blend >= 1.0f) == 0)){
+         if(!(!num_rot || ipol_set->stages[i].blend >= 1.0f)){
+            rot = rot.Slerp(*val, ipol_set->stages[i].blend, false);
+            ++num_rot;
+         }else{
             rot = *val;
             num_rot = 1;
-         }else{
-            rot = rot.Slerp(*val, st.blend, false);
-            ++num_rot;
          }
       }
    }

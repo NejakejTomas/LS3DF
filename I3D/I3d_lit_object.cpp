@@ -1530,12 +1530,12 @@ void I3D_lit_object::m_AddFGroups(){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
       I3D_visual *src_vis = (I3D_visual*)unknown_08;
-      for(I3D_frame *frm = src_vis->parent; ; frm = frm->parent){
+      for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
          }
-         if(frm->type == FRAME_SECTOR){
+         if(frm->GetType() == FRAME_SECTOR){
             AddFGHlpStruct.sector = (I3D_sector*)frm;
             break;
          }
@@ -1590,9 +1590,9 @@ void I3D_lit_object::m_AddFGroups(){
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
 
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.sector = AddFGHlpStruct.sector;
-   rfg.clip = frm_flags & FRMF_CLIP;
    rfg.vis = this;
+   rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.sector = AddFGHlpStruct.sector;
    if(!level.constructed){
                               //no lightmap: the mesh vertices (two UV sets, see litLod::Create), not lit
       if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
@@ -1628,14 +1628,14 @@ void I3D_lit_object::m_AddFGroups(){
                               //add the face groups to the render list (as I3D_object::m_AddFGroups)
       for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
          rfg.fgroup = fg;
-         I3D_material *mat = fg->material;
-         if(!mat || !(mat->mat_flags & MATF_TEXTURE)){
+         I3D_material *mat = fg->GetMaterial();
+         if(!mat || !(mat->GetMatFlags() & MATF_TEXTURE)){
             rfg.texture = NULL;
             rfg.sort_key = 0;
             ++AddFGHlpStruct.num_opaque;
          }else{
             rfg.texture = mat->GetTexture();
-            if(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)){
+            if(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)){
                rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
                ++AddFGHlpStruct.num_alpha;
             }else{
@@ -1763,18 +1763,18 @@ void I3D_lit_object::m_AddFGroups(){
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
       rfg.unknown_0c = first_index;
       rfg.fgroup = fg;
-      I3D_material *mat = fg->material;
-      if(!mat || !(mat->mat_flags & MATF_TEXTURE)){
+      I3D_material *mat = fg->GetMaterial();
+      if(!mat || !(mat->GetMatFlags() & MATF_TEXTURE)){
          rfg.texture = NULL;
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else{
          rfg.texture = mat->GetTexture();
-         if(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)){
+         if(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)){
             rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
             ++AddFGHlpStruct.num_alpha;
          }else{
-            if(mat->mat_flags & MATF_CKEY)
+            if(mat->GetMatFlags() & MATF_CKEY)
                rfg.sort_key = ((lm_uid | 0x8000) << 15) | ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff);
             else
                rfg.sort_key = ((lm_uid & 0x7fff) << 15) | ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff);

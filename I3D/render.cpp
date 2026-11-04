@@ -368,7 +368,10 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
             if(!renderCameraChanged && area->change_count == area->last_change_count)
                continue;
             area->last_change_count = area->change_count;
-            if(!area->CheckPoint(cam_pos)){
+            if(area->CheckPoint(cam_pos)){
+               if(!CurrentActiveAreaList.exist(area))
+                  CurrentActiveAreaList.push_back(area);
+            }else{
                CurrentActiveAreaList.fast_pop(area);
                for(int j = area->sounds.size(); j--; ){
                   I3D_sound *snd = area->sounds[j];
@@ -376,9 +379,6 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                      if(!(snd->snd_flags & SNDF_OUT_AREA))
                         SoundsForDeactivation.push_back(snd);
                }
-            }else{
-               if(!CurrentActiveAreaList.exist(area))
-                  CurrentActiveAreaList.push_back(area);
             }
          }
          I3D_area **active = CurrentActiveAreaList.begin();

@@ -50,15 +50,17 @@ void I3D_volume::UpdateV(){
          break;
       case I3DVOLUME_CYLINDER:
          {
-            S_vector new_scale;
-            new_scale = scale;
+            S_vector new_scale = scale;
             new_scale.y = 1.0f;
             SetScale(new_scale);
          }
          break;
       }
+      UpdateMatrix();
    }
-   UpdateMatrix();
+   else{
+      UpdateMatrix();
+   }
    matrix = f_matrix;
    frm_flags |= FRMF_WMAT_VALID;
 }

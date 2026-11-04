@@ -471,16 +471,15 @@ void I3D_singlemesh::UpdateVBPos(void *dst, unsigned int dst_stride, int lod_ind
 //----------------------------
 
 inline unsigned int I3D_singlemesh::GetLodVertexSize(const I3D_mesh_level *mlevel){
-   if(m_HardwareCaps & 1)
-      return (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) : sizeof(LVERTEX);
-   return (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX);
+   unsigned int level_flags = mlevel->level_flags;
+   return (m_HardwareCaps & 1) ? ((level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) : sizeof(LVERTEX)) :
+      ((level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX));
 }
 
 //----------------------------
 
-//not 100%: other register use (we keep mlevel in a register and 'this' in ebp, LS3DF keeps mlevel on the stack)
-// and other inline decisions (LS3DF calls C_list::push_back out of line in the m_Lock of the skinned vertices, we
-// inline it); the calls and their order are the same
+//not 100%: the size argument of UpdateVBPos0 and UpdateVBPos: LS3DF pushes lod_index first and computes the size in
+// place (GetLodVertexSize as written here computes it before the pushes); the calls and their order are the same
 // LS3DF 0x10055930
 void I3D_singlemesh::m_AddFGroups(){
    if(!mesh)
@@ -489,12 +488,12 @@ void I3D_singlemesh::m_AddFGroups(){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
       I3D_visual *src_vis = (I3D_visual*)unknown_08;
-      for(I3D_frame *frm = src_vis->parent; ; frm = frm->parent){
+      for(I3D_frame *frm = src_vis->parent; true; frm = frm->parent){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
          }
-         if(frm->type == FRAME_SECTOR){
+         if(frm->GetType() == FRAME_SECTOR){
             AddFGHlpStruct.sector = (I3D_sector*)frm;
             break;
          }
@@ -507,7 +506,8 @@ void I3D_singlemesh::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
    if(!mlevel)
@@ -641,15 +641,17 @@ void I3D_singlemesh::m_AddFGroups(){
             mesh_lod->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
             setNewClipState((CLIP_STATE)1);
+            m_pD3DDevice8->ProcessVertices(mesh_lod->vertices.base_index, base_index, num_verts, vb,
+               D3DPV_DONOTCOPYDATA);
          }else{
             m_pD3DDevice8->SetStreamSource(0, mesh_lod->vertices.vb, mesh_lod->vertices.vbuf->m_Stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mesh_lod->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
             setNewClipState((CLIP_STATE)0);
+            m_pD3DDevice8->ProcessVertices(mesh_lod->vertices.base_index, base_index, num_verts, vb,
+               D3DPV_DONOTCOPYDATA);
          }
-         m_pD3DDevice8->ProcessVertices(mesh_lod->vertices.base_index, base_index, num_verts, vb,
-            D3DPV_DONOTCOPYDATA);
                               //vertex fog when the device has no table fog
          if(!(m_HardwareCaps & 4)){
             if(!dst)
@@ -665,23 +667,26 @@ void I3D_singlemesh::m_AddFGroups(){
    }
                               //add the face groups to the render list
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.sector = AddFGHlpStruct.sector;
    rfg.clip = frm_flags & FRMF_CLIP;
    rfg.vis = this;
+   rfg.sector = AddFGHlpStruct.sector;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
       rfg.fgroup = fg;
       I3D_material *mat = fg->material;
-      if(mat && (mat->mat_flags & MATF_TEXTURE))
+      if(mat && (mat->GetMatFlags() & MATF_TEXTURE))
          rfg.texture = mat->GetTexture();
       else
          rfg.texture = NULL;
-      rfg.env_texture = (mat && (mat->mat_flags & MATF_ENV_TEXTURE)) ? mat->GetEnvTexture() : NULL;
+      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+         rfg.env_texture = mat->GetEnvTexture();
+      else
+         rfg.env_texture = NULL;
                               //opaque groups are sorted by texture, transparent ones by depth
       if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && mat->alpha * lod_fade * transparency >= 1.0f){
+      if(!(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
          if(mat->mat_flags & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else

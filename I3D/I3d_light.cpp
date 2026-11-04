@@ -37,11 +37,13 @@ I3D_light::I3D_light():
       rot.Normalize();
       f_matrix.SetRot3(rot);
       dir = (const S_vector&)f_matrix.m[2];
-   }else{
+      range_n_scaled = range_n * world_scale;
+   }
+   else{
       dir = (const S_vector&)f_matrix.m[2];
       dir.Normalize();
+      range_n_scaled = range_n * world_scale;
    }
-   range_n_scaled = range_n * world_scale;
 
    world_dir = dir;
    scaled_color = S_vector(1.0f, 1.0f, 1.0f);

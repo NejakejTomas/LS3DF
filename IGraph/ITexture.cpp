@@ -169,13 +169,13 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                               //bytes from the end of a row back to the start of the row above it
    unsigned int line_step = 0;
    unsigned char *alpha_image = NULL, *alpha_palette = NULL;
-   unsigned int alpha_line_step = 0;
    FILETIME alpha_time;
+   unsigned char *alpha = NULL;
+                              //8-bit alpha made from the alpha image
+   unsigned char bpp = 0;
+   unsigned int alpha_line_step = 0;
    alpha_time.dwHighDateTime = 0;
    alpha_time.dwLowDateTime = 0;
-                              //8-bit alpha made from the alpha image
-   unsigned char *alpha = NULL;
-   unsigned char bpp = 0;
    BITMAPINFOHEADER bmi, alpha_bmi;
    FILETIME time;
    unsigned short width, height;
@@ -305,11 +305,15 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
             "but ITC_EMPTY wasn't used!");
          this->flags |= ITC_EMPTY;
       }
-      size_x = sx;
-      size_y = sy;
       if(this->flags&ITC_HALF_SIZE){
-         sx >>= 1;
+         size_x = sx;
+         size_y = sy;
          sy >>= 1;
+         sx >>= 1;
+      }
+      else{
+         size_x = sx;
+         size_y = sy;
       }
       if(!(this->flags&ITC_KEEP_SIZE)){
          float scale_x = 1.0f;
@@ -673,10 +677,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
    if(!(this->flags&ITC_MEM_IMAGE) && compress_type >= 1 &&
       m_TryPresavedDXT(name, alpha_title, compress_type, &time, &alpha_time)){
       init = true;
-      if(this->flags&ITC_NOT_SHARED)
-         m_UncachedTextureList.push_back(this);
-      else
+      if(!(this->flags&ITC_NOT_SHARED))
          m_CachedTextureList.push_back(this);
+      else
+         m_UncachedTextureList.push_back(this);
       Preload();
       return I3D_OK;
    }
@@ -1653,19 +1657,21 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
                               //errors of the pixels: sy + 1 rows of sx + 2 (one more on each side)
    S_dither_error *err = NULL;
    if(!format && (flags&ITC_DITHER)){
-      unsigned int num_err = (sx + 2) * (sy + 1);
-      err = new S_dither_error[num_err];
-      if(sx <= 1024 && sy <= 1024)
-         memset(err, 0, num_err * sizeof(S_dither_error));
-      else{
-         for(unsigned int i = num_err; i--; ){
-            err[i].r = 0.0f;
-            err[i].g = 0.0f;
-            err[i].b = 0.0f;
-            err[i].a = 0.0f;
+         unsigned int num_err = (sx + 2) * (sy + 1);
+         if(sx <= 1024 && sy <= 1024){
+            err = new S_dither_error[num_err];
+            memset(err, 0, num_err * sizeof(S_dither_error));
+         }
+         else{
+            err = new S_dither_error[num_err];
+            for(unsigned int i = num_err; i--; ){
+               err[i].r = 0.0f;
+               err[i].g = 0.0f;
+               err[i].b = 0.0f;
+               err[i].a = 0.0f;
+            }
          }
       }
-   }
    D3DSURFACE_DESC desc;
    dst->GetDesc(&desc);
    D3DLOCKED_RECT lr;

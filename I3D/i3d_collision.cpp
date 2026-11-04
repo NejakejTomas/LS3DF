@@ -271,29 +271,27 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
       if(frm->type != FRAME_SECTOR)
          return;
    }
-   if(frm->type == FRAME_VISUAL && frm != col_skip_visual){
+   if(frm->GetType() == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
-      if(TestColGeoBSphere(vis->unknown_184.bsphere)){
-         if(!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000)){
-            switch(vis->visual_type){
-            case I3D_VISUAL_LIT_OBJECT:
-            case I3D_VISUAL_BILLBOARD:
-            case I3D_VISUAL_MORPH:
-            case I3D_VISUAL_SINGLEMESH:
-            case I3D_VISUAL_SINGLEMORPH:
-            case I3D_VISUAL_MIRROR:
-            case I3D_VISUAL_OBJECT:
-               TestColGeoVisual(vis);
-               if(col_cb_result == COLL_IGNORE_CHILDREN)
-                  return;
-               break;
-            }
+      if(TestColGeoBSphere(vis->unknown_184.bsphere) && (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+         switch(vis->GetVisualType()){
+         case I3D_VISUAL_LIT_OBJECT:
+         case I3D_VISUAL_BILLBOARD:
+         case I3D_VISUAL_MORPH:
+         case I3D_VISUAL_SINGLEMESH:
+         case I3D_VISUAL_SINGLEMORPH:
+         case I3D_VISUAL_MIRROR:
+         case I3D_VISUAL_OBJECT:
+            TestColGeoVisual(vis);
+            if(col_cb_result == COLL_IGNORE_CHILDREN)
+               return;
+            break;
          }
       }
    }
-   for(I3D_frame *child = frm->first_child; child && !col_stop && col_cb_result != COLL_DONE;
+   for(I3D_frame *child = frm->GetFirstChild(); child && !col_stop && col_cb_result != COLL_DONE;
       child = child->next_sibling)
       TestColGeoFrame(child);
 }

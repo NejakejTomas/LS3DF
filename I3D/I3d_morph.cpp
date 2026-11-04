@@ -349,8 +349,6 @@ void I3D_morph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
 
 //----------------------------
 
-                              //not 100%: other inline decisions: LS3DF calls MorphDef::Release in both inlined
-                              // Clear, we inline it (a heavier Clear or Release doesn't change that; open)
 // LS3DF 0x10035180
 LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    if(!src || src == this)
@@ -372,13 +370,11 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    }
    memset(lods, 0, sizeof(lods));
    Clear();
-   switch(mrph->visual_type){
+   switch(mrph->GetVisualType()){
    case I3D_VISUAL_MORPH:
    case I3D_VISUAL_SINGLEMORPH:
                               //a mirrored copy only shares the mesh
-      if(vis_flags & VISF_MIRROR_COPY)
-         goto copy_mesh;
-      {
+      if(!(vis_flags & VISF_MIRROR_COPY)){
                               //original bug: a single morph's morphBase is at another offset, but it is
                               // read as an I3D_morph's (see docs/original-bugs.md)
          LS3D_RESULT ir = DuplicateMorphDef(mrph);
@@ -400,27 +396,26 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
          flags |= MORPHF_HAS_DEF;
          SetMesh(mo, false);
          mo->Release();
+         lightness = mrph->lightness;
+         transparency = mrph->transparency;
+         break;
       }
-      transparency = mrph->transparency;
-      lightness = mrph->lightness;
-      break;
    case I3D_VISUAL_LIT_OBJECT:
    case I3D_VISUAL_BILLBOARD:
    case I3D_VISUAL_SINGLEMESH:
    case I3D_VISUAL_LENSF:
    case I3D_VISUAL_OBJECT:
-copy_mesh:
       SetMesh(mrph->mesh, false);
-      transparency = mrph->transparency;
       lightness = mrph->lightness;
+      transparency = mrph->transparency;
       break;
    default:
       return I3DERR_GENERIC;
    }
-   vis_flags = mrph->vis_flags & VISF_DUPLICATE_MASK;
+   vis_flags = mrph->GetVisFlags() & VISF_DUPLICATE_MASK;
    bound_volume = mrph->bound_volume;
-   if(mrph->vis_flags & VISF_0040){
-      if(!(mrph->vis_flags & VISF_40000))
+   if(mrph->GetVisFlags() & VISF_0040){
+      if(!(mrph->GetVisFlags() & VISF_40000))
          mrph->UpdateWBoundProc();
       unknown_184 = mrph->unknown_184;
    }else
@@ -432,9 +427,6 @@ copy_mesh:
 
 //----------------------------
 
-//not 100%: other inline decisions (LS3DF calls C_list::push_back out of line in the first 4 C_VBuffer::m_Lock,
-// we inline it in all 6) and other register use (we need ebp); the search of the sector loop has the test at
-// the bottom (see docs/codegen.md, "Open problems"); the calls and their order are the same
 // LS3DF 0x100354f0
 void I3D_morph::m_AddFGroups(){
    if(!mesh)
@@ -443,12 +435,12 @@ void I3D_morph::m_AddFGroups(){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
       I3D_visual *src_vis = (I3D_visual*)unknown_08;
-      for(I3D_frame *frm = src_vis->parent; ; frm = frm->parent){
+      for(I3D_frame *frm = src_vis->parent; true; frm = frm->parent){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
          }
-         if(frm->type == FRAME_SECTOR){
+         if(frm->GetType() == FRAME_SECTOR){
             AddFGHlpStruct.sector = (I3D_sector*)frm;
             break;
          }
@@ -461,7 +453,8 @@ void I3D_morph::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
    if(!mlevel)
@@ -515,10 +508,10 @@ void I3D_morph::m_AddFGroups(){
       lp->frame_change_count = change_count;
    }else
       changed = false;
-   unsigned int base_index = lp->vertices.base_index;
-   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
                               //locked when needed
    unsigned char *dst = NULL;
+   unsigned int base_index = lp->vertices.base_index;
+   IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
                               //UV animation of the mesh
    if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset)){
       lp->UpdateUV((mlevel->level_flags & MLF_ENV_TEXTURE) ? LODC_UV2 : LODC_UV1, mlevel->num_vertices,
@@ -602,14 +595,15 @@ void I3D_morph::m_AddFGroups(){
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)1);
+         m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }else{
          m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)0);
+         m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }
-      m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
                               //vertex fog when the device has no table fog
       if(!(m_HardwareCaps & 4)){
          if(!dst)
@@ -624,17 +618,17 @@ void I3D_morph::m_AddFGroups(){
    }
                               //add the face groups to the render list
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.sector = AddFGHlpStruct.sector;
    rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.sector = AddFGHlpStruct.sector;
    rfg.vis = this;
    for(I3D_face_group *fg = mlevel->fgroups; fg; ){
       rfg.fgroup = fg;
-      I3D_material *mat = fg->material;
-      if(mat && (mat->mat_flags & MATF_TEXTURE))
+      I3D_material *mat = fg->GetMaterial();
+      if(mat && (mat->GetMatFlags() & MATF_TEXTURE))
          rfg.texture = mat->GetTexture();
       else
          rfg.texture = NULL;
-      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+      if(mat && (mat->GetMatFlags() & MATF_ENV_TEXTURE))
          rfg.env_texture = mat->GetEnvTexture();
       else
          rfg.env_texture = NULL;
@@ -643,8 +637,8 @@ void I3D_morph::m_AddFGroups(){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(lod_fade * mat->alpha * transparency < 1.0f)){
-         if(mat->mat_flags & MATF_CKEY)
+      if(!(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)) && !(lod_fade * mat->alpha * transparency < 1.0f)){
+         if(mat->GetMatFlags() & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
             rfg.sort_key = (rfg.texture ? rfg.texture->uid : 0) & 0x7fff;
@@ -654,7 +648,7 @@ void I3D_morph::m_AddFGroups(){
          ++AddFGHlpStruct.num_alpha;
       }
       AddFGHlpStruct.fgroups.push_back(rfg);
-      fg = fg->next;
+      fg = fg->GetNextFGroup();
    }
 }
 

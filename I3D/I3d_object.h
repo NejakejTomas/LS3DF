@@ -98,7 +98,7 @@ protected:
    lod *lods[I3D_OBJECT_NUM_LODS];  //+0x1e4
                               //+0x20c, level of detail chosen by GetObjectLOD; with VISF_0010 the level whose
                               // material is used (name is a guess)
-   int curr_lod;
+   unsigned int curr_lod;
    float lightness;           //+0x210, SetLightness (name is a guess)
    float transparency;        //+0x214, SetTransparency (name is a guess)
                               //+0x218, 1.0, or less while the last level of detail fades out (name is a guess)

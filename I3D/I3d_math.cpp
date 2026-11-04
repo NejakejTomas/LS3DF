@@ -1422,35 +1422,41 @@ static inline S_vector RotateRightUp(const S_quat &q){
                               // final q1 * q2, our build runs out of inline budget (see docs/matching.md)
 // LS3DF 0x1002eef0
 void I3DAPI S_quat::Make(const S_matrix &m){
-   const S_vector &dir = (const S_vector&)m.m[2];
-   const S_vector &right = (const S_vector&)m.m[0];
-   const S_vector &up = (const S_vector&)m.m[1];
+   float side;
+   S_quat q2;
+   const S_vector &up = m(1);
+   const S_vector &dir = m(2);
    S_vector scale = m.GetScale();
-   if(!(scale.x + scale.y + scale.z < MRG_ZERO)){
-      if(scale.x * scale.y * scale.z < MRG_ZERO){
-                              //a zero row: rebuild it from the other two, then try again
-         S_matrix fixed = m;
-         S_vector &fixed_right = (S_vector&)fixed.m[0];
-         S_vector &fixed_up = (S_vector&)fixed.m[1];
-         S_vector &fixed_dir = (S_vector&)fixed.m[2];
+   if(scale.x + scale.y + scale.z < MRG_ZERO){
+      v.z = 0.0f;
+      s = 1.0f;
+      v.y = 0.0f;
+      v.x = 0.0f;
+      return;
+   }
+   if(scale.y * scale.x * scale.z < MRG_ZERO){
+                           //a zero row: rebuild it from the other two, then try again
+      S_matrix fixed = m;
+      S_vector &fixed_dir = (S_vector&)fixed.m[2];
+      if(scale.x < MRG_ZERO){
+         fixed(0) = up.Cross(dir);
+         scale.x = fixed(0).Magnitude();
          if(scale.x < MRG_ZERO){
-            fixed_right = up.Cross(dir);
-            scale.x = fixed_right.Magnitude();
-            if(scale.x < MRG_ZERO){
-               fixed_right = S_vector(1.0f, 0.0f, 0.0f);
-               scale.x = 1.0f;
-            }
+            fixed(0) = S_vector(1.0f, 0.0f, 0.0f);
+            scale.x = 1.0f;
          }
-         if(scale.y < MRG_ZERO){
-            fixed_up = right.Cross(dir);
-            scale.y = fixed_up.Magnitude();
+      }
+      {
             if(scale.y < MRG_ZERO){
-               fixed_up = S_vector(0.0f, 1.0f, 0.0f);
+            fixed(1) = m(0).Cross(dir);
+            scale.y = fixed(1).Magnitude();
+            if(scale.y < MRG_ZERO){
+               fixed(1) = S_vector(0.0f, 1.0f, 0.0f);
                scale.y = 1.0f;
             }
          }
          if(scale.z < MRG_ZERO){
-            fixed_dir = right.Cross(up);
+            fixed_dir = m(0).Cross(up);
             scale.z = fixed_dir.Magnitude();
             if(scale.z < MRG_ZERO){
                fixed_dir = S_vector(0.0f, 0.0f, 1.0f);
@@ -1465,45 +1471,43 @@ void I3DAPI S_quat::Make(const S_matrix &m){
             s = q.s;
             return;
          }
+         }
+   }else{
+      float inv_scale_y = 1.0f / scale.y;
+      float inv_scale_x = 1.0f / scale.x;
+      S_vector norm_up = up * inv_scale_y;
+      S_vector norm_right_up = norm_up + m(0) * inv_scale_x;
+                           //q1: rotate the y axis to up
+      S_quat q1;
+      if(!((1.0 - MRG_ZERO) <= fabs(norm_up.y))){
+         S_vector axis;
+         axis.SetNormalized(S_vector(norm_up.z, 0.0f, -norm_up.x));
+         q1.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(norm_up.y));
       }else{
-         float inv_scale_x = 1.0f / scale.x;
-         float inv_scale_y = 1.0f / scale.y;
-         S_vector norm_up = up * inv_scale_y;
-         S_vector norm_right_up = norm_up + right * inv_scale_x;
-                              //q1: rotate the y axis to up
-         S_quat q1;
-         if(fabs(norm_up.y) >= 1.0 - MRG_ZERO){
-            q1 = (norm_up.y > 0.0f) ? S_quat(1.0f, S_vector(0.0f, 0.0f, 0.0f)) :
-               S_quat(0.0f, S_vector(0.0f, 0.0f, 1.0f));
-         }else{
-            S_vector axis;
-            axis.SetNormalized(S_vector(norm_up.z, 0.0f, -norm_up.x));
-            q1.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(norm_up.y));
-         }
-                              //q2: rotate around up so that right matches
-         S_vector q1_right = RotateRightUp(q1) - norm_up;
-         S_vector m_right = norm_right_up - norm_up;
-         float cos_angle = q1_right.Dot(m_right);
-         S_quat q2;
-         if(!(fabs(cos_angle) >= 1.0 - MRG_ZERO)){
-            S_vector axis;
-            axis.SetNormalized(S_vector(q1_right.y * m_right.z - q1_right.z * m_right.y,
-               q1_right.z * m_right.x - q1_right.x * m_right.z,
-               q1_right.x * m_right.y - q1_right.y * m_right.x));
-            q2.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(cos_angle));
-         }else{
-            float side = m_right.Dot(S_vector(norm_up.y * q1_right.z - norm_up.z * q1_right.y,
-               norm_up.z * q1_right.x - norm_up.x * q1_right.z,
-               norm_up.x * q1_right.y - norm_up.y * q1_right.x));
-            float angle = (cos_angle > 0.0f) ? 0.0f : PI;
-            if(side > 0.0f)
-               q2.Make(S_vector(-norm_up.x, -norm_up.y, -norm_up.z), angle);
-            else
-               q2.Make(norm_up, angle);
-         }
-         *this = q1 * q2;
-         return;
+         q1 = (norm_up.y > 0.0f) ? S_quat(1.0f, S_vector(0.0f, 0.0f, 0.0f)) :
+            S_quat(0.0f, S_vector(0.0f, 0.0f, 1.0f));
       }
+                           //q2: rotate around up so that right matches
+      S_vector q1_right = RotateRightUp(q1) - norm_up;
+      S_vector m_right = norm_right_up - norm_up;
+      float cos_angle = q1_right.Dot(m_right);
+      
+      if(!(fabs(cos_angle) >= 1.0 - MRG_ZERO)){
+         S_vector axis;
+         axis.SetNormalized(S_vector(q1_right.y * m_right.z - q1_right.z * m_right.y,
+            q1_right.z * m_right.x - q1_right.x * m_right.z,
+            q1_right.x * m_right.y - q1_right.y * m_right.x));
+         q2.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(cos_angle));
+      }else{
+         
+         side = m_right.Dot(S_vector(((norm_up.y * q1_right.z) - norm_up.z * q1_right.y),
+            norm_up.z * q1_right.x - norm_up.x * q1_right.z,
+            norm_up.x * q1_right.y - norm_up.y * q1_right.x));
+         float angle = (cos_angle > 0.0f) ? 0.0f : PI;
+         q2.Make((side > 0.0f) ? S_vector(-norm_up.x, -norm_up.y, -norm_up.z) : norm_up, angle);
+      }
+      *this = q1 * q2;
+      return;
    }
    v.z = 0.0f;
    s = 1.0f;
