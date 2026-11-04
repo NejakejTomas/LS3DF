@@ -1023,6 +1023,7 @@ DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies(){
                               //the color doubled per channel (up to 0xff), alpha kept: for devices without
                               // D3DTOP_MODULATE2X (m_ProblemFlags 4); name is ours
 static inline unsigned int DoubleColor(unsigned int c){
+   unsigned int a = c & 0xff000000;
    unsigned int r = (c >> 15) & 0x1fe;
    if(r > 255)
       r = 255;
@@ -1032,14 +1033,13 @@ static inline unsigned int DoubleColor(unsigned int c){
    unsigned int b = (c & 0xff) * 2;
    if(b > 255)
       b = 255;
-   return (((r << 8) | g) << 8) | b | (c & 0xff000000);
+   return (((r << 8) | g) << 8) | b | a;
 }
 
                               //what SetWeatherSystemParam updates after the change
 #define WS_UPDATE_COLORS      1           //the colors in ws_vertices
 #define WS_UPDATE_SHAPES      2           //the corners of the elements
 
-                              //not 100%: other layout of the case blocks and register use
 // LS3DF 0x1004bce0
 void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
                               //float values come as their bits (I3DIntAsFloat)
@@ -1064,32 +1064,38 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
          ws_flags &= ~WSF_0004;
       return;
    case WS_PARAM_COLOR_1:
-      ws_color_1 = value;
       update = WS_UPDATE_COLORS;
-      break;
-   case WS_PARAM_6:
-      ws_param_6 = I3DIntAsFloat(value);
-      update = WS_UPDATE_SHAPES;
+      ws_color_1 = value;
       break;
    case WS_PARAM_COLOR_2:
-      ws_color_2 = value;
       update = WS_UPDATE_COLORS;
+      ws_color_2 = value;
       break;
    case WS_PARAM_5:
       ws_param_5 = I3DIntAsFloat(value) * .001f;
       return;
+   case WS_PARAM_6:
+      ws_param_6 = I3DIntAsFloat(value);
+      update = WS_UPDATE_SHAPES;
+      break;
+                              //the new value as a reference, the other one as double: gives LS3DF's x87 code
+                              // (a guess, docs/todo-after-matching.md)
+   case WS_PARAM_AREA_SIZE:{
+      ws_area_size = I3DIntAsFloat(value);
+      double height = GetAreaHeight();
+      const float &size = GetAreaSize();
+      ws_area_radius = (float)sqrt(size * size + height * height);
+   }return;
+   case WS_PARAM_AREA_HEIGHT:{
+      ws_area_height = I3DIntAsFloat(value);
+      const float &height = GetAreaHeight();
+      double size = GetAreaSize();
+      ws_area_radius = (float)sqrt(size * size + height * height);
+   }return;
    case WS_PARAM_7:
       ws_param_7 = I3DIntAsFloat(value) * .5f;
       update = WS_UPDATE_SHAPES;
       break;
-   case WS_PARAM_AREA_HEIGHT:
-      ws_area_height = I3DIntAsFloat(value);
-      ws_area_radius = (float)sqrt(I3DIntAsFloat(value) * I3DIntAsFloat(value) + ws_area_size * ws_area_size);
-      return;
-   case WS_PARAM_AREA_SIZE:
-      ws_area_size = I3DIntAsFloat(value);
-      ws_area_radius = (float)sqrt((I3DIntAsFloat(value) * I3DIntAsFloat(value)) + ws_area_height * ws_area_height);
-      return;
    case WS_PARAM_10:
       ws_param_10 = value;
                               //more elements than ws_vertices has room for: m_UpdateWeatherSystem allocates it
@@ -1120,16 +1126,14 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
          update = WS_UPDATE_SHAPES;
       }
       break;
-   default:
-      return;
    case WS_PARAM_15:
-      if(value != 1){
-         if(value != 2)
-            ws_flags &= ~(WSF_0200 | WSF_0400);
-         else
-            ws_flags |= WSF_0400;
-      }else
-         ws_flags |= WSF_0200;
+      switch(value){
+      case 1: ws_flags |= WSF_0200; break;
+      case 2: ws_flags |= WSF_0400; break;
+      default: ws_flags &= ~(WSF_0200 | WSF_0400);
+      }
+      return;
+   default:
       return;
    }
 
@@ -1422,7 +1426,8 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
       we->pos = pos;
                               //not in front of the camera, or outside the view
-      if(cam_dir.Dot(to_pos) <= 0.0f)
+      float dot = cam_dir.Dot(to_pos);
+      if(dot <= 0.0f)
          continue;
       to_pos.Normalize();
       if(cam_dir.Dot(to_pos) <= cos_view)

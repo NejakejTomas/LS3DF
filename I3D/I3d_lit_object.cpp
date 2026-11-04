@@ -685,8 +685,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            const S_vector2 &uv1 = verts[tri.vertex[1]].lm_pos;
                            const S_vector2 &uv2 = verts[tri.vertex[2]].lm_pos;
                            float s, t;
-                           S_vector2 edge_dir = uv2 - uv1;
                            S_vector2 p_dir = point - uv0;
+                           S_vector2 edge_dir = uv2 - uv1;
                            if(!LineLineIntersect(S_vector(uv0.x, uv0.y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(uv1.x, uv1.y, 0.0f),
                               S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
 

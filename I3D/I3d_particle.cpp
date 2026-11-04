@@ -586,7 +586,7 @@ void I3D_emitor::Tick(int time){
                               //random position around the emitor
       S_vector pos = GetMatrix()(3);
       pos.x += RandFloat() * param_6 - param_6 * .5;
-      pos.y = pos.y + (RandFloat() * param_6 - param_6 * .5);
+      pos.y += RandFloat() * param_6 - .5 * param_6;
       pos.z += RandFloat() * param_6 - param_6 * .5;
       elem->SetPos(pos);
 
@@ -617,7 +617,7 @@ void I3D_emitor::Tick(int time){
       elem->dest_dir.Normalize();
       elem->prev_dir = elem->base_dir;
       elem->curr_dir = elem->dest_dir;
-      elem->curr_dir.x = elem->curr_dir.x + (param_7 * .5 - RandFloat() * param_7);
+      elem->curr_dir.x += param_7 * .5 - RandFloat() * param_7;
       elem->curr_dir.y += param_7 * .5 - param_7 * RandFloat();
       elem->curr_dir.z = elem->curr_dir.z + (param_7 * .5 - RandFloat() * param_7);
       elem->curr_dir.Normalize();

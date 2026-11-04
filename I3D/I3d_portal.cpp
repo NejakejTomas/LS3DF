@@ -197,8 +197,8 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
          continue;
       const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
       S_vector pos = bs.pos;
-      float radius = bs.radius;
       float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
+      float radius = bs.radius;
       if(frm->type == FRAME_VISUAL){
          float depth = view_dist + 10000.0f;
          if(depth < 0.0f)
@@ -648,9 +648,9 @@ p3_done:
    S_vector c2 = S_vector(half_x, half_y, near_z) * pCurrentCamera->unknown_224;
    S_vector c3 = S_vector(half_x, -half_y, near_z) * pCurrentCamera->unknown_224;
    S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
-   float view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
-   S_frustum_normal view_n = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
    S_plane planes[4];
+   S_frustum_normal view_n = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+   float view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
    planes[0].ComputePlane(cam_pos, c0, c1);
    planes[1].ComputePlane(cam_pos, c3, c2);
    planes[2].ComputePlane(cam_pos, c2, c0);
@@ -659,14 +659,14 @@ p3_done:
       S_vector pos = occ->sphere_pos;
       float dist = view_n.x * pos.x + pos.y * view_n.y + pos.z * view_n.z + view_d;
       occ->distance = dist;
-      if(!(occ->sphere_radius + dist <= pCurrentCamera->range_n) && !(dist - occ->sphere_radius >= pCurrentCamera->range_f)){
-         float neg_radius = -occ->sphere_radius;
-         if(neg_radius < planes[0].normal.Dot(pos) + planes[0].d &&
-            neg_radius < planes[1].normal.Dot(pos) + planes[1].d &&
-            neg_radius < planes[2].normal.Dot(pos) + planes[2].d &&
-            neg_radius < planes[3].d + planes[3].normal.Dot(pos))
-            occ->frm_flags |= FRMF_IN_VIEW;
-      }
+      if(!(occ->sphere_radius + dist > pCurrentCamera->range_n && dist - occ->sphere_radius < pCurrentCamera->range_f))
+         continue;
+      float neg_radius = -occ->sphere_radius;
+      if(neg_radius < planes[0].normal.Dot(pos) + planes[0].d &&
+         neg_radius < planes[1].normal.Dot(pos) + planes[1].d &&
+         neg_radius < planes[2].normal.Dot(pos) + planes[2].d &&
+         neg_radius < planes[3].d + planes[3].normal.Dot(pos))
+         occ->frm_flags |= FRMF_IN_VIEW;
    }
 }
 

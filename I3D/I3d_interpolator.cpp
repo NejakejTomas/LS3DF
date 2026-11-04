@@ -89,10 +89,10 @@ void I3D_interpolator::Update(){
    for(i = 0; IPOL_NUM_STAGES > i; i++, tr++){
       if(ipol_set->stages[i].is_on && (tr->flags & IPTF_ROT) && !(0.0f >= ipol_set->stages[i].blend)){
          const S_ipol_stage &st = ipol_set->stages[i];
+         unsigned short *times = tr->rot_keys;
          int time = st.curr_time;
          t = (unsigned short)(time / 40);
          int num = tr->num_rot_keys;
-         unsigned short *times = tr->rot_keys;
          S_quat *q0 = (num & 1) ? (S_quat*)(times + num) : (S_quat*)(times + num + 1);
          const S_quat *val = q0;
          t0 = times[0];
@@ -121,7 +121,7 @@ void I3D_interpolator::Update(){
                val = &rot_key;
             }
          }
-         if(!(!num_rot || ipol_set->stages[i].blend >= 1.0f)){
+         if(num_rot && !(ipol_set->stages[i].blend >= 1.0f)){
             rot = rot.Slerp(*val, ipol_set->stages[i].blend, false);
             ++num_rot;
          }else{
@@ -200,10 +200,10 @@ void I3D_interpolator::Update(){
          }
       }else{
          if(flags & POSEF_POS){
-            if(!num_pos)
-               pos = pose->pos;
-            else
+            if(num_pos)
                pos = pose->pos * pose_blend + pos * (1.0f - pose_blend);
+            else
+               pos = pose->pos;
             ++num_pos;
          }
          if(flags & POSEF_SCALE){

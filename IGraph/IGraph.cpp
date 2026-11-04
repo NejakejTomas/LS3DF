@@ -2888,6 +2888,8 @@ bool IGraph::GetGammaRamp(LS3DGAMMARAMP *ramp){
 //----------------------------
                               //not 100%: code order matches; register roles and stack slots differ, and
                               // LS3DF doesn't fold (nx + 1) * 4 + 3 into nx * 4 + 7
+                              //the top row's 'ofs' set in both branches of 'wx0 > MRG_ZERO' gives code
+                              // closer to LS3DF's (see docs/todo-after-matching.md)
 // LS3DF 0x100727d0
 bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigned char *src, int dst_sx,
    int dst_sy, unsigned int dst_pitch, unsigned char **dst, unsigned int bpp, int filter){
@@ -2938,15 +2940,17 @@ bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigne
                               //(byte 3 is read at i * 4, not i * bpp: same, it is read only for bpp 4)
                               //top row
             if(wy0 > MRG_ZERO){
-               int ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
+               int ofs;
                if(wx0 > MRG_ZERO){
+                  ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
                   c0 += src[ofs] * wx0 * wy0;
                   c1 += src[ofs + 1] * wx0 * wy0;
                   c2 += src[ofs + 2] * wx0 * wy0;
                   if(bpp == 4)
                      c3 += src[ofs + 3] * wx0 * wy0;
                   weight += wx0 * wy0;
-               }
+               }else
+                  ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
                if(nx > 0){
                   for(int i = 1; i <= nx; i++){
                      c0 += src[ofs + i * bpp] * wy0;
