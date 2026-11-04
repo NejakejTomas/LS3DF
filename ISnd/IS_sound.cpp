@@ -26,11 +26,13 @@ void UpdateSoundManagement(){
       if(snd_playing[i].loop)
          continue;
       snd_playing[i].lpDSB8->GetStatus(&status);
-      if(status&DSBSTATUS_PLAYING){
-         if(time - snd_playing[i].start_time < snd_playing[i].snd->GetSource()->GetPlayTime())
-            continue;
-         snd_playing[i].lpDSB8->Stop();
+      if(!(status&DSBSTATUS_PLAYING)){
+         snd_playing.fast_remove(i);
+         continue;
       }
+      if(time - snd_playing[i].start_time < snd_playing[i].snd->GetSource()->GetPlayTime())
+         continue;
+      snd_playing[i].lpDSB8->Stop();
       snd_playing.fast_remove(i);
    }
    if(!snd_waiting.size())

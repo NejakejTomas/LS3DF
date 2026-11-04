@@ -105,11 +105,13 @@ LS3D_RESULT ISND_source::Open(const char *fname, unsigned int flags){
    memset(&desc, 0, sizeof(desc));
    desc.dwSize = sizeof(desc);
    desc.dwFlags = DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLVOLUME | ((open_flags & ISND_3DBUFFER) ? DSBCAPS_CTRL3D : 0);
-   if(!(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(flags & ISND_SYSMEM))
+   if(!(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(flags & ISND_SYSMEM)){
       desc.dwFlags |= DSBCAPS_LOCDEFER;
-   else
+      desc.dwBufferBytes = chunk.size;
+   }else{
       desc.dwFlags |= DSBCAPS_LOCSOFTWARE;
-   desc.dwBufferBytes = chunk.size;
+      desc.dwBufferBytes = chunk.size;
+   }
    desc.lpwfxFormat = &wave_format;
    if(desc.dwFlags & DSBCAPS_CTRL3D)
       desc.guid3DAlgorithm = DS3DALG_HRTF_FULL;

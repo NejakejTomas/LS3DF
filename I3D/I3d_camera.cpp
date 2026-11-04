@@ -126,8 +126,8 @@ void I3D_camera::UpdateCameraMatrices(){
    m_proj(2, 3) = 1.0f;
    m_proj(3, 2) = -(scale_z * range_n);
    near_half_x = range_n / ctg;
-   near_half_y = range_n / ctg_y;
    m_proj_backdrop = m_proj;
+   near_half_y = range_n / ctg_y;
    if(scene){
       scale_z = scene->backdrop_range_f / (scene->backdrop_range_f - scene->backdrop_range_n);
       m_proj_backdrop.m[2][2] = scale_z;

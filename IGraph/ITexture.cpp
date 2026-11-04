@@ -1205,7 +1205,7 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
       {
          unsigned int *p = (unsigned int*)bits;
                               //bytes from the end of a row to the start of the next one
-         int skip = pitch - sx * 4;
+         int skip = pitch - (sx << 2);
          for(unsigned int y = sy; y; y--){
             for(unsigned int x = sx; x; x--)
                *p++ = color;
@@ -1219,7 +1219,7 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
    case D3DFMT_A4R4G4B4:
       {
          unsigned short *p = (unsigned short*)bits;
-         int skip = pitch - sx * 2;
+         int skip = pitch - (sx << 1);
          for(unsigned int y = sy; y; y--){
             for(unsigned int x = sx; x; x--)
                *p++ = (unsigned short)color;

@@ -435,10 +435,14 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, un
       int min_y = y0, max_y = y0;
       if(y1 < min_y)
          min_y = y1;
-      if(y2 < min_y)
+      if(y2 < min_y){
          min_y = y2;
-      if(y1 > max_y)
-         max_y = y1;
+         if(y1 > max_y)
+            max_y = y1;
+      }else{
+         if(y1 > max_y)
+            max_y = y1;
+      }
       if(y2 > max_y)
          max_y = y2;
 
