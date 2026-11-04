@@ -1093,13 +1093,27 @@ LS3D_RESULT I3D_lit_object::Destruct(unsigned int){
 
 //----------------------------
 
+                              //number of set bits in 'bits' (name ours; a helper gives LS3DF's operand order)
+static unsigned char CountBits(unsigned char bits){
+
+   unsigned char count = 0;
+   int mask = 1;
+   for(int i = 0; i < 8; i++){
+      if(bits & mask)
+         count++;
+      mask <<= 1;
+   }
+   return count;
+}
+
+//----------------------------
+
                               //counts of one LOD in the file (name is a guess)
 struct S_lit_lod_header{
    unsigned short num_rects;
    unsigned short num_fgroups;
 };
 
-                              //not 100%: register use and stack slots
 // LS3DF 0x10026980
 LS3D_RESULT I3D_lit_object::Load(int handle){
 
@@ -1112,12 +1126,9 @@ LS3D_RESULT I3D_lit_object::Load(int handle){
    unsigned char level_bits;
    dtaRead(handle, &level_bits, 1);
    if(level_bits){
-      unsigned char num_levels = 0;
-      for(unsigned char bit = 1; bit; bit <<= 1){
-         if(level_bits & bit)
-            num_levels++;
-      }
-      for(int level_i = 0; level_i < num_levels; level_i++){
+                              //now the number of levels (LS3DF keeps it in the same byte)
+      level_bits = CountBits(level_bits);
+      for(int level_i = 0; level_i < level_bits; level_i++){
          S_lit_level_header header;
          if(dtaRead(handle, &header, sizeof(header)) != sizeof(header)){
             dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this, GetName(),
@@ -1229,28 +1240,29 @@ LS3D_RESULT I3D_lit_object::Load(int handle){
                         delete lit_lod;
                         return I3DERR_OUTOFMEM;
                      }
-                     if(dtaRead(handle, data, size_x * size_y * 3) != size_x * size_y * 3){
+                     int num_read = dtaRead(handle, data, size_x * size_y * 3);
+                     if(num_read != size_x * size_y * 3){
                         delete data;
                         dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
                            GetName(), handle);
                         delete lit_lod;
                         return I3DERR_FILECORRUPTED;
                      }
-                     if(mip){
-                        delete data;
+                     if(!mip){
+                        if(size_x == LM_COLOR_RECT_SIZE && size_y == LM_COLOR_RECT_SIZE){
+                              //bug of the original: 'data' is not freed (docs/original-bugs.md)
+                           dbgPrintf("!! LM size 1x1   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
+                              GetName(), handle);
+                           delete lit_lod;
+                           return I3DERR_FILECORRUPTED;
+                        }
+                        rect->data = data;
+                        rect->size_x = rect->lm_size_x = size_x;
+                        rect->size_y = rect->lm_size_y = size_y;
+                        rect->area = size_x * size_y;
                         continue;
                      }
-                     if(size_x == LM_COLOR_RECT_SIZE && size_y == LM_COLOR_RECT_SIZE){
-                              //bug of the original: 'data' is not freed (docs/original-bugs.md)
-                        dbgPrintf("!! LM size 1x1   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this, GetName(),
-                           handle);
-                        delete lit_lod;
-                        return I3DERR_FILECORRUPTED;
-                     }
-                     rect->data = data;
-                     rect->size_x = rect->lm_size_x = size_x;
-                     rect->size_y = rect->lm_size_y = size_y;
-                     rect->area = size_x * size_y;
+                     delete data;
                   }
                }
                               //lit vertices: lightmap UVs and mesh vertex + rectangle
@@ -1340,7 +1352,8 @@ LS3D_RESULT I3D_lit_object::Load(int handle){
                      ReportError(I3DERR_OUTOFMEM, 3);
                      return I3DERR_OUTOFMEM;
                   }
-                  if(dtaRead(handle, face_rects, num_faces * 2) != num_faces * 2){
+                  int num_read = dtaRead(handle, face_rects, num_faces * 2);
+                  if(num_read != num_faces * 2){
                               //(reports "out of memory" too)
                      dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
                         GetName(), handle);
