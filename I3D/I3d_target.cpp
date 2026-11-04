@@ -132,9 +132,6 @@ void I3D_target::UpdateV(){
 
 //----------------------------
 
-                              //not 100%: 'this' is in edi and the frame of the look-at branch in esi (LS3DF:
-                              // the other way round), and the inverse's temporary is copied before the
-                              // pushes; the code order matches
 // LS3DF 0x100599b0
 void I3D_target::UpdateFrames(){
    if(!frames.size())
@@ -154,10 +151,9 @@ void I3D_target::UpdateFrames(){
          }
       }else
       if(target_flags & (TGTF_COPY_DIR | TGTF_COPY_POS | TGTF_COPY_SCALE)){
-         I3D_frame *prnt = (*frms)->GetParent();
-         if(prnt){
+         if((*frms)->GetParent()){
                               //the target's matrix in the space of the frame's parent
-            S_matrix m = prnt->GetMatrix();
+            S_matrix m = (*frms)->GetParent()->GetMatrix();
             m.Inverse(S_matrix(m));
             m = GetMatrix() * m;
             if(target_flags & TGTF_COPY_POS)
