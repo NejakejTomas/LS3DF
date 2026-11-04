@@ -867,9 +867,9 @@ I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, f
                               //test the moving sphere against frm's hierarchy: skip it if the move misses its
                               // hierarchy sphere, test its visual if the move's box and sphere hit the visual's
                               // ones, then the children
-                              //not 100%: inline budget: LS3DF calls the S_vector operators of the inlined
-                              // TestColSphereBSphere out of line (we inline operator* and operator+) and the
-                              // constructors of the visual's sphere test; stack layout
+                              //not 100%: inline budget: LS3DF calls the two S_vector constructors and
+                              // Magnitude2 of the visual's sphere test out of line (we inline them; probes,
+                              // asserts and an inline helper for the test don't change it); stack layout
 // LS3DF 0x10012140
 void __fastcall TestColSphereFrame(I3D_frame *frm){
    if(frm == col_skip_frame)
@@ -886,7 +886,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
       return;
    if(frm->type == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
-      if(!(vis->vis_flags & VISF_40000))
+      if(!(vis->GetVisFlags() & VISF_40000))
          vis->UpdateWBoundProc();
       const I3D_bvolume &bvol = vis->unknown_184;
       if(col_bbox.min.x <= bvol.bbox.max.x && bvol.bbox.min.x <= col_bbox.max.x &&
@@ -901,8 +901,8 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
             S_vector p(col_dir.x * d + col_from.x, col_dir.y * d + col_from.y, col_dir.z * d + col_from.z);
             S_vector diff(p.x - bvol.bsphere.pos.x, p.y - bvol.bsphere.pos.y, p.z - bvol.bsphere.pos.z);
             if(diff.Magnitude2() < radius * radius &&
-               (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
-               switch(vis->visual_type){
+               (!(vis->GetVisFlags() & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+               switch(vis->GetVisualType()){
                case I3D_VISUAL_LIT_OBJECT:
                case I3D_VISUAL_BILLBOARD:
                case I3D_VISUAL_MORPH:
@@ -1325,8 +1325,10 @@ void I3D_bbox::Absorb(const S_vector &v){
 
 //----------------------------
 
-                              //not 100%: inline budget: LS3DF calls the S_vector constructors in the Absorb
-                              // argument out of line (TestColSphereHierarchy, same code, inlines them)
+                              //not 100%: inline budget: LS3DF calls both S_vector constructors in the Absorb
+                              // argument out of line, we only the second one (TestColSphereHierarchy, same
+                              // code, inlines them); more getters or probes after it change other decisions;
+                              // stack layout
 // LS3DF 0x10014e50
 I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &dir, float radius, I3D_visual *vis,
    unsigned int flags, S_vector *hit_pos) const{
@@ -1358,7 +1360,7 @@ I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &
       TestColSphereBSphere(vis->unknown_184.bsphere) &&
       (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
 
-      switch(vis->visual_type){
+      switch(vis->GetVisualType()){
       case I3D_VISUAL_LIT_OBJECT:
       case I3D_VISUAL_BILLBOARD:
       case I3D_VISUAL_MORPH:

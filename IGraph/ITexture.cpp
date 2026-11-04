@@ -158,7 +158,9 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
-//not 100%: other register use, stack layout and inline decisions (1717 of 2621 instructions)
+//not 100%: other register use and stack layout (1790 of 2621 instructions); 'sx', 'sy', 'levels' are read with
+// word loads (LS3DF: dword loads, form not found); the mipmap loop keeps 'level_sx - 1' in a stack slot (frame 4
+// bytes smaller) and picks another base for the bottom row pointers
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
@@ -743,21 +745,27 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                ok = m_Convert((unsigned char*)pixels, surface, size_x, size_y, compress_type);
          }else{
             unsigned int dst_pitch = pitch / 2;
-            unsigned char *src_row = mip_src, *dst_row = mip_dst;
-            for(int y = 0; y < (int)level_sy - 1; y += 2){
-               const unsigned char *s0 = src_row, *s1 = src_row + pitch;
-               unsigned char *d = dst_row;
+            for(int y = 0, dy = 0; y < (int)level_sy - 1; y += 2, dy++){
                for(int x = 0; x < (int)level_sx - 1; x += 2){
-                  d[0] = ((s0[4] * 3) >> 3) + ((s1[0] * 3) >> 3) + (s1[4] >> 3) + (s0[0] >> 3);
-                  d[1] = ((s0[5] * 3) >> 3) + ((s1[1] * 3) >> 3) + (s1[5] >> 3) + (s0[1] >> 3);
-                  d[2] = ((s0[6] * 3) >> 3) + ((s1[2] * 3) >> 3) + (s1[6] >> 3) + (s0[2] >> 3);
-                  d[3] = ((s0[7] * 3) >> 3) + ((s1[3] * 3) >> 3) + (s1[7] >> 3) + (s0[3] >> 3);
-                  s0 += 8;
-                  s1 += 8;
-                  d += 4;
+                  int k = dy * dst_pitch + x * 2;
+                              //the 2x2 pixels: top left, top right, bottom left, bottom right
+                  int i0 = y * pitch + x * 4;
+                  int i1 = y * pitch + (x + 1) * 4;
+                  int i2 = (y + 1) * pitch + x * 4;
+                  int i3 = (y + 1) * pitch + (x + 1) * 4;
+                  unsigned short r0 = mip_src[i0 + 2], g0 = mip_src[i0 + 1], b0 = mip_src[i0 + 0],
+                     a0 = mip_src[i0 + 3];
+                  unsigned short r1 = mip_src[i1 + 2], g1 = mip_src[i1 + 1], b1 = mip_src[i1 + 0],
+                     a1 = mip_src[i1 + 3];
+                  unsigned short r2 = mip_src[i2 + 2], g2 = mip_src[i2 + 1], b2 = mip_src[i2 + 0],
+                     a2 = mip_src[i2 + 3];
+                  unsigned short r3 = mip_src[i3 + 2], g3 = mip_src[i3 + 1], b3 = mip_src[i3 + 0],
+                     a3 = mip_src[i3 + 3];
+                  mip_dst[k + 0] = ((b1 * 3) >> 3) + ((b2 * 3) >> 3) + (b3 >> 3) + (b0 >> 3);
+                  mip_dst[k + 1] = ((g1 * 3) >> 3) + ((g2 * 3) >> 3) + (g3 >> 3) + (g0 >> 3);
+                  mip_dst[k + 2] = ((r1 * 3) >> 3) + ((r2 * 3) >> 3) + (r3 >> 3) + (r0 >> 3);
+                  mip_dst[k + 3] = ((a1 * 3) >> 3) + ((a2 * 3) >> 3) + (a3 >> 3) + (a0 >> 3);
                }
-               src_row += pitch * 2;
-               dst_row += dst_pitch;
             }
             level_sx >>= 1;
             level_sy >>= 1;

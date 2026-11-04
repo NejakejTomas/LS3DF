@@ -31,7 +31,9 @@ I3D_VOLUMETYPE I3D_volume::GetVolumeType() const{
 //----------------------------
 
                               //not 100%: LS3DF calls S_vector::operator*= out of line in the inlined
-                              // UpdateMatrix (inline budget), and orders the loads/stores of the SetPos copy
+                              // UpdateMatrix (nested inline decision: 6 or more inline getter calls after
+                              // UpdateMatrix give LS3DF's calls; asserts, weight in UpdateMatrix and
+                              // GetLocalMatrix don't), and orders the loads/stores of the SetPos copy
                               // differently
 // LS3DF 0x1005a860
 void I3D_volume::UpdateV(){
@@ -43,8 +45,6 @@ void I3D_volume::UpdateV(){
          SetPos((const S_vector&)GetMatrix().m[3]);
          break;
       case I3DVOLUME_CAPCYL:
-         SetScale(S_vector(scale.x, scale.x, scale.x));
-         break;
       case I3DVOLUME_6:
          SetScale(S_vector(scale.x, scale.x, scale.x));
          break;
