@@ -388,7 +388,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
 //----------------------------
 
 //not 100%: other inline decision: LS3DF calls C_list::push_back out of line in the first
-// C_VBuffer::m_Lock, we inline it (dummy statements don't change that)
+// C_VBuffer::m_Lock, we inline it. More own weight (up to 300 `((void)0);`) doesn't change it;
+// about 100 more stores of inline consumption do (6 calls of a 16-store inline test helper give
+// LS3DF's calls), so the original has many more inline calls here than our source. Not it:
+// `~bill_matrix` once or per call
 // LS3DF 0x100073c0
 void I3D_billboard::m_AddFGroups(){
    if(!mesh)

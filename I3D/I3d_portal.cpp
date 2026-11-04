@@ -1476,8 +1476,6 @@ void __fastcall ParsePortalsInSector(I3D_sector *sct, I3D_portal *prt){
 
 //----------------------------
 
-                              //not 100%: 1632 bytes vs LS3DF's 1620; the order of the stores that set up the
-                              // box and register use differ, the code order and logic match
 // LS3DF 0x100450a0
 void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
    I3D_portal *prt = scn->portal_ring;
@@ -1494,9 +1492,8 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
                               //common bounding box and centers of both portals
             const S_vector *vp = prt->world_vertices;
             S_vector center = *vp;
-            float max_x = vp->x, min_x = vp->x;
-            float min_y = vp->y, max_y = min_y;
-            float min_z = vp->z, max_z = min_z;
+            float min_x = vp->x, min_y = vp->y, min_z = vp->z;
+            float max_x = vp->x, max_y = vp->y, max_z = vp->z;
             int i;
                               //vp moves to the next vertex before the test, as in LS3DF
             for(i = prt->num_vertices - 1; vp++, i; i--){
@@ -1512,9 +1509,10 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
             }
             center *= 1.0f / (float)prt->num_vertices;
 
-            S_vector center1(0.0f, 0.0f, 0.0f);
+            i = prt1->num_vertices;
             vp = prt1->world_vertices;
-            for(i = prt1->num_vertices; i; i--, vp++){
+            S_vector center1(0.0f, 0.0f, 0.0f);
+            for(; i; i--, vp++){
                S_vector v = *vp;
                if(min_x > v.x) min_x = v.x;
                if(min_y > v.y) min_y = v.y;

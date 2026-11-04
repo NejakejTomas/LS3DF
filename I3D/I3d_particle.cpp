@@ -955,8 +955,12 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: other stack slots (lod_index and num_verts swapped, rfg 8 bytes lower);
-                              // the calls and their order are the same
+                              //not 100%: other stack slots (lod_index/m and num_verts swapped: all have 4
+                              // references, one more for num_verts fixes it, e.g. num_verts in UpdateUV, but
+                              // that changes the load there; fg shares the slot of red instead of vb), one
+                              // reload of lp, one lea operand order. Any added weight (getters, dead code,
+                              // ProcessVertices in both branches) changes 3 inline decisions; the calls and
+                              // their order are the same
 // LS3DF 0x10040820
 void I3D_part_element_base::m_AddFGroups(){
    if(!mesh)
