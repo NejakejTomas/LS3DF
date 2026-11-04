@@ -105,6 +105,16 @@ public:
    unsigned int GetVisFlags() const{ return vis_flags; }   //Insanity3D name
 
 //----------------------------
+// Clear VISF_40000 (name is ours). The test is a guess: LS3DF has no test, but only a branch here gives its code
+// (VC6 removes the test, the branch keeps the load and the store of vis_flags apart; docs/codegen.md).
+   void ResetWBound(){
+      if(vis_flags & VISF_40000)
+         vis_flags &= ~VISF_40000;
+      else
+         vis_flags &= ~VISF_40000;
+   }
+
+//----------------------------
 // World matrix of the geometry (identity for VISF_0040).
 // LS3DF 0x1002ad00
    const S_matrix &GetGeoMatrix(){

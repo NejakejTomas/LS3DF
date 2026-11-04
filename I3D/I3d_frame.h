@@ -235,11 +235,6 @@ protected:
 protected:
    I3D_frame();
 
-//----------------------------
-// Count a change of the frame (name is ours; an inline call makes VC6 read the members of a base class
-// again after the increment, as LS3DF does in I3D_morph::SetWeight).
-   void IncChangeCount(){ ++change_count; }
-
 private:
 //----------------------------
 // Put frm at the start of the children list.

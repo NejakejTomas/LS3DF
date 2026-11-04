@@ -186,11 +186,6 @@ protected:
 // Copy the skinned positions of the joints' vertices (made by UpdateLod) into dst, a vertex buffer with vertices
 // of dst_stride bytes. A mirrored copy uses the data of its source.
    void UpdateVBPos(void *dst, unsigned int dst_stride, int lod_index);   //LS3D: ?UpdateVBPos@I3D_singlemesh@@IAEXPAXIH@Z
-
-//----------------------------
-// Size of a vertex of a level of detail: LVERTEX (LVERTEX2 with an env texture) with hardware T&L, else TLVERTEX
-// (TLVERTEX2). Name is ours.
-   static inline unsigned int GetLodVertexSize(const I3D_mesh_level *mlevel);
 public:
 //----------------------------
 // Add the face groups of the current level of detail to the render list. Makes the vertices of the level first:

@@ -33,14 +33,11 @@ int I3D_singlemorph::NumRegions() const{
 
 //----------------------------
 
-                              //not 100%: LS3DF increments vertex_change_count in memory (inc [mem]) and saves
-                              // ebx at the start; we load/increment/store it later (an inline call after the
-                              // increment gives inc [mem], but then "and [mem]" for vis_flags)
 // LS3DF 0x10056f90
 LS3D_RESULT I3D_singlemorph::SetWeight(int region, int level, float weight){
    if(region >= 0 && region < m_numRegions && level >= 0 && level < m_numLevels){
       ++vertex_change_count;
-      vis_flags &= ~VISF_40000;
+      ResetWBound();
       SetWeightB(region, level, weight);
       return I3D_OK;
    }

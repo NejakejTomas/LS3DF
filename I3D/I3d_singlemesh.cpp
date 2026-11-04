@@ -470,16 +470,6 @@ void I3D_singlemesh::UpdateVBPos(void *dst, unsigned int dst_stride, int lod_ind
 
 //----------------------------
 
-inline unsigned int I3D_singlemesh::GetLodVertexSize(const I3D_mesh_level *mlevel){
-   unsigned int level_flags = mlevel->level_flags;
-   return (m_HardwareCaps & 1) ? ((level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) : sizeof(LVERTEX)) :
-      ((level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) : sizeof(TLVERTEX));
-}
-
-//----------------------------
-
-//not 100%: the size argument of UpdateVBPos0 and UpdateVBPos: LS3DF pushes lod_index first and computes the size in
-// place (GetLodVertexSize as written here computes it before the pushes); the calls and their order are the same
 // LS3DF 0x10055930
 void I3D_singlemesh::m_AddFGroups(){
    if(!mesh)
@@ -488,7 +478,7 @@ void I3D_singlemesh::m_AddFGroups(){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
       I3D_visual *src_vis = (I3D_visual*)unknown_08;
-      for(I3D_frame *frm = src_vis->parent; true; frm = frm->parent){
+      for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
@@ -574,8 +564,20 @@ void I3D_singlemesh::m_AddFGroups(){
    }
    if(changed){
       dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      UpdateVBPos0(dst, GetLodVertexSize(mlevel), lod_index);
-      UpdateVBPos(dst, GetLodVertexSize(mlevel), lod_index);
+      if(m_HardwareCaps & 1){
+         UpdateVBPos0(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) :
+            sizeof(LVERTEX), lod_index);
+      }else{
+         UpdateVBPos0(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) :
+            sizeof(TLVERTEX), lod_index);
+      }
+      if(m_HardwareCaps & 1){
+         UpdateVBPos(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) :
+            sizeof(LVERTEX), lod_index);
+      }else{
+         UpdateVBPos(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) :
+            sizeof(TLVERTEX), lod_index);
+      }
    }
                               //skinned positions and normals
    if(!mesh_lod->vertices.vbuf)
@@ -672,7 +674,7 @@ void I3D_singlemesh::m_AddFGroups(){
    rfg.sector = AddFGHlpStruct.sector;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
       rfg.fgroup = fg;
-      I3D_material *mat = fg->material;
+      I3D_material *mat = fg->GetMaterial();
       if(mat && (mat->GetMatFlags() & MATF_TEXTURE))
          rfg.texture = mat->GetTexture();
       else
@@ -686,7 +688,7 @@ void I3D_singlemesh::m_AddFGroups(){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
+      if(!(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->GetAlpha() * lod_fade * transparency < 1.0f)){
          if(mat->mat_flags & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
