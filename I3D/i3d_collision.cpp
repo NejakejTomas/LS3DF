@@ -78,7 +78,8 @@ inline bool TestColSphereBSphere(const I3D_bsphere &bs){
    if(u < -radius && u > col_dir_len + radius)
       return false;
    S_vector point_on_line = col_from + col_dir * u;
-   return ((point_on_line - bs.pos).Magnitude2() < radius * radius);
+   S_vector dir_to_point = point_on_line - bs.pos;
+   return (dir_to_point.Magnitude2() < radius * radius);
 }
 
 //----------------------------
@@ -823,6 +824,15 @@ static S_vector col_to;                   //LS3DF 0x100af8b0, end of the move (c
 // LS3DF 0x10011d50 `dynamic initializer for 'col_bbox''
 static I3D_bbox col_bbox;                 //LS3DF 0x100af858, box of the move
 
+                              //does the box of the move overlap bbox (name ours)
+inline bool TestColSphereBBox(const I3D_bbox &bbox){
+   return (col_bbox.min.x <= bbox.max.x && bbox.min.x <= col_bbox.max.x &&
+      col_bbox.min.y <= bbox.max.y && bbox.min.y <= col_bbox.max.y &&
+      col_bbox.min.z <= bbox.max.z && bbox.min.z <= col_bbox.max.z);
+}
+
+//----------------------------
+
 // LS3DF 0x10011d60
 I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, float radius, unsigned int flags,
    S_vector *hit_pos, I3D_frame *special_frm, COLL_ENUMPROC *cb) const{
@@ -1329,12 +1339,6 @@ void I3D_bbox::Absorb(const S_vector &v){
 
 //----------------------------
 
-                              //not 100%: inline budget: LS3DF calls both S_vector constructors in the Absorb
-                              // argument out of line, we only the second one (TestColSphereHierarchy, same
-                              // code, inlines them); stack layout. Two GetVisFlags()/IsOn() getters plus 22 or
-                              // more ((void)0); at the start of TestColSphereBSphere give LS3DF's calls and frame
-                              // (291 of 293; not used: invented weight, user); then only the x sum of
-                              // col_to + col_dir * radius loads col_to first (LS3DF the product)
 // LS3DF 0x10014e50
 I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &dir, float radius, I3D_visual *vis,
    unsigned int flags, S_vector *hit_pos) const{
@@ -1346,7 +1350,8 @@ I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &
                               //bug: the box is not larger by the radius across the move
    col_bbox.min = from - col_dir * radius;
    col_bbox.max = col_bbox.min;
-   col_bbox.Absorb(col_to + col_dir * radius);
+   const S_vector &radius_dir = col_dir * radius;
+   col_bbox.Absorb(col_to + radius_dir);
    col_radius = radius;
    col_hit_frm = NULL;
    col_hit_dist_2 = 1e16f;
@@ -1357,13 +1362,8 @@ I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &
    col_scene = (I3D_scene*)this;
    if(!(vis->frm_flags & FRMF_ON) && !(flags & TCF_INVISIBLE))
       return NULL;
-   if(!(vis->vis_flags & VISF_40000))
-      vis->UpdateWBoundProc();
-   const I3D_bbox &bbox = vis->unknown_184.bbox;
-   if(col_bbox.min.x <= bbox.max.x && bbox.min.x <= col_bbox.max.x &&
-      col_bbox.min.y <= bbox.max.y && bbox.min.y <= col_bbox.max.y &&
-      col_bbox.min.z <= bbox.max.z && bbox.min.z <= col_bbox.max.z &&
-      TestColSphereBSphere(vis->unknown_184.bsphere) &&
+   const I3D_bvolume &bvol = vis->GetBoundVolW();
+   if(TestColSphereBBox(bvol.bbox) && TestColSphereBSphere(bvol.bsphere) &&
       (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
 
       switch(vis->GetVisualType()){

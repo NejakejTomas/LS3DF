@@ -66,7 +66,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend void __fastcall TestColSphereFaces(class I3D_visual*);   //collision test (i3d_collision.cpp)
    friend class I3D_frame;    //UpdateChildren
-   friend class I3D_scene;    //TestColSphereVisual: flags, type and world bound volume
+   friend class I3D_scene;    //TestColSphereVisual: flags
    friend class I3D_emitor;   //Duplicate reads visual_type
    friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_land_patch;  //m_Tessellate calls UpdateWBoundProc
@@ -147,6 +147,14 @@ public:
       if(!(vis_flags & VISF_20000))
          UpdateBoundProc();
       return bound_volume;
+   }
+
+//----------------------------
+// Bounding volume in world space, made first if not valid (name ours: LS3D has no out-of-line copy).
+   const I3D_bvolume &GetBoundVolW(){
+      if(!(vis_flags & VISF_40000))
+         UpdateWBoundProc();
+      return unknown_184;
    }
 
 protected:

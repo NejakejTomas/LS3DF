@@ -666,8 +666,6 @@ p3_done:
 //----------------------------
                               //next passes through other portals: add the frames under 'root' that are in view
                               // and pass the side planes
-                              //not 100%: stack layout and 'clip' stores as in CTP_EnumProcFirst; LS3DF keeps
-                              // FRMF_HR_BOUND_VALID's 0x100 in edi; the logic is the same
 // LS3DF 0x10043000
 void __fastcall CTP_EnumProc(I3D_frame *root){
    if(!ctp_portal)
@@ -676,9 +674,8 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
       if(frm->last_render != RenderNumber){
          if(!(frm->frm_flags & FRMF_IN_VIEW))
             continue;
-         const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
-         S_vector pos = bs.pos;
-         float radius = bs.radius;
+         S_vector pos = frm->GetHRBoundVolW().bsphere.pos;
+         float radius = frm->hr_bound_w.bsphere.radius;
                               //the side planes (the same code as in CTP_EnumProcFirst)
          float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
          if(!(d0 > -radius))
@@ -694,15 +691,40 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
                               // front of them too), then the frame's FRMF_CLIP
+                              //hand-written in the original, no C form gives it: radius stays on the FPU and is
+                              // popped into a dummy (as Insanity3D's SphereInVF), 'clip' is kept in ebx
+         float fpu_pop;
          unsigned int clip = 0;
-         if(radius > d0)
-            clip |= 1;
-         if(radius > d1)
-            clip |= 2;
-         if(radius > d2)
-            clip |= 4;
-         if(radius > d3)
-            clip |= 8;
+         __asm{
+            fld radius
+            fcom d0
+            mov ebx, clip
+            fnstsw ax
+            test ah, 0x41
+            jne crossed0
+            or ebx, 1
+crossed0:
+            fcom d1
+            fnstsw ax
+            test ah, 0x41
+            jne crossed1
+            or ebx, 2
+crossed1:
+            fcom d2
+            fnstsw ax
+            test ah, 0x41
+            jne crossed2
+            or ebx, 4
+crossed2:
+            fcom d3
+            fnstsw ax
+            test ah, 0x41
+            jne crossed3
+            or ebx, 8
+crossed3:
+            fstp fpu_pop
+            mov clip, ebx
+         }
          if(clip){
             S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
             S_vector bb_max = frm->GetHRBoundVolW().bbox.max;
@@ -1051,14 +1073,36 @@ p3_done:
          }
          clip = 0;
          if(!ctp_portal){
-            if(radius > d0)
-               clip |= FRMF_CLIP;
-            if(radius > d1)
-               clip |= FRMF_CLIP;
-            if(radius > d2)
-               clip |= FRMF_CLIP;
-            if(radius > d3)
-               clip |= FRMF_CLIP;
+            __asm{
+               fld radius
+               fcom d0
+               mov ebx, clip
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane0
+               or ebx, FRMF_CLIP
+near_plane0:
+               fcom d1
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane1
+               or ebx, FRMF_CLIP
+near_plane1:
+               fcom d2
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane2
+               or ebx, FRMF_CLIP
+near_plane2:
+               fcom d3
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane3
+               or ebx, FRMF_CLIP
+near_plane3:
+               fstp fpu_pop
+               mov clip, ebx
+            }
          }else{
                               //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
                               // read other camera data (original bug, also in LS3D and LS3DF)
