@@ -127,41 +127,6 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
 }
 
 //----------------------------
-                              //normalize (a, b); too short: a becomes 1 or -1 by its sign, or b if a is 0
-inline void Normalize2(float &a, float &b){
-   float sq = a * a + b * b;
-   if(fabs(sq - 1.0f) < MRG_ZERO)
-      return;
-   if(sq < MRG_ZERO){
-      if(a != 0.0f)
-         a = (a < 0.0f) ? -1.0f : 1.0f;
-      else
-         b = (b < 0.0f) ? -1.0f : 1.0f;
-      return;
-   }
-   float inv_mag = 1.0f / (float)sqrt(sq);
-   a = a * inv_mag;
-   b = inv_mag * b;
-}
-
-                              //normalize (v.x, v.z) (v.y not changed); too short: as S_vector::Normalize
-inline void NormalizeXZ(S_vector &v){
-   float sq = v.z * v.z + v.x * v.x;
-   if(fabs(sq - 1.0f) < MRG_ZERO)
-      return;
-   if(sq < MRG_ZERO){
-      if(v.x != 0.0f)
-         v.x = (v.x < 0.0f) ? -1.0f : 1.0f;
-      else
-      if(v.z != 0.0f)
-         v.z = (v.z < 0.0f) ? -1.0f : 1.0f;
-      return;
-   }
-   float inv_mag = 1.0f / (float)sqrt(sq);
-   v.x = v.x * inv_mag;
-   v.z = inv_mag * v.z;
-}
-
                               //__asm: LS3DF copies the rows taken over from the geometry matrix with hand-written
                               // rep movsd blocks (pushf, cld, ..., popf)
                               //copy row 3 (position) of m to mat
@@ -177,85 +142,84 @@ inline void NormalizeXZ(S_vector &v){
    __asm popf\
 }
 
-                              //not 100%: LS3D and LS3DF have an ebp frame and keep this in [ebp-4] (no ebx);
-                              // our build has no frame and keeps this in ebp. What gives the frame is not known:
-                              // an asm label without a jump does nothing, a jump has bytes LS3DF doesn't have
-                              // (docs/codegen.md, "Open problems")
+                              //the directions are normalized by S_vector::Normalize with the unused component
+                              // set to 0 (VC6 drops it; LS3DF has Normalize's test and store order)
 // LS3DF 0x10006090
 void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
    switch(bbrd_mode){
    case BBRD_MODE_EYE:
       switch(rot_axis){
-      case 2:
+      case 0:
          {
             S_vector loc = pos * GetInvGeoMatrix();
             S_vector dir = loc;
-            NormalizeXZ(dir);
-            S_vector elev;
-            elev.x = (float)sqrt(loc.z * loc.z + loc.x * loc.x);
-            elev.y = loc.y;
-            Normalize2(elev.x, elev.y);
+            dir.y = 0.0f;
+            dir.Normalize();
+            S_vector elev((float)sqrt(loc.z * loc.z + loc.x * loc.x), loc.y, 0.0f);
+            elev.Normalize();
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
-            mat->m[0][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
-            mat->m[0][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
-            mat->m[0][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
-            mat->m[1][0] = elev.x * m.m[1][0] - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.y;
-            mat->m[1][1] = elev.x * m.m[1][1] - (dir.z * m.m[2][1] + dir.x * m.m[0][1]) * elev.y;
-            mat->m[1][2] = elev.x * m.m[1][2] - (dir.z * m.m[2][2] + dir.x * m.m[0][2]) * elev.y;
-            mat->m[1][3] = elev.x * m.m[1][3] - (dir.z * m.m[2][3] + dir.x * m.m[0][3]) * elev.y;
-            mat->m[2][0] = -(elev.y * m.m[1][0]) - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
-            mat->m[2][1] = -(elev.y * m.m[1][1]) - (dir.z * m.m[2][1] + dir.x * m.m[0][1]) * elev.x;
-            mat->m[2][2] = -(elev.y * m.m[1][2]) - (dir.z * m.m[2][2] + dir.x * m.m[0][2]) * elev.x;
-            mat->m[2][3] = -(elev.y * m.m[1][3]) - (dir.z * m.m[2][3] + dir.x * m.m[0][3]) * elev.x;
+            mat->m[0][0] = elev.x * (dir.x * m.m[0][0] + dir.z * m.m[2][0]) + elev.y * m.m[1][0];
+            mat->m[0][1] = elev.x * (dir.x * m.m[0][1] + dir.z * m.m[2][1]) + elev.y * m.m[1][1];
+            mat->m[0][2] = elev.x * (dir.x * m.m[0][2] + dir.z * m.m[2][2]) + elev.y * m.m[1][2];
+            mat->m[0][3] = elev.x * (dir.x * m.m[0][3] + dir.z * m.m[2][3]) + elev.y * m.m[1][3];
+            mat->m[1][0] = -elev.y * (dir.x * m.m[0][0] + dir.z * m.m[2][0]) + elev.x * m.m[1][0];
+            mat->m[1][1] = -elev.y * (dir.x * m.m[0][1] + dir.z * m.m[2][1]) + elev.x * m.m[1][1];
+            mat->m[1][2] = -elev.y * (dir.x * m.m[0][2] + dir.z * m.m[2][2]) + elev.x * m.m[1][2];
+            mat->m[1][3] = -elev.y * (dir.x * m.m[0][3] + dir.z * m.m[2][3]) + elev.x * m.m[1][3];
+            mat->m[2][0] = -dir.z * m.m[0][0] + dir.x * m.m[2][0];
+            mat->m[2][1] = -dir.z * m.m[0][1] + dir.x * m.m[2][1];
+            mat->m[2][2] = -dir.z * m.m[0][2] + dir.x * m.m[2][2];
+            mat->m[2][3] = -dir.z * m.m[0][3] + dir.x * m.m[2][3];
             COPY_ROW_3(mat, m);
          }
          break;
       case 1:
          {
             S_vector loc = pos * GetInvGeoMatrix();
-            S_vector elev((float)sqrt(loc.z * loc.z + loc.x * loc.x), loc.y, 0.0f);
-            Normalize2(elev.x, elev.y);
+                              //a temporary copied into elev (LS3DF copies all three members)
+            S_vector elev;
+            elev = S_vector((float)sqrt(loc.z * loc.z + loc.x * loc.x), loc.y, 0.0f);
+            elev.Normalize();
             S_vector dir = loc;
-            NormalizeXZ(dir);
+            dir.y = 0.0f;
+            dir.Normalize();
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = (dir.z * m.m[2][0] + dir.x * m.m[0][0]) * elev.y - elev.x * m.m[1][0];
-            mat->m[0][1] = (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.y - elev.x * m.m[1][1];
-            mat->m[0][2] = (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.y - elev.x * m.m[1][2];
-            mat->m[0][3] = (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.y - elev.x * m.m[1][3];
-            mat->m[1][0] = elev.y * m.m[1][0] + (dir.z * m.m[2][0] + dir.x * m.m[0][0]) * elev.x;
-            mat->m[1][1] = elev.y * m.m[1][1] + (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.x;
-            mat->m[1][2] = elev.y * m.m[1][2] + (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.x;
-            mat->m[1][3] = elev.y * m.m[1][3] + (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.x;
-            mat->m[2][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
-            mat->m[2][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
-            mat->m[2][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
-            mat->m[2][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
+            mat->m[0][0] = elev.y * (dir.x * m.m[0][0] + dir.z * m.m[2][0]) - elev.x * m.m[1][0];
+            mat->m[0][1] = elev.y * (dir.x * m.m[0][1] + dir.z * m.m[2][1]) - elev.x * m.m[1][1];
+            mat->m[0][2] = elev.y * (dir.x * m.m[0][2] + dir.z * m.m[2][2]) - elev.x * m.m[1][2];
+            mat->m[0][3] = elev.y * (dir.x * m.m[0][3] + dir.z * m.m[2][3]) - elev.x * m.m[1][3];
+            mat->m[1][0] = elev.x * (dir.x * m.m[0][0] + dir.z * m.m[2][0]) + elev.y * m.m[1][0];
+            mat->m[1][1] = elev.x * (dir.x * m.m[0][1] + dir.z * m.m[2][1]) + elev.y * m.m[1][1];
+            mat->m[1][2] = elev.x * (dir.x * m.m[0][2] + dir.z * m.m[2][2]) + elev.y * m.m[1][2];
+            mat->m[1][3] = elev.x * (dir.x * m.m[0][3] + dir.z * m.m[2][3]) + elev.y * m.m[1][3];
+            mat->m[2][0] = -dir.z * m.m[0][0] + dir.x * m.m[2][0];
+            mat->m[2][1] = -dir.z * m.m[0][1] + dir.x * m.m[2][1];
+            mat->m[2][2] = -dir.z * m.m[0][2] + dir.x * m.m[2][2];
+            mat->m[2][3] = -dir.z * m.m[0][3] + dir.x * m.m[2][3];
             COPY_ROW_3(mat, m);
          }
          break;
-      case 0:
+      case 2:
          {
             S_vector loc = pos * GetInvGeoMatrix();
             S_vector dir = loc;
-            NormalizeXZ(dir);
-            S_vector elev;
-            elev.x = (float)sqrt(loc.z * loc.z + loc.x * loc.x);
-            elev.y = loc.y;
-            Normalize2(elev.x, elev.y);
+            dir.y = 0.0f;
+            dir.Normalize();
+            S_vector elev((float)sqrt(loc.z * loc.z + loc.x * loc.x), loc.y, 0.0f);
+            elev.Normalize();
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = elev.y * m.m[1][0] + (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
-            mat->m[0][1] = elev.y * m.m[1][1] + (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.x;
-            mat->m[0][2] = elev.y * m.m[1][2] + (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.x;
-            mat->m[0][3] = elev.y * m.m[1][3] + (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.x;
-            mat->m[1][0] = elev.x * m.m[1][0] - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.y;
-            mat->m[1][1] = elev.x * m.m[1][1] - (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.y;
-            mat->m[1][2] = elev.x * m.m[1][2] - (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.y;
-            mat->m[1][3] = elev.x * m.m[1][3] - (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.y;
-            mat->m[2][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
-            mat->m[2][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
-            mat->m[2][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
-            mat->m[2][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
+            mat->m[0][0] = -dir.z * m.m[0][0] + dir.x * m.m[2][0];
+            mat->m[0][1] = -dir.z * m.m[0][1] + dir.x * m.m[2][1];
+            mat->m[0][2] = -dir.z * m.m[0][2] + dir.x * m.m[2][2];
+            mat->m[0][3] = -dir.z * m.m[0][3] + dir.x * m.m[2][3];
+            mat->m[1][0] = -elev.y * (dir.x * m.m[0][0] + dir.z * m.m[2][0]) + elev.x * m.m[1][0];
+            mat->m[1][1] = -elev.y * (dir.x * m.m[0][1] + dir.z * m.m[2][1]) + elev.x * m.m[1][1];
+            mat->m[1][2] = -elev.y * (dir.x * m.m[0][2] + dir.z * m.m[2][2]) + elev.x * m.m[1][2];
+            mat->m[1][3] = -elev.y * (dir.x * m.m[0][3] + dir.z * m.m[2][3]) + elev.x * m.m[1][3];
+            mat->m[2][0] = -(elev.y * m.m[1][0]) - (dir.x * m.m[0][0] + dir.z * m.m[2][0]) * elev.x;
+            mat->m[2][1] = -(elev.y * m.m[1][1]) - (dir.x * m.m[0][1] + dir.z * m.m[2][1]) * elev.x;
+            mat->m[2][2] = -(elev.y * m.m[1][2]) - (dir.x * m.m[0][2] + dir.z * m.m[2][2]) * elev.x;
+            mat->m[2][3] = -(elev.y * m.m[1][3]) - (dir.x * m.m[0][3] + dir.z * m.m[2][3]) * elev.x;
             COPY_ROW_3(mat, m);
          }
          break;
@@ -269,7 +233,8 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             S_vector elev;
             elev.y = m_inv.m[2][1] * pos.z + m_inv.m[1][1] * pos.y + m_inv.m[0][1] * pos.x + m_inv.m[3][1];
             elev.z = m_inv.m[2][2] * pos.z + m_inv.m[1][2] * pos.y + m_inv.m[0][2] * pos.x + m_inv.m[3][2];
-            Normalize2(elev.z, elev.y);
+            elev.x = 0.0f;
+            elev.Normalize();
             const S_matrix &m = GetGeoMatrix();
                               //rows 0 and 3
             __asm{
@@ -301,12 +266,13 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             S_vector dir;
             dir.x = m_inv.m[0][0] * pos.x + m_inv.m[2][0] * pos.z + m_inv.m[1][0] * pos.y + m_inv.m[3][0];
             dir.z = m_inv.m[0][2] * pos.x + m_inv.m[2][2] * pos.z + m_inv.m[1][2] * pos.y + m_inv.m[3][2];
-            NormalizeXZ(dir);
+            dir.y = 0.0f;
+            dir.Normalize();
             const S_matrix &m = GetGeoMatrix();
-            mat->m[0][0] = dir.x * m.m[2][0] - dir.z * m.m[0][0];
-            mat->m[0][1] = dir.x * m.m[2][1] - dir.z * m.m[0][1];
-            mat->m[0][2] = dir.x * m.m[2][2] - dir.z * m.m[0][2];
-            mat->m[0][3] = dir.x * m.m[2][3] - dir.z * m.m[0][3];
+            mat->m[0][0] = -dir.z * m.m[0][0] + dir.x * m.m[2][0];
+            mat->m[0][1] = -dir.z * m.m[0][1] + dir.x * m.m[2][1];
+            mat->m[0][2] = -dir.z * m.m[0][2] + dir.x * m.m[2][2];
+            mat->m[0][3] = -dir.z * m.m[0][3] + dir.x * m.m[2][3];
                               //rows 1 and 3
             __asm{
                pushf
@@ -335,7 +301,8 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
             S_vector elev;
             elev.x = pos.x * m_inv.m[0][0] + m_inv.m[2][0] * pos.z + m_inv.m[1][0] * pos.y + m_inv.m[3][0];
             elev.y = m_inv.m[0][1] * pos.x + m_inv.m[2][1] * pos.z + m_inv.m[1][1] * pos.y + m_inv.m[3][1];
-            Normalize2(elev.x, elev.y);
+            elev.z = 0.0f;
+            elev.Normalize();
             const S_matrix &m = GetGeoMatrix();
             mat->m[0][0] = elev.y * m.m[0][0] - (elev.x * m.m[1][0]);
             mat->m[0][1] = elev.y * m.m[0][1] - elev.x * m.m[1][1];
@@ -363,24 +330,28 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
       break;
    case BBRD_MODE_CAMERA:
       {
-         *mat = AddFGHlpStruct.camera->unknown_224;
-         S_vector sc;
-         if(!parent)
-            sc = scale;
-         else
-            sc = GetMatrix().GetScale();
+         const I3D_camera *cam = AddFGHlpStruct.camera;
+         const S_matrix &m_cam = cam->unknown_224;
+         *mat = m_cam;
+         S_vector sc = GetWorldScaleVector();
          S_vector up = (*mat)(1);
-         (S_vector&)mat->m[0] *= sc.x;
-         mat->m[1][0] = sc.y * mat->m[2][0];
-         mat->m[1][1] = sc.y * mat->m[2][1];
-         mat->m[1][2] = sc.y * mat->m[2][2];
-         (S_vector&)mat->m[2] = up * sc.z;
-         (S_vector&)mat->m[3] = GetMatrix()(3);
+         (*mat)(0) *= sc.x;
+         (*mat)(1) = (*mat)(2) * sc.y;
+         (*mat)(2) = up * sc.z;
+         (*mat)(3) = GetMatrix()(3);
       }
       break;
    case BBRD_MODE_CAMERA_LOCAL:
-      *mat = GetLocalMatrix() * AddFGHlpStruct.camera->unknown_224;
-      (S_vector&)mat->m[3] = GetMatrix()(3);
+      {
+                              //invented: two counted symbols that give LS3DF's operand order in the inlined
+                              // UpdateMatrix (guess, docs/todo-after-matching.md)
+         int unused_0 = 0, unused_1 = 0;
+         UpdateMatrix();
+         const S_matrix &m_loc = f_matrix;
+         *mat = m_loc * AddFGHlpStruct.camera->unknown_224;
+         const S_vector &world_pos = GetMatrix()(3);
+         (*mat)(3) = world_pos;
+      }
       break;
    }
 }

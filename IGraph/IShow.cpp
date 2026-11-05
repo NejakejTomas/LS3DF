@@ -956,7 +956,29 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd(){
 
 //----------------------------
 
-//not 100%: same logic; LS3DF sets enum_filters = NULL between the pushes of EnumFilters' arguments
+                              //find the "AVI Splitter" filter of the graph and keep it in pAVISplitter (name ours;
+                              // inlined, a separate function gives LS3DF's scheduling of enum_filters = NULL)
+static void FindAVISplitter(IGraphBuilder *graph){
+   IBaseFilter *filter;
+   ULONG num_fetched;
+   IEnumFilters *enum_filters = NULL;
+   graph->EnumFilters(&enum_filters);
+   while(enum_filters->Next(1, &filter, &num_fetched) == S_OK){
+      FILTER_INFO info;
+      filter->QueryFilterInfo(&info);
+      WideCharToMultiByte(CP_ACP, 0, info.achName, -1, szName, sizeof(szName), NULL, NULL);
+      if(!strcmp(szName, "AVI Splitter")){
+         pAVISplitter = filter;
+         filter->AddRef();
+      }
+      info.pGraph->Release();
+      filter->Release();
+   }
+   enum_filters->Release();
+}
+
+//----------------------------
+
 // LS3DF 0x10074f40
 long IShow::m_CreateCTextureRenderer(unsigned short *file_name){
    HRESULT hr = -1;
@@ -1001,25 +1023,7 @@ long IShow::m_CreateCTextureRenderer(unsigned short *file_name){
    source_out_pin->Release();
    source_filter->Release();
 
-   {
-                              //find the AVI splitter of the graph
-      IBaseFilter *filter;
-      ULONG num_fetched;
-      IEnumFilters *enum_filters = NULL;
-      graph_builder->EnumFilters(&enum_filters);
-      while(enum_filters->Next(1, &filter, &num_fetched) == S_OK){
-         FILTER_INFO info;
-         filter->QueryFilterInfo(&info);
-         WideCharToMultiByte(CP_ACP, 0, info.achName, -1, szName, sizeof(szName), NULL, NULL);
-         if(!strcmp(szName, "AVI Splitter")){
-            pAVISplitter = filter;
-            filter->AddRef();
-         }
-         info.pGraph->Release();
-         filter->Release();
-      }
-      enum_filters->Release();
-   }
+   FindAVISplitter(graph_builder);
 
    if(pAVISplitter){
                               //connect its first audio pin to a DirectSound renderer

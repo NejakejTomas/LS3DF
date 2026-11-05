@@ -2886,10 +2886,8 @@ bool IGraph::GetGammaRamp(LS3DGAMMARAMP *ramp){
 }
 
 //----------------------------
-                              //not 100%: code order matches; register roles and stack slots differ, and
-                              // LS3DF doesn't fold (nx + 1) * 4 + 3 into nx * 4 + 7
-                              //the top row's 'ofs' set in both branches of 'wx0 > MRG_ZERO' gives code
-                              // closer to LS3DF's (see docs/todo-after-matching.md)
+                              //'const float &scale_x' of the nearest pixel branch: gives LS3DF's
+                              // instruction order in the box filter (see docs/todo-after-matching.md)
 // LS3DF 0x100727d0
 bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigned char *src, int dst_sx,
    int dst_sy, unsigned int dst_pitch, unsigned char **dst, unsigned int bpp, int filter){
@@ -2940,17 +2938,15 @@ bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigne
                               //(byte 3 is read at i * 4, not i * bpp: same, it is read only for bpp 4)
                               //top row
             if(wy0 > MRG_ZERO){
-               int ofs;
+               int ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
                if(wx0 > MRG_ZERO){
-                  ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
                   c0 += src[ofs] * wx0 * wy0;
                   c1 += src[ofs + 1] * wx0 * wy0;
                   c2 += src[ofs + 2] * wx0 * wy0;
                   if(bpp == 4)
                      c3 += src[ofs + 3] * wx0 * wy0;
                   weight += wx0 * wy0;
-               }else
-                  ofs = (ix0 - 1) * bpp + (iy0 - 1) * src_pitch;
+               }
                if(nx > 0){
                   for(int i = 1; i <= nx; i++){
                      c0 += src[ofs + i * bpp] * wy0;
@@ -2962,11 +2958,12 @@ bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigne
                   weight += nx * wy0;
                }
                if(wx1 > MRG_ZERO){
-                  c0 += src[ofs + (nx + 1) * bpp] * wx1 * wy0;
-                  c1 += src[ofs + (nx + 1) * bpp + 1] * wx1 * wy0;
-                  c2 += src[ofs + (nx + 1) * bpp + 2] * wx1 * wy0;
+                  int last = nx + 1;
+                  c0 += src[ofs + last * bpp] * wx1 * wy0;
+                  c1 += src[ofs + last * bpp + 1] * wx1 * wy0;
+                  c2 += src[ofs + last * bpp + 2] * wx1 * wy0;
                   if(bpp == 4)
-                     c3 += src[ofs + (nx + 1) * 4 + 3] * wx1 * wy0;
+                     c3 += src[ofs + last * 4 + 3] * wx1 * wy0;
                   weight += wx1 * wy0;
                }
             }
@@ -2974,7 +2971,7 @@ bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigne
             if(ny > 0){
                if(wx0 > MRG_ZERO){
                   for(int j = 0; j < ny; j++){
-                     int ofs = (ix0 - 1) * bpp + (iy0 + j) * src_pitch;
+                     unsigned int ofs = (ix0 - 1) * bpp + (iy0 + j) * src_pitch;
                      c0 += src[ofs] * wx0;
                      c1 += src[ofs + 1] * wx0;
                      c2 += src[ofs + 2] * wx0;
@@ -3033,11 +3030,12 @@ bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigne
                   weight += nx * wy1;
                }
                if(wx1 > MRG_ZERO){
-                  c0 += src[ofs + (nx + 1) * bpp] * wx1 * wy1;
-                  c1 += src[ofs + (nx + 1) * bpp + 1] * wx1 * wy1;
-                  c2 += src[ofs + (nx + 1) * bpp + 2] * wx1 * wy1;
+                  int last = nx + 1;
+                  c0 += src[ofs + last * bpp] * wx1 * wy1;
+                  c1 += src[ofs + last * bpp + 1] * wx1 * wy1;
+                  c2 += src[ofs + last * bpp + 2] * wx1 * wy1;
                   if(bpp == 4)
-                     c3 += src[ofs + (nx + 1) * 4 + 3] * wx1 * wy1;
+                     c3 += src[ofs + last * 4 + 3] * wx1 * wy1;
                   weight += wx1 * wy1;
                }
             }
@@ -3065,7 +3063,7 @@ bool IGraph::ResizeImage(int src_sx, int src_sy, unsigned int src_pitch, unsigne
       }
    }else{
                               //nearest pixel
-      float scale_x = (float)src_sx / dst_sx;
+      const float &scale_x = (float)src_sx / dst_sx;
       float scale_y = (float)src_sy / dst_sy;
       for(int y = 0; y < dst_sy; y++){
          for(int x = 0; x < dst_sx; x++){

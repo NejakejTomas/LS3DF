@@ -338,18 +338,12 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                               //as ProductBillMatrix, with the ray as the camera
                m.Identity();
                m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
-               S_vector sc;
-               if(bb->parent)
-                  sc = bb->GetMatrix().GetScale();
-               else
-                  sc = bb->scale;
+               S_vector sc = bb->GetWorldScaleVector();
                S_vector up = m(1);
-               (S_vector&)m.m[0] *= sc.x;
-               m.m[1][0] = sc.y * m.m[2][0];
-               m.m[1][1] = sc.y * m.m[2][1];
-               m.m[1][2] = sc.y * m.m[2][2];
-               (S_vector&)m.m[2] = up * sc.z;
-               (S_vector&)m.m[3] = bb->GetMatrix()(3);
+               m(0) *= sc.x;
+               m(1) = m(2) * sc.y;
+               m(2) = up * sc.z;
+               m(3) = bb->GetMatrix()(3);
             }
             break;
          default:
@@ -950,12 +944,12 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                               //as ProductBillMatrix, with the move as the camera
                m.Identity();
                m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
-               S_vector sc = !bb->parent ? bb->scale : bb->GetMatrix().GetScale();
+               S_vector sc = bb->GetWorldScaleVector();
                S_vector up = m(1);
-               (S_vector&)m.m[0] *= sc.x;
-               (S_vector&)m.m[1] = m(2) * sc.y;
-               (S_vector&)m.m[2] = up * sc.z;
-               (S_vector&)m.m[3] = bb->GetMatrix()(3);
+               m(0) *= sc.x;
+               m(1) = m(2) * sc.y;
+               m(2) = up * sc.z;
+               m(3) = bb->GetMatrix()(3);
             }
             break;
          case BBRD_MODE_CAMERA_LOCAL:
