@@ -2244,7 +2244,6 @@ inline unsigned short litLod::m_GetLVertex(unsigned short &vertex, unsigned shor
 
 //----------------------------
 
-                              //not 100%: register use in the index buffer part
 // LS3DF 0x1002a790
 bool litLod::postProcess(I3D_mesh_level *mesh_level, bool loaded){
 
@@ -2310,11 +2309,11 @@ bool litLod::postProcess(I3D_mesh_level *mesh_level, bool loaded){
          unsigned short *face_rect = fg_rects[fg_i];
          unsigned int num_faces = fg->num_faces;
          I3D_triface *face = fg->GetFaces();
-         for(; num_faces; num_faces--, face++, dst += 3, face_rect++){
+         for(; num_faces; num_faces--, face++, face_rect++){
             unsigned short rect = *face_rect;
-            dst[0] = m_GetLVertex(face->vertex[0], rect);
-            dst[1] = m_GetLVertex(face->vertex[1], rect);
-            dst[2] = m_GetLVertex(face->vertex[2], rect);
+            *dst++ = m_GetLVertex(face->vertex[0], rect);
+            *dst++ = m_GetLVertex(face->vertex[1], rect);
+            *dst++ = m_GetLVertex(face->vertex[2], rect);
          }
       }
    }

@@ -286,14 +286,18 @@ inline void SetPlane(S_frustum_normal &n, float &d, S_vector &normal, const S_ve
 
                               //set n, d to the plane of the triangle a, b, c (normalized; name ours);
                               // reference parameters, not frustum indices: LS3DF's scheduling of the
-                              // stores; the asserts are ours and give LS3DF's inline weight (about 22
-                              // units; docs/todo-after-matching.md)
+                              // stores; the asserts are ours and give LS3DF's inline weight (15 of them;
+                              // docs/todo-after-matching.md); d stored straight from the Dot (pl.d unused)
 inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, const S_vector &b,
    const S_vector &c){
    assert(&a != &b && &a != &c && &b != &c);
    assert(a.x != b.x || a.y != b.y || a.z != b.z);
    assert(a.x != c.x || a.y != c.y || a.z != c.z);
    assert(b.x != c.x || b.y != c.y || b.z != c.z);
+   assert(_finite(a.x) && _finite(a.y) && _finite(a.z));
+   assert(_finite(b.x) && _finite(b.y) && _finite(b.z));
+   assert(_finite(c.x) && _finite(c.y) && _finite(c.z));
+   assert((void*)&n != (void*)&d);
    S_plane pl;
    pl.normal.GetNormal(a, b, c);
    assert(_finite(pl.normal.x));
@@ -303,10 +307,9 @@ inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, co
    assert(fabs(pl.normal.x) <= 1.001f);
    assert(fabs(pl.normal.y) <= 1.001f);
    assert(fabs(pl.normal.z) <= 1.001f);
-   pl.d = -pl.normal.Dot(a);
-   assert(_finite(pl.d));
+   d = -pl.normal.Dot(a);
+   assert(_finite(d));
    (S_vector&)n = pl.normal;
-   d = pl.d;
 }
 
                               //perspective frustum corners: the near plane corners
@@ -315,15 +318,11 @@ inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, co
 
                               //the asserts (ours, also in SetFrustumPlane) give the function LS3DF's inline
                               // budget (docs/codegen.md, "Inlining")
-                              //not 100%: FP operand orders (square order of the normalizes of the
-                              // perspective planes normal 1, normal 4 and backdrop 1-4, the Dot of near
-                              // planes 3-4), three temporaries at the frame end in another order;
+                              //not 100%: square order of the normalizes of the perspective backdrop
+                              // planes 3-4, three temporaries at the frame end in another order;
                               // docs/codegen.md, "Open problems"
 // LS3DF 0x1000ba30
 void I3D_camera::UpdateV(){
-                              //corners of the view volume in world space (name from Insanity3D;
-                              // a camera member in LS3D)
-   S_vector frustum_pts[4];
    assert(fov > 0.0f);
    assert(aspect_ratio > 0.0f);
    UpdateSector();
@@ -339,10 +338,9 @@ void I3D_camera::UpdateV(){
    view_matrix.m[2][1] = matrix.m[1][2];
    view_matrix.m[2][2] = matrix.m[2][2];
    const S_vector &pos = matrix(3);
-   assert(_finite(pos.x));
-   assert(_finite(pos.y));
-   assert(_finite(pos.z));
-   assert(!IsAbsMrgZero(view_matrix(2).Square()));
+                              //corners of the view volume in world space (name from Insanity3D;
+                              // a camera member in LS3D)
+   S_vector frustum_pts[4];
    view_matrix(3) = S_vector(-pos.x, -pos.y, -pos.z) * view_matrix;
    unknown_224.Inverse(view_matrix);
    view_proj.Make4X4(view_matrix, m_proj);

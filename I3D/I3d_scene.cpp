@@ -941,42 +941,32 @@ void I3D_scene::WeatherSystemReset(){
 
 //----------------------------
 
-                              //not 100%: inline decisions (LS3DF calls the operator- of size[1]), so one
-                              // temporary more and other stack slots; y/z of the Normalize axis stores are
-                              // fld/fstp, LS3DF mov (docs/codegen.md, "Open problems")
 // LS3DF 0x1004b510
 void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
    S_matrix m = dmy->GetMatrix();
    ds->dummy = dmy;
    ds->change_count = dmy->change_count;
    const I3D_bbox &bb = dmy->bbox;
-                              //corners of the box in world space
+                              //corners of the box in world space: max, min and the three corners of
+                              // the min.z side next to (max.x, max.y)
    S_vector p_max = bb.max * m;
    S_vector p_min = bb.min * m;
-   S_vector p2;
-   p2 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
-   S_vector p3;
-   p3 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
-   S_vector p4;
-   p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
+   S_vector corner[3];
+   corner[0] = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
+   corner[1] = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
+   corner[2] = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
    {
       S_vector half = (p_max - p_min) * .5f;
       ds->center = half + p_min;
       ds->radius_2 = half.Square();
    }
                               //side planes
-   {
-      S_plane pl;
-      pl.ComputePlane(p4, p3, p2);
-      ds->planes[0] = pl;
-      pl.ComputePlane(p4, p_max, p3);
-      ds->planes[1] = pl;
-      pl.ComputePlane(p3, p_max, p2);
-      ds->planes[2] = pl;
-   }
-   ds->size[0] = (p3 - p_max).Magnitude();
-   ds->size[1] = (p2 - p3).Magnitude();
-   ds->size[2] = (p3 - p4).Magnitude();
+   ds->planes[0] = S_plane(corner[2], corner[1], corner[0]);
+   ds->planes[1] = S_plane(corner[2], p_max, corner[1]);
+   ds->planes[2] = S_plane(corner[1], p_max, corner[0]);
+   ds->size[0] = (corner[1] - p_max).Magnitude();
+   ds->size[1] = (corner[0] - corner[1]).Magnitude();
+   ds->size[2] = (corner[1] - corner[2]).Magnitude();
 }
 //----------------------------
 
