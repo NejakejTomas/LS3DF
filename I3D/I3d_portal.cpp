@@ -106,9 +106,6 @@ bool I3D_portal::IsOn() const{
 
 //----------------------------
 
-                              //not 100%: 'this' and the destination pointer are in swapped registers
-                              // (esi/edi), LS3DF's frame is 4 bytes bigger and the plane tail differs;
-                              // calls as LS3DF
 // LS3DF 0x100419e0
 void I3D_portal::UpdatePortal(){
    S_vector bb_min(1e6f, 1e6f, 1e6f);
@@ -139,11 +136,7 @@ void I3D_portal::UpdatePortal(){
    center = (bb_max + bb_min) * .5f;
    radius = (bb_max - bb_min).Magnitude() * .5f;
                               //plane from the first, second and last vertex
-   S_vector n;
-   n.GetNormal(world_vertices[num_vertices - 1], world_vertices[0], world_vertices[1]);
-   n.NormalizeNormal();
-   plane.normal = n;
-   plane.d = -n.Dot(world_vertices[num_vertices - 1]);
+   plane = S_plane(world_vertices[num_vertices - 1], world_vertices[0], world_vertices[1]);
    if(sector)
       AddToSceneRing(sector->scene);
 }
@@ -208,38 +201,38 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       }
       if(view_dist + radius < ctp_near_range)
          continue;
-      if(view_dist - ctp_near_range <= radius)
+      if(view_dist - ctp_near_range <= bs.radius)
          frm->frm_flags |= FRMF_CLIP;
-      if(view_dist - radius > ctp_far_range)
+      if(view_dist - bs.radius > ctp_far_range)
          continue;
-      if(ctp_far_range - view_dist <= radius)
+      if(ctp_far_range - view_dist <= bs.radius)
          frm->frm_flags |= FRMF_CLIP;
       if(!ctp_portal){
                               //the side planes: if the sphere is in, set FRMF_CLIP when it crosses a frustum
                               // plane, mark it visible in this frame and add a visual to the visible list of
                               // ctp_sector (the same code in CTP_EnumProc, as in LS3D and LS3DF)
          float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
-         if(!(d0 > -radius))
+         if(!(d0 > -bs.radius))
             continue;
          float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
-         if(!(d1 > -radius))
+         if(!(d1 > -bs.radius))
             continue;
          float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
-         if(!(d2 > -radius))
+         if(!(d2 > -bs.radius))
             continue;
          float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
-         if(!(d3 > -radius))
+         if(!(d3 > -bs.radius))
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
                               // front of them too), then the frame's FRMF_CLIP
          unsigned int clip = 0;
-         if(radius > d0)
+         if(bs.radius > d0)
             clip |= 1;
-         if(radius > d1)
+         if(bs.radius > d1)
             clip |= 2;
-         if(radius > d2)
+         if(bs.radius > d2)
             clip |= 4;
-         if(radius > d3)
+         if(bs.radius > d3)
             clip |= 8;
          if(clip){
             S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
@@ -589,13 +582,13 @@ p3_done:
          }
          clip = 0;
          if(!ctp_portal){
-            if(radius > d0)
+            if(bs.radius > d0)
                clip |= FRMF_CLIP;
-            if(radius > d1)
+            if(bs.radius > d1)
                clip |= FRMF_CLIP;
-            if(radius > d2)
+            if(bs.radius > d2)
                clip |= FRMF_CLIP;
-            if(radius > d3)
+            if(bs.radius > d3)
                clip |= FRMF_CLIP;
          }else{
                               //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
@@ -615,13 +608,13 @@ p3_done:
                normals = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals;
                d = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d;
             }
-            if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < radius)
+            if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < bs.radius)
                clip = FRMF_CLIP;
-            if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < radius)
+            if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < bs.radius)
                clip |= FRMF_CLIP;
-            if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < radius)
+            if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < bs.radius)
                clip |= FRMF_CLIP;
-            if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < radius)
+            if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < bs.radius)
                clip |= FRMF_CLIP;
          }
          frm->frm_flags |= clip;

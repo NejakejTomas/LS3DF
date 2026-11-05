@@ -208,7 +208,7 @@ inline void I3D_driver::m_SortRenderList(){
 
    int num = AddFGHlpStruct.fgroups.count;
    AddFGHlpStruct.sort_list.Reserve(num);
-   for(int i = num; i--; )
+   for(unsigned int i = num; i--; )
       AddFGHlpStruct.sort_list.Add(i, AddFGHlpStruct.fgroups.data[i].sort_key);
    AddFGHlpStruct.sort_list.Sort();
 }
@@ -549,7 +549,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          m_AddSectorFrames(scene->extra_sectors[0]);
          int num = AddFGHlpStruct.fgroups.count;
          AddFGHlpStruct.sort_list.Reserve(num);
-         for(int i = num; i--; ){
+         for(unsigned int i = num; i--; ){
             I3D_visual *vis = AddFGHlpStruct.fgroups.data[i].vis;
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();

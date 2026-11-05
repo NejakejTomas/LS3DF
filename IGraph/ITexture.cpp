@@ -1504,7 +1504,7 @@ bool LoadImage(const char *name, unsigned int sx, unsigned int sy, unsigned int 
          bi.biCompression = BI_RGB;
                               //bytes per row (no padding)
          bi.biXPelsPerMeter = tga.bpp / 8 * tga.width;
-         bi.biSizeImage = bi.biXPelsPerMeter * bi.biHeight;
+         bi.biSizeImage = (tga.bpp / 8 * tga.width) * bi.biHeight;
          bi.biYPelsPerMeter = 0;
          bi.biClrUsed = 0;
          bi.biClrImportant = 0;

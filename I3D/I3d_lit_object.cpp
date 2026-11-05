@@ -1705,18 +1705,22 @@ void I3D_lit_object::m_AddFGroups(){
          static C_list<unsigned int> light_colors(32);
          light_colors.reserve(mlevel->num_vertices);
                               //LightingProcess keeps its light hash in lods[curr_lod]
-         lods[curr_lod] = level.lods[curr_lod];
+         lods[curr_lod] = levels[active_level].lods[curr_lod];
          if(LightingProcess(&light_colors[0], sizeof(unsigned int), mlevel, src, sizeof(I3D_vertex_mesh), this,
             GetInvGeoMatrix(), 0x10, changed, NULL)){
             int i;
             if(m_HardwareCaps & 1){
                LVERTEX2 *v = (LVERTEX2*)dst;
-               for(i = 0; i < num_lverts; i++, v++)
+               for(i = 0; i < num_lverts; i++){
                   v->diffuse = light_colors[lp->lverts[i].vertex];
+                  v++;
+               }
             }else{
                TLVERTEX2 *v = (TLVERTEX2*)dst;
-               for(i = 0; i < num_lverts; i++, v++)
+               for(i = 0; i < num_lverts; i++){
                   v->diffuse = light_colors[lp->lverts[i].vertex];
+                  v++;
+               }
             }
          }
          lods[curr_lod] = NULL;
@@ -1731,6 +1735,7 @@ void I3D_lit_object::m_AddFGroups(){
             setNewClipState((CLIP_STATE)1);
             m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_lverts, vb,
                D3DPV_DONOTCOPYDATA);
+            fog_lost = TRUE;
          }else{
             m_pD3DDevice8->SetStreamSource(0, lp->lit_vertices.vb, lp->lit_vertices.vbuf->m_Stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
@@ -1739,8 +1744,8 @@ void I3D_lit_object::m_AddFGroups(){
             setNewClipState((CLIP_STATE)0);
             m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_lverts, vb,
                D3DPV_DONOTCOPYDATA);
+            fog_lost = TRUE;
          }
-         fog_lost = TRUE;
       }
       if(fog_lost && !(m_HardwareCaps & 4)){
          if(!dst)

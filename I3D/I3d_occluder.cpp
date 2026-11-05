@@ -152,11 +152,11 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
                               // ComputePlane (see docs/todo-after-matching.md)
 // LS3DF 0x1003a800
 void I3D_occluder::UpdateV(){
+   assert(num_faces >= 0);
+   if(!num_vertices)
+      return;
    int num_verts = num_vertices;
    assert(num_verts >= 0);
-   assert(num_faces >= 0);
-   if(!num_verts)
-      return;
    assert(vertices);
    assert(world_vertices);
    assert(face_planes);
@@ -311,8 +311,8 @@ LS3D_RESULT I3D_occluder::Build(){
                               // to vertex 'b' (macro: LS3DF has the code three times)
 #define EDGE_PLANE(side, a, b) \
    if(!((face_info[neighbour[side]] & OCCFACE_FRONT))){ \
-      const S_vector &va = world_vertices[face[a]]; \
-      S_vector vb = world_vertices[face[b]]; \
+      const S_vector &va = world_vertices[faces[fn * 3 + a]]; \
+      S_vector vb = world_vertices[faces[fn * 3 + b]]; \
       S_vector en; \
       en.GetNormal(cam_pos, vb, va); \
       en.Normalize(); \
@@ -375,20 +375,16 @@ void I3D_occluder::UpdateShadow(){
    const S_vector &cam_pos = *(const S_vector*)cam_mat.m[3];
    S_vector view_dir = *(const S_vector*)pCurrentCamera->GetMatrix().m[2];
    view_dir.Normalize();
-   view_plane.normal.x = view_dir.x;
-   view_plane.normal.y = view_dir.y;
-   view_plane.normal.z = view_dir.z;
-   view_plane.d = 0.0f;
+   view_plane = S_plane(view_dir, 0.0f);
    view_plane.d = -(view_plane.normal.x * pCurrentCamera->GetMatrix().m[3][0] +
       view_plane.normal.y * pCurrentCamera->GetMatrix().m[3][1] +
       view_plane.normal.z * pCurrentCamera->GetMatrix().m[3][2] + view_plane.d);
-   const unsigned short *face = faces;
-   for(int fn = 0; fn < (int)num_faces; fn++, neighbour += 3, face += 3){
+   for(unsigned int fn = 0; fn < num_faces; fn++, neighbour += 3){
       if((face_info[fn] & OCCFACE_FRONT)){
                               //plane of the face
-         const S_vector &v0 = world_vertices[face[0]];
-         const S_vector &v1 = world_vertices[face[1]];
-         const S_vector &v2 = world_vertices[face[2]];
+         const S_vector &v0 = world_vertices[faces[fn * 3 + 0]];
+         const S_vector &v1 = world_vertices[faces[fn * 3 + 1]];
+         const S_vector &v2 = world_vertices[faces[fn * 3 + 2]];
          S_vector n;
          n.GetNormal(v1, v0, v2);
          n.Normalize();

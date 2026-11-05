@@ -885,13 +885,14 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
          col_bbox.min.z <= bvol.bbox.max.z && bvol.bbox.min.z <= col_bbox.max.z){
 
          float radius = col_radius + bvol.bsphere.radius;
+         float radius_2 = radius * radius;
          float d = ((bvol.bsphere.pos.x - col_from.x) * col_dir.x + (bvol.bsphere.pos.y - col_from.y) * col_dir.y) +
             (bvol.bsphere.pos.z - col_from.z) * col_dir.z;
                               //bug: || instead of &&, always true
          if(!(d < -radius) || d <= col_dir_len + radius){
             S_vector p(col_dir.x * d + col_from.x, col_dir.y * d + col_from.y, col_dir.z * d + col_from.z);
             S_vector diff(p.x - bvol.bsphere.pos.x, p.y - bvol.bsphere.pos.y, p.z - bvol.bsphere.pos.z);
-            if(diff.Magnitude2() < radius * radius &&
+            if(diff.Magnitude2() < radius_2 &&
                (!(vis->GetVisFlags() & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
                switch(vis->GetVisualType()){
                case I3D_VISUAL_LIT_OBJECT:
@@ -1100,7 +1101,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                   }else{
                      dir.SetNormalized(v1 - v2);
                      t = dir.Dot(p - v2);
-                     q = v2 + dir * t;
+                     q = v2 + dir * dir.Dot(p - v2);
                      dist_2 = (p - q).Magnitude2();
                      if((v1 - v2).Magnitude2() >= t * t && dist_2 <= radius_2){
                         col_contact = q;
@@ -1112,7 +1113,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                      }else{
                         dir.SetNormalized(v2 - v0);
                         t = dir.Dot(p - v0);
-                        q = v0 + dir * t;
+                        q = v0 + dir * dir.Dot(p - v0);
                         dist_2 = (p - q).Magnitude2();
                         if((v0 - v2).Magnitude2() >= t * t && dist_2 <= radius_2){
                            col_contact = q;
