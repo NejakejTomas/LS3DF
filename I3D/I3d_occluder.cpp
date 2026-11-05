@@ -600,14 +600,17 @@ void __fastcall ProcessOccluders(I3D_scene *scn){
 }
 
 //----------------------------
-                              //LS3D has it without callers; LS3DF inlines it (/Ob2) and has no copy
+                              //LS3D has it without callers; LS3DF inlines it (/Ob2) and has no copy.
+                              // Same code as LS3D's copy (0x100505b0); `num_verts` is a guess (todo)
 bool I3D_occluder::TestVertListW(int num, S_vector *verts){
-   for(int i = num; i--; verts++){
-      if(verts->DistanceToPlane(view_plane) < .01)
+   int num_verts = num;
+   const S_vector *vert = verts;
+   for(int i = num_verts; i--; vert++){
+      if(view_plane.normal.Dot(*vert) + view_plane.d < .01)
          return false;
       const S_plane *pl = edge_planes;
       for(int j = num_edge_planes; j--; pl++){
-         if(verts->DistanceToPlane(*pl) < 0.0f)
+         if(pl->normal.Dot(*vert) + pl->d < 0.0f)
             return false;
       }
    }
@@ -616,25 +619,25 @@ bool I3D_occluder::TestVertListW(int num, S_vector *verts){
 
 //----------------------------
 
-                              //not 100%: register use (LS3DF keeps sct in ebp, we in edi) and the operand order
-                              // of the view plane test in the first inlined TestVertListW; the logic is the same.
-                              // Unused symbols change it with period 8 (best: 7 more, +1 instruction only)
 // LS3DF 0x1003c610
 void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
    I3D_occluder *occ;
+   int i;
    for(occ = sct->first_occluder; occ; occ = occ->next_in_sector)
       occ->UpdateShadow();
-   S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+   const S_matrix &cam_matrix = pCurrentCamera->GetMatrix();
+   S_vector cam_pos = cam_matrix(3);
                               //occluders whose sector's portals have the camera on both sides
    for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
       I3D_sector *occ_sct = occ->sector;
       if(!occ_sct)
          continue;
-      I3D_portal **prt = occ_sct->portals.begin();
       bool in_front = false, behind = false;
-      for(int i = occ_sct->portals.size(); i; i--, prt++){
-         const S_plane &pl = (*prt)->plane;
-         if((pl.normal.Dot(cam_pos) + pl.d) < 0.0f)
+      I3D_portal **prt = occ_sct->portals.begin();
+      for(i = occ_sct->portals.size(); i; i--, prt++){
+         I3D_portal *portal = *prt;
+         const S_plane &pl = portal->plane;
+         if((cam_pos.Dot(pl.normal) + pl.d) < 0.0f)
             behind = true;
          else
             in_front = true;
@@ -644,16 +647,16 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
    }
                               //the sector's portals that the camera looks through, hidden by an occluder
    I3D_portal **prt = sct->portals.begin();
-   int i;
    for(i = sct->portals.size(); i; i--, prt++){
-      I3D_portal *p = *prt;
-      if(!((p->plane.normal.Dot(cam_pos) + p->plane.d) > 0.0f))
+      I3D_portal *portal = *prt;
+      const S_plane &pl = portal->plane;
+      if(!(cam_pos.Dot(pl.normal) + pl.d > 0.0f))
          continue;
-      p->prt_flags &= ~PRTF_OCCLUDED;
+      portal->prt_flags &= ~PRTF_OCCLUDED;
       for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
          if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) &&
-            occ->TestVertListW(p->num_vertices, p->world_vertices)){
-            p->prt_flags |= PRTF_OCCLUDED;
+            occ->TestVertListW(portal->num_vertices, portal->world_vertices)){
+            portal->prt_flags |= PRTF_OCCLUDED;
             break;
          }
       }
@@ -661,16 +664,17 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
                               //the same for the portals of other sectors leading into this one, seen from behind
    prt = sct->connected_portals.begin();
    for(i = sct->connected_portals.size(); i; i--, prt++){
-      I3D_portal *p = *prt;
-      if(!((p->plane.normal.Dot(cam_pos) + p->plane.d) < 0.0f))
+      I3D_portal *portal = *prt;
+      const S_plane &pl = portal->plane;
+      if(!(cam_pos.Dot(pl.normal) + pl.d < 0.0f))
          continue;
-      p->prt_flags &= ~PRTF_OCCLUDED;
-      if(p->connect_portal)
+      portal->prt_flags &= ~PRTF_OCCLUDED;
+      if(portal->connect_portal)
          continue;
       for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
          if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) &&
-            occ->TestVertListW(p->num_vertices, p->world_vertices)){
-            p->prt_flags |= PRTF_OCCLUDED;
+            occ->TestVertListW(portal->num_vertices, portal->world_vertices)){
+            portal->prt_flags |= PRTF_OCCLUDED;
             break;
          }
       }
