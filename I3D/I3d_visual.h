@@ -70,7 +70,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend class I3D_emitor;   //Duplicate reads visual_type
    friend class I3D_lit_object;  //Duplicate calls UpdateWBoundProc of the source
    friend class I3D_land_patch;  //m_Tessellate calls UpdateWBoundProc
-   friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateBoundProc
+   friend void __fastcall FindVisualsR(I3D_frame*);   //reads vis_flags
    friend class I3D_mirror;   //ProcessMirror makes the mirrored copies
    friend void __fastcall FindReceiversR(I3D_frame*); //I3D_projector::MakeProjection
    friend class I3D_projector;   //ProcessProjector, ProcessRecList: the receivers' flags and bound volumes
@@ -140,6 +140,14 @@ public:
 //----------------------------
 // Set the bounding volume; also clears VISF_40000 unless VISF_0040 is set.
    void SetBoundVolume(const I3D_bvolume &bvol);
+
+//----------------------------
+// Bounding volume in local space, made first if not valid.
+   const I3D_bvolume &GetBoundVolume(){
+      if(!(vis_flags & VISF_20000))
+         UpdateBoundProc();
+      return bound_volume;
+   }
 
 protected:
    I3D_visual();

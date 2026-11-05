@@ -278,11 +278,9 @@ void FindVisualsR(I3D_frame *frm){
    if(frm->type == FRAME_VISUAL){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->vis_flags & (VISF_MIRROR_COPY | VISF_0020)) && (vis->vis_flags & VISF_0800)){
-         if(!(vis->vis_flags & VISF_20000))
-            vis->UpdateBoundProc();
                               //clip the box corners by the view box (-1 .. 1 on each axis);
                               // the visual is used when no side has all corners outside
-         const S_vector *corners = BBoxVertices(vis->bound_volume.bbox);
+         const S_vector *corners = BBoxVertices(vis->GetBoundVolume().bbox);
          S_matrix to_view = vis->GetMatrix() * find_mirror->inv_view_matrix;
          unsigned int inside = 0;
          for(int i = 8; i--; corners++){
@@ -304,9 +302,6 @@ void FindVisualsR(I3D_frame *frm){
 
 //----------------------------
 
-                              //not 100%: the Normalize in GetWorldDir is called out of line
-                              // (inline budget, LS3DF inlines it); the rest differs by register use
-                              // and stack slots
 // LS3DF 0x10032730
 int I3D_mirror::ProcessMirror(){
    if(!(mirror_flags & MIRF_0004)){
@@ -317,7 +312,8 @@ int I3D_mirror::ProcessMirror(){
       S_matrix m = view_matrix * GetMatrix();
       view_bsphere.pos = m(3);
       S_vector corner = S_vector(1.0f, 1.0f, 1.0f).RotateByMatrix(m);
-      unknown_204 = corner.Square();
+                              //square written out: Square() gives another operand order
+      unknown_204 = corner.x * corner.x + corner.y * corner.y + corner.z * corner.z;
       view_bsphere.radius = (float)sqrt(unknown_204);
       inv_view_matrix.Inverse(m);
                               //reflection by the mirror plane (the frame's xy plane): into the plane's space,
@@ -382,7 +378,7 @@ int I3D_mirror::ProcessMirror(){
    for(i = found_visuals.size(); i; i--, vis++){
       I3D_visual *copy = NULL;
       I3D_visual **cp = copies.begin();
-      for(int j = copies.size(); j; j--, cp++){
+      for(int j = copies.size(); j--; cp++){
          if((I3D_visual*)(*cp)->unknown_08 == *vis){
             copy = *cp;
             break;
@@ -406,9 +402,7 @@ int I3D_mirror::ProcessMirror(){
          copy->frm_flags = (copy->frm_flags & ~(FRMF_0008 | FRMF_WMAT_VALID)) | FRMF_CHANGED_2 | FRMF_0010 |
             FRMF_0004;
          copy->Update();
-         if(!((*vis)->vis_flags & VISF_20000))
-            (*vis)->UpdateBoundProc();
-         copy->SetBoundVolume((*vis)->bound_volume);
+         copy->SetBoundVolume((*vis)->GetBoundVolume());
          copy->change_count = (*vis)->change_count;
       }
       if(copy->vis_flags & VISF_0800)
