@@ -336,8 +336,8 @@ void I3D_occluder::UpdateShadow(){
       return;
    if(!scene){
                               //find the sector the occluder is in
-      for(I3D_frame *frm = parent; frm; frm = frm->parent){
-         if(frm->type == FRAME_SECTOR){
+      for(I3D_frame *frm = GetParent(); frm; frm = frm->GetParent()){
+         if(frm->GetType() == FRAME_SECTOR){
             I3D_scene *sct_scene = ((I3D_sector*)frm)->scene;
             if(sct_scene){
                AddToRemoveFromSceneRing(sct_scene);

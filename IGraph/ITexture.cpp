@@ -1522,8 +1522,9 @@ bool LoadImage(const char *name, unsigned int sx, unsigned int sy, unsigned int 
    else{
       bytes_per_pixel = bi.biBitCount / 8;
       int row_size = bytes_per_pixel * bi.biWidth;
-      if(!(flags&ITC_NO_ROW_PADDING) && row_size / 4 * 4 != row_size)
-         bi.biXPelsPerMeter = row_size / 4 * 4 + 4;
+      int row_dwords = row_size / 4;
+      if(!(flags&ITC_NO_ROW_PADDING) && row_dwords * 4 != row_size)
+         bi.biXPelsPerMeter = row_dwords * 4 + 4;
       else
          bi.biXPelsPerMeter = row_size;
    }

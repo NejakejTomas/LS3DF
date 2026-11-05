@@ -413,16 +413,17 @@ static inline bool IsSkippedBackFace(const S_vector &normal){
                               // LS3D has it static after ClipThisMesh, which LS3DF does not have; not static here
                               // so VC6 emits it at its LS3DF place)
                               //not 100%: register use and stack slots; LS3DF merges more of the equal
-                              // intersection blocks; behavior checked
+                              // intersection blocks and puts the clipping block after the first tail of the
+                              // function (it ends with a jump to the loop step); behavior checked
 // LS3DF 0x100013e0
 void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
 
    const int first_new_vert = clip_verts_num;
    I3D_triface *dst = clip_to_a ? clip_face_next_a : clip_face_next;
-   for(; num_faces--; faces++){
-      const S_clip_vertex *v2 = &clip_verts_buf[faces->vertex[2]];
-      const S_clip_vertex *v1 = &clip_verts_buf[faces->vertex[1]];
+   for(int i = num_faces; i--; faces++){
       const S_clip_vertex *v0 = &clip_verts_buf[faces->vertex[0]];
+      const S_clip_vertex *v1 = &clip_verts_buf[faces->vertex[1]];
+      const S_clip_vertex *v2 = &clip_verts_buf[faces->vertex[2]];
                               //all vertices outside of one plane
       if(v0->flags & v1->flags & v2->flags)
          continue;

@@ -329,15 +329,16 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          I3D_camera *cam = pCurrentCamera;
          in_scene_callback = true;
          scene->scn_callback((SCN_CALLBACK_MESSAGE)0, 0, 0);
-         in_scene_callback = false;
          pCurrentCamera = cam;
+         in_scene_callback = false;
          pGlobalIGraph->ResetRenderProps();
       }
    }
+   RSLodQuality = *(float*)&renderState[RS_LOD_SCALE];
    FOVDistCorrection = (PI * .5f) / pCurrentCamera->fov;
-   FOVDistCorrection2 = FOVDistCorrection * FOVDistCorrection;
    render_state_38 = renderState[RS_UNKNOWN_38];
-   RSLodQuality = *(float*)&renderState[RS_LOD_SCALE] * FOVDistCorrection;
+   FOVDistCorrection2 = FOVDistCorrection * FOVDistCorrection;
+   RSLodQuality *= FOVDistCorrection;
 
    if(pCurrentCamera->change_count == pCurrentCamera->last_change_count &&
       pCurrentCamera->curr_sector->change_count == pCurrentCamera->last_sector_change_count &&

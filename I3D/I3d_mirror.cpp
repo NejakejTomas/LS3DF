@@ -350,14 +350,15 @@ int I3D_mirror::ProcessMirror(){
    const S_vector &cam_pos = pCurrentCamera->GetMatrix()(3);
    float dist = pCurrentCamera->range_f * .99f;
    const S_matrix &m = GetMatrix();
-   unsigned int diffuse = FloatToInt(color.z * 255.0f) |
-      (((FloatToInt(255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 | FloatToInt(color.y * 255.0f)) << 8);
+   unsigned int diffuse = ((FloatToInt(255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 | FloatToInt(color.y * 255.0f)) << 8 |
+      FloatToInt(color.z * 255.0f);
    const S_vector *vert = vertices;
    LVERTEX *lvert = LVertList.begin();
    for(int i = num_vertices; i; i--, vert++, lvert++){
-      S_vector dir = *vert * m - cam_pos;
+      S_vector pos = *vert * m;
+      S_vector dir = pos - cam_pos;
       dir.Normalize();
-      S_vector pos = dir * dist + cam_pos;
+      pos = dir * dist + cam_pos;
       lvert->x = pos.x;
       lvert->y = pos.y;
       lvert->z = pos.z;

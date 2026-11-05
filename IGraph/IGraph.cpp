@@ -1950,7 +1950,7 @@ struct S_rla_header{
 };
 
 //not 100%: same code shape, but other register use (LS3DF keeps 'name' in its stack slot and 0 in ebp,
-// we keep 'name' in ebp) and the frame is 4 bytes smaller, so stack slots differ
+// we keep 'name' in ebp) and stack slots (LS3DF also spills to_memory)
 // LS3DF 0x10070890
 bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_buffer){
    unsigned int to_memory = (flags&IGSHOT_MEMORY);
@@ -1986,7 +1986,7 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
          return false;
       }
    }
-   D3DLOCKED_RECT lr;
+   D3DLOCKED_RECT lr, z_lr;
    if(image->LockRect(&lr, NULL, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
       render_target->Release();
       image->Release();
@@ -1996,7 +1996,6 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
    if((flags&IGSHOT_ZBUFFER) && !to_memory){
                               //.rla file with the colors and the z-buffer
       m_pD3DDevice8->GetDepthStencilSurface(&z_surface);
-      D3DLOCKED_RECT z_lr;
       if(z_surface->LockRect(&z_lr, rc, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
          dbgPrintf("!!IGraph::SaveShot() - ERROR! Z-buffer pixel format isn't LOCKABLE !!");
          return false;
@@ -2153,7 +2152,6 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
                               //'name' is the buffer for the pixels, 'z_buffer' for the z-buffer (16 bits)
          if((flags&IGSHOT_ZBUFFER) && z_buffer){
             m_pD3DDevice8->GetDepthStencilSurface(&z_surface);
-            D3DLOCKED_RECT z_lr;
             if(z_surface->LockRect(&z_lr, rc, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
                dbgPrintf("!!IGraph::SaveShot() - ERROR! Z-buffer pixel format isn't LOCKABLE !!");
                return false;
@@ -2178,8 +2176,8 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
                   for(x = 0; x < tga.width; x++){
                      unsigned short p = ((unsigned short*)lr.pBits)[x];
                      ((unsigned char*)name)[x * 3 + 2] = (p >> 8) & 0xf8;
-                     ((unsigned char*)name)[x * 3 + 0] = p << 3;
                      ((unsigned char*)name)[x * 3 + 1] = (p >> 3) & 0xfc;
+                     ((unsigned char*)name)[x * 3 + 0] = p << 3;
                   }
                   break;
                case D3DFMT_X1R5G5B5:
@@ -2187,8 +2185,8 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
                   for(x = 0; x < tga.width; x++){
                      unsigned short p = ((unsigned short*)lr.pBits)[x];
                      ((unsigned char*)name)[x * 3 + 2] = (p >> 7) & 0xf8;
-                     ((unsigned char*)name)[x * 3 + 0] = p << 3;
                      ((unsigned char*)name)[x * 3 + 1] = (p >> 2) & 0xf8;
+                     ((unsigned char*)name)[x * 3 + 0] = p << 3;
                   }
                   break;
                case D3DFMT_A8R8G8B8:
@@ -2224,9 +2222,8 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
          if(desc.Format == D3DFMT_R5G6B5){
             for(int y = tga.height; y; y--){
                               //.tga has no 565 format: convert to 555 (in the locked surface)
-               unsigned short *pixels = (unsigned short*)lr.pBits;
                for(int x = tga.width; x--; )
-                  pixels[x] = ((pixels[x] >> 1) & 0x7fe0) | (pixels[x] & 0x1f);
+                  ((unsigned short*)lr.pBits)[x] = ((((unsigned short*)lr.pBits)[x] >> 1) & 0x7fe0) | (((unsigned short*)lr.pBits)[x] & 0x1f);
                fwrite(lr.pBits, 1, tga.bpp / 8 * tga.width, f);
                lr.pBits = (unsigned char*)lr.pBits - lr.Pitch;
             }

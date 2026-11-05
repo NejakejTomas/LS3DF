@@ -999,17 +999,12 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data);
 
                               //move value toward target by step, without passing it (name is ours)
-static inline void MoveToward(float &value, float target, float step){
-   if(value < target){
-      value += step;
-      if(value >= target)
-         value = target;
-   }else
-   if(value > target){
-      value -= step;
-      if(value <= target)
-         value = target;
-   }
+static inline void MoveToward(float &value, const float &target, float step){
+   if(value < target)
+      value = min(value + step, target);
+   else
+   if(value > target)
+      value = max(value - step, target);
 }
 
                               //project p (world space) to screen coordinates in p.x, p.y; false = behind the
@@ -1043,7 +1038,8 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int &size_x, in
 }
 
                               //not 100%: other register use (LS3DF keeps the position in
-                              // registers), stack layout and float operand order; behavior checked
+                              // registers), stack layout and float operand order (MoveToward: LS3DF has
+                              // 'fld target; fld st(1); fcompp', we 'fcom target'); behavior checked
                               // against LS3DF
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
@@ -1090,8 +1086,11 @@ void I3D_lensflare::Draw(bool visible){
             target_color *= 1.0f / max_channel;
                                     //fade the visibility and the color
          if(time != last_update_time){
-            float speed = IsMrgZeroLess(target_visibility) ? fade_out_speed : fade_in_speed;
-            float step = (float)(time - last_update_time) * speed * .001f;
+            float step;
+            if(IsMrgZeroLess(target_visibility))
+               step = (float)(time - last_update_time) * fade_out_speed * .001f;
+            else
+               step = (float)(time - last_update_time) * fade_in_speed * .001f;
             last_update_time = time;
             MoveToward(visibility, target_visibility, step);
             MoveToward(color.x, target_color.x, step);
