@@ -563,14 +563,13 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
       (*(S_vector*)user).z = f.z + tint.z;
       return COL_TEXEL_SOLID;
    }
-   S_vector diffuse = mat->diffuse;
    float alpha = mat->alpha;
    if(alpha < .1)
       return COL_TEXEL_TRANSPARENT;
    if(alpha > .95)
       return COL_TEXEL_SOLID_END;
    *(S_vector*)user = *(S_vector*)user * (float)(1.0 - alpha);
-   *(S_vector*)user = *(S_vector*)user + *(S_vector*)user * diffuse * alpha;
+   *(S_vector*)user = *(S_vector*)user + *(S_vector*)user * mat->diffuse * alpha;
    return COL_TEXEL_SOLID;
 }
 

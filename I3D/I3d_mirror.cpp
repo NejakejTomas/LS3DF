@@ -316,12 +316,10 @@ int I3D_mirror::ProcessMirror(){
                               //view box in world space: its bounding sphere and its inverse
       S_matrix m = view_matrix * GetMatrix();
       view_bsphere.pos = m(3);
-      {
-         S_vector corner = S_vector(1.0f, 1.0f, 1.0f).RotateByMatrix(m);
-         unknown_204 = corner.Square();
-         view_bsphere.radius = (float)sqrt(unknown_204);
-         inv_view_matrix.Inverse(m);
-      }
+      S_vector corner = S_vector(1.0f, 1.0f, 1.0f).RotateByMatrix(m);
+      unknown_204 = corner.Square();
+      view_bsphere.radius = (float)sqrt(unknown_204);
+      inv_view_matrix.Inverse(m);
                               //reflection by the mirror plane (the frame's xy plane): into the plane's space,
                               // flip z, back
       m.SetDir(GetWorldDir());
@@ -354,7 +352,7 @@ int I3D_mirror::ProcessMirror(){
       FloatToInt(color.z * 255.0f);
    const S_vector *vert = vertices;
    LVERTEX *lvert = LVertList.begin();
-   for(int i = num_vertices; i; i--, vert++, lvert++){
+   for(int i = num_vertices; i; i--, lvert++, vert++){
       S_vector pos = *vert * m;
       S_vector dir = pos - cam_pos;
       dir.Normalize();

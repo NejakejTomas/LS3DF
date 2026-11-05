@@ -957,20 +957,23 @@ void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy){
    p2 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
    S_vector p3;
    p3 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
-   S_vector p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
+   S_vector p4;
+   p4 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
    {
       S_vector half = (p_max - p_min) * .5f;
       ds->center = half + p_min;
       ds->radius_2 = half.Square();
    }
                               //side planes
-   S_plane pl;
-   pl.ComputePlane(p4, p3, p2);
-   ds->planes[0] = pl;
-   pl.ComputePlane(p4, p_max, p3);
-   ds->planes[1] = pl;
-   pl.ComputePlane(p3, p_max, p2);
-   ds->planes[2] = pl;
+   {
+      S_plane pl;
+      pl.ComputePlane(p4, p3, p2);
+      ds->planes[0] = pl;
+      pl.ComputePlane(p4, p_max, p3);
+      ds->planes[1] = pl;
+      pl.ComputePlane(p3, p_max, p2);
+      ds->planes[2] = pl;
+   }
    ds->size[0] = (p3 - p_max).Magnitude();
    ds->size[1] = (p2 - p3).Magnitude();
    ds->size[2] = (p3 - p4).Magnitude();

@@ -118,7 +118,7 @@ inline int TestFaceTexel(I3D_visual *vis, I3D_mesh_level *level, I3D_face_group 
       const I3D_vertex_mesh &mv1 = mverts[face->vertex[1]];
       const I3D_vertex_mesh &mv2 = mverts[face->vertex[2]];
       S_vector edge = v2 - v1;
-      S_vector to_hit = (loc_from + loc_dir * face_t) - v0;
+      S_vector to_hit = loc_dir * face_t + loc_from - v0;
       float s, r;
       LineLineIntersect(v0, to_hit, v1, edge, s, r);
       if(IsAbsMrgZero(s))
@@ -373,14 +373,18 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          p = loc_from + loc_dir * side_t;
          if(p.x >= bbox->min.x && p.x <= bbox->max.x && p.y >= bbox->min.y && p.y <= bbox->max.y){
             t = side_t;
-            normal = S_vector(0.0f, 0.0f, 1.0f);
+            normal.x = 0.0f;
+            normal.y = 0.0f;
+            normal.z = 1.0f;
          }
       }
       if(loc_dir.y != 0.0f && (side_t = (bbox->min.y - loc_from.y) / loc_dir.y) >= 0.0f){
          S_vector p = loc_from + loc_dir * side_t;
          if(p.z >= bbox->min.z && p.z <= bbox->max.z && p.x >= bbox->min.x && p.x <= bbox->max.x && t > side_t){
             t = side_t;
-            normal = S_vector(0.0f, 1.0f, 0.0f);
+            normal.x = 0.0f;
+            normal.y = 1.0f;
+            normal.z = 0.0f;
          }
       }
       if(loc_dir.x != 0.0f && (side_t = (bbox->min.x - loc_from.x) / loc_dir.x) >= 0.0f){
@@ -388,28 +392,36 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          p = loc_from + loc_dir * side_t;
          if(p.z >= bbox->min.z && p.z <= bbox->max.z && p.y >= bbox->min.y && p.y <= bbox->max.y && side_t < t){
             t = side_t;
-            normal = S_vector(1.0f, 0.0f, 0.0f);
+            normal.x = 1.0f;
+            normal.y = 0.0f;
+            normal.z = 0.0f;
          }
       }
       if(loc_dir.x != 0.0f && (side_t = (bbox->max.x - loc_from.x) / loc_dir.x) >= 0.0f){
          S_vector p = loc_from + loc_dir * side_t;
          if(p.z >= bbox->min.z && p.z <= bbox->max.z && p.y >= bbox->min.y && p.y <= bbox->max.y && t > side_t){
             t = side_t;
-            normal = S_vector(1.0f, 0.0f, 0.0f);
+            normal.x = 1.0f;
+            normal.y = 0.0f;
+            normal.z = 0.0f;
          }
       }
       if(loc_dir.y != 0.0f && (side_t = (bbox->max.y - loc_from.y) / loc_dir.y) >= 0.0f){
          S_vector p = loc_from + loc_dir * side_t;
          if(p.z >= bbox->min.z && p.z <= bbox->max.z && p.x >= bbox->min.x && p.x <= bbox->max.x && t > side_t){
             t = side_t;
-            normal = S_vector(0.0f, 1.0f, 0.0f);
+            normal.x = 0.0f;
+            normal.y = 1.0f;
+            normal.z = 0.0f;
          }
       }
       if(loc_dir.z != 0.0f && (side_t = (bbox->max.z - loc_from.z) / loc_dir.z) >= 0.0f){
          S_vector p = loc_from + loc_dir * side_t;
          if(p.x >= bbox->min.x && p.x <= bbox->max.x && p.y >= bbox->min.y && p.y <= bbox->max.y && t > side_t){
             t = side_t;
-            normal = S_vector(0.0f, 0.0f, 1.0f);
+            normal.x = 0.0f;
+            normal.y = 0.0f;
+            normal.z = 1.0f;
          }
       }
    }else{

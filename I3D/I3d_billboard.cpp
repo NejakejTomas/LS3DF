@@ -358,9 +358,8 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
 
 //----------------------------
 
-//not 100%: one byte, the order in LS3DF's `lea edi,[eax+ebx]` of the last push_back's copy loop:
-// it needs 12 more live symbols in inlined bodies (docs/codegen.md, "The order of `[reg+reg]`
-// ..."); `hr`, named locals and getters in this function give none
+                              //'const float &scale' in the fade: gives LS3DF's `lea edi,[eax+ebx]` in the
+                              // last push_back's copy loop (see docs/todo-after-matching.md)
 // LS3DF 0x100073c0
 void I3D_billboard::m_AddFGroups(){
    if(!mesh)
@@ -428,7 +427,7 @@ void I3D_billboard::m_AddFGroups(){
       float fade_start = mlevel->lod_range * .5f;
       if(mesh->num_lods > 1)
          fade_start += mesh->lods[lod_index - 1]->lod_range;
-      float scale = RSLodQuality * world_scale;
+      const float &scale = RSLodQuality * world_scale;
       float fade = 1.0f - (dist_2 / (scale * scale) - fade_start) / (mlevel->lod_range - fade_start);
       if(fade > 1.0f)
          fade = 1.0f;
@@ -950,8 +949,6 @@ void I3D_lensflare::SetSpace(bool){
 
 //----------------------------
 
-                              //not 100%: esi and edi swapped in the whole function; in the inlined
-                              // C_list::operator= our copy loop counts in eax, LS3DF in the num register
 // LS3DF 0x100096e0
 LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
    if(!src || src == this)

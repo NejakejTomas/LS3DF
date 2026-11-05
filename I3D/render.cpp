@@ -166,9 +166,7 @@ void I3D_driver::closeRender(){
                               // the near sector's entries get the camera's sector (for the fog)
 inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
 
-   AddFGHlpStruct.sector = sct;
-   if(sct == pCurrentScene->extra_sectors[2])
-      AddFGHlpStruct.sector = pCurrentCamera->curr_sector;
+   AddFGHlpStruct.sector = sct == pCurrentScene->extra_sectors[2] ? pCurrentCamera->curr_sector : sct;
    for(I3D_frame *frm = sct->next_visible; frm; frm = frm->next_visible){
       if(frm->last_render == RenderNumber)
          objEnumProc(frm);
