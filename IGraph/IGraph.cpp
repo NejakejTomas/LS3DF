@@ -1949,8 +1949,9 @@ struct S_rla_header{
    int next;                  //offset of the next image
 };
 
-//not 100%: same code shape, but other register use (LS3DF keeps 'name' in its stack slot and 0 in ebp,
-// we keep 'name' in ebp) and stack slots (LS3DF also spills to_memory)
+//not 100%: same code shape, but other register use (LS3DF has 0 in ebp and spills to_memory; we keep 'name' in
+// ebp and 0 in edi) and stack slots. Without the z_buffer block the source gives LS3D's function, so the open
+// part is the form of that block (docs/codegen.md, "Open problems")
 // LS3DF 0x10070890
 bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_buffer){
    unsigned int to_memory = (flags&IGSHOT_MEMORY);
@@ -2157,10 +2158,9 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
                return false;
             }
             z_lr.pBits = (unsigned char*)z_lr.pBits + (tga.height - 1) * z_lr.Pitch;
-            unsigned char *z_dst = (unsigned char*)z_buffer;
             for(int y = tga.height; y; y--){
-               memcpy(z_dst, z_lr.pBits, tga.width * 2);
-               z_dst += tga.width * 2;
+               memcpy(z_buffer, z_lr.pBits, tga.width * 2);
+               z_buffer = (unsigned char*)z_buffer + tga.width * 2;
                z_lr.pBits = (unsigned char*)z_lr.pBits - z_lr.Pitch;
             }
             z_surface->UnlockRect();

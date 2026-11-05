@@ -86,11 +86,8 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: LS3DF sets up the registers of the m_proj_backdrop copy before
-                              // the orthogonal test (we: in each branch); we pop esi/edi before the last
-                              // fchs of the orthogonal part (LS3DF: after). Elements are written with
-                              // S_matrix::operator() (m[0][0] and m_proj_backdrop directly): it keeps
-                              // the store order of LS3DF
+                              //elements are written with S_matrix::operator() (m[0][0] and
+                              // m_proj_backdrop directly): it keeps the store order of LS3DF
 // LS3DF 0x1000b400
 void I3D_camera::UpdateCameraMatrices(){
    memset(&m_proj, 0, sizeof(m_proj));
@@ -99,13 +96,13 @@ void I3D_camera::UpdateCameraMatrices(){
       float scale_z = 1.0f / (range_f - range_n);
       m_proj(1, 1) = aspect_ratio * ortho_scale;
       m_proj(2, 2) = scale_z;
-      m_proj(3, 2) = -(scale_z * range_n);
+      m_proj(3, 2) = -scale_z * range_n;
       m_proj(3, 3) = 1.0f;
       if(scene){
          m_proj_backdrop = m_proj;
          scale_z = 1.0f / (scene->backdrop_range_f - scene->backdrop_range_n);
          m_proj_backdrop.m[2][2] = scale_z;
-         m_proj_backdrop.m[3][2] = -(scale_z * scene->backdrop_range_n);
+         m_proj_backdrop.m[3][2] = -scale_z * scene->backdrop_range_n;
       }
       else{
          m_proj_backdrop = m_proj;
@@ -115,7 +112,7 @@ void I3D_camera::UpdateCameraMatrices(){
       }
       m_proj_near = m_proj;
                               //LS3DF uses the backdrop scale here
-      m_proj_near(3, 2) = -(scale_z * near_range_n);
+      m_proj_near(3, 2) = -scale_z * near_range_n;
       ++change_count;
       return;
    }
@@ -126,14 +123,14 @@ void I3D_camera::UpdateCameraMatrices(){
    float scale_z = range_f / (range_f - range_n);
    m_proj(2, 2) = scale_z;
    m_proj(2, 3) = 1.0f;
-   m_proj(3, 2) = -(scale_z * range_n);
+   m_proj(3, 2) = -scale_z * range_n;
    near_half_x = range_n / ctg;
    m_proj_backdrop = m_proj;
    near_half_y = range_n / ctg_y;
    if(scene){
       scale_z = scene->backdrop_range_f / (scene->backdrop_range_f - scene->backdrop_range_n);
       m_proj_backdrop.m[2][2] = scale_z;
-      m_proj_backdrop.m[3][2] = -(scale_z * scene->backdrop_range_n);
+      m_proj_backdrop.m[3][2] = -scale_z * scene->backdrop_range_n;
    }else{
       float far_z = range_f * 1000.0f;
       scale_z = far_z / (far_z - range_n * 10.0f);
@@ -148,7 +145,7 @@ void I3D_camera::UpdateCameraMatrices(){
    scale_z = near_range_f / (near_range_f - near_range_n);
    m_proj_near(2, 2) = scale_z;
    m_proj_near(2, 3) = 1.0f;
-   m_proj_near(3, 2) = -(scale_z * near_range_n);
+   m_proj_near(3, 2) = -scale_z * near_range_n;
    ++change_count;
    near_proj_half_x = near_range_n / ctg;
    near_proj_half_y = near_range_n / ctg_y;
