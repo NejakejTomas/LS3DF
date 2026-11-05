@@ -1852,43 +1852,44 @@ LS3D_RESULT IGraph::GetImageInfo(const char *name, unsigned short &sx, unsigned 
                               //RLE-compress one channel (mask, shift) of num_pixels pixels into dst; a block is
                               // a count byte (n - 1: n equal pixels follow as one byte; -n: n different pixels
                               // follow) and its data; return the size of the compressed data
-//not 100%: same code shape, but other register roles (LS3DF keeps num_pixels in ebx, mask in ebp, shift in
-// edi; we keep num_pixels in ecx, mask in edx, shift in ebp)
 // LS3DF 0x100706d0
 short RLE8Encode(unsigned int *src, unsigned char *dst, int num_pixels, unsigned int mask, unsigned int shift){
    int size = 0;
-   while(num_pixels > 0){
-      if(!(num_pixels > 2 && RLE_PIXEL(src) == RLE_PIXEL(src + 1) && RLE_PIXEL(src + 2) == RLE_PIXEL(1 + src))){
-                              //different pixels, up to the next 3 equal ones
-         int run;
-         for(run = 1; run < num_pixels; run++){
-            if(num_pixels - run > 2 && RLE_PIXEL(src + run) == RLE_PIXEL(src + run + 1) &&
-               RLE_PIXEL(src + run + 1) == RLE_PIXEL(src + run + 2))
+   int num_left = num_pixels;
+   unsigned int *in = src;
+   unsigned char *out = dst;
+   int run;
+   while(num_left > 0){
+      if(num_left > 2 && RLE_PIXEL(in) == RLE_PIXEL(in + 1) && RLE_PIXEL(in + 1) == RLE_PIXEL(in + 2)){
+                              //repeated pixels
+         for(run = 2; run < num_left; run++){
+            if(RLE_PIXEL(in + run) != RLE_PIXEL(in + run - 1))
                break;
             if(run >= 127)
                break;
          }
-         *dst++ = (unsigned char)-run;
-         ++size;
-         if(run > 0){
-            num_pixels -= run;
-            size = size + run;
-            for(int i = run; i; i--){
-               *dst++ = (unsigned char)RLE_PIXEL(src);
-               ++src;
-            }
-         }
+         *out++ = (unsigned char)(run - 1);
+         *out++ = (unsigned char)RLE_PIXEL(in);
+         in += run;
+         size += 2;
+         num_left -= run;
       }else{
-                              //repeated pixels
-         int run = 2;
-         while(run < num_pixels && RLE_PIXEL(src + run - 1) == RLE_PIXEL(src + run) && run < 127)
-            ++run;
-         dst[0] = (unsigned char)(run - 1);
-         dst[1] = (unsigned char)RLE_PIXEL(src);
-         src = src + run;
-         size = size + 2;
-         num_pixels = num_pixels - run;
-         dst = dst + 2;
+                              //different pixels, up to the next 3 equal ones
+         for(run = 1; run < num_left; run++){
+            if(num_left - run > 2 && RLE_PIXEL(in + run) == RLE_PIXEL(in + run + 1) &&
+               RLE_PIXEL(in + run + 1) == RLE_PIXEL(in + run + 2))
+               break;
+            if(run >= 127)
+               break;
+         }
+         *out++ = (unsigned char)-run;
+         size++;
+         for(int i = 0; i < run; i++){
+            *out++ = (unsigned char)RLE_PIXEL(in);
+            in++;
+            size++;
+            num_left--;
+         }
       }
    }
    return (short)size;
