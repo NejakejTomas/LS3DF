@@ -1519,9 +1519,10 @@ unsigned int I3D_lit_object::GetTotalLMMemory(){
 
 //----------------------------
 
-//not 100%: other register and stack slot choice (LS3DF keeps no variable in ebp and 'this' in a stack slot); our
-// build shares the ProcessVertices call of the two clip branches of the first part and the FogProcess call of
-// the lightmap part (LS3DF has two calls each); the calls and their order are the same
+//not 100%: other register and stack slot choice (LS3DF has 'this' in edi and level in a stack slot, frame 4 bytes
+// bigger; `level.lods[curr_lod]` gives the level slot and LS3DF's size, but 'this' and lp in the wrong registers, not
+// applied); our build shares the ProcessVertices call of the two clip branches of the first part and the FogProcess
+// call of the lightmap part (LS3DF has two calls each); the calls and their order are the same
 // LS3DF 0x10027880
 void I3D_lit_object::m_AddFGroups(){
    if(!mesh)
@@ -1629,7 +1630,12 @@ void I3D_lit_object::m_AddFGroups(){
       for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
          rfg.fgroup = fg;
          I3D_material *mat = fg->GetMaterial();
-         if(!mat || !(mat->GetMatFlags() & MATF_TEXTURE)){
+         if(!mat){
+            rfg.texture = NULL;
+            rfg.sort_key = 0;
+            ++AddFGHlpStruct.num_opaque;
+         }else
+         if(!(mat->GetMatFlags() & MATF_TEXTURE)){
             rfg.texture = NULL;
             rfg.sort_key = 0;
             ++AddFGHlpStruct.num_opaque;
@@ -1769,7 +1775,12 @@ void I3D_lit_object::m_AddFGroups(){
       rfg.unknown_0c = first_index;
       rfg.fgroup = fg;
       I3D_material *mat = fg->GetMaterial();
-      if(!mat || !(mat->GetMatFlags() & MATF_TEXTURE)){
+      if(!mat){
+         rfg.texture = NULL;
+         rfg.sort_key = 0;
+         ++AddFGHlpStruct.num_opaque;
+      }else
+      if(!(mat->GetMatFlags() & MATF_TEXTURE)){
          rfg.texture = NULL;
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;

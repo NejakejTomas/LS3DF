@@ -358,11 +358,9 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
 
 //----------------------------
 
-//not 100%: other inline decision: LS3DF calls C_list::push_back out of line in the first
-// C_VBuffer::m_Lock, we inline it. More own weight (up to 300 `((void)0);`) doesn't change it;
-// about 100 more stores of inline consumption do (6 calls of a 16-store inline test helper give
-// LS3DF's calls), so the original has many more inline calls here than our source. Not it:
-// `~bill_matrix` once or per call
+//not 100%: one byte, the order in LS3DF's `lea edi,[eax+ebx]` of the last push_back's copy loop:
+// it needs 12 more live symbols in inlined bodies (docs/codegen.md, "The order of `[reg+reg]`
+// ..."); `hr`, named locals and getters in this function give none
 // LS3DF 0x100073c0
 void I3D_billboard::m_AddFGroups(){
    if(!mesh)
@@ -464,19 +462,21 @@ void I3D_billboard::m_AddFGroups(){
       S_matrix m = bill_matrix;
       m_inv.Inverse(m);
       if(m_HardwareCaps & 1){
-         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+         if(mlevel->level_flags & MLF_ENV_TEXTURE){
             LightingProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, src, sizeof(I3D_vertex_mesh),
                this, m_inv, 1, changed || renderCameraChanged, lp);
-         else
+         }else{
             LightingProcess(dst + offsetof(LVERTEX, diffuse), sizeof(LVERTEX), mlevel, src, sizeof(I3D_vertex_mesh),
                this, m_inv, 1, changed || renderCameraChanged, lp);
+         }
       }else{
-         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+         if(mlevel->level_flags & MLF_ENV_TEXTURE){
             LightingProcess(dst + offsetof(TLVERTEX2, diffuse), sizeof(TLVERTEX2), mlevel, src,
                sizeof(I3D_vertex_mesh), this, m_inv, 1, changed || renderCameraChanged, lp);
-         else
+         }else{
             LightingProcess(dst + offsetof(TLVERTEX, diffuse), sizeof(TLVERTEX), mlevel, src,
                sizeof(I3D_vertex_mesh), this, m_inv, 1, changed || renderCameraChanged, lp);
+         }
       }
    }
    if(lp->alpha_dirty){
@@ -521,7 +521,7 @@ void I3D_billboard::m_AddFGroups(){
    }
                               //software T&L: transform the vertices
    if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
-      if(frm_flags & FRMF_CLIP){
+      if(GetFrameFlags() & FRMF_CLIP){
          m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&bill_matrix);
          mlevel->vertices.vbuf->m_Unlock();
@@ -540,17 +540,18 @@ void I3D_billboard::m_AddFGroups(){
       if(!(m_HardwareCaps & 4)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-         if(mlevel->level_flags & MLF_ENV_TEXTURE)
+         if(mlevel->level_flags & MLF_ENV_TEXTURE){
             FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
                sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
-         else
+         }else{
             FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
                sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+         }
       }
    }
                               //add the face groups to the render list
    RENDER_FG_HELP_STRUCT rfg;
-   rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.clip = GetFrameFlags() & FRMF_CLIP;
    rfg.vis = this;
    rfg.sector = AddFGHlpStruct.sector;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->GetNextFGroup()){
@@ -565,11 +566,11 @@ void I3D_billboard::m_AddFGroups(){
       else
          rfg.env_texture = NULL;
                               //opaque groups are sorted by texture, transparent ones by depth
-      if(!mat || (!rfg.texture && mat->alpha * lod_fade * transparency >= 1.0f)){
+      if(!mat || (!rfg.texture && mat->GetAlpha() * lod_fade * transparency >= 1.0f)){
          rfg.sort_key = 0;
          ++AddFGHlpStruct.num_opaque;
       }else
-      if(!(mat->mat_flags & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->alpha * lod_fade * transparency < 1.0f)){
+      if(!(mat->GetMatFlags() & (MATF_TXT_ALPHA | MATF_80000000)) && !(mat->GetAlpha() * lod_fade * transparency < 1.0f)){
          if(mat->GetMatFlags() & MATF_CKEY)
             rfg.sort_key = ((rfg.texture ? rfg.texture->uid : 0) & 0x7fff) | 0x40000000;
          else
