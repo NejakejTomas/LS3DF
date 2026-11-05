@@ -418,13 +418,10 @@ bool I3D_anim_material::SetEnvCurrentFrame(int frame){
 }
 
 //----------------------------
-
-                              //not 100%: we keep mat_flags in eax for the MATF_TXT_ALPHA store, LS3DF reloads
-                              // it (or [mem]); register use and branch layout differ after that
-// LS3DF 0x1002bd50
-void I3D_material::LoadImage(){
-                              //ITexture creation flags from mat_flags and the render states (meaning
-                              // of most bits not known)
+// ITexture creation flags from the material flags and the render states (meaning of most bits not
+// known). Name ours; the flags by reference: by value, VC6 keeps mat_flags in a register for the
+// callers' 'mat_flags |=' (LS3DF does 'or [mem]').
+static inline unsigned int GetCreateFlags(const unsigned int &mat_flags){
    unsigned int ct_flags = (mat_flags >> 5) & 0x40;
    if(renderState[16])
       ct_flags |= 0x80;
@@ -451,15 +448,20 @@ void I3D_material::LoadImage(){
       else
          ct_flags |= 4;
    }
+   return ct_flags;
+}
+
+//----------------------------
+
+// LS3DF 0x1002bd50
+void I3D_material::LoadImage(){
+   unsigned int ct_flags = GetCreateFlags(mat_flags);
    unsigned int tex_flags = ct_flags;
    if((ct_flags & 0x108) == 0x108)
       mat_flags |= MATF_TXT_ALPHA;
 
    char name[256];
-   if(!(mat_flags & MATF_ENV_TEXTURE)){
-                              //colors and alpha
-      dtaRead(LoadImageHandle, &ambient, 0x28);
-   }else{
+   if(mat_flags & MATF_ENV_TEXTURE){
                               //colors, alpha and env_alpha
       dtaRead(LoadImageHandle, &ambient, 0x2c);
       int len = 0;
@@ -473,6 +475,9 @@ void I3D_material::LoadImage(){
             dbgPrintf(" !! ERROR creating env. texture %s  result:%s   ?::Open()  %s", name,
                I3DGetResultMessage(ret), ImageFileName);
       }
+   }else{
+                              //colors and alpha
+      dtaRead(LoadImageHandle, &ambient, 0x28);
    }
    int name_len = 0;
    dtaRead(LoadImageHandle, &name_len, 1);
@@ -483,13 +488,11 @@ void I3D_material::LoadImage(){
       if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & 0xa1000000)){
          int alpha_len = 0;
          dtaRead(LoadImageHandle, &alpha_len, 1);
-         if(alpha_len){
+         if(alpha_len)
             dtaRead(LoadImageHandle, alpha_name, alpha_len);
-            alpha_name[alpha_len] = 0;
-         }else{
-            alpha_name[0] = 0;
+         else
             tex_flags &= ~4;
-         }
+         alpha_name[alpha_len] = 0;
       }else
          alpha_name[0] = 0;
       LS3D_RESULT ret = pGlobalIGraph->CreateITexture(name, alpha_name, tex_flags, &texture);
@@ -546,33 +549,7 @@ void I3D_anim_material::LoadImage(){
                               //loop_start, frame_time, env_loop_start, env_frame_time
    dtaRead(LoadImageHandle, &loop_start, 0x10);
 
-                              //ITexture creation flags, as in I3D_material::LoadImage
-   unsigned int ct_flags = (mat_flags >> 5) & 0x40;
-   if(renderState[16])
-      ct_flags |= 0x80;
-   if(renderState[17] || (mat_flags & 0x100000))
-      ct_flags |= 0x400;
-   else
-   if(renderState[25] && !(mat_flags & 0x200000))
-      ct_flags |= 0x200;
-   if((mat_flags & 0x800000) && renderState[13])
-      ct_flags |= 0x100;
-   if(renderState[21] && !(mat_flags & 0x400000))
-      ct_flags |= 0x2000;
-   if(mat_flags & 0x8000)
-      ct_flags |= 0x1000;
-   if(mat_flags & MATF_CKEY){
-      if(mat_flags & 0x1000000)
-         ct_flags |= 0xa;
-      else
-         ct_flags |= 8;
-   }else
-   if(mat_flags & MATF_TXT_ALPHA){
-      if(mat_flags & 0x1000000)
-         ct_flags |= 2;
-      else
-         ct_flags |= 4;
-   }
+   unsigned int ct_flags = GetCreateFlags(mat_flags);
    if((ct_flags & 0x108) == 0x108)
       mat_flags |= MATF_TXT_ALPHA;
 

@@ -34,7 +34,6 @@ class I3D_portal{
    friend void __fastcall ParsePortalsInSector(I3D_sector*, I3D_portal*);
    friend void __fastcall ParsePortal(I3D_portal*, I3D_portal*, bool);
    friend void __fastcall CullThruPortal(I3D_frame*, I3D_portal*, unsigned int);
-   friend bool IsPortalHidden(const class I3D_occluder*, const I3D_portal*);
    friend class I3D_sector;   //LoadImage creates the sector's portals
    int num_vertices;          //+0x04
    unsigned int prt_flags;    //+0x08; LoadImage reads it and the 0x1c + num_vertices * 12 bytes after it

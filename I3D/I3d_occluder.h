@@ -31,7 +31,6 @@ class I3D_occluder: public I3D_frame{
    friend void __fastcall ProcessOccludersInSector(I3D_sector*);
    friend void __fastcall HideFrames(I3D_frame *frm_list);
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
-   friend bool IsPortalHidden(const I3D_occluder *occ, const I3D_portal *prt);
    friend void __fastcall OCCL_PrepareSector2(I3D_sector *sct);
                               //mesh of the occluder (names are guesses; LoadImage)
    unsigned int num_vertices; //+0x140
@@ -84,6 +83,11 @@ public:
 // Make the planes of the shadow volume (what the occluder hides) for the current camera, or add the occluder
 // to the ring of its scene if it is not in one.
    void UpdateShadow();
+
+//----------------------------
+// True if all 'num' world space vertices of 'verts' are hidden by the occluder (in front of the view plane,
+// inside all edge planes).
+   bool TestVertListW(int num, S_vector *verts);
 
 //----------------------------
 // Remove the occluder from its scene's ring, then add it to the ring of 'scn' (if not NULL).

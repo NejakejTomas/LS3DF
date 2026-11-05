@@ -600,16 +600,14 @@ void __fastcall ProcessOccluders(I3D_scene *scn){
 }
 
 //----------------------------
-                              //true if the occluder hides all world vertices of the portal (name is ours)
-inline bool IsPortalHidden(const I3D_occluder *occ, const I3D_portal *prt){
-   const S_vector *v = prt->world_vertices;
-   for(int i = prt->num_vertices; i--; v++){
-      if(v->z * occ->view_plane.normal.z + v->y * occ->view_plane.normal.y + occ->view_plane.normal.x * v->x +
-         occ->view_plane.d < .01)
+                              //LS3D has it without callers; LS3DF inlines it (/Ob2) and has no copy
+bool I3D_occluder::TestVertListW(int num, S_vector *verts){
+   for(int i = num; i--; verts++){
+      if(verts->DistanceToPlane(view_plane) < .01)
          return false;
-      const S_plane *pl = occ->edge_planes;
-      for(int j = occ->num_edge_planes; j--; pl++){
-         if(pl->normal.x * v->x + pl->normal.z * v->z + pl->normal.y * v->y + pl->d < 0.0f)
+      const S_plane *pl = edge_planes;
+      for(int j = num_edge_planes; j--; pl++){
+         if(verts->DistanceToPlane(*pl) < 0.0f)
             return false;
       }
    }
@@ -619,7 +617,8 @@ inline bool IsPortalHidden(const I3D_occluder *occ, const I3D_portal *prt){
 //----------------------------
 
                               //not 100%: register use (LS3DF keeps sct in ebp, we in edi) and the operand order
-                              // of some dot products in IsPortalHidden; the logic is the same
+                              // of the view plane test in the first inlined TestVertListW; the logic is the same.
+                              // Unused symbols change it with period 8 (best: 7 more, +1 instruction only)
 // LS3DF 0x1003c610
 void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
    I3D_occluder *occ;
@@ -652,7 +651,8 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
          continue;
       p->prt_flags &= ~PRTF_OCCLUDED;
       for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
-         if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) && IsPortalHidden(occ, p)){
+         if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) &&
+            occ->TestVertListW(p->num_vertices, p->world_vertices)){
             p->prt_flags |= PRTF_OCCLUDED;
             break;
          }
@@ -668,7 +668,8 @@ void __fastcall OCCL_PrepareSector2(I3D_sector *sct){
       if(p->connect_portal)
          continue;
       for(occ = sct->first_occluder; occ; occ = occ->next_in_sector){
-         if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) && IsPortalHidden(occ, p)){
+         if((occ->occ_flags & OCCF_ACTIVE) && !(occ->occ_flags & OCCF_PORTAL_SPLIT) &&
+            occ->TestVertListW(p->num_vertices, p->world_vertices)){
             p->prt_flags |= PRTF_OCCLUDED;
             break;
          }

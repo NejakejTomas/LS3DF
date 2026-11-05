@@ -1331,8 +1331,10 @@ void I3D_bbox::Absorb(const S_vector &v){
 
                               //not 100%: inline budget: LS3DF calls both S_vector constructors in the Absorb
                               // argument out of line, we only the second one (TestColSphereHierarchy, same
-                              // code, inlines them); more getters or probes after it change other decisions;
-                              // stack layout
+                              // code, inlines them); stack layout. Two GetVisFlags()/IsOn() getters plus 22 or
+                              // more ((void)0); at the start of TestColSphereBSphere give LS3DF's calls and frame
+                              // (291 of 293; not used: invented weight, user); then only the x sum of
+                              // col_to + col_dir * radius loads col_to first (LS3DF the product)
 // LS3DF 0x10014e50
 I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &dir, float radius, I3D_visual *vis,
    unsigned int flags, S_vector *hit_pos) const{

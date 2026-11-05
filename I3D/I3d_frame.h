@@ -355,6 +355,12 @@ public:
       frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
       frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
    }
+                              //rot changed: f_matrix must be made from it (name ours; SetDir calls it, the
+                              // flag stores alone give other inline decisions in its products)
+   void RotChanged(){
+      frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
+   }
    void SetScale(const S_vector &s){
       scale = s;
       if(!(frm_flags & FRMF_0008))
