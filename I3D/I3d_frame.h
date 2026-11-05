@@ -336,6 +336,7 @@ public:
    I3D_frame *GetNextSibling() const{ return next_sibling; }
    I3D_FRAME_TYPE GetType() const{ return type; }
    bool IsOn() const{ return (frm_flags & FRMF_ON); }   //name from Insanity3D's IsOn1
+   unsigned int GetFrameFlags() const{ return frm_flags; }   //Insanity3D name
    const S_vector &GetScale() const{ return scale; }   //name from Insanity3D
                               //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
                               // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)

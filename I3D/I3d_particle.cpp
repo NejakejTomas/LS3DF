@@ -955,12 +955,6 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
 
 //----------------------------
 
-                              //not 100%: other stack slots (lod_index/m and num_verts swapped: all have 4
-                              // references, one more for num_verts fixes it, e.g. num_verts in UpdateUV, but
-                              // that changes the load there; fg shares the slot of red instead of vb), one
-                              // reload of lp, one lea operand order. Any added weight (getters, dead code,
-                              // ProcessVertices in both branches) changes 3 inline decisions; the calls and
-                              // their order are the same
 // LS3DF 0x10040820
 void I3D_part_element_base::m_AddFGroups(){
    if(!mesh)
@@ -994,7 +988,8 @@ void I3D_part_element_base::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
    if(!mlevel)
@@ -1081,20 +1076,28 @@ void I3D_part_element_base::m_AddFGroups(){
    }
                               //software T&L: transform the vertices
    if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+      HRESULT hr;
       if(frm_flags & FRMF_CLIP){
-         m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
-         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+         hr = m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
+         CHECK_D3D_RESULT("SetStreamSource", hr);
+         hr = m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+         CHECK_D3D_RESULT("SetTransform", hr);
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)1);
+         hr = m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
+         CHECK_D3D_RESULT("ProcessVertices", hr);
       }else{
-         m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
-         m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+         hr = m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
+         CHECK_D3D_RESULT("SetStreamSource", hr);
+         hr = m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
+         CHECK_D3D_RESULT("SetTransform", hr);
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
          setNewClipState((CLIP_STATE)0);
+         hr = m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
+         CHECK_D3D_RESULT("ProcessVertices", hr);
       }
-      m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
                               //vertex fog when the device has no table fog
       if(!(m_HardwareCaps & 4)){
          if(!dst)
@@ -1106,7 +1109,7 @@ void I3D_part_element_base::m_AddFGroups(){
                               //add the face groups to the render list, in the element's sector
    RENDER_FG_HELP_STRUCT rfg;
    rfg.vis = this;
-   rfg.clip = frm_flags & FRMF_CLIP;
+   rfg.clip = GetFrameFlags() & FRMF_CLIP;
    rfg.sector = sector ? sector : AddFGHlpStruct.sector;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->GetNextFGroup()){
       rfg.fgroup = fg;

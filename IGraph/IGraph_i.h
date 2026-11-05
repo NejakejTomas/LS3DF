@@ -14,6 +14,9 @@
 class ITexture;
 #endif
 
+                              //from Insanity3D's Igraph_i.h: empty in the release build
+#define CHECK_D3D_RESULT(text, hr)
+
 enum VERTEX_FORMAT{
    VF_LVERTEX,                //vertex shader m_LVertexVS
    VF_LVERTEX2,               //vertex shader m_LVertex2VS
