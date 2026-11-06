@@ -319,17 +319,16 @@ static inline void ScanEdge(int xa, int ya, int xb, int yb){
    if(ya == yb)
       return;
    if(yb < ya){
-      int t = xa; xa = xb; xb = t;
-      t = ya; ya = yb; yb = t;
+      int t = yb; yb = ya; ya = t;
+      t = xb; xb = xa; xa = t;
    }
    int x_step = ((xb - xa) << 7) / (yb - ya);
    int x_fixed = xa << 7;
-   for(; ya <= yb; ya++){
-      int x = x_fixed >> 7;
-      if(x < poly[ya][0])
-         poly[ya][0] = x;
-      if(x > poly[ya][1])
-         poly[ya][1] = x;
+   for(int y = ya; y <= yb; y++){
+      if((x_fixed >> 7) < poly[y][0])
+         poly[y][0] = x_fixed >> 7;
+      if((x_fixed >> 7) > poly[y][1])
+         poly[y][1] = x_fixed >> 7;
       x_fixed += x_step;
    }
 }
@@ -339,8 +338,6 @@ unsigned char *pABuffer = a_buffer;  //LS3DF 0x100a69dc, 256 x 256 bytes (I3D_dr
 
 //----------------------------
 
-//not 100%: other stack slots for the locals (LS3DF keeps y2 in the num_faces slot) and other registers in
-// the edge loops; the assembly parts match
 // LS3DF 0x10015e80
 void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, unsigned int num_faces,
    unsigned short *dest, unsigned int pitch){
@@ -416,8 +413,6 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, unsigne
 
 //----------------------------
 
-//not 100%: other stack slots for the locals (LS3DF keeps y2 in the num_faces slot) and other registers in
-// the edge loops; the assembly parts match
 // LS3DF 0x100160d0
 void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, unsigned int num_faces){
 
@@ -435,14 +430,10 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, un
       int min_y = y0, max_y = y0;
       if(y1 < min_y)
          min_y = y1;
-      if(y2 < min_y){
+      if(y2 < min_y)
          min_y = y2;
-         if(y1 > max_y)
-            max_y = y1;
-      }else{
-         if(y1 > max_y)
-            max_y = y1;
-      }
+      if(y1 > max_y)
+         max_y = y1;
       if(y2 > max_y)
          max_y = y2;
 
