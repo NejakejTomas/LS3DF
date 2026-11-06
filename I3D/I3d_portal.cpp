@@ -176,9 +176,8 @@ static bool sector_stack_overflow;     //LS3DF 0x101b45e8
                               //first pass on the frames under 'root' in this frame: test them against the view
                               // ranges (and without a portal against the side planes); set the occluders'
                               // distances and FRMF_IN_VIEW of the occluders in view when 'root' is a sector
-                              //not 100%: stack layout (LS3DF's frame 0x114, ours 0xCC); 'clip' is stored after
-                              // every change, LS3DF only before the box tests (and keeps radius on the FPU);
-                              // root in edi; the occluder planes inline less than LS3DF (LS3DF also inlines
+                              //not 100%: stack layout (LS3DF's frame 0x114, ours 0xD0); the occluder planes
+                              // inline less than LS3DF (LS3DF also inlines
                               // the second operator- of planes 1 and 2, constructor called, and the first one
                               // of plane 3 whole; our build does that only with about 310 more ((void)0););
                               // the logic is the same
@@ -188,10 +187,9 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       frm->frm_flags &= ~(FRMF_IN_VIEW | FRMF_CLIP);
       if((frm->frm_flags & FRMF_08000000) || !(frm->frm_flags & FRMF_ON))
          continue;
-      const I3D_bsphere &bs = frm->GetHRBoundVolW().bsphere;
-      S_vector pos = bs.pos;
+      S_vector pos = frm->GetHRBoundVolW().bsphere.pos;
       float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
-      float radius = bs.radius;
+      float radius = frm->hr_bound_w.bsphere.radius;
       if(frm->type == FRAME_VISUAL){
          float depth = view_dist + 10000.0f;
          if(depth < 0.0f)
@@ -201,39 +199,62 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       }
       if(view_dist + radius < ctp_near_range)
          continue;
-      if(view_dist - ctp_near_range <= bs.radius)
+      if(view_dist - ctp_near_range <= radius)
          frm->frm_flags |= FRMF_CLIP;
-      if(view_dist - bs.radius > ctp_far_range)
+      if(view_dist - radius > ctp_far_range)
          continue;
-      if(ctp_far_range - view_dist <= bs.radius)
+      if(ctp_far_range - view_dist <= radius)
          frm->frm_flags |= FRMF_CLIP;
       if(!ctp_portal){
                               //the side planes: if the sphere is in, set FRMF_CLIP when it crosses a frustum
                               // plane, mark it visible in this frame and add a visual to the visible list of
                               // ctp_sector (the same code in CTP_EnumProc, as in LS3D and LS3DF)
          float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
-         if(!(d0 > -bs.radius))
+         if(!(d0 > -radius))
             continue;
          float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
-         if(!(d1 > -bs.radius))
+         if(!(d1 > -radius))
             continue;
          float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
-         if(!(d2 > -bs.radius))
+         if(!(d2 > -radius))
             continue;
          float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
-         if(!(d3 > -bs.radius))
+         if(!(d3 > -radius))
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
-                              // front of them too), then the frame's FRMF_CLIP
+                              // front of them too), then the frame's FRMF_CLIP; hand-written in the original
+                              // as in CTP_EnumProc (radius stays on the FPU, 'clip' is kept in ebx)
          unsigned int clip = 0;
-         if(bs.radius > d0)
-            clip |= 1;
-         if(bs.radius > d1)
-            clip |= 2;
-         if(bs.radius > d2)
-            clip |= 4;
-         if(bs.radius > d3)
-            clip |= 8;
+         __asm{
+            fld radius
+            fcom d0
+            mov ebx, clip
+            fnstsw ax
+            test ah, 0x41
+            jne crossed0
+            or ebx, 1
+crossed0:
+            fcom d1
+            fnstsw ax
+            test ah, 0x41
+            jne crossed1
+            or ebx, 2
+crossed1:
+            fcom d2
+            fnstsw ax
+            test ah, 0x41
+            jne crossed2
+            or ebx, 4
+crossed2:
+            fcom d3
+            fnstsw ax
+            test ah, 0x41
+            jne crossed3
+            or ebx, 8
+crossed3:
+            fstp st(0)
+            mov clip, ebx
+         }
          if(clip){
             S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
             S_vector bb_max = frm->GetHRBoundVolW().bbox.max;
@@ -582,14 +603,38 @@ p3_done:
          }
          clip = 0;
          if(!ctp_portal){
-            if(bs.radius > d0)
-               clip |= FRMF_CLIP;
-            if(bs.radius > d1)
-               clip |= FRMF_CLIP;
-            if(bs.radius > d2)
-               clip |= FRMF_CLIP;
-            if(bs.radius > d3)
-               clip |= FRMF_CLIP;
+                              //as LS3DF: this chain pops radius into a dummy, the first one with fstp st(0)
+            float fpu_pop;
+            __asm{
+               fld radius
+               fcom d0
+               mov ebx, clip
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane0
+               or ebx, FRMF_CLIP
+near_plane0:
+               fcom d1
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane1
+               or ebx, FRMF_CLIP
+near_plane1:
+               fcom d2
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane2
+               or ebx, FRMF_CLIP
+near_plane2:
+               fcom d3
+               fnstsw ax
+               test ah, 0x41
+               jne near_plane3
+               or ebx, FRMF_CLIP
+near_plane3:
+               fstp fpu_pop
+               mov clip, ebx
+            }
          }else{
                               //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
                               // read other camera data (original bug, also in LS3D and LS3DF)
@@ -608,13 +653,13 @@ p3_done:
                normals = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals;
                d = &pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d;
             }
-            if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < bs.radius)
+            if(pos.x * normals[1][0].x + pos.y * normals[1][0].y + pos.z * normals[1][0].z + d[1][0] < radius)
                clip = FRMF_CLIP;
-            if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < bs.radius)
+            if(pos.x * normals[2][0].x + pos.y * normals[2][0].y + pos.z * normals[2][0].z + d[2][0] < radius)
                clip |= FRMF_CLIP;
-            if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < bs.radius)
+            if(pos.x * normals[3][0].x + pos.y * normals[3][0].y + pos.z * normals[3][0].z + d[3][0] < radius)
                clip |= FRMF_CLIP;
-            if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < bs.radius)
+            if(pos.x * normals[4][0].x + pos.y * normals[4][0].y + pos.z * normals[4][0].z + d[4][0] < radius)
                clip |= FRMF_CLIP;
          }
          frm->frm_flags |= clip;

@@ -164,6 +164,7 @@ static inline const char *GetTitle(C_string &name){
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
+   D3DLOCKED_RECT lr;
 
    unsigned char *image = NULL, *palette = NULL;
                               //bytes from the end of a row back to the start of the row above it
@@ -871,7 +872,6 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       for(int i = 0; i < num_levels; i++){
          IDirect3DSurface8 *surface;
          D3DSURFACE_DESC desc;
-         D3DLOCKED_RECT lr;
                               //bug of the original: 'surface' is not released when GetDesc or LockRect fails
          if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface))){
             dtaClose(h);
@@ -928,7 +928,6 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       for(int i = 0; i < num_levels; i++){
          IDirect3DSurface8 *surface;
          D3DSURFACE_DESC desc;
-         D3DLOCKED_RECT lr;
                               //bug of the original: 'surface' is not released when GetDesc or LockRect fails
          if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface))){
             dtaClose(h);
@@ -1660,14 +1659,11 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
                               //errors of the pixels: sy + 1 rows of sx + 2 (one more on each side)
    S_dither_error *err = NULL;
    if(!format && (flags&ITC_DITHER)){
-         unsigned int num_err = (sx + 2) * (sy + 1);
-         if(sx <= 1024 && sy <= 1024){
-            err = new S_dither_error[num_err];
-            memset(err, 0, num_err * sizeof(S_dither_error));
-         }
+         err = new S_dither_error[(sx + 2) * (sy + 1)];
+         if(sx <= 1024 && sy <= 1024)
+            memset(err, 0, (sx + 2) * (sy + 1) * sizeof(S_dither_error));
          else{
-            err = new S_dither_error[num_err];
-            for(unsigned int i = num_err; i--; ){
+            for(unsigned int i = (sx + 2) * (sy + 1); i--; ){
                err[i].r = 0.0f;
                err[i].g = 0.0f;
                err[i].b = 0.0f;

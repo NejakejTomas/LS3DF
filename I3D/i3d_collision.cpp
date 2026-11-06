@@ -242,7 +242,7 @@ inline bool TestColGeoBBox(const I3D_bbox &bb){
 //----------------------------
                               //does the ray hit sphere bs (name ours; inline as TestColGeoBBox)
 inline bool TestColGeoBSphere(const I3D_bsphere &bs){
-   S_vector to_center(bs.pos.x - col_from.x, bs.pos.y - col_from.y, bs.pos.z - col_from.z);
+   S_vector to_center = bs.pos - col_from;
    float d = to_center.Dot(col_dir);
    if(d < -bs.radius)
       return false;
@@ -1090,7 +1090,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                p.z >= bb_min.z && p.z <= bb_max.z){
                               //barycentric test: p in the face
                S_vector e1 = v1 - v0;
-               S_vector e2 = v2 - v0;
+               S_vector e2;
+               e2 = v2 - v0;
                float dot11 = e1.Dot(e1);
                float dot12 = e1.Dot(e2);
                float dot22 = e2.Dot(e2);
@@ -1200,7 +1201,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             if(p.x >= bb_min.x && p.x <= bb_max.x && p.y >= bb_min.y && p.y <= bb_max.y &&
                p.z >= bb_min.z && p.z <= bb_max.z){
                S_vector e1 = v1 - v0;
-               S_vector e2 = v2 - v0;
+               S_vector e2;
+               e2 = v2 - v0;
                float dot11 = e1.Dot(e1);
                float dot12 = e1.Dot(e2);
                float dot22 = e2.Dot(e2);

@@ -36,11 +36,11 @@ I3D_light::I3D_light():
       frm_flags |= FRMF_0010;
       rot.Normalize();
       f_matrix.SetRot3(rot);
-      dir = (const S_vector&)f_matrix.m[2];
+      dir = f_matrix(2);
       range_n_scaled = range_n * world_scale;
    }
    else{
-      dir = (const S_vector&)f_matrix.m[2];
+      dir = f_matrix(2);
       dir.Normalize();
       range_n_scaled = range_n * world_scale;
    }
@@ -65,9 +65,9 @@ I3D_light::I3D_light():
    change_count = rand();
    spot_radius = range_f / (2.0f * sin((PI - cone_out * .5f) * .5f));
    spot_radius_scaled = spot_radius * world_scale;
-   S_vector z = (const S_vector&)GetMatrix().m[2];
+   S_vector z = GetMatrix()(2);
    z.Normalize();
-   spot_pos = z * spot_radius_scaled + (const S_vector&)GetMatrix().m[3];
+   spot_pos = GetMatrix()(3) + z * spot_radius_scaled;
    Update();
 }
 
