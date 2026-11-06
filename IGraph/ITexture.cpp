@@ -1189,8 +1189,6 @@ LS3D_RESULT ITexture::Preload(){
 //----------------------------
 
                               //rc = NULL: the whole level
-//not 100%: same logic, other register use (LS3DF keeps 'bits' in edx and desc.Width in ecx); the 32-bit and
-// 16-bit fills: LS3DF's rep stos counts sx * 4 / 4 (sx * 2 / 2) and moves the pointer by sx before the stos
 // LS3DF 0x10078940
 bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
    unsigned int pitch;
@@ -1206,13 +1204,13 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
    case D3DFMT_A8R8G8B8:
    case D3DFMT_X8R8G8B8:
       {
-         unsigned int *p = (unsigned int*)bits;
                               //bytes from the end of a row to the start of the next one
          int skip = pitch - (sx << 2);
          for(unsigned int y = sy; y; y--){
+            unsigned int *dst = (unsigned int*)bits;
             for(unsigned int x = sx; x; x--)
-               *p++ = color;
-            p = (unsigned int*)((unsigned char*)p + skip);
+               *dst++ = color;
+            bits = (unsigned char*)dst + skip;
          }
       }
       break;
@@ -1221,12 +1219,12 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
    case D3DFMT_A1R5G5B5:
    case D3DFMT_A4R4G4B4:
       {
-         unsigned short *p = (unsigned short*)bits;
+         unsigned short *dst = (unsigned short*)bits;
          int skip = pitch - (sx << 1);
          for(unsigned int y = sy; y; y--){
             for(unsigned int x = sx; x; x--)
-               *p++ = (unsigned short)color;
-            p = (unsigned short*)((unsigned char*)p + skip);
+               *dst++ = (unsigned short)color;
+            dst = (unsigned short*)((unsigned char*)dst + skip);
          }
       }
       break;
@@ -1234,16 +1232,15 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
       {
                               //as LS3DF: three planes of desc.Width * desc.Height bytes (red, green, blue of
                               // 'color'), rows without the pitch
+         unsigned char *dst_r = bits;
+         unsigned char *dst_g = bits + desc.Width * desc.Height;
+         unsigned char *dst_b = bits + desc.Width * desc.Height * 2;
          unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8), b = (unsigned char)color;
-         unsigned int plane_size = desc.Width * desc.Height;
-         unsigned char *p0 = bits;
-         unsigned char *p2 = bits + 2 * plane_size;
-         unsigned char *p1 = bits + plane_size;
          for(unsigned int y = sy; y; y--){
             for(unsigned int x = sx; x; x--){
-               *p0++ = r;
-               *p1++ = g;
-               *p2++ = b;
+               *dst_r++ = r;
+               *dst_g++ = g;
+               *dst_b++ = b;
             }
          }
       }
@@ -1251,17 +1248,17 @@ bool ITexture::Fill(RECT *rc, unsigned int color, unsigned short level){
    case D3DFMT_R8G8B8:
       {
                               //as LS3DF: red of 'color' in the first byte
+         unsigned char *dst = bits;
          unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8), b = (unsigned char)color;
-         unsigned char *p = bits;
          int skip = pitch - sx * 3;
          for(unsigned int y = sy; y; y--){
             for(unsigned int x = sx; x; x--){
-               p[0] = r;
-               p[1] = g;
-               p[2] = b;
-               p += 3;
+               dst[0] = r;
+               dst[1] = g;
+               dst[2] = b;
+               dst += 3;
             }
-            p += skip;
+            dst += skip;
          }
       }
       break;

@@ -271,8 +271,8 @@ void I3D_land_patch::m_Tessellate(){
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
                               //frame variance from the distance (in x, z) of the camera to the bounding sphere
-   float radius = unknown_184.bsphere.radius;
-   S_vector pos = unknown_184.bsphere.pos;
+   float radius = bound_volume_w.bsphere.radius;
+   S_vector pos = bound_volume_w.bsphere.pos;
    float dx = land_eye_pos.x - pos.x;
    float dz = land_eye_pos.z - pos.z;
    float dist = (float)sqrt(dx * dx + dz * dz);

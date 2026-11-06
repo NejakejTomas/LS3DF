@@ -276,7 +276,7 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
-      if(TestColGeoBSphere(vis->unknown_184.bsphere) && (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+      if(TestColGeoBSphere(vis->bound_volume_w.bsphere) && (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
          switch(vis->GetVisualType()){
          case I3D_VISUAL_LIT_OBJECT:
          case I3D_VISUAL_BILLBOARD:
@@ -315,7 +315,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       loc_from = col_from;
       if(!(vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
-      bbox = &vis->unknown_184.bbox;
+      bbox = &vis->bound_volume_w.bbox;
    }else{
       if(vis->visual_type == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
@@ -370,9 +370,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       t = 1e17f;
       float side_t;
       if(loc_dir.z != 0.0f && (side_t = (bbox->min.z - loc_from.z) / loc_dir.z) >= 0.0f){
-         S_vector p;
-         p = loc_from + loc_dir * side_t;
-         if(p.x >= bbox->min.x && p.x <= bbox->max.x && p.y >= bbox->min.y && p.y <= bbox->max.y){
+         S_vector p = loc_from + loc_dir * side_t;
+         if(p.x >= bbox->min.x && p.x <= bbox->max.x && p.y >= bbox->min.y && p.y <= bbox->max.y && t > side_t){
             t = side_t;
             normal.x = 0.0f;
             normal.y = 0.0f;
@@ -389,9 +388,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          }
       }
       if(loc_dir.x != 0.0f && (side_t = (bbox->min.x - loc_from.x) / loc_dir.x) >= 0.0f){
-         S_vector p;
-         p = loc_from + loc_dir * side_t;
-         if(p.z >= bbox->min.z && p.z <= bbox->max.z && p.y >= bbox->min.y && p.y <= bbox->max.y && side_t < t){
+         S_vector p = loc_from + loc_dir * side_t;
+         if(p.z >= bbox->min.z && p.z <= bbox->max.z && p.y >= bbox->min.y && p.y <= bbox->max.y && t > side_t){
             t = side_t;
             normal.x = 1.0f;
             normal.y = 0.0f;
@@ -901,7 +899,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->GetVisFlags() & VISF_40000))
          vis->UpdateWBoundProc();
-      const I3D_bvolume &bvol = vis->unknown_184;
+      const I3D_bvolume &bvol = vis->bound_volume_w;
       if(col_bbox.min.x <= bvol.bbox.max.x && bvol.bbox.min.x <= col_bbox.max.x &&
          col_bbox.min.y <= bvol.bbox.max.y && bvol.bbox.min.y <= col_bbox.max.y &&
          col_bbox.min.z <= bvol.bbox.max.z && bvol.bbox.min.z <= col_bbox.max.z){

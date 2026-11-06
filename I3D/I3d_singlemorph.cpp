@@ -192,7 +192,7 @@ copy_mesh:
    if(smorph->vis_flags & VISF_0040){
       if(!(smorph->vis_flags & VISF_40000))
          smorph->UpdateWBoundProc();
-      unknown_184 = smorph->unknown_184;
+      bound_volume_w = smorph->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
    return I3D_OK;

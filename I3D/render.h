@@ -57,7 +57,7 @@ struct RENDER_FG_HELP_STRUCT{
    I3D_visual *vis;           //+0x00, visual that draws the entry (m_RenderFGroup)
    unsigned int sort_key;     //+0x04, entries with bit 31 are drawn after the others (alpha)
    int clip;                  //+0x08, not 0 = draw with D3D clipping
-   int unknown_0c;            //I3D_lit_object: first index of the group (3 * faces of the groups before it);
+   int first_index;           //I3D_lit_object: first index of the group (3 * faces of the groups before it);
                               // I3D_particle_element_render: place of the first element in
                               // AddPrtEHlpStruct.sort_list
    class I3D_face_group *fgroup; //+0x10, drawn face group (I3D_object)
@@ -66,7 +66,7 @@ struct RENDER_FG_HELP_STRUCT{
    union{
       class ITexture *env_texture;  //+0x1c
                               //I3D_particle_element_render: number of particle elements of the entry (from
-                              // AddPrtEHlpStruct.sort_list[unknown_0c] down; name is ours)
+                              // AddPrtEHlpStruct.sort_list[first_index] down; name is ours)
       unsigned int num_elements;
    };
 };

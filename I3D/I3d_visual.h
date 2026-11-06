@@ -92,7 +92,7 @@ class I3D_visual: public I3D_frame, public I3D_void_interface{
    friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace: reads visual_type
 protected:
    S_matrix inv_geo_matrix;   //+0x144, inverse of the world matrix (GetInvGeoMatrix; name is a guess)
-   I3D_bvolume unknown_184;   //+0x184, meaning not known (maybe the hierarchy bound volume)
+   I3D_bvolume bound_volume_w;   //+0x184, world bound volume (GetBoundVolW; name is ours)
    I3D_bvolume bound_volume;  //+0x1ac, SetBoundVolume (name is a guess)
    int visual_type;
    unsigned int vis_flags;    //+0x1d8
@@ -154,7 +154,7 @@ public:
    const I3D_bvolume &GetBoundVolW(){
       if(!(vis_flags & VISF_40000))
          UpdateWBoundProc();
-      return unknown_184;
+      return bound_volume_w;
    }
 
 protected:
@@ -174,7 +174,7 @@ private:
    virtual void I3DAPI UpdateBoundProc();
 
 //----------------------------
-// Compute the world bound volume (unknown_184) from bound_volume and the world matrix.
+// Compute the world bound volume (bound_volume_w) from bound_volume and the world matrix.
    I3D_EXPORT void I3DAPI UpdateWBoundProc(); //LS3D: ?UpdateWBoundProc@I3D_visual@@AAGXXZ
 public:
 //----------------------------

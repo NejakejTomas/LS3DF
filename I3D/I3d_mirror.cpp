@@ -206,7 +206,7 @@ void I3D_mirror::Tick(int time){
                               //release the copies whose source is not used or not linked anymore
    I3D_visual **copy = copies.begin();
    for(int i = copies.size(); i--; ){
-      I3D_frame *src = (I3D_frame*)(*copy)->unknown_08;
+      I3D_frame *src = (I3D_frame*)(*copy)->mirror_src;
       if(src->ref < 2 || !src->parent){
          src->Release();
          (*copy)->Release();
@@ -379,7 +379,7 @@ int I3D_mirror::ProcessMirror(){
       I3D_visual *copy = NULL;
       I3D_visual **cp = copies.begin();
       for(int j = copies.size(); j--; cp++){
-         if((I3D_visual*)(*cp)->unknown_08 == *vis){
+         if((I3D_visual*)(*cp)->mirror_src == *vis){
             copy = *cp;
             break;
          }
@@ -389,7 +389,7 @@ int I3D_mirror::ProcessMirror(){
          copies.push_back(copy);
          copy->vis_flags = VISF_MIRROR_COPY;
          copy->Duplicate(*vis);
-         copy->unknown_08 = (int)*vis;
+         copy->mirror_src = (int)*vis;
          ++(*vis)->ref;
          copy->vis_flags = (copy->vis_flags & ~VISF_0040) | VISF_MIRROR_COPY;
          copy->frm_flags |= FRMF_CLIP;

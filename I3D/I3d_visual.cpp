@@ -10,9 +10,9 @@ I3D_visual::I3D_visual(){
    bound_volume.bbox.Invalidate();
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
    bound_volume.bsphere.radius = 0.0f;
-   unknown_184.bbox.Invalidate();
-   unknown_184.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
-   unknown_184.bsphere.radius = 0.0f;
+   bound_volume_w.bbox.Invalidate();
+   bound_volume_w.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
+   bound_volume_w.bsphere.radius = 0.0f;
    vis_flags = 0x2200;        //meaning of the flags not known
 }
 
@@ -109,24 +109,24 @@ void I3D_visual::UpdateBoundProc(){
 // LS3DF 0x1005a510
 void I3D_visual::UpdateWBoundProc(){
    vis_flags |= VISF_40000;
-   unknown_184.bbox.Invalidate();
+   bound_volume_w.bbox.Invalidate();
    if(!(vis_flags & VISF_20000))
       UpdateBoundProc();
    if(bound_volume.bbox.IsValid()){
       const S_vector *verts = BBoxVertices(bound_volume.bbox);
-      unknown_184.bbox.min = unknown_184.bbox.max = *verts * GetMatrix();
+      bound_volume_w.bbox.min = bound_volume_w.bbox.max = *verts * GetMatrix();
       for(int i = 7; i--; ){
          ++verts;
-         AbsorbVertex(unknown_184.bbox, *verts * GetMatrix());
+         AbsorbVertex(bound_volume_w.bbox, *verts * GetMatrix());
       }
-      S_vector half_size = (unknown_184.bbox.max - unknown_184.bbox.min) * .5f;
-      unknown_184.bsphere.pos = unknown_184.bbox.min + half_size;
-      unknown_184.bsphere.radius = (float)sqrt(half_size.Square());
+      S_vector half_size = (bound_volume_w.bbox.max - bound_volume_w.bbox.min) * .5f;
+      bound_volume_w.bsphere.pos = bound_volume_w.bbox.min + half_size;
+      bound_volume_w.bsphere.radius = (float)sqrt(half_size.Square());
    }else{
-      unknown_184.bsphere.pos.x = 0.0f;
-      unknown_184.bsphere.pos.y = 0.0f;
-      unknown_184.bsphere.pos.z = 0.0f;
-      unknown_184.bsphere.radius = 0.0f;
+      bound_volume_w.bsphere.pos.x = 0.0f;
+      bound_volume_w.bsphere.pos.y = 0.0f;
+      bound_volume_w.bsphere.pos.z = 0.0f;
+      bound_volume_w.bsphere.radius = 0.0f;
    }
 }
 

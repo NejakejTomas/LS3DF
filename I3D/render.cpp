@@ -120,7 +120,7 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
                               //the level of detail chooses only the material (drawn is level 0)
       int last = mesh->num_lods - 1;
       if(lod_index <= last){
-         if(renderState[21] && lod_index < last)
+         if(renderState[RS_LOD_LOWER] && lod_index < last)
             ++lod_index;
                               //texture not loaded yet: use the first other level whose texture is ready
          ITexture *tex = mesh->lods[lod_index]->fgroups->material->GetTexture();
@@ -552,7 +552,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
             I3D_visual *vis = AddFGHlpStruct.fgroups.data[i].vis;
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
-            S_vector pos = vis->unknown_184.bsphere.pos;
+            S_vector pos = vis->bound_volume_w.bsphere.pos;
             AddFGHlpStruct.sort_list.Add(i, -FloatToInt(pos.Square() * 65536.0f));
          }
          AddFGHlpStruct.sort_list.Sort();
@@ -756,9 +756,9 @@ void __fastcall objEnumProc(I3D_frame *frm){
    case I3D_VISUAL_PART_ELEMENT:
       {
          I3D_part_element_base *pe = (I3D_part_element_base*)vis;
-         if(pe->unknown_26c & 0x600){
-            unsigned int sort_key = (unsigned short)pe->unknown_268 << 16;
-            if(pe->unknown_26c & 3)
+         if(pe->pe_flags & 0x600){
+            unsigned int sort_key = (unsigned short)pe->sort_id << 16;
+            if(pe->pe_flags & 3)
                sort_key |= FloatToInt(pe->view_depth);
             RENDER_PRTE_HELP_STRUCT hs;
             hs.vis = vis;
@@ -807,7 +807,7 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
             for(int i = 0; i < num_lods; i++){
                if(!(vis->vis_flags & VISF_40000))
                   vis->UpdateWBoundProc();
-               AddFGHlpStruct.cam_pos = vis->unknown_184.bsphere.pos;
+               AddFGHlpStruct.cam_pos = vis->bound_volume_w.bsphere.pos;
                RSLodQuality = 1.0f / vis->world_scale;
                float dist = (float)sqrt(sqrt(obj->mesh->GetLOD(i)->lod_range));
                AddFGHlpStruct.cam_pos.z += (dist + prev_dist) * .5f;
@@ -817,7 +817,7 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
          }else{
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
-            AddFGHlpStruct.cam_pos = vis->unknown_184.bsphere.pos;
+            AddFGHlpStruct.cam_pos = vis->bound_volume_w.bsphere.pos;
             RSLodQuality = 1.0f / vis->world_scale;
             vis->m_AddFGroups();
          }

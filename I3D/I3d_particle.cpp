@@ -72,7 +72,7 @@ void I3D_particle_element_render::m_AddFGroups(){
    while(true){
       pe = GetSortedElement(i);
       rfg.sector = pe->GetSector() ? pe->GetSector() : AddFGHlpStruct.sector;
-      rfg.unknown_0c = i;
+      rfg.first_index = i;
       rfg.num_elements = 1;
       rfg.fgroup = pe->mesh->lods[0]->fgroups;
       mat = rfg.fgroup->material;
@@ -82,8 +82,8 @@ void I3D_particle_element_render::m_AddFGroups(){
                               //the following elements with the same id belong to the group; sort key: their
                               // mean depth
       float depth = pe->view_depth;
-      int id = (unsigned short)pe->unknown_268;
-      while((unsigned short)GetSortedElement(i)->unknown_268 == id){
+      int id = (unsigned short)pe->sort_id;
+      while((unsigned short)GetSortedElement(i)->sort_id == id){
          depth += GetSortedElement(i)->view_depth;
          ++rfg.num_elements;
          if(--i < 0)
@@ -96,7 +96,7 @@ void I3D_particle_element_render::m_AddFGroups(){
          return;
    }
                               //the last element alone; only this one can be drawn as opaque
-   if((pe->unknown_26c & 1) && pe->lod_fade * pe->transparency >= 1.0f){
+   if((pe->pe_flags & 1) && pe->lod_fade * pe->transparency >= 1.0f){
       rfg.sort_key = 0;
       if(rfg.texture)
          rfg.sort_key = rfg.texture->uid & 0x7fff;
@@ -127,11 +127,11 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    LVERTEX *verts = NULL;
    unsigned int num_faces = 0;
                               //the elements of the entry: from place 'first' of the sorted list down
-   int first = fg->unknown_0c;
+   int first = fg->first_index;
    int num_elements = fg->num_elements;
    int last = first - num_elements + 1;
                               //all elements of the entry have the same flags
-   unsigned int pe_flags = GetSortedElement(first)->unknown_26c;
+   unsigned int pe_flags = GetSortedElement(first)->pe_flags;
    unsigned int is_mesh = pe_flags & PEF_MESH;
    if(is_mesh){
       if(!mesh_vertices.vb && !cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
@@ -146,11 +146,11 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       for(int i = first; i >= last; ){
          I3D_part_element_base *pe = GetSortedElement(i);
          I3D_mesh_level *mlevel = pe->mesh->lods[0];
-                              //world matrix; with unknown_27c turned to the camera (written out twice: in an
+                              //world matrix; with face_camera turned to the camera (written out twice: in an
                               // inline function GetGeoMatrix is not inlined, inline budget)
          S_matrix m;
-         if(pe->unknown_27c){
-            m = pe->GetMatrix() * AddFGHlpStruct.camera->unknown_224;
+         if(pe->face_camera){
+            m = pe->GetMatrix() * AddFGHlpStruct.camera->inv_view_matrix;
             (S_vector&)m.m[3] = pe->GetMatrix()(3);
          }else
             m = pe->GetGeoMatrix();
@@ -225,8 +225,8 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          I3D_part_element_base *pe = GetSortedElement(i);
                               //world matrix, as above
          S_matrix m;
-         if(pe->unknown_27c){
-            m = pe->GetMatrix() * AddFGHlpStruct.camera->unknown_224;
+         if(pe->face_camera){
+            m = pe->GetMatrix() * AddFGHlpStruct.camera->inv_view_matrix;
             (S_vector&)m.m[3] = pe->GetMatrix()(3);
          }else
             m = pe->GetGeoMatrix();
@@ -372,37 +372,37 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
    case 26: element_scale = IntAsFloat(value); return I3D_OK;
    case 4: scale_grow_min = IntAsFloat(value); return I3D_OK;
    case 5: scale_grow_max = IntAsFloat(value); return I3D_OK;
-   case 6: param_6 = IntAsFloat(value); return I3D_OK;
-   case 7: param_7 = IntAsFloat(value); return I3D_OK;
-   case 11: param_11 = IntAsFloat(value); return I3D_OK;
-   case 12: param_12 = IntAsFloat(value); return I3D_OK;
-   case 8: param_8 = value; return I3D_OK;
-   case 9: param_9 = value; return I3D_OK;
-   case 10: param_10 = IntAsFloat(value); return I3D_OK;
-   case 13: params_13.x = IntAsFloat(value); return I3D_OK;
-   case 14: params_13.y = IntAsFloat(value); return I3D_OK;
-   case 15: params_13.z = IntAsFloat(value); return I3D_OK;
-   case 16: params_16.x = IntAsFloat(value); return I3D_OK;
-   case 17: params_16.y = IntAsFloat(value); return I3D_OK;
-   case 18: params_16.z = IntAsFloat(value); return I3D_OK;
+   case 6: init_pos_disp = IntAsFloat(value); return I3D_OK;
+   case 7: init_dir_disp = IntAsFloat(value); return I3D_OK;
+   case 11: opacity_in = IntAsFloat(value); return I3D_OK;
+   case 12: opacity_out = IntAsFloat(value); return I3D_OK;
+   case 8: affect_time = value; return I3D_OK;
+   case 9: affect_time_thresh = value; return I3D_OK;
+   case 10: affect_dir_disp = IntAsFloat(value); return I3D_OK;
+   case 13: init_dir.x = IntAsFloat(value); return I3D_OK;
+   case 14: init_dir.y = IntAsFloat(value); return I3D_OK;
+   case 15: init_dir.z = IntAsFloat(value); return I3D_OK;
+   case 16: dest_dir.x = IntAsFloat(value); return I3D_OK;
+   case 17: dest_dir.y = IntAsFloat(value); return I3D_OK;
+   case 18: dest_dir.z = IntAsFloat(value); return I3D_OK;
    case 20:
       max_out = value;
       SetOn(true);
       return I3D_OK;
-   case 21: param_21 = IntAsBool(value); return I3D_OK;
-   case 22: param_22 = IntAsBool(value); return I3D_OK;
+   case 21: init_dir_world = IntAsBool(value); return I3D_OK;
+   case 22: dest_dir_world = IntAsBool(value); return I3D_OK;
    case 24: rotation_speed_min = IntAsFloat(value); return I3D_OK;
    case 25: rotation_speed_max = IntAsFloat(value); return I3D_OK;
    case 23:
-      param_23 = value;
+      emit_base = value;
       if(value){
          Tick(value);
          return I3D_OK;
       }
       break;
-   case 28: param_28 = (value != 0); return I3D_OK;
-   case 32: param_32 = value; return I3D_OK;
-   case 33: param_33 = value; return I3D_OK;
+   case 28: elem_face_camera = (value != 0); return I3D_OK;
+   case 32: elem_rot_axis = value; return I3D_OK;
+   case 33: elem_bbrd_mode = value; return I3D_OK;
    case 29:
       if(!value)
          return I3DERR_INVALIDPARAMS;
@@ -422,7 +422,7 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
       if(color_end.z < 0.0f) color_end.z = 0.0f; else if(color_end.z > 1.0f) color_end.z = 1.0f;
       break;
    case 31: param_31 = (value != 0); return I3D_OK;
-   case 19: unknown_144 = value; break;
+   case 19: elem_flags = value; break;
    }
    return I3D_OK;
 }
@@ -443,33 +443,33 @@ unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
    case 26: return FloatAsInt(element_scale);
    case 4: return FloatAsInt(scale_grow_min);
    case 5: return FloatAsInt(scale_grow_max);
-   case 6: return FloatAsInt(param_6);
-   case 7: return FloatAsInt(param_7);
-   case 11: return FloatAsInt(param_11);
-   case 12: return FloatAsInt(param_12);
-   case 8: return param_8;
-   case 9: return param_9;
-   case 10: return FloatAsInt(param_10);
-   case 13: return FloatAsInt(params_13.x);
-   case 14: return FloatAsInt(params_13.y);
-   case 15: return FloatAsInt(params_13.z);
-   case 16: return FloatAsInt(params_16.x);
-   case 17: return FloatAsInt(params_16.y);
-   case 18: return FloatAsInt(params_16.z);
+   case 6: return FloatAsInt(init_pos_disp);
+   case 7: return FloatAsInt(init_dir_disp);
+   case 11: return FloatAsInt(opacity_in);
+   case 12: return FloatAsInt(opacity_out);
+   case 8: return affect_time;
+   case 9: return affect_time_thresh;
+   case 10: return FloatAsInt(affect_dir_disp);
+   case 13: return FloatAsInt(init_dir.x);
+   case 14: return FloatAsInt(init_dir.y);
+   case 15: return FloatAsInt(init_dir.z);
+   case 16: return FloatAsInt(dest_dir.x);
+   case 17: return FloatAsInt(dest_dir.y);
+   case 18: return FloatAsInt(dest_dir.z);
    case 20: return max_out;
-   case 21: return BoolAsInt(param_21);
-   case 22: return BoolAsInt(param_22);
+   case 21: return BoolAsInt(init_dir_world);
+   case 22: return BoolAsInt(dest_dir_world);
    case 24: return FloatAsInt(rotation_speed_min);
    case 25: return FloatAsInt(rotation_speed_max);
-   case 23: return param_23;
+   case 23: return emit_base;
    case 27:
-   case 28: return param_28;
-   case 32: return param_32;
-   case 33: return param_33;
+   case 28: return elem_face_camera;
+   case 32: return elem_rot_axis;
+   case 33: return elem_bbrd_mode;
    case 29: return (unsigned int)&color_start;
    case 30: return (unsigned int)&color_end;
    case 31: return param_31;
-   case 19: return unknown_144;
+   case 19: return elem_flags;
    }
    return 0;
 }
@@ -486,28 +486,28 @@ void I3D_emitor::Reset(){
    element_scale = 1.0f;
    scale_grow_min = -.25f;
    scale_grow_max = .6f;
-   param_6 = 0.0f;
-   param_7 = 0.0f;
-   param_11 = .1f;
-   param_12 = .1f;
-   param_8 = 0;
-   param_9 = 0;
-   param_10 = .1f;
-   params_13 = S_vector(0.0f, 2.0f, 0.0f);
-   params_16 = S_vector(2.0f, 0.0f, 0.0f);
+   init_pos_disp = 0.0f;
+   init_dir_disp = 0.0f;
+   opacity_in = .1f;
+   opacity_out = .1f;
+   affect_time = 0;
+   affect_time_thresh = 0;
+   affect_dir_disp = .1f;
+   init_dir = S_vector(0.0f, 2.0f, 0.0f);
+   dest_dir = S_vector(2.0f, 0.0f, 0.0f);
    max_out = 0;
-   param_21 = false;
-   param_22 = false;
+   init_dir_world = false;
+   dest_dir_world = false;
    rotation_speed_min = -1.2566371f;
    rotation_speed_max = 1.2566371f;
-   param_23 = 0;
-   param_28 = true;
-   param_32 = 0;
-   param_33 = 3;
+   emit_base = 0;
+   elem_face_camera = true;
+   elem_rot_axis = 0;
+   elem_bbrd_mode = 3;
    color_start = UnitVector;
    color_end = UnitVector;
    param_31 = false;
-   unknown_144 = 0x104;
+   elem_flags = 0x104;
 }
 
 //----------------------------
@@ -567,27 +567,27 @@ void I3D_emitor::Tick(int time){
       elem->SetMesh(mesh, false);
       elem->emitor = this;
       elements.push_back(elem);
-      elem->unknown_27c = param_28;
+      elem->face_camera = elem_face_camera;
       elem->vis_flags |= VISF_0004;
-      elem->rot_axis = param_32;
-      elem->bbrd_mode = param_33;
+      elem->rot_axis = elem_rot_axis;
+      elem->bbrd_mode = elem_bbrd_mode;
       elem->SetSector(sector);
-      if(unknown_144 & 0x600){
-         elem->unknown_26c &= ~0x600;
-         elem->unknown_26c |= unknown_144 & 0x600;
-         elem->unknown_268 = emitor_id;
+      if(elem_flags & 0x600){
+         elem->pe_flags &= ~0x600;
+         elem->pe_flags |= elem_flags & 0x600;
+         elem->sort_id = emitor_id;
       }
-      elem->unknown_26c &= ~7;
-      elem->unknown_26c |= unknown_144 & 7;
+      elem->pe_flags &= ~7;
+      elem->pe_flags |= elem_flags & 7;
                               //the local copies give LS3DF's code (factor stays on the FPU stack)
       float factor = element_scale;
       S_vector elem_scale = scale;
       elem->SetScale(elem_scale * factor);
                               //random position around the emitor
       S_vector pos = GetMatrix()(3);
-      pos.x += RandFloat() * param_6 - param_6 * .5;
-      pos.y += RandFloat() * param_6 - .5 * param_6;
-      pos.z += RandFloat() * param_6 - param_6 * .5;
+      pos.x += RandFloat() * init_pos_disp - init_pos_disp * .5;
+      pos.y += RandFloat() * init_pos_disp - .5 * init_pos_disp;
+      pos.z += RandFloat() * init_pos_disp - init_pos_disp * .5;
       elem->SetPos(pos);
 
       I3D_scene *scene = sector->scene;
@@ -600,37 +600,37 @@ void I3D_emitor::Tick(int time){
       scene->AddTickFrame(elem);
       scene->AddFrame(elem);
       elem->Release();
-                              //directions, in world space unless param_21 / param_22 is set
+                              //directions, in world space unless init_dir_world / dest_dir_world is set
       S_matrix m = GetMatrix();
-      if(param_21)
-         elem->base_dir = params_13;
+      if(init_dir_world)
+         elem->base_dir = init_dir;
       else
-         elem->base_dir = params_13.RotateByMatrix(m);
-      if(param_22)
-         elem->dest_dir = params_16;
+         elem->base_dir = init_dir.RotateByMatrix(m);
+      if(dest_dir_world)
+         elem->dest_dir = dest_dir;
       else
-         elem->dest_dir = params_16.RotateByMatrix(m);
+         elem->dest_dir = dest_dir.RotateByMatrix(m);
                               //speeds by the length of the directions
-      elem->speed = elem->speed_start = params_13.Magnitude();
-      elem->speed_end = params_16.Magnitude();
+      elem->speed = elem->speed_start = init_dir.Magnitude();
+      elem->speed_end = dest_dir.Magnitude();
       elem->base_dir.Normalize();
       elem->dest_dir.Normalize();
       elem->prev_dir = elem->base_dir;
       elem->curr_dir = elem->dest_dir;
-      elem->curr_dir.x += param_7 * .5 - RandFloat() * param_7;
-      elem->curr_dir.y += param_7 * .5 - param_7 * RandFloat();
-      elem->curr_dir.z = elem->curr_dir.z + (param_7 * .5 - RandFloat() * param_7);
+      elem->curr_dir.x += init_dir_disp * .5 - RandFloat() * init_dir_disp;
+      elem->curr_dir.y += init_dir_disp * .5 - init_dir_disp * RandFloat();
+      elem->curr_dir.z = elem->curr_dir.z + (init_dir_disp * .5 - RandFloat() * init_dir_disp);
       elem->curr_dir.Normalize();
       elem->Update();
 
       elem->life_len = (int)(RandFloat() * life_len_thresh + life_len);
       elem->max_life_len = life_len + life_len_thresh;
-      elem->affect_time = param_8;
-      elem->affect_time_thresh = param_9;
-      elem->curr_affect_time = (int)(RandFloat() * param_9 + param_8);
-      elem->affect_dir_thresh = param_10;
-      elem->opacity_in_time = (int)(elem->life_len * param_11);
-      elem->opacity_out_time = (int)(elem->life_len - elem->life_len * param_12);
+      elem->affect_time = affect_time;
+      elem->affect_time_thresh = affect_time_thresh;
+      elem->curr_affect_time = (int)(RandFloat() * affect_time_thresh + affect_time);
+      elem->affect_dir_thresh = affect_dir_disp;
+      elem->opacity_in_time = (int)(elem->life_len * opacity_in);
+      elem->opacity_out_time = (int)(elem->life_len - elem->life_len * opacity_out);
       elem->elem_color = color_start;
       elem->vis_flags |= VISF_0004;
       elem->color_start = color_start;
@@ -668,25 +668,25 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
       element_scale = emt->element_scale;
       scale_grow_min = emt->scale_grow_min;
       scale_grow_max = emt->scale_grow_max;
-      param_6 = emt->param_6;
-      param_7 = emt->param_7;
-      param_11 = emt->param_11;
-      param_12 = emt->param_12;
-      param_8 = emt->param_8;
-      param_9 = emt->param_9;
-      param_10 = emt->param_10;
-      params_13 = emt->params_13;
-      params_16 = emt->params_16;
-      unknown_144 = emt->unknown_144;
+      init_pos_disp = emt->init_pos_disp;
+      init_dir_disp = emt->init_dir_disp;
+      opacity_in = emt->opacity_in;
+      opacity_out = emt->opacity_out;
+      affect_time = emt->affect_time;
+      affect_time_thresh = emt->affect_time_thresh;
+      affect_dir_disp = emt->affect_dir_disp;
+      init_dir = emt->init_dir;
+      dest_dir = emt->dest_dir;
+      elem_flags = emt->elem_flags;
       max_out = emt->max_out;
-      param_21 = emt->param_21;
-      param_22 = emt->param_22;
+      init_dir_world = emt->init_dir_world;
+      dest_dir_world = emt->dest_dir_world;
       rotation_speed_min = emt->rotation_speed_min;
       rotation_speed_max = emt->rotation_speed_max;
-      param_28 = emt->param_28;
-      param_32 = emt->param_32;
-      param_33 = emt->param_33;
-      param_23 = emt->param_23;
+      elem_face_camera = emt->elem_face_camera;
+      elem_rot_axis = emt->elem_rot_axis;
+      elem_bbrd_mode = emt->elem_bbrd_mode;
+      emit_base = emt->emit_base;
       color_start = emt->color_start;
       color_end = emt->color_end;
       param_31 = emt->param_31;
@@ -695,10 +695,10 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const src){
    if(emt->type != FRAME_VISUAL)
       return I3D_OK;
                               //take the mesh of the visual
-   param_28 = false;
+   elem_face_camera = false;
    switch(((I3D_visual*)src)->visual_type){
    case I3D_VISUAL_BILLBOARD:
-      param_28 = true;
+      elem_face_camera = true;
                               //flow
    case I3D_VISUAL_LIT_OBJECT:
    case I3D_VISUAL_MORPH:
@@ -922,12 +922,12 @@ void I3D_part_element::Tick(int time){
 I3D_part_element_base::I3D_part_element_base(){
    visual_type = I3D_VISUAL_PART_BASE;
    elem_color = UnitVector;
-   unknown_27c = true;
+   face_camera = true;
    rot_axis = 0;
    bbrd_mode = 3;
    sector = NULL;
-   unknown_268 = -1;
-   unknown_26c = 0x101;
+   sort_id = -1;
+   pe_flags = 0x101;
 }
 
 //----------------------------
@@ -943,12 +943,12 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const src){
    if(pe->type == FRAME_VISUAL &&
       (pe->visual_type == I3D_VISUAL_PART_BASE || pe->visual_type == I3D_VISUAL_PART_ELEMENT)){
       elem_color = pe->elem_color;
-      unknown_27c = pe->unknown_27c;
+      face_camera = pe->face_camera;
       rot_axis = pe->rot_axis;
       bbrd_mode = pe->bbrd_mode;
       sector = pe->sector;
-      unknown_268 = pe->unknown_268;
-      unknown_26c = pe->unknown_26c;
+      sort_id = pe->sort_id;
+      pe_flags = pe->pe_flags;
    }
    return I3D_OK;
 }
@@ -962,8 +962,8 @@ void I3D_part_element_base::m_AddFGroups(){
    if(vis_flags & VISF_MIRROR_COPY){
                               //mirrored copy: add the groups of the source in its sector and draw them by this
                               // visual
-      I3D_part_element_base *src = (I3D_part_element_base*)unknown_08;
-      unknown_26c = src->unknown_26c;
+      I3D_part_element_base *src = (I3D_part_element_base*)mirror_src;
+      pe_flags = src->pe_flags;
       if(src->GetSector())
          AddFGHlpStruct.sector = src->GetSector();
       else{
@@ -982,13 +982,13 @@ void I3D_part_element_base::m_AddFGroups(){
       src->m_AddFGroups();
       for(int i = first; i < AddFGHlpStruct.fgroups.count; i++)
          AddFGHlpStruct.fgroups.data[i].vis = this;
-      if(src->unknown_27c)
+      if(src->face_camera)
          ProductBillMatrix(AddFGHlpStruct.cam_pos, &bill_matrix);
       return;
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   S_vector dir = bound_volume_w.bsphere.pos - AddFGHlpStruct.cam_pos;
    float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
@@ -1019,7 +1019,7 @@ void I3D_part_element_base::m_AddFGroups(){
       }
       lods[lod_index] = lp;
       lp->light_change_count = -1;
-      lp->unknown_0c = -1;
+      lp->lights_hash = -1;
    }
                               //the last level of detail fades out; unlike I3D_object the range of the level
                               // before it is added whole
@@ -1050,9 +1050,9 @@ void I3D_part_element_base::m_AddFGroups(){
       lp->UpdateUV(LODC_UV1, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
          mesh->u_offset, mesh->v_offset);
    }
-                              //world matrix; with unknown_27c turned to the camera
+                              //world matrix; with face_camera turned to the camera
    const S_matrix *m;
-   if(unknown_27c){
+   if(face_camera){
       ProductBillMatrix(AddFGHlpStruct.cam_pos, &bill_matrix);
       m = &bill_matrix;
    }else
@@ -1116,7 +1116,7 @@ void I3D_part_element_base::m_AddFGroups(){
       I3D_material *mat = fg->GetMaterial();
       rfg.texture = (mat && (mat->GetMatFlags() & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
                               //opaque elements are sorted by texture, the others by depth
-      if(!((unknown_26c & 1) && lod_fade * transparency >= 1.0f)){
+      if(!((pe_flags & 1) && lod_fade * transparency >= 1.0f)){
          rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
          ++AddFGHlpStruct.num_alpha;
       }else{
@@ -1139,7 +1139,7 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    lod *lp;
    unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
-      I3D_part_element_base *src = (I3D_part_element_base*)unknown_08;
+      I3D_part_element_base *src = (I3D_part_element_base*)mirror_src;
       lp = src->lods[src->curr_lod];
       setNewCullState(D3DCULL_NONE);
       num_verts = mesh->lods[src->curr_lod]->num_vertices;
@@ -1165,10 +1165,10 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       m_pD3DDevice8->SetTexture(0, NULL);
    }else{
                               //opaque as in m_AddFGroups
-      if((unknown_26c & 1) && lod_fade * transparency >= 1.0f)
+      if((pe_flags & 1) && lod_fade * transparency >= 1.0f)
          setNewAlphaState((ALPHA_STATE)0);
       else
-      if(unknown_26c & PEF_ALPHA_MASK){
+      if(pe_flags & PEF_ALPHA_MASK){
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
          zwrite_off = 1;
          setNewAlphaState((ALPHA_STATE)1);
@@ -1185,8 +1185,8 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetTexture(0, NULL);
    }
    if(m_HardwareCaps & 1){
-                              //with unknown_27c the matrix turned to the camera (made by m_AddFGroups)
-      const S_matrix *m = unknown_27c ? &bill_matrix : &GetGeoMatrix();
+                              //with face_camera the matrix turned to the camera (made by m_AddFGroups)
+      const S_matrix *m = face_camera ? &bill_matrix : &GetGeoMatrix();
       m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);
    }
    SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);

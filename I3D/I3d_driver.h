@@ -75,6 +75,7 @@ enum I3D_RENDERSTATE{
    RS_DRAWVISUALS = 18,       //setting it makes the renderer recompute all geometry
    RS_FOG = 19,               //can't be set with m_ProblemFlags 0x80
    RS_LOD_SCALE = 20,         //float
+   RS_LOD_LOWER = 21,         //material-only LOD: use one level lower (name is a guess)
    RS_LMTRUECOLOR = 34,       //true color lightmaps
    RS_LMDITHER = 35,          //dither 16-bit lightmaps
    RS_UNKNOWN_38 = 38,        //copied by Render (meaning not known)

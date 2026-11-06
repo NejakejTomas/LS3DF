@@ -200,7 +200,7 @@ class I3D_frame{
 protected:
    int ref;                   //+0x04
                               //+0x08, mirrored copy of a visual (VISF_MIRROR_COPY): its source visual
-   int unknown_08;
+   int mirror_src;            //name is ours
    char *property;            //+0x0c, SetProperty text, NULL = none
    S_matrix matrix;           //+0x10, world matrix = f_matrix * parent's matrix (names from Insanity3D)
                               //+0x50, local matrix = scale * rot, row 3 = position; f_matrix, scale

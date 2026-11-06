@@ -685,12 +685,12 @@ void I3D_projector::ProcessProjector(){
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
                               //the world boxes must overlap
-      if(!(vis->unknown_184.bbox.min.x > unknown_184.bbox.max.x) &&
-         !(vis->unknown_184.bbox.min.y > unknown_184.bbox.max.y) &&
-         !(vis->unknown_184.bbox.min.z > unknown_184.bbox.max.z) &&
-         !(vis->unknown_184.bbox.max.x < unknown_184.bbox.min.x) &&
-         !(vis->unknown_184.bbox.max.y < unknown_184.bbox.min.y) &&
-         !(vis->unknown_184.bbox.max.z < unknown_184.bbox.min.z)){
+      if(!(vis->bound_volume_w.bbox.min.x > bound_volume_w.bbox.max.x) &&
+         !(vis->bound_volume_w.bbox.min.y > bound_volume_w.bbox.max.y) &&
+         !(vis->bound_volume_w.bbox.min.z > bound_volume_w.bbox.max.z) &&
+         !(vis->bound_volume_w.bbox.max.x < bound_volume_w.bbox.min.x) &&
+         !(vis->bound_volume_w.bbox.max.y < bound_volume_w.bbox.min.y) &&
+         !(vis->bound_volume_w.bbox.max.z < bound_volume_w.bbox.min.z)){
          *receiver++ = (I3D_object*)vis;
          if(++num_receivers >= MAX_PROJECTOR_RECEIVERS){
             dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);
@@ -755,7 +755,7 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
    mp_receiver = recList;
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   mp_bbox = &unknown_184.bbox;
+   mp_bbox = &bound_volume_w.bbox;
    mp_flags = flags;
    mp_group_bits = sector->group_bits;
    if(root)
@@ -807,12 +807,12 @@ void FindReceiversR(I3D_frame *frm){
                break;
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
-            if(!(vis->unknown_184.bbox.min.x > mp_bbox->max.x) &&
-               !(vis->unknown_184.bbox.min.y > mp_bbox->max.y) &&
-               !(vis->unknown_184.bbox.min.z > mp_bbox->max.z) &&
-               !(vis->unknown_184.bbox.max.x < mp_bbox->min.x) &&
-               !(vis->unknown_184.bbox.max.y < mp_bbox->min.y) &&
-               !(vis->unknown_184.bbox.max.z < mp_bbox->min.z)){
+            if(!(vis->bound_volume_w.bbox.min.x > mp_bbox->max.x) &&
+               !(vis->bound_volume_w.bbox.min.y > mp_bbox->max.y) &&
+               !(vis->bound_volume_w.bbox.min.z > mp_bbox->max.z) &&
+               !(vis->bound_volume_w.bbox.max.x < mp_bbox->min.x) &&
+               !(vis->bound_volume_w.bbox.max.y < mp_bbox->min.y) &&
+               !(vis->bound_volume_w.bbox.max.z < mp_bbox->min.z)){
                *mp_receiver++ = (I3D_object*)vis;
                if(++num_receivers >= MAX_PROJECTOR_RECEIVERS)
                   dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);

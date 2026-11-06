@@ -391,7 +391,7 @@ LS3D_RESULT I3D_scene::UnmapScreenPoint(int x1, int y1, S_vector &pos, S_vector 
                               //point on the near plane in camera space
       S_vector near_point(x * current_camera->near_half_x, -(y * current_camera->near_half_y),
          current_camera->range_n);
-      S_matrix m = current_camera->unknown_224;
+      S_matrix m = current_camera->inv_view_matrix;
       dir = near_point.RotateByMatrix(m);
       dir.Normalize();
    }
@@ -913,22 +913,22 @@ I3D_interpolator *const *I3D_scene::GetInterpolators() const{
 
 // LS3DF 0x1004b3b0
 void I3D_scene::WeatherSystemReset(){
-   unsigned int keep_flags = ws_flags & WSF_0001;
-   if(ws_flags & WSF_0040){
-      ws_flags = WSF_0040;
-      ws_param_5 = .002f;
-      ws_param_6 = .3f;
-      ws_param_7 = .15f;
+   unsigned int keep_flags = ws_flags & WSF_ON;
+   if(ws_flags & WSF_SNOW){
+      ws_flags = WSF_SNOW;
+      ws_speed = .002f;
+      ws_elem_length = .3f;
+      ws_elem_half_width = .15f;
    }else{
       ws_flags = 0;
-      ws_param_5 = .025f;
-      ws_param_6 = 1.5f;
-      ws_param_7 = .03f;
+      ws_speed = .025f;
+      ws_elem_length = 1.5f;
+      ws_elem_half_width = .03f;
    }
-   ws_flags |= keep_flags | WSF_0002 | WSF_0004;
+   ws_flags |= keep_flags | WSF_SECTORS | WSF_DUMMIES;
    ws_area_size = 25.0f;
    ws_area_height = 12.0f;
-   ws_param_10 = 1000;
+   ws_num_elements = 1000;
    ws_unknown_2c4 = 3000;
    ws_dir = S_vector(0.0f, -1.0f, 0.0f) * RotateZMatrix(.2f);
    ws_color_1 = 0x80606060;
@@ -1038,23 +1038,23 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
                               //float values come as their bits (I3DIntAsFloat)
    int update;
    switch(param){
-   case WS_PARAM_FLAG_0001:
+   case WS_PARAM_ON:
       if(value)
-         ws_flags |= WSF_0001;
+         ws_flags |= WSF_ON;
       else
-         ws_flags &= ~WSF_0001;
+         ws_flags &= ~WSF_ON;
       return;
-   case WS_PARAM_FLAG_0002:
+   case WS_PARAM_SECTORS:
       if(value)
-         ws_flags |= WSF_0002;
+         ws_flags |= WSF_SECTORS;
       else
-         ws_flags &= ~WSF_0002;
+         ws_flags &= ~WSF_SECTORS;
       return;
-   case WS_PARAM_FLAG_0004:
+   case WS_PARAM_DUMMIES:
       if(value)
-         ws_flags |= WSF_0004;
+         ws_flags |= WSF_DUMMIES;
       else
-         ws_flags &= ~WSF_0004;
+         ws_flags &= ~WSF_DUMMIES;
       return;
    case WS_PARAM_COLOR_1:
       update = WS_UPDATE_COLORS;
@@ -1064,11 +1064,11 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       update = WS_UPDATE_COLORS;
       ws_color_2 = value;
       break;
-   case WS_PARAM_5:
-      ws_param_5 = I3DIntAsFloat(value) * .001f;
+   case WS_PARAM_SPEED:
+      ws_speed = I3DIntAsFloat(value) * .001f;
       return;
-   case WS_PARAM_6:
-      ws_param_6 = I3DIntAsFloat(value);
+   case WS_PARAM_ELEM_LENGTH:
+      ws_elem_length = I3DIntAsFloat(value);
       update = WS_UPDATE_SHAPES;
       break;
                               //the new value as a reference, the other one as double: gives LS3DF's x87 code
@@ -1085,12 +1085,12 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       double size = GetAreaSize();
       ws_area_radius = (float)sqrt(size * size + height * height);
    }return;
-   case WS_PARAM_7:
-      ws_param_7 = I3DIntAsFloat(value) * .5f;
+   case WS_PARAM_ELEM_WIDTH:
+      ws_elem_half_width = I3DIntAsFloat(value) * .5f;
       update = WS_UPDATE_SHAPES;
       break;
-   case WS_PARAM_10:
-      ws_param_10 = value;
+   case WS_PARAM_NUM_ELEMENTS:
+      ws_num_elements = value;
                               //more elements than ws_vertices has room for: m_UpdateWeatherSystem allocates it
                               // again
       if(ws_num_allocated < (int)value){
@@ -1098,8 +1098,8 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
          cVBMan.m_Free(ws_vertices);
          ws_vertices.Clear();
       }
-      if(ws_elements.size() > ws_param_10)
-         ws_elements.set_count(ws_param_10);
+      if(ws_elements.size() > ws_num_elements)
+         ws_elements.set_count(ws_num_elements);
       return;
    case WS_PARAM_DIR_X:
       ws_dir.x = I3DIntAsFloat(value);
@@ -1110,12 +1110,12 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
    case WS_PARAM_DIR_Z:
       ws_dir.z = I3DIntAsFloat(value);
       return;
-   case WS_PARAM_FLAG_0040:
+   case WS_PARAM_SNOW:
       if(value == 1){
-         ws_flags |= WSF_0040;
+         ws_flags |= WSF_SNOW;
          update = WS_UPDATE_SHAPES;
       }else{
-         ws_flags &= ~WSF_0040;
+         ws_flags &= ~WSF_SNOW;
          update = WS_UPDATE_SHAPES;
       }
       break;
@@ -1144,7 +1144,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       }
                               //color_1 in the middle of each triangle, color_2 on the corners
       LVERTEX *verts = (LVERTEX*)ws_vertices.vbuf->m_Lock(ws_vertices.base_index, 0);
-      for(int i = ws_param_10; i; i--, verts += WE_NUM_VERTICES){
+      for(int i = ws_num_elements; i; i--, verts += WE_NUM_VERTICES){
          verts[0].diffuse = color_2;
          verts[1].diffuse = color_2;
          verts[2].diffuse = color_1;
@@ -1166,14 +1166,14 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       WE_STRUCT *we = ws_elements.begin();
       for(int i = ws_elements.size(); i; i--, we++){
          S_matrix m = RotateZMatrix(we->angle);
-         we->corners[1] = S_vector(-ws_param_7, 0.0f, 0.0f) * m;
-         we->corners[2] = S_vector(ws_param_7, 0.0f, 0.0f) * m;
-         if(ws_flags & WSF_0040){
-            we->corners[0] = S_vector(0.0f, 0.0f, ws_param_6 * -.5f) * m;
-            we->corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * .5f) * m;
+         we->corners[1] = S_vector(-ws_elem_half_width, 0.0f, 0.0f) * m;
+         we->corners[2] = S_vector(ws_elem_half_width, 0.0f, 0.0f) * m;
+         if(ws_flags & WSF_SNOW){
+            we->corners[0] = S_vector(0.0f, 0.0f, ws_elem_length * -.5f) * m;
+            we->corners[3] = S_vector(0.0f, 0.0f, ws_elem_length * .5f) * m;
          }else{
-            we->corners[0] = S_vector(0.0f, 0.0f, -ws_param_6) * m;
-            we->corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * (1.0f / 6.0f)) * m;
+            we->corners[0] = S_vector(0.0f, 0.0f, -ws_elem_length) * m;
+            we->corners[3] = S_vector(0.0f, 0.0f, ws_elem_length * (1.0f / 6.0f)) * m;
          }
       }
    }break;
@@ -1186,23 +1186,23 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
 unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
    float f;
    switch(param){
-   case WS_PARAM_FLAG_0001: return ws_flags & WSF_0001;
-   case WS_PARAM_FLAG_0002: return ws_flags & WSF_0002;
-   case WS_PARAM_FLAG_0004: return ws_flags & WSF_0004;
+   case WS_PARAM_ON: return ws_flags & WSF_ON;
+   case WS_PARAM_SECTORS: return ws_flags & WSF_SECTORS;
+   case WS_PARAM_DUMMIES: return ws_flags & WSF_DUMMIES;
    case WS_PARAM_COLOR_1: return ws_color_1;
    case WS_PARAM_COLOR_2: return ws_color_2;
                               //float values are returned as their bits
-   case WS_PARAM_5: f = ws_param_5 * 1000.0f; return *(unsigned int*)&f;
-   case WS_PARAM_6: f = ws_param_6; return *(unsigned int*)&f;
+   case WS_PARAM_SPEED: f = ws_speed * 1000.0f; return *(unsigned int*)&f;
+   case WS_PARAM_ELEM_LENGTH: f = ws_elem_length; return *(unsigned int*)&f;
    case WS_PARAM_AREA_SIZE: f = ws_area_size; return *(unsigned int*)&f;
    case WS_PARAM_AREA_HEIGHT: f = ws_area_height; return *(unsigned int*)&f;
-   case WS_PARAM_7: f = ws_param_7 * 2.0f; return *(unsigned int*)&f;
-   case WS_PARAM_10: return ws_param_10;
+   case WS_PARAM_ELEM_WIDTH: f = ws_elem_half_width * 2.0f; return *(unsigned int*)&f;
+   case WS_PARAM_NUM_ELEMENTS: return ws_num_elements;
    case WS_PARAM_DIR_X: f = ws_dir.x; return *(unsigned int*)&f;
    case WS_PARAM_DIR_Y: f = ws_dir.y; return *(unsigned int*)&f;
    case WS_PARAM_DIR_Z: f = ws_dir.z; return *(unsigned int*)&f;
-   case WS_PARAM_FLAG_0040:
-      if(ws_flags & WSF_0040)
+   case WS_PARAM_SNOW:
+      if(ws_flags & WSF_SNOW)
          return 1;
       return 0;
    case WS_PARAM_15:
@@ -1251,7 +1251,7 @@ static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
                               // checked against LS3DF
 // LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
-   if(!(ws_flags & WSF_0001) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_param_10){
+   if(!(ws_flags & WSF_ON) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_num_elements){
       ws_num_drawn = 0;
       return;
    }
@@ -1271,14 +1271,14 @@ void I3D_scene::m_UpdateWeatherSystem(){
    S_vector cam_move = last_cam_pos - cam_pos;
    last_cam_pos = cam_pos;
 
-   if(ws_flags & WSF_0040){
+   if(ws_flags & WSF_SNOW){
                               //snow: the direction turns around y
       ws_dir_2 = ws_dir * RotateYMatrix(driverTickTime * .0007f);
    }else{
                               //rain: the drops slant against the camera movement in x and z
       S_vector dir;
       if(!IsMrgZeroLess(cam_move.x * cam_move.x + cam_move.z * cam_move.z)){
-         dir = ws_dir * (float)time_delta * ws_param_5;
+         dir = ws_dir * (float)time_delta * ws_speed;
          dir.x += cam_move.x;
          dir.z += cam_move.z;
          dir.Normalize();
@@ -1292,17 +1292,17 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
    }
                               //from the position to the end of a rain drop (sector and dummy tests)
-   S_vector tail = -ws_dir_2 * ws_param_6;
+   S_vector tail = -ws_dir_2 * ws_elem_length;
    ws_matrix.SetDir(ws_dir_2);
 
-   if(!ws_vertices.vb || ws_param_10 > ws_num_allocated){
-      ws_num_allocated = ws_param_10;
+   if(!ws_vertices.vb || ws_num_elements > ws_num_allocated){
+      ws_num_allocated = ws_num_elements;
       if(ws_vertices.vb){
          cVBMan.m_Free(ws_vertices);
          ws_vertices.Clear();
       }
       if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY, sizeof(LVERTEX),
-         ws_param_10 * WE_NUM_VERTICES, ws_vertices, VF_LVERTEX, false)){
+         ws_num_elements * WE_NUM_VERTICES, ws_vertices, VF_LVERTEX, false)){
          dbgPrintf("WeatherSystem ERROR !!! VB creating !");
          return;
       }
@@ -1310,22 +1310,22 @@ void I3D_scene::m_UpdateWeatherSystem(){
    }
                               //create the missing elements
    int num_elements = ws_elements.size();
-   if(num_elements < ws_param_10){
-      ws_elements.reserve(ws_param_10);
-      for(int i = num_elements; ws_param_10 > i; i++){
+   if(num_elements < ws_num_elements){
+      ws_elements.reserve(ws_num_elements);
+      for(int i = num_elements; ws_num_elements > i; i++){
          WE_STRUCT we;
          we.pos = RandomElementPos(cam_pos, ws_area_size, ws_area_height);
          we.min_y = cam_pos.y - ws_area_height;
          we.angle = RandFloat() * PI;
          S_matrix m = RotateZMatrix(we.angle);
-         we.corners[1] = S_vector(-ws_param_7, 0.0f, 0.0f) * m;
-         we.corners[2] = S_vector(ws_param_7, 0.0f, 0.0f) * m;
-         if(ws_flags & WSF_0040){
-            we.corners[0] = S_vector(0.0f, 0.0f, ws_param_6 * -.5f) * m;
-            we.corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * .5f) * m;
+         we.corners[1] = S_vector(-ws_elem_half_width, 0.0f, 0.0f) * m;
+         we.corners[2] = S_vector(ws_elem_half_width, 0.0f, 0.0f) * m;
+         if(ws_flags & WSF_SNOW){
+            we.corners[0] = S_vector(0.0f, 0.0f, ws_elem_length * -.5f) * m;
+            we.corners[3] = S_vector(0.0f, 0.0f, ws_elem_length * .5f) * m;
          }else{
-            we.corners[0] = S_vector(0.0f, 0.0f, -ws_param_6) * m;
-            we.corners[3] = S_vector(0.0f, 0.0f, ws_param_6 * (1.0f / 6.0f)) * m;
+            we.corners[0] = S_vector(0.0f, 0.0f, -ws_elem_length) * m;
+            we.corners[3] = S_vector(0.0f, 0.0f, ws_elem_length * (1.0f / 6.0f)) * m;
          }
                               //any value of the full unsigned range
          we.time_offset = (unsigned int)(RandFloat() * 4294967296.0f);
@@ -1346,7 +1346,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
          color_2 = ws_color_2;
       }
       LVERTEX *v = verts;
-      for(int i = ws_param_10; i; i--, v += WE_NUM_VERTICES){
+      for(int i = ws_num_elements; i; i--, v += WE_NUM_VERTICES){
          v[0].diffuse = color_2;
          v[0].u = 0.0f;
          v[0].v = 0.0f;
@@ -1386,10 +1386,10 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
       ws_colors_scene = this;
    }
-   float speed = ws_param_5;
+   float speed = ws_speed;
                               //sectors near the camera: elements inside them are not drawn
    ws_sectors.reset();
-   if(ws_flags & WSF_0002){
+   if(ws_flags & WSF_SECTORS){
       ws_sectors.reserve(num_sectors);
       I3D_sector *sct = first_sector;
       for(int i = num_sectors; i; i--, sct = sct->next_sector){
@@ -1402,7 +1402,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
 
    float time = (float)time_delta;
    WE_STRUCT *we = ws_elements.begin();
-   for(int i = ws_param_10; i; i--, we++){
+   for(int i = ws_num_elements; i; i--, we++){
       S_vector pos = ws_dir * time * speed + we->pos;
       S_vector to_pos = pos - cam_pos;
       if(pos.y <= we->min_y || to_pos.Square() >= ws_area_radius * ws_area_radius){
@@ -1411,7 +1411,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
          we->min_y = cam_pos.y - ws_area_height;
          to_pos = pos - cam_pos;
       }
-      if(ws_flags & WSF_0040){
+      if(ws_flags & WSF_SNOW){
                               //snow sways in x and z
          unsigned int t = driverTickTime + we->time_offset;
          pos.x = (float)(pos.x - sin(t * .002f) * .004f);
@@ -1434,7 +1434,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
             continue;
          }
       }
-      if(ws_flags & WSF_0004){
+      if(ws_flags & WSF_DUMMIES){
                               //elements in a dummy's box are not drawn (e.g. under a roof)
          int j;
          for(j = ws_dummies.size(); j--; ){
@@ -1477,7 +1477,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
 void I3D_scene::m_RenderWeatherSystem(){
    if(!ws_num_drawn)
       return;
-   if(!(ws_flags & WSF_0001))
+   if(!(ws_flags & WSF_ON))
       return;
                               //fog of the primary sector's fog light
    const I3D_light *lp = primary_sector->fog_light;
@@ -1502,7 +1502,7 @@ void I3D_scene::m_RenderWeatherSystem(){
    setNewClipState((CLIP_STATE)1);
    setNewAlphaState((ALPHA_STATE)1);
    setNewBlendState((BLEND_STATE)0);
-   if((ws_flags & WSF_0040) && snow_texture)
+   if((ws_flags & WSF_SNOW) && snow_texture)
       m_pD3DDevice8->SetTexture(0, snow_texture->d3d_texture);
    else
       m_pD3DDevice8->SetTexture(0, NULL);
@@ -1526,7 +1526,7 @@ bool I3D_scene::TestVisibility(I3D_frame *frm, I3D_camera *cam){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
-      bvol = &vis->unknown_184;
+      bvol = &vis->bound_volume_w;
    }else{
       if(!(frm->frm_flags & FRMF_HR_BOUND_VALID_W))
          frm->UpdateHRBoundVolW();

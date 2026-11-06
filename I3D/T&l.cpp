@@ -359,8 +359,8 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
 
    if(!(obj->vis_flags & VISF_40000))
       obj->UpdateWBoundProc();
-   S_vector obj_pos = obj->unknown_184.bsphere.pos;
-   float obj_radius = obj->unknown_184.bsphere.radius;
+   S_vector obj_pos = obj->bound_volume_w.bsphere.pos;
+   float obj_radius = obj->bound_volume_w.bsphere.radius;
    float scale = m.GetUScale();
                               //choose the strongest lights; sum the ambient lights
    int num_lights = pCurrentSector->lights.size();
@@ -457,7 +457,7 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
          change_sum += vertex_lights[i].light->change_count;
       change_sum *= GlobalLightCount;
    }
-   int &lights_hash = (obj->vis_flags & VISF_0010) ? obj->lods[0]->unknown_0c : obj->lods[obj->curr_lod]->unknown_0c;
+   int &lights_hash = (obj->vis_flags & VISF_0010) ? obj->lods[0]->lights_hash : obj->lods[obj->curr_lod]->lights_hash;
    if(!((changed && (GlobalLightCount || change_sum <= 0)) || change_sum != (unsigned int)lights_hash))
       return false;
    lights_hash = change_sum;
@@ -538,7 +538,7 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
                               // order (same result)
 // LS3DF 0x10066be0
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
-   S_vector f;
+   S_vector dimmed;
                               //user: the light filter (S_vector)
    const S_col_texel *texel = (const S_col_texel*)data;
    const I3D_material *mat = texel->material;
@@ -556,11 +556,11 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
          return COL_TEXEL_TRANSPARENT;
       if(alpha > .95)
          return COL_TEXEL_SOLID_END;
-      f = *(S_vector*)user * (float)(1.0 - alpha);
-      S_vector tint = color * f * alpha;
-      (*(S_vector*)user).x = f.x + tint.x;
-      (*(S_vector*)user).y = f.y + tint.y;
-      (*(S_vector*)user).z = f.z + tint.z;
+      dimmed = *(S_vector*)user * (float)(1.0 - alpha);
+      S_vector tint = color * dimmed * alpha;
+      (*(S_vector*)user).x = dimmed.x + tint.x;
+      (*(S_vector*)user).y = dimmed.y + tint.y;
+      (*(S_vector*)user).z = dimmed.z + tint.z;
       return COL_TEXEL_SOLID;
    }
    float alpha = mat->alpha;

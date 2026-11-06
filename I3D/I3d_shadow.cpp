@@ -899,12 +899,12 @@ void ShadowVisual::ProcessShadow(){
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
                               //the world boxes must overlap
-      if(vis->unknown_184.bbox.min.x > unknown_184.bbox.max.x ||
-         vis->unknown_184.bbox.min.y > unknown_184.bbox.max.y ||
-         vis->unknown_184.bbox.min.z > unknown_184.bbox.max.z ||
-         vis->unknown_184.bbox.max.x < unknown_184.bbox.min.x ||
-         vis->unknown_184.bbox.max.y < unknown_184.bbox.min.y ||
-         vis->unknown_184.bbox.max.z < unknown_184.bbox.min.z)
+      if(vis->bound_volume_w.bbox.min.x > bound_volume_w.bbox.max.x ||
+         vis->bound_volume_w.bbox.min.y > bound_volume_w.bbox.max.y ||
+         vis->bound_volume_w.bbox.min.z > bound_volume_w.bbox.max.z ||
+         vis->bound_volume_w.bbox.max.x < bound_volume_w.bbox.min.x ||
+         vis->bound_volume_w.bbox.max.y < bound_volume_w.bbox.min.y ||
+         vis->bound_volume_w.bbox.max.z < bound_volume_w.bbox.min.z)
          continue;
                               //not the frame that casts the shadow (up to the first model or sector)
       bool is_caster = false;

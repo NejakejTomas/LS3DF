@@ -414,7 +414,7 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const src){
    if(mrph->GetVisFlags() & VISF_0040){
       if(!(mrph->GetVisFlags() & VISF_40000))
          mrph->UpdateWBoundProc();
-      unknown_184 = mrph->unknown_184;
+      bound_volume_w = mrph->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
    delete unknown_18;
@@ -431,7 +431,7 @@ void I3D_morph::m_AddFGroups(){
    if(vis_flags & VISF_MIRROR_COPY){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
-      I3D_visual *src_vis = (I3D_visual*)unknown_08;
+      I3D_visual *src_vis = (I3D_visual*)mirror_src;
       for(I3D_frame *frm = src_vis->parent; true; frm = frm->parent){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
@@ -450,7 +450,7 @@ void I3D_morph::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   S_vector dir = bound_volume_w.bsphere.pos - AddFGHlpStruct.cam_pos;
    float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
@@ -483,7 +483,7 @@ void I3D_morph::m_AddFGroups(){
          return;
       }
       lp->light_change_count = -1;
-      lp->unknown_0c = -1;
+      lp->lights_hash = -1;
    }
                               //the last level of detail fades out in the second half of its range (unlike
                               // I3D_object, the whole range of the level before is added)

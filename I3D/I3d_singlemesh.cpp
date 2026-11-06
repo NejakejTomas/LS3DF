@@ -166,7 +166,7 @@ copy_mesh:
    if(smesh->vis_flags & VISF_0040){
       if(!(smesh->vis_flags & VISF_40000))
          smesh->UpdateWBoundProc();
-      unknown_184 = smesh->unknown_184;
+      bound_volume_w = smesh->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
    return I3D_OK;
@@ -372,7 +372,7 @@ void I3D_singlemesh::UpdateLod(int lod_index){
       }
    }
    if(vis_flags & VISF_MIRROR_COPY){
-      ((I3D_singlemesh*)unknown_08)->UpdateLod(lod_index);
+      ((I3D_singlemesh*)mirror_src)->UpdateLod(lod_index);
       return;
    }
    const S_smesh_joint *sj = joint_data->joints;
@@ -416,7 +416,7 @@ void I3D_singlemesh::UpdateLod(int lod_index){
 void I3D_singlemesh::UpdateVBPos0(void *dst, unsigned int dst_stride, int lod_index){
    I3D_singlemesh *smesh = this;
    while(smesh->vis_flags & VISF_MIRROR_COPY)
-      smesh = (I3D_singlemesh*)smesh->unknown_08;
+      smesh = (I3D_singlemesh*)smesh->mirror_src;
    if(!smesh->joints)
       smesh->DBuild();
    const SMeshLod *mesh_lod = (const SMeshLod*)smesh->lods[lod_index];
@@ -446,7 +446,7 @@ void I3D_singlemesh::UpdateVBPos0(void *dst, unsigned int dst_stride, int lod_in
 void I3D_singlemesh::UpdateVBPos(void *dst, unsigned int dst_stride, int lod_index){
    I3D_singlemesh *smesh = this;
    while(smesh->vis_flags & VISF_MIRROR_COPY)
-      smesh = (I3D_singlemesh*)smesh->unknown_08;
+      smesh = (I3D_singlemesh*)smesh->mirror_src;
    if(!smesh->joints)
       smesh->DBuild();
    const SMeshLod *mesh_lod = (const SMeshLod*)smesh->lods[lod_index];
@@ -477,7 +477,7 @@ void I3D_singlemesh::m_AddFGroups(){
    if(vis_flags & VISF_MIRROR_COPY){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
-      I3D_visual *src_vis = (I3D_visual*)unknown_08;
+      I3D_visual *src_vis = (I3D_visual*)mirror_src;
       for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
@@ -496,7 +496,7 @@ void I3D_singlemesh::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   S_vector dir = bound_volume_w.bsphere.pos - AddFGHlpStruct.cam_pos;
    float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
@@ -524,7 +524,7 @@ void I3D_singlemesh::m_AddFGroups(){
          return;
       }
       lp->light_change_count = -1;
-      lp->unknown_0c = -1;
+      lp->lights_hash = -1;
       lp->frame_change_count = -1;
    }
                               //the last level of detail fades out at the end of its range
@@ -554,7 +554,7 @@ void I3D_singlemesh::m_AddFGroups(){
    unsigned char *dst = NULL;
                               //(never true here: a mirrored copy returned above)
    if(vis_flags & VISF_MIRROR_COPY)
-      vertex_change_count = ((I3D_singlemesh*)unknown_08)->vertex_change_count;
+      vertex_change_count = ((I3D_singlemesh*)mirror_src)->vertex_change_count;
                               //skin the vertices again if the joints moved, copy the positions
    SMeshLod *mesh_lod = (SMeshLod*)lp;
    if(mesh_lod->vertex_change_count != vertex_change_count){

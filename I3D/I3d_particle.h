@@ -28,7 +28,7 @@ class I3D_mesh_object;
 class I3D_emitor;
 class I3D_part_element_base;
 
-                              //I3D_part_element_base::unknown_26c bits (names are ours)
+                              //I3D_part_element_base::pe_flags bits (names are ours)
 #define PEF_ALPHA_MASK        0x0003   //not 0: alpha blending, 0: additive blending
 #define PEF_MESH              0x0200   //drawn with the element's mesh, not as a quad
 
@@ -76,10 +76,10 @@ class I3D_part_element_base: public I3D_billboard{
    friend void __fastcall objEnumProc(I3D_frame*);   //sort key
    friend class I3D_particle_element_render;   //m_AddFGroups: sort keys, mesh, flags
 protected:
-   short unknown_268;         //set to -1 by the constructor
-   unsigned int unknown_26c;  //set to 0x101 by the constructor
+   short sort_id;             //emitor_id of the emitor (render sort key); -1 after construction
+   unsigned int pe_flags;     //PEF_...; set to 0x101 by the constructor
    S_vector elem_color;       //color (I3D_part_element::Tick); UnitVector after construction
-   bool unknown_27c;          //set to true by the constructor
+   bool face_camera;          //turned to the camera; set to true by the constructor
    I3D_sector *sector;        //+0x280
 
    I3D_part_element_base();
@@ -102,7 +102,7 @@ public:
    virtual void m_AddFGroups();
 
 //----------------------------
-// Draw a face group added by m_AddFGroups: opaque, alpha blended or additive (by unknown_26c and the
+// Draw a face group added by m_AddFGroups: opaque, alpha blended or additive (by pe_flags and the
 // element's alpha), without z writes when not opaque.
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
 };
@@ -164,7 +164,7 @@ class I3D_emitor: public I3D_frame{
    friend class I3D_part_element;   //destructor removes itself from elements
 protected:
    unsigned short emitor_id;  //+0x140, from the driver's counter (name is a guess)
-   unsigned int unknown_144;  //set to 0x104 by Reset; meaning not known
+   unsigned int elem_flags;   //PEF_... bits given to new elements; set to 0x104 by Reset
    I3D_mesh_object *mesh;     //+0x148 (name is a guess)
    C_list<I3D_part_element*> elements;  //+0x14c (name is a guess)
                               //names of +0x15c - +0x168 are ours (meanings from Tick)
@@ -182,27 +182,27 @@ protected:
    float element_scale;       //+0x17c, param 26
    float scale_grow_min;      //+0x180, param 4
    float scale_grow_max;      //+0x184, param 5
-   float param_6;             //+0x188
-   float param_7;             //+0x18c
-   float param_11;            //+0x190
-   float param_12;            //+0x194
-   unsigned int param_8;      //+0x198, time between direction changes of the elements
-   unsigned int param_9;      //+0x19c, random part of the time between direction changes
-   float param_10;            //+0x1a0
-   S_vector params_13;        //+0x1a4, params 13 - 15
-   S_vector params_16;        //+0x1b0, params 16 - 18
+   float init_pos_disp;       //+0x188, param 6: random displacement of the start position
+   float init_dir_disp;       //+0x18c, param 7: random displacement of the start direction
+   float opacity_in;          //+0x190, param 11: part of the life to fade in
+   float opacity_out;         //+0x194, param 12: part of the life to fade out
+   unsigned int affect_time;  //+0x198, param 8: time between direction changes of the elements
+   unsigned int affect_time_thresh; //+0x19c, param 9: random part of affect_time
+   float affect_dir_disp;     //+0x1a0, param 10
+   S_vector init_dir;         //+0x1a4, params 13 - 15
+   S_vector dest_dir;         //+0x1b0, params 16 - 18
    int max_out;               //+0x1bc, param 20: number of elements to send out, 0 = no limit
-   bool param_21;             //+0x1c0
-   bool param_22;             //+0x1c1
+   bool init_dir_world;       //+0x1c0, param 21: init_dir is in world space
+   bool dest_dir_world;       //+0x1c1, param 22: dest_dir is in world space
    float rotation_speed_min;  //+0x1c4, param 24
    float rotation_speed_max;  //+0x1c8, param 25
-   int param_23;              //+0x1cc
-   bool param_28;             //+0x1d0, param 28 (GetParam returns it for 27 too)
+   int emit_base;             //+0x1cc, param 23
+   bool elem_face_camera;     //+0x1d0, param 28 (GetParam returns it for 27 too)
    S_vector color_start;      //+0x1d4, param 29: color of the elements at the start of their life
    S_vector color_end;        //+0x1e0, param 30: color at the end of their life
    bool param_31;             //+0x1ec
-   int param_32;              //+0x1f0
-   int param_33;              //+0x1f4
+   int elem_rot_axis;         //+0x1f0, param 32
+   int elem_bbrd_mode;        //+0x1f4, param 33
 
 private:
    friend class I3D_driver;   //CreateFrame
@@ -215,7 +215,7 @@ private:
 public:
 //----------------------------
 // Send out new elements (I3D_part_element) by the time: each gets the emitor's mesh and params, is put near
-// the emitor's position (random by param_6) and linked to the emitor's sector (or extra_sectors[1] of the
+// the emitor's position (random by init_pos_disp) and linked to the emitor's sector (or extra_sectors[1] of the
 // scene with param_31). After max_out elements the emitor switches itself off.
    virtual void I3DAPI Tick(int time);
    virtual void I3DAPI SetOn(bool on);

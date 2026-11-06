@@ -143,7 +143,7 @@ LS3D_RESULT I3D_object::Duplicate(I3D_frame *const src){
    if(obj->vis_flags & VISF_0040){
       if(!(obj->vis_flags & VISF_40000))
          obj->UpdateWBoundProc();
-      unknown_184 = obj->unknown_184;
+      bound_volume_w = obj->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
    vis_flags |= VISF_0800;
@@ -156,7 +156,7 @@ LS3D_RESULT I3D_object::Duplicate(I3D_frame *const src){
 lod::lod():
    light_change_count(-1),
    frame_change_count(-1),
-   unknown_0c(-1)
+   lights_hash(-1)
 {
    vertices.Clear();
    vertices_dirty = false;
@@ -490,7 +490,7 @@ void I3D_object::SetLightness(float new_lightness){
    for(int i = mesh->num_lods; i--; ){
       if(lods[i]){
          lods[i]->light_change_count = -1;
-         lods[i]->unknown_0c = -1;
+         lods[i]->lights_hash = -1;
       }
    }
 }
@@ -522,7 +522,7 @@ void I3D_object::ResetLodLighting(){
    for(int i = mesh->num_lods; i--; ){
       if(lods[i]){
          lods[i]->light_change_count = -1;
-         lods[i]->unknown_0c = -1;
+         lods[i]->lights_hash = -1;
       }
    }
 }
@@ -563,7 +563,7 @@ void I3D_object::m_AddFGroups(){
    if(vis_flags & VISF_MIRROR_COPY){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
-      I3D_visual *src_vis = (I3D_visual*)unknown_08;
+      I3D_visual *src_vis = (I3D_visual*)mirror_src;
       for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
@@ -582,7 +582,7 @@ void I3D_object::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   S_vector dir = bound_volume_w.bsphere.pos - AddFGHlpStruct.cam_pos;
    float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
@@ -615,7 +615,7 @@ void I3D_object::m_AddFGroups(){
       }
       lods[lod_index] = lp;
       lp->light_change_count = -1;
-      lp->unknown_0c = -1;
+      lp->lights_hash = -1;
       created = true;
       if(vis_flags & VISF_0010)
          vis_flags |= VISF_LOD_UV_CHANGED;
@@ -843,7 +843,7 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    lod *lp;
    unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
-      I3D_object *src = (I3D_object*)unknown_08;
+      I3D_object *src = (I3D_object*)mirror_src;
       assert(src);
       if(mat && (mat->mat_flags & MATF_00000800)){
          assert(mesh->lods[0]);

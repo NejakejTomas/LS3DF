@@ -39,9 +39,9 @@ class I3D_camera: public I3D_frame{
    friend class I3D_mirror;   //TestVisibility reads the FOV and the view matrix
    friend class I3D_scene;    //TransformPoints reads view_proj
    friend class I3D_projector;   //AddToRenderList reads the view plane
-   friend class I3D_billboard;   //ProductBillMatrix reads unknown_224
+   friend class I3D_billboard;   //ProductBillMatrix reads inv_view_matrix
    friend class I3D_lensflare;   //Draw reads fov
-   friend class I3D_particle_element_render;   //m_RenderFGroup reads unknown_224
+   friend class I3D_particle_element_render;   //m_RenderFGroup reads inv_view_matrix
                               //portal culling
    friend void __fastcall ProcessPortals(I3D_scene*);
    friend void __fastcall ParsePortalsInSector(I3D_sector*, class I3D_portal*);
@@ -62,9 +62,11 @@ class I3D_camera: public I3D_frame{
    S_matrix view_matrix;      //+0x164, view matrix (D3DTS_VIEW); set to identity by Duplicate
    S_matrix m_proj;           //+0x1a4, projection matrix (name from Insanity3D)
    S_matrix view_proj;        //+0x1e4, view-projection matrix (pViewProjMatrix); m_proj after construction
-   S_matrix unknown_224;      //set to identity by Duplicate
+                              //+0x224, inverse of view_matrix; set to identity by Duplicate
+   S_matrix inv_view_matrix;
    S_matrix view_matrix_backdrop;   //+0x264, view matrix of the backdrop; set to identity by Duplicate
-   S_matrix unknown_2a4;      //set to identity by Duplicate
+                              //+0x2a4, inv_view_matrix without the position; set to identity by Duplicate
+   S_matrix inv_view_matrix_backdrop;
    S_matrix m_proj_backdrop;  //+0x2e4, m_proj with the scene's backdrop range (name is a guess)
    S_matrix view_proj_backdrop;  //+0x324, view-projection matrix of the backdrop
    S_matrix m_proj_near;      //+0x364, projection with near_fov and near range (name is a guess)

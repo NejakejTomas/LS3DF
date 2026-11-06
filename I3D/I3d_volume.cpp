@@ -42,7 +42,7 @@ void I3D_volume::UpdateV(){
       case I3DVOLUME_SPHERE:
                               //no scale; the position is kept in world space
          SetScale(S_vector(1.0f, 1.0f, 1.0f));
-         SetPos((const S_vector&)GetMatrix().m[3]);
+         SetPos(GetMatrix()(3));
          break;
       case I3DVOLUME_CAPCYL:
       case I3DVOLUME_6:

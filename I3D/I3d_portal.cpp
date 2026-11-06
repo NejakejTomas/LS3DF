@@ -681,10 +681,10 @@ near_plane3:
    float half_x = pCurrentCamera->near_half_x * 100.0f;
    float half_y = pCurrentCamera->near_half_y * 100.0f;
    float near_z = pCurrentCamera->range_n * 100.0f;
-   S_vector c0 = S_vector(-half_x, half_y, near_z) * pCurrentCamera->unknown_224;
-   S_vector c1 = S_vector(-half_x, -half_y, near_z) * pCurrentCamera->unknown_224;
-   S_vector c2 = S_vector(half_x, half_y, near_z) * pCurrentCamera->unknown_224;
-   S_vector c3 = S_vector(half_x, -half_y, near_z) * pCurrentCamera->unknown_224;
+   S_vector c0 = S_vector(-half_x, half_y, near_z) * pCurrentCamera->inv_view_matrix;
+   S_vector c1 = S_vector(-half_x, -half_y, near_z) * pCurrentCamera->inv_view_matrix;
+   S_vector c2 = S_vector(half_x, half_y, near_z) * pCurrentCamera->inv_view_matrix;
+   S_vector c3 = S_vector(half_x, -half_y, near_z) * pCurrentCamera->inv_view_matrix;
    S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
    S_plane planes[4];
    S_frustum_normal view_n = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
@@ -1208,7 +1208,7 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
                               //corners of the rectangle in world space
    S_vector c0, c1, c2, c3;
    if(!prt){
-      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->unknown_2a4 : cam->unknown_224;
+      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->inv_view_matrix_backdrop : cam->inv_view_matrix;
       S_vector dy = *(S_vector*)m.m[1] * half_y;
       S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
       S_vector dx = *(S_vector*)m.m[0] * half_x;
@@ -1221,7 +1221,7 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
       if(prt->clip_max.x - prt->clip_min.x < 2.0f / (float)pGlobalIGraph->Scrn_sx() * 10.0f &&
          prt->clip_max.y - prt->clip_min.y < 2.0f / (float)pGlobalIGraph->Scrn_sy() * 10.0f)
          ctp_far_portal = true;
-      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->unknown_2a4 : cam->unknown_224;
+      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->inv_view_matrix_backdrop : cam->inv_view_matrix;
       float x0 = prt->clip_min.x;
       float x1 = prt->clip_max.x;
       float y1 = prt->clip_max.y;

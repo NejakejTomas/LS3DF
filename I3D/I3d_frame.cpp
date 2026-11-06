@@ -53,7 +53,7 @@ I3D_frame::I3D_frame(){
    world_scale = 1.0f;
    owner = NULL;
    callback = NULL;
-   unknown_08 = 0;
+   mirror_src = 0;
    name = NULL;
    orig_name = NULL;
    property = NULL;

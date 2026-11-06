@@ -45,7 +45,7 @@ protected:
    int light_change_count;
                               //change_count of the object when the vertices were lit
    int frame_change_count;
-   int unknown_0c;            //set to -1 by the constructor and by I3D_object::SetLightness
+   int lights_hash;           //set to -1 by the constructor and by I3D_object::SetLightness (name from LightingProcess)
                               //+0x10, TLVERTEX (TLVERTEX2 with an env texture) made by ProcessVertices; with hardware
                               // T&L LVERTEX (LVERTEX2)
    COMPLETE_VB_STRUCT vertices;

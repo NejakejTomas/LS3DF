@@ -31,10 +31,10 @@ I3D_camera::I3D_camera(){
    UpdateCameraMatrices();
    view_matrix.Identity();
    view_proj = m_proj;
-   unknown_224.Identity();
+   inv_view_matrix.Identity();
    view_proj_backdrop = m_proj_backdrop;
    view_matrix_backdrop.Identity();
-   unknown_2a4.Identity();
+   inv_view_matrix_backdrop.Identity();
    view_proj_near = m_proj_near;
 }
 
@@ -72,11 +72,11 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const src){
       near_half_y = cam->near_half_y;
       frm_flags |= FRMF_08000000;
       view_matrix.Identity();
-      unknown_224.Identity();
+      inv_view_matrix.Identity();
       m_proj = cam->m_proj;
       view_proj = cam->m_proj;
       view_matrix_backdrop.Identity();
-      unknown_2a4.Identity();
+      inv_view_matrix_backdrop.Identity();
       m_proj_backdrop = cam->m_proj_backdrop;
       view_proj_backdrop = cam->m_proj_backdrop;
       m_proj_near = cam->m_proj_near;
@@ -342,7 +342,7 @@ void I3D_camera::UpdateV(){
                               // a camera member in LS3D)
    S_vector frustum_pts[4];
    view_matrix(3) = S_vector(-pos.x, -pos.y, -pos.z) * view_matrix;
-   unknown_224.Inverse(view_matrix);
+   inv_view_matrix.Inverse(view_matrix);
    view_proj.Make4X4(view_matrix, m_proj);
                               //backdrop: no translation
    view_matrix_backdrop = view_matrix;
@@ -350,10 +350,10 @@ void I3D_camera::UpdateV(){
    view_matrix_backdrop.m[3][1] = 0.0f;
    view_matrix_backdrop.m[3][2] = 0.0f;
    view_proj_backdrop.Make4X4(view_matrix_backdrop, m_proj_backdrop);
-   unknown_2a4 = unknown_224;
-   unknown_2a4.m[3][0] = 0.0f;
-   unknown_2a4.m[3][1] = 0.0f;
-   unknown_2a4.m[3][2] = 0.0f;
+   inv_view_matrix_backdrop = inv_view_matrix;
+   inv_view_matrix_backdrop.m[3][0] = 0.0f;
+   inv_view_matrix_backdrop.m[3][1] = 0.0f;
+   inv_view_matrix_backdrop.m[3][2] = 0.0f;
    view_proj_near.Make4X4(view_matrix, m_proj_near);
                               //view plane
    const S_vector &z_axis = matrix(2);

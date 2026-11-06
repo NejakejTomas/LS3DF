@@ -24,7 +24,7 @@ class I3D_mirror: public I3D_visual{
    friend class I3D_driver;   //CreateVisual
    friend void __fastcall FindVisualsR(I3D_frame*);
    I3D_scene *scene;          //+0x1e0, scene whose mirror list has the mirror (name is a guess)
-                              //+0x1e4, mirrored copies of the visuals; each copy's unknown_08 is
+                              //+0x1e4, mirrored copies of the visuals; each copy's mirror_src is
                               // its source visual (with a reference); names are guesses
    C_list<I3D_visual*> copies;
                               //+0x1f4, bounding sphere of the view box in world space (ProcessMirror)
@@ -49,7 +49,7 @@ class I3D_mirror: public I3D_visual{
    void ReleaseCopies(){
       I3D_visual **copy = copies.begin();
       for(int i = copies.size(); i; i--, copy++){
-         ((I3D_frame*)(*copy)->unknown_08)->Release();
+         ((I3D_frame*)(*copy)->mirror_src)->Release();
          (*copy)->Release();
       }
    }

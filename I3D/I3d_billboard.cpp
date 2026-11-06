@@ -103,7 +103,7 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const src){
    if(vis->vis_flags & VISF_0040){
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
-      unknown_184 = vis->unknown_184;
+      bound_volume_w = vis->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
 
@@ -331,7 +331,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
    case BBRD_MODE_CAMERA:
       {
          const I3D_camera *cam = AddFGHlpStruct.camera;
-         const S_matrix &m_cam = cam->unknown_224;
+         const S_matrix &m_cam = cam->inv_view_matrix;
          *mat = m_cam;
          S_vector sc = GetWorldScaleVector();
          S_vector up = (*mat)(1);
@@ -348,7 +348,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
          int unused_0 = 0, unused_1 = 0;
          UpdateMatrix();
          const S_matrix &m_loc = f_matrix;
-         *mat = m_loc * AddFGHlpStruct.camera->unknown_224;
+         *mat = m_loc * AddFGHlpStruct.camera->inv_view_matrix;
          const S_vector &world_pos = GetMatrix()(3);
          (*mat)(3) = world_pos;
       }
@@ -367,7 +367,7 @@ void I3D_billboard::m_AddFGroups(){
    if(vis_flags & VISF_MIRROR_COPY){
                               //mirrored copy: take the modes of the source, add its groups in its sector and
                               // draw them by this visual
-      I3D_billboard *src_vis = (I3D_billboard*)unknown_08;
+      I3D_billboard *src_vis = (I3D_billboard*)mirror_src;
       rot_axis = src_vis->rot_axis;
       bbrd_mode = src_vis->bbrd_mode;
       for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
@@ -389,7 +389,7 @@ void I3D_billboard::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   S_vector dir = unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos;
+   S_vector dir = bound_volume_w.bsphere.pos - AddFGHlpStruct.cam_pos;
    float dist_2 = dir.Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
@@ -419,7 +419,7 @@ void I3D_billboard::m_AddFGroups(){
       }
       lods[lod_index] = lp;
       lp->light_change_count = -1;
-      lp->unknown_0c = -1;
+      lp->lights_hash = -1;
    }
                               //the last level of detail fades out; unlike I3D_object the range of the level
                               // before it is added whole
@@ -615,7 +615,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    lod *lp;
    unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
-      I3D_billboard *src = (I3D_billboard*)unknown_08;
+      I3D_billboard *src = (I3D_billboard*)mirror_src;
       assert(src);
       assert(src->curr_lod < I3D_OBJECT_NUM_LODS);
       assert(mesh->lods[src->curr_lod]);
@@ -975,7 +975,7 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
    if(lf->GetVisFlags() & VISF_0040){
       if(!(lf->GetVisFlags() & VISF_40000))
          lf->UpdateWBoundProc();
-      unknown_184 = lf->unknown_184;
+      bound_volume_w = lf->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
                               //the copied flares share the materials
@@ -1102,7 +1102,7 @@ void I3D_lensflare::Draw(bool visible){
          if(!(vis_flags & VISF_40000))
             UpdateWBoundProc();
          I3D_material *mat = elements[0].material;
-         pos = unknown_184.bsphere.pos;
+         pos = bound_volume_w.bsphere.pos;
          int size_x, size_y;
          GetFlareSize(mat, size_x, size_y);
          float scale;

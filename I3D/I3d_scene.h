@@ -26,10 +26,10 @@
 #define ENUMF_EXTRA_SECTOR_2  0x00080000
 #define ENUMF_EXTRA_SECTOR_3  0x00100000
                               //I3D_scene::ws_flags (names not known; GetWeatherSystemParam returns them)
-#define WSF_0001              0x00000001
-#define WSF_0002              0x00000002
-#define WSF_0004              0x00000004
-#define WSF_0040              0x00000040
+#define WSF_ON                0x00000001   //names of the WSF_ flags are ours
+#define WSF_SECTORS           0x00000002   //no elements in the sectors near the camera
+#define WSF_DUMMIES           0x00000004   //no elements in the boxes of ws_dummies
+#define WSF_SNOW              0x00000040   //snow (else rain)
 #define WSF_0200              0x00000200
 #define WSF_0400              0x00000400
 
@@ -51,21 +51,21 @@ struct S_vector4;
 
                               //GetWeatherSystemParam index (LS3D type name; value names not known)
 enum WS_PARAM{
-   WS_PARAM_FLAG_0001,
-   WS_PARAM_FLAG_0002,
-   WS_PARAM_FLAG_0004,
+   WS_PARAM_ON,
+   WS_PARAM_SECTORS,
+   WS_PARAM_DUMMIES,
    WS_PARAM_COLOR_1,
    WS_PARAM_COLOR_2,
-   WS_PARAM_5,
-   WS_PARAM_6,
-   WS_PARAM_7,
+   WS_PARAM_SPEED,
+   WS_PARAM_ELEM_LENGTH,
+   WS_PARAM_ELEM_WIDTH,
    WS_PARAM_AREA_SIZE,
    WS_PARAM_AREA_HEIGHT,
-   WS_PARAM_10,
+   WS_PARAM_NUM_ELEMENTS,
    WS_PARAM_DIR_X,
    WS_PARAM_DIR_Y,
    WS_PARAM_DIR_Z,
-   WS_PARAM_FLAG_0040,
+   WS_PARAM_SNOW,
    WS_PARAM_15,
 };
 
@@ -219,12 +219,12 @@ class I3D_scene: public I3D_frame{
                               //weather system (member names are guesses; set by WeatherSystemReset)
    unsigned int ws_flags;                  //+0x298, WSF_...
    C_list<WE_STRUCT> ws_elements;          //+0x29c
-   float ws_param_5;                       //+0x2ac, WS_PARAM_5 / 1000
-   float ws_param_6;                       //+0x2b0
-   float ws_param_7;                       //+0x2b4, WS_PARAM_7 / 2
+   float ws_speed;                         //+0x2ac, WS_PARAM_SPEED / 1000 (names of the ws_ params are ours)
+   float ws_elem_length;                   //+0x2b0, length of an element
+   float ws_elem_half_width;               //+0x2b4, WS_PARAM_ELEM_WIDTH / 2
    float ws_area_size;                     //+0x2b8, half size of the element box around the camera in x and z
    float ws_area_height;                   //+0x2bc, half height of the element box
-   int ws_param_10;                        //+0x2c0
+   int ws_num_elements;                    //+0x2c0
    int ws_unknown_2c4;                     //+0x2c4
    S_vector ws_dir;                        //+0x2c8, WS_PARAM_DIR_X .. Z
    S_vector ws_dir_2;                      //+0x2d4

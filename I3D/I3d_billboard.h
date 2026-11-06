@@ -15,8 +15,8 @@
 enum BBRD_MODE{
    BBRD_MODE_EYE,             //turn to the eye position
    BBRD_MODE_AXIS,            //turn to the eye position only around rot_axis
-   BBRD_MODE_CAMERA,          //rotation of the camera (unknown_224), y and z rows swapped
-   BBRD_MODE_CAMERA_LOCAL,    //local matrix times the camera's matrix (unknown_224)
+   BBRD_MODE_CAMERA,          //rotation of the camera (inv_view_matrix), y and z rows swapped
+   BBRD_MODE_CAMERA_LOCAL,    //local matrix times the camera's matrix (inv_view_matrix)
 };
 
 #ifndef GHIDRA_TYPES

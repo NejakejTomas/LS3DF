@@ -63,7 +63,7 @@ void I3D_lit_object::SetActiveLevel(int level){
          }
          old_level.lods[i]->vertices_dirty = true;
          old_level.lods[i]->light_change_count = -1;
-         old_level.lods[i]->unknown_0c = -1;
+         old_level.lods[i]->lights_hash = -1;
       }
    }
    active_level = level;
@@ -79,7 +79,7 @@ void I3D_lit_object::UpdateVertices(){
          if(levels[i].lods[j]){
             levels[i].lods[j]->vertices_dirty = true;
             levels[i].lods[j]->light_change_count = -1;
-            levels[i].lods[j]->unknown_0c = -1;
+            levels[i].lods[j]->lights_hash = -1;
          }
       }
    }
@@ -94,7 +94,7 @@ void I3D_lit_object::UpdateVertices(int lod){
       if(levels[i].lods[lod]){
          levels[i].lods[lod]->vertices_dirty = true;
          levels[i].lods[lod]->light_change_count = -1;
-         levels[i].lods[lod]->unknown_0c = -1;
+         levels[i].lods[lod]->lights_hash = -1;
       }
    }
 }
@@ -159,8 +159,8 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
                               //3 x 3 rectangle: 'data' is the color
          int row_skip = pitch - rect->lm_size_x * LM_PIXEL_SIZE;
          unsigned int color = (unsigned int)rect->data;
-         for(int row = 0; LM_COLOR_RECT_SIZE > row; row++){
-            for(int col = 0; LM_COLOR_RECT_SIZE > col; col++){
+         for(int row = 0; row < LM_COLOR_RECT_SIZE; row++){
+            for(int col = 0; col < LM_COLOR_RECT_SIZE; col++){
                *dst++ = (unsigned char)color;
                *dst++ = (unsigned char)(color >> 8);
                *dst = (unsigned char)(color >> 16);
@@ -171,6 +171,7 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
       }else{
          unsigned char *resized = NULL;
          unsigned char *src;
+                              //'(...) == 0' gives LS3DF's code, '!=' or '!(...)' don't
          if((rect->size_x == rect->lm_size_x && rect->size_y == rect->lm_size_y) == 0){
             light_map->m_Resize(rect, rect->lm_size_x, rect->lm_size_y, &resized);
             src = resized;
@@ -1467,7 +1468,7 @@ LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *const src){
    if(lit->vis_flags & VISF_0040){
       if(!(lit->vis_flags & VISF_40000))
          lit->UpdateWBoundProc();
-      unknown_184 = lit->unknown_184;
+      bound_volume_w = lit->bound_volume_w;
    }else
       vis_flags &= ~VISF_40000;
    return I3D_OK;
@@ -1530,7 +1531,7 @@ void I3D_lit_object::m_AddFGroups(){
    if(vis_flags & VISF_MIRROR_COPY){
                               //mirrored copy: add the groups of the source in the sector of the source and draw
                               // them by this visual
-      I3D_visual *src_vis = (I3D_visual*)unknown_08;
+      I3D_visual *src_vis = (I3D_visual*)mirror_src;
       for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
@@ -1549,7 +1550,7 @@ void I3D_lit_object::m_AddFGroups(){
    }
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   float dist_2 = (unknown_184.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+   float dist_2 = (bound_volume_w.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
    int lod_index = GetObjectLOD(this, dist_2);
    I3D_mesh_level *mlevel = mesh->lods[lod_index];
    if(!mlevel)
@@ -1578,7 +1579,7 @@ void I3D_lit_object::m_AddFGroups(){
          return;
       }
       lp->light_change_count = -1;
-      lp->unknown_0c = -1;
+      lp->lights_hash = -1;
    }
    bool changed;
    if(lp->frame_change_count != change_count){
@@ -1772,7 +1773,7 @@ void I3D_lit_object::m_AddFGroups(){
                               // texture
    unsigned int first_index = 0;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
-      rfg.unknown_0c = first_index;
+      rfg.first_index = first_index;
       rfg.fgroup = fg;
       I3D_material *mat = fg->GetMaterial();
       if(!mat){
@@ -1823,7 +1824,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    const S_lit_level *level;
    unsigned int num_verts;
    if(vis_flags & VISF_MIRROR_COPY){
-      const I3D_lit_object *src = (const I3D_lit_object*)unknown_08;
+      const I3D_lit_object *src = (const I3D_lit_object*)mirror_src;
       level = &src->levels[src->active_level];
       lp = level->lods[src->curr_lod];
       num_verts = mesh->lods[src->curr_lod]->num_vertices;
@@ -2016,7 +2017,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
-            lp->index_buffer.base_index + fg->unknown_0c, fgroup->num_faces);
+            lp->index_buffer.base_index + fg->first_index, fgroup->num_faces);
                               //(nothing sets this bit in the single pass)
          if(reset & LRFG_RESET_TEXCOORDINDEX)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
@@ -2072,7 +2073,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetIndices(lp->index_buffer.ib, lp->vertices.base_index);
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
-            fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
+            fg->first_index + lp->index_buffer.base_index, fgroup->num_faces);
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
                               //lightmap pass; m_ProblemFlags 0x40: the device has no D3DTOP_ADD
          if(m_ProblemFlags & 0x40)
@@ -2089,7 +2090,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewAlphaState((ALPHA_STATE)0);
          m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
-            fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
+            fg->first_index + lp->index_buffer.base_index, fgroup->num_faces);
          m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
                               //fog pass: the fog color blended by the vertex fog (in the diffuse alpha, see
                               // m_AddFGroups)
@@ -2102,7 +2103,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             setNewAlphaState((ALPHA_STATE)1);
             setNewBlendState((BLEND_STATE)0);
             m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
-               fg->unknown_0c + lp->index_buffer.base_index, fgroup->num_faces);
+               fg->first_index + lp->index_buffer.base_index, fgroup->num_faces);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
             m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
