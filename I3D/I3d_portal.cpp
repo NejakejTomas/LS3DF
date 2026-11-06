@@ -1265,9 +1265,8 @@ inline void __fastcall CullThruPortal_First(I3D_frame *frm, I3D_portal *prt, uns
                               // (the portal we look through, NULL = the screen) and parse the sector behind it;
                               // 'backward': the portal is seen from its back side (it leads into the current
                               // sector)
-                              //not 100% (538 of 546 instructions): in the copy of the vertices VC6 computes 3 * n
-                              // in eax (LS3DF: edx) and n * 12 of the wrap test in place in edi (LS3DF: eax);
-                              // other forms of n give edx for n or reuse n * 12 (docs/codegen.md)
+                              //not 100% (544 of 546 instructions): the copy target's 3 * n and address come after the
+                              // loop guard, 3 * n in eax (LS3DF: before the guard, 3 * n in edx; docs/codegen.md)
 // LS3DF 0x10044600
 void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward){
    I3D_sector *sct = backward ? prt->sector : prt->connect_sector;
@@ -1302,9 +1301,9 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
                               // opens the box to the screen border
                               //vertices twice, so a side can be followed over the end
       int n = prt->num_vertices;
-      S_vector *src = proj, *dst = proj + n;
-      for(; n; n--)
-         *dst++ = *src++;
+      S_vector *src = proj;
+      for(int k = 0; k != n; k++, src++)
+         proj[n + k] = *src;
                               //first vertex behind, then first vertex in front after it
       int i = prt->num_vertices;
       for(p = proj; i && (--i, p->z > 0.0f); p++);
