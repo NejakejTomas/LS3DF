@@ -1949,13 +1949,9 @@ struct S_rla_header{
    int next;                  //offset of the next image
 };
 
-//not 100%: same code shape, but other register use (LS3DF has 0 in ebp and spills to_memory; we keep 'name' in
-// ebp and 0 in edi) and stack slots. Without the z_buffer block the source gives LS3D's function, so the open
-// part is the form of that block (docs/codegen.md, "Open problems")
 // LS3DF 0x10070890
 bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_buffer){
-   unsigned int to_memory = (flags&IGSHOT_MEMORY);
-   if(!to_memory && !strstr(name, ".TGA") && !strstr(name, ".tga"))
+   if(!(flags&IGSHOT_MEMORY) && !strstr(name, ".TGA") && !strstr(name, ".tga"))
       dbgPrintf("!!IGraph::SaveShot() - WARNING! File extension isn't .TGA !! %s", name);
 
    IDirect3DSurface8 *render_target = NULL, *image = NULL, *z_surface = NULL;
@@ -1994,7 +1990,7 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
       return false;
    }
 
-   if((flags&IGSHOT_ZBUFFER) && !to_memory){
+   if((flags&IGSHOT_ZBUFFER) && !(flags&IGSHOT_MEMORY)){
                               //.rla file with the colors and the z-buffer
       m_pD3DDevice8->GetDepthStencilSurface(&z_surface);
       if(z_surface->LockRect(&z_lr, rc, D3DLOCK_NOSYSLOCK | D3DLOCK_READONLY) < 0){
@@ -2149,7 +2145,7 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
       }
       tga.width = (short)desc.Width;
       tga.height = (short)desc.Height;
-      if(to_memory){
+      if(flags&IGSHOT_MEMORY){
                               //'name' is the buffer for the pixels, 'z_buffer' for the z-buffer (16 bits)
          if((flags&IGSHOT_ZBUFFER) && z_buffer){
             m_pD3DDevice8->GetDepthStencilSurface(&z_surface);

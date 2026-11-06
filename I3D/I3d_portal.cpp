@@ -1265,18 +1265,20 @@ inline void __fastcall CullThruPortal_First(I3D_frame *frm, I3D_portal *prt, uns
                               // (the portal we look through, NULL = the screen) and parse the sector behind it;
                               // 'backward': the portal is seen from its back side (it leads into the current
                               // sector)
-                              //not 100%: register use differs; the logic is the same
+                              //not 100% (538 of 546 instructions): in the copy of the vertices VC6 computes 3 * n
+                              // in eax (LS3DF: edx) and n * 12 of the wrap test in place in edi (LS3DF: eax);
+                              // other forms of n give edx for n or reuse n * 12 (docs/codegen.md)
 // LS3DF 0x10044600
 void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward){
    I3D_sector *sct = backward ? prt->sector : prt->connect_sector;
    int num = prt->num_vertices;
                               //projected vertices (x, y on the screen, z = w), twice for the wrap-around
    S_vector proj[PORTAL_MAX_VERTICES * 2];
+   const S_vector *v = prt->world_vertices;
    S_vector *p = proj;
    if(prt->clip_flags & PRTCLIP_SOME_BEHIND)
       prt->clip_flags ^= PRTCLIP_SOME_BEHIND;
    prt->clip_flags |= PRTCLIP_ALL_BEHIND;
-   const S_vector *v = prt->world_vertices;
    while(num){
       --num;
       float w = pViewProjMatrix->m[0][3] * v->x + pViewProjMatrix->m[1][3] * v->y +
@@ -1289,42 +1291,46 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
       if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
          prt->clip_flags ^= PRTCLIP_ALL_BEHIND;
       float inv_w = 1.0f / w;
-      *p = (*v * *pViewProjMatrix) * inv_w;
+      *p = (*v++ * *pViewProjMatrix) * inv_w;
       p->z = w;
       ++p;
-      ++v;
    }
    if(prt->clip_flags & PRTCLIP_ALL_BEHIND)
       return;
    if(prt->clip_flags & PRTCLIP_SOME_BEHIND){
                               //some behind: the box of the vertices in front; a side that goes behind the camera
                               // opens the box to the screen border
+                              //vertices twice, so a side can be followed over the end
       int n = prt->num_vertices;
       S_vector *src = proj, *dst = proj + n;
-      int i;
-      for(i = n; i; i--)
+      for(; n; n--)
          *dst++ = *src++;
-      i = n;
+                              //first vertex behind, then first vertex in front after it
+      int i = prt->num_vertices;
       for(p = proj; i && (--i, p->z > 0.0f); p++);
-      i = n;
       if(p->z > 0.0f){
          dbgPrintf("!! ParsePortal ERROR 1 !!");
          goto full_screen;
       }
-      for(; i && p->z <= 0.0f; p++)
-         --i;
+      i = prt->num_vertices;
+      for(; i && (--i, p->z <= 0.0f); p++);
       if(p->z <= 0.0f){
          dbgPrintf("!! ParsePortal ERROR 2 !!");
          prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
          prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
-         goto parse;
+         ParsePortalsInSector(sct, prt);
+         return;
       }
-      float in_dx = p->x - p[-1].x;
-      float in_dy = p->y - p[-1].y;
+                              //side coming from behind (x, y only)
+      S_vector in = *p;
+      --p;
+      in.x -= p->x;
+      in.y -= p->y;
+      ++p;
                               //LS3DF compares p with p + n, so this never wraps (original bug, also in LS3D;
                               // harmless: proj holds the vertices twice)
-      if(p >= p + n)
-         p -= n;
+      if(p >= p + prt->num_vertices)
+         p -= prt->num_vertices;
       prt->rect_min = *p;
       prt->rect_max = *p;
       while(p->z > 0.0f){
@@ -1338,29 +1344,33 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
             prt->rect_max.y = p->y;
          ++p;
       }
-      float out_dx = p[-1].x - p->x;
-      float out_dy = p[-1].y - p->y;
-      if(in_dx >= 0.0f || out_dx >= 0.0f)
+                              //side going behind
+      --p;
+      S_vector out = *p;
+      ++p;
+      out.x -= p->x;
+      out.y -= p->y;
+      if(in.x >= 0.0f || out.x >= 0.0f)
          prt->rect_max.x = 1.01f;
-      if(in_dx <= 0.0f || out_dx <= 0.0f)
+      if(in.x <= 0.0f || out.x <= 0.0f)
          prt->rect_min.x = -1.01f;
-      if(in_dy >= 0.0f || out_dy >= 0.0f)
+      if(in.y >= 0.0f || out.y >= 0.0f)
          prt->rect_max.y = 1.01f;
-      if(in_dy <= 0.0f || out_dy <= 0.0f)
+      if(in.y <= 0.0f || out.y <= 0.0f)
          prt->rect_min.y = -1.01f;
    }else{
                               //all in front: the box of the projected vertices
       int i = prt->num_vertices - 1;
       p = proj;
-      prt->rect_min = proj[0];
-      prt->rect_max = proj[0];
+      prt->rect_min = *p;
+      prt->rect_max = *p;
+      ++p;
       if(i){
          float min_x = prt->rect_min.x;
          float max_y = prt->rect_max.y;
          float min_y = prt->rect_min.y;
          float max_x = prt->rect_max.x;
-         do{
-            ++p;
+         for(int j = i; j; j--){
             if(min_x > p->x)
                min_x = p->x;
             if(min_y > p->y)
@@ -1369,7 +1379,8 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
                max_x = p->x;
             if(max_y < p->y)
                max_y = p->y;
-         }while(--i);
+            ++p;
+         }
          prt->rect_max.y = max_y;
          prt->rect_min.x = min_x;
          prt->rect_min.y = min_y;
@@ -1427,13 +1438,12 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
       else
          prt->clip_max.y = prt->rect_max.y;
    }
-parse:
    ParsePortalsInSector(sct, prt);
    return;
 full_screen:
    prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
    prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
-   goto parse;
+   ParsePortalsInSector(sct, prt);
 }
 
 //----------------------------

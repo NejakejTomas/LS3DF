@@ -318,8 +318,8 @@ inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, co
 
                               //the asserts (ours, also in SetFrustumPlane) give the function LS3DF's inline
                               // budget (docs/codegen.md, "Inlining")
-                              //not 100%: square order of the normalizes of the perspective backdrop
-                              // planes 3-4, three temporaries at the frame end in another order;
+                              //not 100%: square order of the normalize of the perspective backdrop
+                              // plane 4, three temporaries at the frame end in another order;
                               // docs/codegen.md, "Open problems"
 // LS3DF 0x1000ba30
 void I3D_camera::UpdateV(){
@@ -415,6 +415,8 @@ void I3D_camera::UpdateV(){
       assert(range_f > range_n);
       assert(near_range_n > 0.0f);
       assert(near_range_f > near_range_n);
+      assert(near_half_x > 0.0f);
+      assert(near_half_y > 0.0f);
                               //corners of the view pyramid: the near plane corners, scaled
                               // (constructor form: LS3DF's scheduling of the copies)
       {
@@ -475,9 +477,11 @@ void I3D_camera::UpdateV(){
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_3, near_corner_2);
          NormalizePlaneNormal(pl.normal);
-         pl.d = -pl.normal.Dot(pos);
+                              //a local here, pl.d in planes 3-4: one counted symbol more gives
+                              // backdrop plane 3 LS3DF's square order (guess, todo)
+         float d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[2] = pl.normal;
-         frustum[I3D_FRUSTUM_NEAR].d[2] = pl.d;
+         frustum[I3D_FRUSTUM_NEAR].d[2] = d;
       }
       {
          S_plane pl;
