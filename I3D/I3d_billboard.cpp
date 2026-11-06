@@ -995,27 +995,19 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
                               // (T&l.cpp)
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data);
 
-                              //move value toward target by step, without passing it (name is ours)
-static inline void MoveToward(float &value, const float &target, float step){
-   if(value < target)
-      value = min(value + step, target);
-   else
-   if(value > target)
-      value = max(value - step, target);
-}
-
                               //project p (world space) to screen coordinates in p.x, p.y; false = behind the
                               // camera (name is ours)
 static inline bool ProjectToScreen(S_vector &p){
    const S_matrix &m = *pViewProjMatrix;
    float w = p.z * m.m[2][3] + p.y * m.m[1][3] + p.x * m.m[0][3] + m.m[3][3];
-   if(w <= 0.0f)
-      return false;
-   float inv_w = 1.0f / w;
-   p *= m;
-   p.x = (p.x * inv_w + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
-   p.y = (1.0f - p.y * inv_w) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
-   return true;
+   if(!(w <= 0.0f)){
+      p *= m;
+      float inv_w = 1.0f / w;
+      p.x = (p.x * inv_w + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
+      p.y = (1.0f - p.y * inv_w) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
+      return true;
+   }
+   return false;
 }
 
                               //D3D color of a flare (name is ours)
@@ -1034,10 +1026,9 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int &size_x, in
    }
 }
 
-                              //not 100%: other register use (LS3DF keeps the position in
-                              // registers), stack layout and float operand order (MoveToward: LS3DF has
-                              // 'fld target; fld st(1); fcompp', we 'fcom target'); behavior checked
-                              // against LS3DF
+//----------------------------
+                              //not 100%: other register use, stack layout and float operand order; behavior
+                              // checked against LS3DF
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
    S_vector pos = GetMatrix()(3);
@@ -1048,188 +1039,201 @@ void I3D_lensflare::Draw(bool visible){
                               // max_dist); more flares: 1000 into the lens flare's direction (its position)
    S_vector dir;
    float dist;
-   {
-      if(elements.size() == 1){
-         dir = pos - cam_pos;
-         dist = (float)sqrt(dir.Square());
-         if(dist > max_dist){
-            visibility = 0.0f;
-            return;
-         }
-      }else{
-         dir = pos;
-         dir.Normalize();
-         dir = dir * 1000.0f;
+   if(elements.size() == 1){
+      dir = pos - cam_pos;
+      dist = (float)sqrt(dir.Square());
+      if(dist > max_dist){
+         visibility = 0.0f;
+         return;
       }
-      unsigned int time = timeGetTime();
-      if(visible){
-         if(time - last_test_time >= test_interval){
-                                 //the faces on the way filter target_color (TexelCallback); hidden when no light
-                                 // gets through
-            target_color = S_vector(1.0f, 1.0f, 1.0f);
-            last_test_time = time;
-            target_visibility = 1.0f;
-            if(pCurrentScene->TestColGeo(cam_pos, dir, TCF_EXTRA_SECTOR_3 | TCF_EXTRA_SECTOR_2 | TCF_FIRST_HIT |
-               TCF_COLORKEY | TCF_IGNORE_NEARER, NULL, NULL, NULL, &target_color, TexelCallback, parent, 0))
-               if(IsMrgZeroLess(target_color.Square()))
-                  target_visibility = 0.0f;
-         }
-      }else
-         target_visibility = 0.0f;
-                                 //the brightest channel at most 1
-      {
-         float max_channel = max(target_color.x, max(target_color.y, target_color.z));
-         if(max_channel > 1.0)
-            target_color *= 1.0f / max_channel;
-                                    //fade the visibility and the color
-         if(time != last_update_time){
-            float step;
-            if(IsMrgZeroLess(target_visibility))
-               step = (float)(time - last_update_time) * fade_out_speed * .001f;
-            else
-               step = (float)(time - last_update_time) * fade_in_speed * .001f;
-            last_update_time = time;
-            MoveToward(visibility, target_visibility, step);
-            MoveToward(color.x, target_color.x, step);
-            MoveToward(color.y, target_color.y, step);
-            MoveToward(color.z, target_color.z, step);
-         }
-      }
+   }else{
+      dir = pos;
+      dir.Normalize();
+      dir = dir * 1000.0f;
    }
-   bool hidden = IsMrgZeroLess(visibility);
-   if(!hidden){
-      if(1 == elements.size()){
-         if(!(vis_flags & VISF_40000))
-            UpdateWBoundProc();
-         I3D_material *mat = elements[0].material;
-         pos = bound_volume_w.bsphere.pos;
+   unsigned int time = timeGetTime();
+   if(visible){
+      if(time - last_test_time >= test_interval){
+                              //the faces on the way filter target_color (TexelCallback); hidden when no light
+                              // gets through
+         target_color = S_vector(1.0f, 1.0f, 1.0f);
+         last_test_time = time;
+         target_visibility = 1.0f;
+         if(pCurrentScene->TestColGeo(cam_pos, dir, TCF_EXTRA_SECTOR_3 | TCF_EXTRA_SECTOR_2 | TCF_FIRST_HIT |
+            TCF_COLORKEY | TCF_IGNORE_NEARER, NULL, NULL, NULL, &target_color, TexelCallback, parent, 0)){
+            if(IsMrgZeroLess(target_color.Square()))
+               target_visibility = 0.0f;
+         }
+      }
+   }else
+      target_visibility = 0.0f;
+                              //the brightest channel at most 1
+   float max_channel = max(target_color.x, max(target_color.y, target_color.z));
+   if(max_channel > 1.0)
+      target_color *= 1.0f / max_channel;
+                              //fade the visibility and the color
+   if(time != last_update_time){
+      float step;
+      if(IsMrgZeroLess(target_visibility))
+         step = (float)(time - last_update_time) * fade_out_speed * .001f;
+      else
+         step = (float)(time - last_update_time) * fade_in_speed * .001f;
+      last_update_time = time;
+      if(visibility < target_visibility)
+         visibility = min(visibility + step, target_visibility);
+      else
+      if(visibility > target_visibility)
+         visibility = max(visibility - step, target_visibility);
+      if(color.x < target_color.x)
+         color.x = min(color.x + step, target_color.x);
+      else
+      if(color.x > target_color.x)
+         color.x = max(color.x - step, target_color.x);
+      if(color.y < target_color.y)
+         color.y = min(color.y + step, target_color.y);
+      else
+      if(color.y > target_color.y)
+         color.y = max(color.y - step, target_color.y);
+      if(color.z < target_color.z)
+         color.z = min(color.z + step, target_color.z);
+      else
+      if(color.z > target_color.z)
+         color.z = max(color.z - step, target_color.z);
+   }
+   if(IsMrgZeroLess(visibility))
+      return;
+   if(elements.size() == 1){
+      if(!(vis_flags & VISF_40000))
+         UpdateWBoundProc();
+      I3D_material *mat = elements[0].material;
+      pos = bound_volume_w.bsphere.pos;
+      int size_x, size_y;
+      GetFlareSize(mat, size_x, size_y);
+                              //bigger when near, smaller towards max_dist
+      float scale;
+      if(dist < near_dist){
+         scale = (1.0f - dist / near_dist) * near_scale;
+         if(scale < 1.0f)
+            scale = 1.0f;
+      }else
+      if(dist > far_dist)
+         scale = 1.0f - (dist - far_dist) / (max_dist - far_dist);
+      else
+         scale = 1.0f;
+      float flare_size = size * visibility;
+      float h = (float)size_y * flare_size * scale;
+      float w = (float)size_x * flare_size * scale;
+      if(!ProjectToScreen(pos)){
+         visibility = 0.0f;
+         return;
+      }
+      float x0 = pos.x - w * .5f, y0 = pos.y - h * .5f, x1 = pos.x + w * .5f, y1 = pos.y + h * .5f;
+      TLVERTEX verts[4];
+      unsigned int diffuse = FlareColor(alpha * visibility, color);
+      verts[0].x = x0;
+      verts[0].y = y0;
+      verts[0].z = 0.0f;
+      verts[0].rhw = 1.0f;
+      verts[0].diffuse = diffuse;
+      verts[0].specular = 0;
+      verts[0].u = 0.0f;
+      verts[0].v = 0.0f;
+      verts[1].x = x1;
+      verts[1].y = y0;
+      verts[1].z = 0.0f;
+      verts[1].rhw = 1.0f;
+      verts[1].diffuse = diffuse;
+      verts[1].specular = 0;
+      verts[1].u = 1.0f;
+      verts[1].v = 0.0f;
+      verts[2].x = x0;
+      verts[2].y = y1;
+      verts[2].z = 0.0f;
+      verts[2].rhw = 1.0f;
+      verts[2].diffuse = diffuse;
+      verts[2].specular = 0;
+      verts[2].u = 0.0f;
+      verts[2].v = 1.0f;
+      verts[3].x = x1;
+      verts[3].y = y1;
+      verts[3].z = 0.0f;
+      verts[3].rhw = 1.0f;
+      verts[3].diffuse = diffuse;
+      verts[3].specular = 0;
+      verts[3].u = 1.0f;
+      verts[3].v = 1.0f;
+      m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
+      SetVertexFormat(VF_TLVERTEX);
+      m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
+   }else{
+                              //more flares: on a line from the screen center through the light
+      pos.Normalize();
+      S_vector cam_dir = pCurrentCamera->GetWorldDir();
+      float half_fov = pCurrentCamera->fov * .5f;
+                              //glow: stronger when the light is near the view direction
+      float glow = (float)((1.0 - acos(cam_dir.Dot(pos)) / half_fov) * .8 + .2f);
+      if(glow < 0.0)
+         glow = 0.0f;
+      float grow = glow + 1.0f;
+      S_vector center = cam_dir * 2.0f + cam_pos;
+      for(int i = elements.size(); i--; ){
+         S_vector p = pos * elements[i].line_pos + center;
+         I3D_material *mat = elements[i].material;
          int size_x, size_y;
          GetFlareSize(mat, size_x, size_y);
-         float scale;
-         if(dist < near_dist){
-            scale = (1.0f - dist / near_dist) * near_scale;
-            if(1.0f > scale)
-               scale = 1.0f;
-         }else
-         if(dist > far_dist)
-            scale = 1.0f - (dist - far_dist) / (max_dist - far_dist);
-         else
-            scale = 1.0f;
-         float flare_size = size * visibility;
-         float h = (float)size_y * flare_size * scale;
-         float w = (float)size_x * flare_size * scale;
-         if(!ProjectToScreen(pos)){
-            visibility = 0.0f;
-            return;
+         float flare_size = visibility * size;
+         float h = (float)size_y * flare_size;
+         float w = (float)size_x * flare_size;
+                              //the first element is scaled by the glow twice
+         if(!i){
+            w *= grow;
+            h *= grow;
          }
-         float x0 = pos.x - w * .5f, y0 = pos.y - h * .5f, x1 = w * .5f + pos.x, y1 = h * .5f + pos.y;
-         TLVERTEX verts[4];
-         unsigned int diffuse = FlareColor(alpha * visibility, color);
-         verts[0].x = x0;
-         verts[0].y = y0;
-         verts[0].z = 0.0f;
-         verts[0].rhw = 1.0f;
-         verts[0].diffuse = diffuse;
-         verts[0].specular = 0;
-         verts[0].u = 0.0f;
-         verts[0].v = 0.0f;
-         verts[1].x = x1;
-         verts[1].y = y0;
-         verts[1].z = 0.0f;
-         verts[1].rhw = 1.0f;
-         verts[1].diffuse = diffuse;
-         verts[1].specular = 0;
-         verts[1].u = 1.0f;
-         verts[1].v = 0.0f;
-         verts[2].x = x0;
-         verts[2].y = y1;
-         verts[2].z = 0.0f;
-         verts[2].rhw = 1.0f;
-         verts[2].diffuse = diffuse;
-         verts[2].specular = 0;
-         verts[2].u = 0.0f;
-         verts[2].v = 1.0f;
-         verts[3].x = x1;
-         verts[3].y = y1;
-         verts[3].z = 0.0f;
-         verts[3].rhw = 1.0f;
-         verts[3].diffuse = diffuse;
-         verts[3].specular = 0;
-         verts[3].u = 1.0f;
-         verts[3].v = 1.0f;
-         m_pD3DDevice8->SetTexture(0, mat->texture ? mat->GetTexture()->d3d_texture : NULL);
-         SetVertexFormat(VF_TLVERTEX);
-         m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
-      }else{
-         pos.Normalize();
-         S_vector cam_dir = pCurrentCamera->GetWorldDir();
-         float half_fov = pCurrentCamera->fov * .5f;
-         float glow;
-         glow = (float)((1.0 - acos(cam_dir.Dot(pos)) / half_fov) * .8 + .2f);
-         if(glow < 0.0)
-            glow = 0.0f;
-         S_vector center;
-         center = cam_dir * 2.0f + cam_pos;
-         for(int i = elements.size(); i--; ){
-            S_vector p = pos * elements[i].line_pos + center;
-            I3D_material *mat = elements[i].material;
-            int size_x, size_y;
-            GetFlareSize(mat, size_x, size_y);
-            float flare_size = visibility * size;
-            float h = (float)size_y * flare_size;
-            float w = (float)size_x * flare_size;
-            if(!i){
-               w = w * (glow + 1.0f);
-               h *= glow + 1.0f;
-            }
-            w = w * (glow + 1.0f);
-            h *= glow + 1.0f;
-            if(ProjectToScreen(p)){
-               float x0 = p.x - (w * .5f), y0 = p.y - (h * .5f), x1 = p.x + w * .5f, y1 = p.y + .5f * h;
-               TLVERTEX verts[4];
-               unsigned int diffuse;
-               diffuse = FlareColor(!i ? visibility * alpha : (glow * alpha) * visibility, color);
-               verts[0].x = x0;
-               verts[0].y = y0;
-               verts[0].z = 0.0f;
-               verts[0].rhw = 1.0f;
-               verts[0].diffuse = diffuse;
-               verts[0].specular = 0;
-               verts[0].u = 0.0f;
-               verts[0].v = 0.0f;
-               verts[1].x = x1;
-               verts[1].y = y0;
-               verts[1].z = 0.0f;
-               verts[1].rhw = 1.0f;
-               verts[1].diffuse = diffuse;
-               verts[1].specular = 0;
-               verts[1].u = 1.0f;
-               verts[1].v = 0.0f;
-               verts[2].x = x0;
-               verts[2].y = y1;
-               verts[2].z = 0.0f;
-               verts[2].rhw = 1.0f;
-               verts[2].diffuse = diffuse;
-               verts[2].specular = 0;
-               verts[2].u = 0.0f;
-               verts[2].v = 1.0f;
-               verts[3].x = x1;
-               verts[3].y = y1;
-               verts[3].z = 0.0f;
-               verts[3].rhw = 1.0f;
-               verts[3].diffuse = diffuse;
-               verts[3].specular = 0;
-               verts[3].u = 1.0f;
-               verts[3].v = 1.0f;
-               if(mat->texture)
-                  m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
-               else
-                  m_pD3DDevice8->SetTexture(0, NULL);
-               SetVertexFormat(VF_TLVERTEX);
-               m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
-            }
+         w *= grow;
+         h *= grow;
+         if(ProjectToScreen(p)){
+            float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
+            TLVERTEX verts[4];
+            unsigned int diffuse = FlareColor(!i ? visibility * alpha : glow * alpha * visibility, color);
+            verts[0].x = x0;
+            verts[0].y = y0;
+            verts[0].z = 0.0f;
+            verts[0].rhw = 1.0f;
+            verts[0].diffuse = diffuse;
+            verts[0].specular = 0;
+            verts[0].u = 0.0f;
+            verts[0].v = 0.0f;
+            verts[1].x = x1;
+            verts[1].y = y0;
+            verts[1].z = 0.0f;
+            verts[1].rhw = 1.0f;
+            verts[1].diffuse = diffuse;
+            verts[1].specular = 0;
+            verts[1].u = 1.0f;
+            verts[1].v = 0.0f;
+            verts[2].x = x0;
+            verts[2].y = y1;
+            verts[2].z = 0.0f;
+            verts[2].rhw = 1.0f;
+            verts[2].diffuse = diffuse;
+            verts[2].specular = 0;
+            verts[2].u = 0.0f;
+            verts[2].v = 1.0f;
+            verts[3].x = x1;
+            verts[3].y = y1;
+            verts[3].z = 0.0f;
+            verts[3].rhw = 1.0f;
+            verts[3].diffuse = diffuse;
+            verts[3].specular = 0;
+            verts[3].u = 1.0f;
+            verts[3].v = 1.0f;
+            if(mat->texture)
+               m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
+            else
+               m_pD3DDevice8->SetTexture(0, NULL);
+            SetVertexFormat(VF_TLVERTEX);
+            m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVERTEX));
          }
-         return;
       }
    }
 }

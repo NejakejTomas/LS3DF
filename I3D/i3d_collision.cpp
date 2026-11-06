@@ -102,16 +102,15 @@ inline int TestFaceTexel(I3D_visual *vis, I3D_mesh_level *level, I3D_face_group 
    if(!mat || ((!mat->texture || !mat->texture->pixels) && IsAbsMrgZero(mat->alpha - 1.0f)) ||
       (mat->texture && mat->mat_flags <= MATF_2SIDED && IsAbsMrgZero(mat->alpha - 1.0f))){
                               //opaque material
-      return SolidHit(vis) ? FACE_END : FACE_RECORD;
+      if(SolidHit(vis))
+         return FACE_END;
+      return FACE_RECORD;
    }
                               //bug: passed to the texel callback, but never set
    S_vector hit_pos;
    S_col_texel texel;
    int texel_result;
-   if(!mat->texture){
-      texel.material = mat;
-      texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
-   }else{
+   if(mat->texture){
                               //texture coordinates of the hit: from the line v0 - hit to the edge v1 - v2
       const I3D_vertex_mesh *mverts = (const I3D_vertex_mesh*)level->vertices.vbuf->m_Lock(
          level->vertices.base_index, 0);
@@ -139,6 +138,9 @@ inline int TestFaceTexel(I3D_visual *vis, I3D_mesh_level *level, I3D_face_group 
       if(texel.v < 0.0f)
          texel.v += 1.0f;
       texel.material = fg->material;
+      texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
+   }else{
+      texel.material = mat;
       texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
    }
    if(texel_result == COL_TEXEL_SOLID_END)
@@ -269,14 +271,12 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
          return;
    }else{
                               //sectors are always entered
-      if(frm->type != FRAME_SECTOR)
+      if(frm->GetType() != FRAME_SECTOR)
          return;
    }
    if(frm->GetType() == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
-      if(!(vis->vis_flags & VISF_40000))
-         vis->UpdateWBoundProc();
-      if(TestColGeoBSphere(vis->bound_volume_w.bsphere) && (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+      if(TestColGeoBSphere(vis->GetBoundVolW().bsphere) && (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
          switch(vis->GetVisualType()){
          case I3D_VISUAL_LIT_OBJECT:
          case I3D_VISUAL_BILLBOARD:
@@ -320,6 +320,19 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       if(vis->visual_type == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
          switch(bb->bbrd_mode){
+         case BBRD_MODE_CAMERA:
+            {
+                              //as ProductBillMatrix, with the ray as the camera
+               m.Identity();
+               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
+               S_vector sc = bb->GetWorldScaleVector();
+               S_vector up = m(1);
+               m(0) *= sc.x;
+               m(1) = m(2) * sc.y;
+               m(2) = up * sc.z;
+               m(3) = bb->GetMatrix()(3);
+            }
+            break;
          case BBRD_MODE_CAMERA_LOCAL:
             {
                               //turned to the ray, the local rotation is not used
@@ -332,19 +345,6 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                m.m[1][2] = m.m[2][2] * bb->scale.y;
                (S_vector&)m.m[2] = up * bb->scale.z;
                (S_vector&)m.m[3] = bb->GetMatrix()(3);
-            }
-            break;
-         case BBRD_MODE_CAMERA:
-            {
-                              //as ProductBillMatrix, with the ray as the camera
-               m.Identity();
-               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
-               S_vector sc = bb->GetWorldScaleVector();
-               S_vector up = m(1);
-               m(0) *= sc.x;
-               m(1) = m(2) * sc.y;
-               m(2) = up * sc.z;
-               m(3) = bb->GetMatrix()(3);
             }
             break;
          default:
@@ -463,8 +463,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
          const I3D_triface *face = mir->faces;
          for(; num_faces > 0; num_faces--, face++){
             const S_vector &v0 = verts[face->vertex[0]];
-            const S_vector &v1 = verts[face->vertex[1]];
-            S_vector e1 = v1 - v0;
+            S_vector e1 = verts[face->vertex[1]] - v0;
             S_vector e2 = verts[face->vertex[2]] - v0;
             S_vector pvec = loc_dir.Cross(e2);
             float det = e1.Dot(pvec);
@@ -492,7 +491,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                   if(best_dist_2 > face_dist_2){
                      best_dist_2 = face_dist_2;
                      if(col_normal_out || col_cb)
-                        normal.GetNormal(v0, v1, verts[face->vertex[2]]);
+                        normal.GetNormal(v0, verts[face->vertex[1]], verts[face->vertex[2]]);
                      hit_face = face;
                      if(col_flags & TCF_ANY_FACE)
                         break;
@@ -529,7 +528,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                               //positions of the vertices
       const BYTE *verts;
       if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
-         verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(vis == col_lod_frame ? col_lod_frame_lod : col_lod);
+         I3D_singlemesh *smesh = (I3D_singlemesh*)vis;
+         verts = (const BYTE*)((vis == col_lod_frame) ? smesh->GetVertices(col_lod_frame_lod) : smesh->GetVertices(col_lod));
          stride = sizeof(POS_NORM);
       }else{
          verts = (const BYTE*)level->LockVertices(MESH_LOCK_READONLY);
@@ -578,8 +578,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                      best_dist_2 = face_dist_2;
                      if(col_normal_out || col_cb){
                                           //the edges are scaled for small faces
-                        normal = ((*(const S_vector*)(verts + face->vertex[2] * stride) - v1) * 10000.0f).Cross(
-                           (v0 - v1) * 10000.0f);
+                        S_vector edge = (*(const S_vector*)(verts + face->vertex[2] * stride) - v1) * 10000.0f;
+                        normal = edge.Cross((v0 - v1) * 10000.0f);
                      }
                      hit_fgroup = fg;
                      hit_face = face;
@@ -891,11 +891,12 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
    if(hr_bs.radius > 0.0f){
       if(!TestColSphereBSphere(hr_bs))
          return;
-   }else
+   }else{
                               //sectors are always entered
-   if(frm->type != FRAME_SECTOR)
-      return;
-   if(frm->type == FRAME_VISUAL && frm != col_skip_visual){
+      if(frm->GetType() != FRAME_SECTOR)
+         return;
+   }
+   if(frm->GetType() == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
       if(!(vis->GetVisFlags() & VISF_40000))
          vis->UpdateWBoundProc();
@@ -906,12 +907,11 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
 
          float radius = col_radius + bvol.bsphere.radius;
          float radius_2 = radius * radius;
-         float d = ((bvol.bsphere.pos.x - col_from.x) * col_dir.x + (bvol.bsphere.pos.y - col_from.y) * col_dir.y) +
-            (bvol.bsphere.pos.z - col_from.z) * col_dir.z;
+         float d = (bvol.bsphere.pos - col_from).Dot(col_dir);
                               //bug: || instead of &&, always true
          if(!(d < -radius) || d <= col_dir_len + radius){
-            S_vector p(col_dir.x * d + col_from.x, col_dir.y * d + col_from.y, col_dir.z * d + col_from.z);
-            S_vector diff(p.x - bvol.bsphere.pos.x, p.y - bvol.bsphere.pos.y, p.z - bvol.bsphere.pos.z);
+            S_vector p = col_dir * d + col_from;
+            S_vector diff = p - bvol.bsphere.pos;
             if(diff.Magnitude2() < radius_2 &&
                (!(vis->GetVisFlags() & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
                switch(vis->GetVisualType()){
@@ -932,7 +932,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
          }
       }
    }
-   for(I3D_frame *child = frm->first_child; child && !col_stop && col_cb_result != COLL_DONE;
+   for(I3D_frame *child = frm->GetFirstChild(); child && !col_stop && col_cb_result != COLL_DONE;
       child = child->next_sibling)
       TestColSphereFrame(child);
 }

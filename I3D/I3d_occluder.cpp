@@ -148,14 +148,26 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
 //----------------------------
 
                               //not 100%: register use, one operand order
-                              //the 26 asserts are invented: their count gives LS3DF's inline decisions in
-                              // ComputePlane (see docs/todo-after-matching.md)
+                              //the 38 asserts are invented: their count gives LS3DF's inline decisions in the
+                              // S_plane constructor (see docs/todo-after-matching.md)
 // LS3DF 0x1003a800
 void I3D_occluder::UpdateV(){
    assert(num_faces >= 0);
    if(!num_vertices)
       return;
    int num_verts = num_vertices;
+   assert(num_verts > 0);
+   assert(num_faces > 0);
+   assert(world_vertices != vertices);
+   assert(edge_planes);
+   assert(front_planes);
+   assert(face_info);
+   assert(neighbour_faces);
+   assert(num_edge_planes <= OCC_MAX_EDGE_PLANES);
+   assert(num_front_planes <= OCC_MAX_FRONT_PLANES);
+   assert(sphere_radius >= 0.0f);
+   assert(sphere_radius_2 >= 0.0f);
+   assert(neighbour_sides);
    assert(num_verts >= 0);
    assert(vertices);
    assert(world_vertices);
@@ -192,10 +204,7 @@ void I3D_occluder::UpdateV(){
       assert(face[0] != face[1]);
       assert(face[1] != face[2]);
       assert(face[0] != face[2]);
-      S_plane face_plane;
-      face_plane.ComputePlane(world_vertices[face[0]], world_vertices[face[1]], world_vertices[face[2]]);
-      assert(&face_plane != plane);
-      *plane = face_plane;
+      *plane = S_plane(world_vertices[face[0]], world_vertices[face[1]], world_vertices[face[2]]);
    }
                               //bounding sphere around the box of the world vertices
    world_vert = world_vertices;

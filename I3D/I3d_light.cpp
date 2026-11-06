@@ -24,41 +24,41 @@ I3D_light::I3D_light():
    range_f = 100.0f;
    range_n = 1.0f;
    SetDir(S_vector(1.0f, -1.0f, 1.0f), 0.0f);
-   world_pos = S_vector(0.0f, 0.0f, 0.0f);
+   world_pos.Zero();
    S_vector dir;
    cone_in = PI * 20.0f / 180.0f;
    cone_out = 40.0f * PI / 180.0f;
    mode = 0xff6b;
                               //local z axis, normalized if f_matrix was already valid
-                              //the triple '== 0' (= !(frm_flags & FRMF_0010)) gives code closer to LS3DF's
-                              // (found by tools/fuzz.py)
-   if((((frm_flags & FRMF_0010) == 0) == 0) == 0){
+   if(!(frm_flags & FRMF_0010)){
       frm_flags |= FRMF_0010;
       rot.Normalize();
       f_matrix.SetRot3(rot);
       dir = f_matrix(2);
       range_n_scaled = range_n * world_scale;
+      world_dir = dir;
    }
    else{
       dir = f_matrix(2);
       dir.Normalize();
       range_n_scaled = range_n * world_scale;
+      world_dir = dir;
    }
+   scaled_color.x = 1.0f;
+   scaled_color.y = 1.0f;
+   scaled_color.z = 1.0f;
+   float scaled_range_f = world_scale * range_f;
+   range_f_scaled = scaled_range_f;
+   range_f_scaled_2 = scaled_range_f * scaled_range_f;
+   range_delta = scaled_range_f - range_n_scaled;
 
-   world_dir = dir;
-   scaled_color = S_vector(1.0f, 1.0f, 1.0f);
-   float rf = (world_scale * range_f);
-   range_f_scaled = rf;
-   range_f_scaled_2 = rf * rf;
-   range_delta = rf - range_n_scaled;
-
-   float co = (float)cos(cone_out * .5);
-   cos_cone_out = co;
-   float ci = (float)cos(cone_in * .5);
-   cos_cone_in = ci;
-   float d = ci - co;
-   if(d > 0.0f)
-      cone_k = 1.0f / d;
+   float cos_out = (float)cos(cone_out * .5);
+   cos_cone_out = cos_out;
+   float cos_in = (float)cos(cone_in * .5);
+   cos_cone_in = cos_in;
+   float cone_delta = cos_in - cos_out;
+   if(cone_delta > 0.0f)
+      cone_k = 1.0f / cone_delta;
    else
       cone_k = 0.0f;
 

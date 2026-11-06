@@ -334,14 +334,11 @@ POS_NORM *I3D_singlemesh::GetVertices(int lod_index){
 //----------------------------
 
 //not 100%: other inline decisions (LS3DF calls C_list::push_back in the 2nd and 4th C_VBuffer::m_Lock out of line,
-// we only in the 4th); the calls of the joint loop and their order are the same. The nested if and
-// 'src = src + n; dst = dst + n;' (not +=, src first) are needed for LS3DF's out-of-line second GetMeshMatrix
-// (inline budget)
+// we only in the 4th); the calls of the joint loop and their order are the same
 // LS3DF 0x10054f60
 void I3D_singlemesh::UpdateLod(int lod_index){
-   if(!joints)
-      if(!(vis_flags & VISF_MIRROR_COPY))
-         DBuild();
+   if(!joints && !(vis_flags & VISF_MIRROR_COPY))
+      DBuild();
    SMeshLod *mesh_lod = (SMeshLod*)lods[lod_index];
    if(!mesh_lod)
       return;
@@ -391,8 +388,8 @@ void I3D_singlemesh::UpdateLod(int lod_index){
       }
       if(sj->num_verts){
          TransformProcess(dst, src, sj->num_verts, m, m_rot);
-         src = src + sj->num_verts;
-         dst = dst + sj->num_verts;
+         src += sj->num_verts;
+         dst += sj->num_verts;
       }
       if(sj->num_verts_2){
          if(!sj->blend_joint){
@@ -404,8 +401,8 @@ void I3D_singlemesh::UpdateLod(int lod_index){
             blend_m_rot.SetRot(blend_m);
          }
          TransformProcessW(dst, src, sj->num_verts_2, m, m_rot, sj->weights, blend_m, blend_m_rot);
-         src = src + sj->num_verts_2;
-         dst = dst + sj->num_verts_2;
+         src += sj->num_verts_2;
+         dst += sj->num_verts_2;
       }
    }
 }

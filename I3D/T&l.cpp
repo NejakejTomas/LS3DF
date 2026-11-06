@@ -540,14 +540,16 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
    S_vector dimmed;
                               //user: the light filter (S_vector)
+   S_vector &filter = *(S_vector*)user;
    const S_col_texel *texel = (const S_col_texel*)data;
    const I3D_material *mat = texel->material;
    const ITexture *tex = mat->texture;
    if(tex && tex->pixels){
       const unsigned char *pixel = tex->GetPixel(texel->u, texel->v);
-      S_vector color(pixel[1] * (1.0f / 255.0f), pixel[2] * (1.0f / 255.0f), pixel[3] * (1.0f / 255.0f));
+      S_vector color;
+      color = S_vector(pixel[1] * (1.0f / 255.0f), pixel[2] * (1.0f / 255.0f), pixel[3] * (1.0f / 255.0f));
       float alpha;
-      if(mat->mat_flags & MATF_80000000)
+      if(mat->GetMatFlags() & MATF_80000000)
          alpha = color.GetBrightness();
       else
          alpha = pixel[0] * (1.0f / 255.0f);
@@ -556,11 +558,11 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
          return COL_TEXEL_TRANSPARENT;
       if(alpha > .95)
          return COL_TEXEL_SOLID_END;
-      dimmed = *(S_vector*)user * (float)(1.0 - alpha);
+      dimmed = filter * (float)(1.0 - alpha);
       S_vector tint = color * dimmed * alpha;
-      (*(S_vector*)user).x = dimmed.x + tint.x;
-      (*(S_vector*)user).y = dimmed.y + tint.y;
-      (*(S_vector*)user).z = dimmed.z + tint.z;
+      filter.x = dimmed.x + tint.x;
+      filter.y = dimmed.y + tint.y;
+      filter.z = dimmed.z + tint.z;
       return COL_TEXEL_SOLID;
    }
    float alpha = mat->alpha;
@@ -568,8 +570,8 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
       return COL_TEXEL_TRANSPARENT;
    if(alpha > .95)
       return COL_TEXEL_SOLID_END;
-   *(S_vector*)user = *(S_vector*)user * (float)(1.0 - alpha);
-   *(S_vector*)user = *(S_vector*)user + *(S_vector*)user * mat->diffuse * alpha;
+   filter = filter * (float)(1.0 - alpha);
+   filter = filter + filter * mat->diffuse * alpha;
    return COL_TEXEL_SOLID;
 }
 
