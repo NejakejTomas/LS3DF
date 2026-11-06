@@ -1551,7 +1551,6 @@ void I3D_driver::OptimalizeFastFindData(){
 
 //----------------------------
 
-//not 100%: LS3DF keeps 'first' in ebx and reloads OFFD_pFrameList; other register use
 // LS3DF 0x10019dc0
 void I3D_driver::OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int count){
    if(!count)
@@ -1562,16 +1561,15 @@ void I3D_driver::OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int 
       if(strcmp(OFFD_pFrameList[first + mid - 1]->GetName(), OFFD_pFrameList[first + mid]->GetName()))
          break;
    }
-   *branch = OFFD_pFrameList[first + mid];
                               //chain the frames with the same name
    I3D_frame **link = branch;
+   *link = OFFD_pFrameList[first + mid];
    int num_same = 1;
-   for(int i = mid + 1; i < count; i++){
-      if(strcmp(OFFD_pFrameList[first + mid]->GetName(), OFFD_pFrameList[first + i]->GetName()))
-         break;
+   while(mid + num_same < count && !strcmp(OFFD_pFrameList[first + mid]->GetName(),
+      OFFD_pFrameList[first + mid + num_same]->GetName())){
       (*link)->ff_left = NULL;
       link = &(*link)->ff_right;
-      *link = OFFD_pFrameList[first + i];
+      *link = OFFD_pFrameList[first + mid + num_same];
       num_same++;
    }
    if(mid > 0)
