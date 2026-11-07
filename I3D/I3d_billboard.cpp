@@ -995,25 +995,46 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
                               // (T&l.cpp)
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data);
 
-                              //project p (world space) to screen coordinates in p.x, p.y; false = behind the
-                              // camera (name is ours)
-static inline bool ProjectToScreen(S_vector &p){
-   const S_matrix &m = *pViewProjMatrix;
-   float w = p.z * m.m[2][3] + p.y * m.m[1][3] + p.x * m.m[0][3] + m.m[3][3];
-   if(!(w <= 0.0f)){
-      float inv_w = 1.0f / w;
-      p *= m;
-      p.x = (p.x * inv_w + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
-      p.y = (1.0f - p.y * inv_w) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
-      return true;
-   }
-   return false;
-}
-
                               //D3D color of a flare (name is ours)
 static inline unsigned int FlareColor(float alpha, const S_vector &color){
    return (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 | FloatToInt(color.y * 255.0f))
       << 8) | FloatToInt(color.z * 255.0f);
+}
+
+                              //the 4 vertices of a flare quad, diffuse color 'diffuse' (name is ours)
+static inline void SetFlareVerts(TLVERTEX *verts, float x0, float y0, float x1, float y1, unsigned int diffuse){
+   verts[0].diffuse = diffuse;
+   verts[0].x = x0;
+   verts[0].y = y0;
+   verts[0].z = 0.0f;
+   verts[0].rhw = 1.0f;
+   verts[0].u = 0.0f;
+   verts[0].v = 0.0f;
+   verts[1].diffuse = diffuse;
+   verts[1].x = x1;
+   verts[1].y = y0;
+   verts[1].z = 0.0f;
+   verts[1].rhw = 1.0f;
+   verts[1].u = 1.0f;
+   verts[1].v = 0.0f;
+   verts[2].diffuse = diffuse;
+   verts[2].x = x0;
+   verts[2].y = y1;
+   verts[2].z = 0.0f;
+   verts[2].rhw = 1.0f;
+   verts[2].u = 0.0f;
+   verts[2].v = 1.0f;
+   verts[3].diffuse = diffuse;
+   verts[3].x = x1;
+   verts[3].y = y1;
+   verts[3].z = 0.0f;
+   verts[3].rhw = 1.0f;
+   verts[3].u = 1.0f;
+   verts[3].v = 1.0f;
+   verts[0].specular = 0;
+   verts[1].specular = 0;
+   verts[2].specular = 0;
+   verts[3].specular = 0;
 }
 
 inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]){
@@ -1026,9 +1047,9 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]
 }
 
 //----------------------------
-                              //not 100%: float operand orders (else-branch Normalize: needs 15-17 more counted
-                              // symbols; p.x * inv_w in the loop's projection), scheduling of the diffuse stores
-                              // and the color packing; behavior checked against LS3DF
+                              //not 100%: tail of the else-branch Normalize (LS3DF reuses sq for 1 / length
+                              // there, as LS3D), scheduling of the '* .5f' in both projections, of the color
+                              // packing and of the diffuse stores in the loop; behavior checked against LS3DF
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
    S_vector pos = GetMatrix()(3);
@@ -1132,38 +1153,7 @@ void I3D_lensflare::Draw(bool visible){
       float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
       TLVERTEX verts[4];
       unsigned int diffuse = FlareColor(alpha * visibility, color);
-      verts[0].diffuse = diffuse;
-      verts[0].x = x0;
-      verts[0].y = y0;
-      verts[0].z = 0.0f;
-      verts[0].rhw = 1.0f;
-      verts[0].u = 0.0f;
-      verts[0].v = 0.0f;
-      verts[1].diffuse = diffuse;
-      verts[1].x = x1;
-      verts[1].y = y0;
-      verts[1].z = 0.0f;
-      verts[1].rhw = 1.0f;
-      verts[1].u = 1.0f;
-      verts[1].v = 0.0f;
-      verts[2].diffuse = diffuse;
-      verts[2].x = x0;
-      verts[2].y = y1;
-      verts[2].z = 0.0f;
-      verts[2].rhw = 1.0f;
-      verts[2].u = 0.0f;
-      verts[2].v = 1.0f;
-      verts[3].diffuse = diffuse;
-      verts[3].x = x1;
-      verts[3].y = y1;
-      verts[3].z = 0.0f;
-      verts[3].rhw = 1.0f;
-      verts[3].u = 1.0f;
-      verts[3].v = 1.0f;
-      verts[0].specular = 0;
-      verts[1].specular = 0;
-      verts[2].specular = 0;
-      verts[3].specular = 0;
+      SetFlareVerts(verts, x0, y0, x1, y1, diffuse);
       if(mat->texture)
          m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
       else
@@ -1183,51 +1173,27 @@ void I3D_lensflare::Draw(bool visible){
          I3D_material *mat = elements[i].material;
          int tex_size[2];
          GetFlareSize(mat, tex_size);
-         float flare_size = visibility * size;
-         float w = (float)tex_size[0] * flare_size;
-         float h = (float)tex_size[1] * flare_size;
+         float w = visibility * size * tex_size[0];
+         float h = visibility * size * tex_size[1];
          if(!i){
             w *= glow + 1.0f;
             h *= glow + 1.0f;
          }
-         if(ProjectToScreen(p)){
-            float half_w = w * .5f, x0 = p.x - half_w;
-            float half_h = h * .5f, y0 = p.y - half_h;
-            float x1 = p.x + half_w, y1 = p.y + half_h;
+         const S_matrix &m = *pViewProjMatrix;
+         float pw = p.x * m.m[0][3] + p.y * m.m[1][3] + p.z * m.m[2][3] + m.m[3][3];
+         if(!(pw <= 0.0f)){
+            pw = 1.0f / pw;
+            p *= m;
+            p.x = (p.x * pw + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
+            p.y = (1.0f - p.y * pw) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
+            w *= .5f;
+            float x0 = p.x - w;
+            h *= .5f;
+            float y0 = p.y - h;
+            float x1 = p.x + w, y1 = p.y + h;
             TLVERTEX verts[4];
             unsigned int diffuse = FlareColor((!i ? 1.0f : glow) * alpha * visibility, color);
-            verts[0].diffuse = diffuse;
-            verts[0].x = x0;
-            verts[0].y = y0;
-            verts[0].z = 0.0f;
-            verts[0].rhw = 1.0f;
-            verts[0].u = 0.0f;
-            verts[0].v = 0.0f;
-            verts[1].diffuse = diffuse;
-            verts[1].x = x1;
-            verts[1].y = y0;
-            verts[1].z = 0.0f;
-            verts[1].rhw = 1.0f;
-            verts[1].u = 1.0f;
-            verts[1].v = 0.0f;
-            verts[2].diffuse = diffuse;
-            verts[2].x = x0;
-            verts[2].y = y1;
-            verts[2].z = 0.0f;
-            verts[2].rhw = 1.0f;
-            verts[2].u = 0.0f;
-            verts[2].v = 1.0f;
-            verts[3].diffuse = diffuse;
-            verts[3].x = x1;
-            verts[3].y = y1;
-            verts[3].z = 0.0f;
-            verts[3].rhw = 1.0f;
-            verts[3].u = 1.0f;
-            verts[3].v = 1.0f;
-            verts[0].specular = 0;
-            verts[1].specular = 0;
-            verts[2].specular = 0;
-            verts[3].specular = 0;
+            SetFlareVerts(verts, x0, y0, x1, y1, diffuse);
             if(mat->texture)
                m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
             else

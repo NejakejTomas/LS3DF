@@ -340,12 +340,10 @@ public:
    const S_vector &GetScale() const{ return scale; }   //name from Insanity3D
                               //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
                               // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)
-                              //the store through f_matrix() gives LS3DF's bytes (flags read again after
-                              // the store)
    void SetPos(const S_vector &pos){
       if(frm_flags & FRMF_POS_LOCKED)
          return;
-      (S_vector&)f_matrix(3, 0) = pos;
+      f_matrix(3) = pos;
       frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
       frm_flags |= FRMF_CHANGED_2;
    }

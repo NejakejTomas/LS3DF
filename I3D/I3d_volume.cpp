@@ -30,11 +30,6 @@ I3D_VOLUMETYPE I3D_volume::GetVolumeType() const{
 
 //----------------------------
 
-                              //not 100%: LS3DF calls S_vector::operator*= out of line in the inlined
-                              // UpdateMatrix (nested inline decision: 6 or more inline getter calls after
-                              // UpdateMatrix give LS3DF's calls; asserts, weight in UpdateMatrix and
-                              // GetLocalMatrix don't), and orders the loads/stores of the SetPos copy
-                              // differently
 // LS3DF 0x1005a860
 void I3D_volume::UpdateV(){
    if(frm_flags & FRMF_CHANGED_2){
@@ -56,11 +51,7 @@ void I3D_volume::UpdateV(){
          }
          break;
       }
-      UpdateMatrix();
    }
-   else{
-      UpdateMatrix();
-   }
-   matrix = f_matrix;
-   frm_flags |= FRMF_WMAT_VALID;
+   matrix = GetLocalMatrix();
+   frm_flags = GetFrameFlags() | FRMF_WMAT_VALID;
 }

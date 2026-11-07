@@ -60,8 +60,6 @@ int ISND_source::Release(){
 
 //----------------------------
 
-                              //not 100%: register roles differ (wf fields: ecx/edx swapped; LS3DF keeps
-                              // pISndDriver in edi); the logic is the same
 // LS3DF 0x1007d590
 LS3D_RESULT ISND_source::Open(const char *fname, unsigned int flags){
    Close();
@@ -92,8 +90,8 @@ LS3D_RESULT ISND_source::Open(const char *fname, unsigned int flags){
       dtaSeek(h, chunk.size, SEEK_CUR);
       dtaRead(h, &chunk, sizeof(chunk));
    }
-   wf.bytes_per_sample = fmt.format.wBitsPerSample / 8;
    wf.num_channels = fmt.format.wf.nChannels;
+   wf.bytes_per_sample = fmt.format.wBitsPerSample / 8;
    wf.samples_per_sec = fmt.format.wf.nSamplesPerSec;
    wf.size = chunk.size;
    bytes_per_msec = (float)wave_format.nAvgBytesPerSec * .001f;
@@ -105,13 +103,16 @@ LS3D_RESULT ISND_source::Open(const char *fname, unsigned int flags){
    memset(&desc, 0, sizeof(desc));
    desc.dwSize = sizeof(desc);
    desc.dwFlags = DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLVOLUME | ((open_flags & ISND_3DBUFFER) ? DSBCAPS_CTRL3D : 0);
-   if(!(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(flags & ISND_SYSMEM)){
+   if(!(pISndDriver->flags & ISNDF_NO_HARDWARE) && !(flags & ISND_SYSMEM))
       desc.dwFlags |= DSBCAPS_LOCDEFER;
-      desc.dwBufferBytes = chunk.size;
-   }else{
+   else
+                              //identical branches: a guess (todo); VC6 removes the test late and keeps
+                              // the driver flags in a register as LS3DF
+   if(pISndDriver->flags & ISNDF_SOUND_MANAGEMENT)
       desc.dwFlags |= DSBCAPS_LOCSOFTWARE;
-      desc.dwBufferBytes = chunk.size;
-   }
+   else
+      desc.dwFlags |= DSBCAPS_LOCSOFTWARE;
+   desc.dwBufferBytes = chunk.size;
    desc.lpwfxFormat = &wave_format;
    if(desc.dwFlags & DSBCAPS_CTRL3D)
       desc.guid3DAlgorithm = DS3DALG_HRTF_FULL;
