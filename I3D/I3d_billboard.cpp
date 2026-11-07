@@ -995,12 +995,6 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const src){
                               // (T&l.cpp)
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data);
 
-                              //D3D color of a flare (name is ours)
-static inline unsigned int FlareColor(float alpha, const S_vector &color){
-   return (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 | FloatToInt(color.y * 255.0f))
-      << 8) | FloatToInt(color.z * 255.0f);
-}
-
                               //the 4 vertices of a flare quad, diffuse color 'diffuse' (name is ours)
 static inline void SetFlareVerts(TLVERTEX *verts, float x0, float y0, float x1, float y1, unsigned int diffuse){
    verts[0].diffuse = diffuse;
@@ -1047,11 +1041,11 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]
 }
 
 //----------------------------
-                              //not 100%: tail of the else-branch Normalize (LS3DF reuses sq for 1 / length
-                              // there, as LS3D), scheduling of the '* .5f' in both projections, of the color
-                              // packing and of the diffuse stores in the loop; behavior checked against LS3DF
+                              //not 100%: scheduling of the '* .5f' in both projections and of the single
+                              // flare's first diffuse store; behavior checked against LS3DF
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
+   TLVERTEX verts[4];
    S_vector pos = GetMatrix()(3);
    S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
    if(!elements.size())
@@ -1061,7 +1055,8 @@ void I3D_lensflare::Draw(bool visible){
    S_vector dir;
    float dist;
    if(elements.size() == 1){
-      dir = pos - cam_pos;
+                              //todo: the copy of pos gives LS3DF's else-branch Normalize (a guess)
+      dir = S_vector(pos) - cam_pos;
       dist = (float)sqrt(dir.Square());
       if(dist > max_dist){
          visibility = 0.0f;
@@ -1151,8 +1146,8 @@ void I3D_lensflare::Draw(bool visible){
       p.x = (p.x * pw + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
       p.y = (1.0f - p.y * pw) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
       float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
-      TLVERTEX verts[4];
-      unsigned int diffuse = FlareColor(alpha * visibility, color);
+      unsigned int diffuse = (FloatToInt(alpha * visibility * 255.0f) << 24) | (FloatToInt(color.x * 255.0f) << 16) |
+         (FloatToInt(color.y * 255.0f) << 8) | FloatToInt(color.z * 255.0f);
       SetFlareVerts(verts, x0, y0, x1, y1, diffuse);
       if(mat->texture)
          m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
@@ -1191,8 +1186,8 @@ void I3D_lensflare::Draw(bool visible){
             h *= .5f;
             float y0 = p.y - h;
             float x1 = p.x + w, y1 = p.y + h;
-            TLVERTEX verts[4];
-            unsigned int diffuse = FlareColor((!i ? 1.0f : glow) * alpha * visibility, color);
+            unsigned int diffuse = (FloatToInt((!i ? 1.0f : glow) * alpha * visibility * 255.0f) << 24) |
+               (FloatToInt(color.x * 255.0f) << 16) | (FloatToInt(color.y * 255.0f) << 8) | FloatToInt(color.z * 255.0f);
             SetFlareVerts(verts, x0, y0, x1, y1, diffuse);
             if(mat->texture)
                m_pD3DDevice8->SetTexture(0, mat->GetTexture()->d3d_texture);
