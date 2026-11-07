@@ -878,9 +878,17 @@ I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, f
                               //test the moving sphere against frm's hierarchy: skip it if the move misses its
                               // hierarchy sphere, test its visual if the move's box and sphere hit the visual's
                               // ones, then the children
-                              //not 100%: inline budget: LS3DF calls the two S_vector constructors and
-                              // Magnitude2 of the visual's sphere test out of line (we inline them; probes,
-                              // asserts and an inline helper for the test don't change it); stack layout
+                              //does the moving sphere hit the visual's sphere bs (as TestColSphereBSphere, other
+                              // form; name is ours)
+static inline bool TestColSphereVisualBSphere(const I3D_bsphere &bs){
+   float radius = col_radius + bs.radius;
+   float d = (bs.pos - col_from).Dot(col_dir);
+   if(d < -radius && d > col_dir_len + radius)
+      return false;
+   S_vector diff = col_dir * d + col_from - bs.pos;
+   return (diff.Magnitude2() < radius * radius);
+}
+
 // LS3DF 0x10012140
 void __fastcall TestColSphereFrame(I3D_frame *frm){
    if(frm == col_skip_frame)
@@ -901,13 +909,9 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
       const I3D_bvolume &bvol = vis->GetBoundVolW();
       if(TestColSphereBBox(bvol.bbox)){
 
-         float radius = col_radius + bvol.bsphere.radius;
-         float d = (bvol.bsphere.pos - col_from).Dot(col_dir);
-         if(!(d < -radius && d > col_dir_len + radius)){
-            S_vector diff = col_dir * d + col_from - bvol.bsphere.pos;
-            if(diff.Magnitude2() < radius * radius &&
-               (!(vis->GetVisFlags() & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
-               switch(vis->GetVisualType()){
+            if(TestColSphereVisualBSphere(bvol.bsphere) &&
+               (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+               switch(vis->visual_type){
                case I3D_VISUAL_LIT_OBJECT:
                case I3D_VISUAL_BILLBOARD:
                case I3D_VISUAL_MORPH:
@@ -922,10 +926,9 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
                   break;
                }
             }
-         }
       }
    }
-   for(I3D_frame *child = frm->GetFirstChild(); child && !col_stop && col_cb_result != COLL_DONE;
+   for(I3D_frame *child = frm->first_child; child && !col_stop && col_cb_result != COLL_DONE;
       child = child->next_sibling)
       TestColSphereFrame(child);
 }

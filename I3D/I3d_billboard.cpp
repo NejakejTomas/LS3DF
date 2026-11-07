@@ -1027,8 +1027,8 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]
 
 //----------------------------
                               //not 100%: float operand orders (else-branch Normalize: needs 15-17 more counted
-                              // symbols; p.x * inv_w in both projections, loop corners), register use in the
-                              // single flare's color, the loop's diffuse stores; behavior checked against LS3DF
+                              // symbols; p.x * inv_w in the loop's projection), scheduling of the diffuse stores
+                              // and the color packing; behavior checked against LS3DF
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
    S_vector pos = GetMatrix()(3);
@@ -1103,9 +1103,7 @@ void I3D_lensflare::Draw(bool visible){
    if(IsMrgZeroLess(visibility))
       return;
    if(elements.size() == 1){
-      if(!(vis_flags & VISF_40000))
-         UpdateWBoundProc();
-      S_vector p = bound_volume_w.bsphere.pos;
+      S_vector p = GetBoundVolW().bsphere.pos;
       I3D_material *mat = elements[0].material;
       int tex_size[2];
       GetFlareSize(mat, tex_size);
