@@ -10,47 +10,41 @@ extern int LoadImageHandle;
 
 //----------------------------
 
-                              //not 100%: S_vector temporaries (color, scaled_color, world_pos) are not
-                              // copied through the stack, EDI is saved only in one branch, fmul operand
-                              // order of the scaled ranges differs (same logic)
 // LS3DF 0x100201f0
 I3D_light::I3D_light():
-   light_sectors(32),
-   color(S_vector(1.0f, 1.0f, 1.0f))
+   light_sectors(32)
 {
+   color = S_vector(1.0f, 1.0f, 1.0f);
    type = FRAME_LIGHT;
-   power = 1.0f;
    ltype = I3DLIGHT_DIRECTIONAL;
-   range_f = 100.0f;
+   power = 1.0f;
    range_n = 1.0f;
+   range_f = 100.0f;
    SetDir(S_vector(1.0f, -1.0f, 1.0f), 0.0f);
-   world_pos.Zero();
-   S_vector dir;
    cone_in = PI * 20.0f / 180.0f;
    cone_out = 40.0f * PI / 180.0f;
    mode = 0xff6b;
+   world_pos = S_vector(0.0f, 0.0f, 0.0f);
                               //local z axis, normalized if f_matrix was already valid
+   S_vector dir;
    if(!(frm_flags & FRMF_0010)){
       frm_flags |= FRMF_0010;
       rot.Normalize();
       f_matrix.SetRot3(rot);
       dir = f_matrix(2);
-      range_n_scaled = range_n * world_scale;
-      world_dir = dir;
+   }else{
+      S_vector d = f_matrix(2);
+      d.Normalize();
+      dir = d;
    }
-   else{
-      dir = f_matrix(2);
-      dir.Normalize();
-      range_n_scaled = range_n * world_scale;
-      world_dir = dir;
-   }
-   scaled_color.x = 1.0f;
-   scaled_color.y = 1.0f;
-   scaled_color.z = 1.0f;
-   float scaled_range_f = world_scale * range_f;
-   range_f_scaled = scaled_range_f;
-   range_f_scaled_2 = scaled_range_f * scaled_range_f;
-   range_delta = scaled_range_f - range_n_scaled;
+   world_dir = dir;
+   range_n_scaled = range_n * world_scale;
+   scaled_color = S_vector(1.0f, 1.0f, 1.0f);
+                              //the only form found that loads world_scale first (todo)
+   range_f_scaled = world_scale;
+   range_f_scaled *= range_f;
+   range_f_scaled_2 = range_f_scaled * range_f_scaled;
+   range_delta = range_f_scaled - range_n_scaled;
 
    float cos_out = (float)cos(cone_out * .5);
    cos_cone_out = cos_out;
@@ -65,9 +59,7 @@ I3D_light::I3D_light():
    change_count = rand();
    spot_radius = range_f / (2.0f * sin((PI - cone_out * .5f) * .5f));
    spot_radius_scaled = spot_radius * world_scale;
-   S_vector z = GetMatrix()(2);
-   z.Normalize();
-   spot_pos = GetMatrix()(3) + z * spot_radius_scaled;
+   spot_pos = GetMatrix()(3) + GetWorldDir() * spot_radius_scaled;
    Update();
 }
 
