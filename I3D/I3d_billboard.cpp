@@ -1018,8 +1018,7 @@ static inline unsigned int FlareColor(float alpha, const S_vector &color){
 
 inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]){
    if(!mat->texture){
-      tex_size[0] = 64;
-      tex_size[1] = 64;
+      tex_size[0] = tex_size[1] = 64;
    }else{
       tex_size[0] = mat->texture->size_x;
       tex_size[1] = mat->texture->size_y;
@@ -1027,11 +1026,9 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]
 }
 
 //----------------------------
-                              //not 100%: frame 4 bytes smaller (LS3DF shares one qword temp between the time
-                              // step, the single flare's viewport values and the loop's sizes), float operand
-                              // orders (else-branch Normalize, target_color.Square(), loop corners; they flip
-                              // with ~23 more live symbols), the loop's diffuse stores; behavior checked against
-                              // LS3DF
+                              //not 100%: float operand orders (else-branch Normalize: needs 15-17 more counted
+                              // symbols; p.x * inv_w in both projections, loop corners), register use in the
+                              // single flare's color, the loop's diffuse stores; behavior checked against LS3DF
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
    S_vector pos = GetMatrix()(3);
@@ -1064,7 +1061,7 @@ void I3D_lensflare::Draw(bool visible){
          target_visibility = 1.0f;
          if(pCurrentScene->TestColGeo(cam_pos, dir, TCF_EXTRA_SECTOR_3 | TCF_EXTRA_SECTOR_2 | TCF_FIRST_HIT |
             TCF_COLORKEY | TCF_IGNORE_NEARER, NULL, NULL, NULL, &target_color, TexelCallback, parent, 0)){
-            if(IsMrgZeroLess(target_color.Square()))
+            if(IsMrgZeroLess(target_color.Dot(target_color)))
                target_visibility = 0.0f;
          }
       }
@@ -1130,10 +1127,10 @@ void I3D_lensflare::Draw(bool visible){
          visibility = 0.0f;
          return;
       }
-      float inv_w = 1.0f / pw;
+      pw = 1.0f / pw;
       p *= m;
-      p.x = (p.x * inv_w + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
-      p.y = (1.0f - p.y * inv_w) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
+      p.x = (p.x * pw + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
+      p.y = (1.0f - p.y * pw) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
       float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
       TLVERTEX verts[4];
       unsigned int diffuse = FlareColor(alpha * visibility, color);
@@ -1196,7 +1193,9 @@ void I3D_lensflare::Draw(bool visible){
             h *= glow + 1.0f;
          }
          if(ProjectToScreen(p)){
-            float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
+            float half_w = w * .5f, x0 = p.x - half_w;
+            float half_h = h * .5f, y0 = p.y - half_h;
+            float x1 = p.x + half_w, y1 = p.y + half_h;
             TLVERTEX verts[4];
             unsigned int diffuse = FlareColor((!i ? 1.0f : glow) * alpha * visibility, color);
             verts[0].diffuse = diffuse;

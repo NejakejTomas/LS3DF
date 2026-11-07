@@ -898,21 +898,14 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
    }
    if(frm->GetType() == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
-      if(!(vis->GetVisFlags() & VISF_40000))
-         vis->UpdateWBoundProc();
-      const I3D_bvolume &bvol = vis->bound_volume_w;
-      if(col_bbox.min.x <= bvol.bbox.max.x && bvol.bbox.min.x <= col_bbox.max.x &&
-         col_bbox.min.y <= bvol.bbox.max.y && bvol.bbox.min.y <= col_bbox.max.y &&
-         col_bbox.min.z <= bvol.bbox.max.z && bvol.bbox.min.z <= col_bbox.max.z){
+      const I3D_bvolume &bvol = vis->GetBoundVolW();
+      if(TestColSphereBBox(bvol.bbox)){
 
          float radius = col_radius + bvol.bsphere.radius;
-         float radius_2 = radius * radius;
          float d = (bvol.bsphere.pos - col_from).Dot(col_dir);
-                              //bug: || instead of &&, always true
-         if(!(d < -radius) || d <= col_dir_len + radius){
-            S_vector p = col_dir * d + col_from;
-            S_vector diff = p - bvol.bsphere.pos;
-            if(diff.Magnitude2() < radius_2 &&
+         if(!(d < -radius && d > col_dir_len + radius)){
+            S_vector diff = col_dir * d + col_from - bvol.bsphere.pos;
+            if(diff.Magnitude2() < radius * radius &&
                (!(vis->GetVisFlags() & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
                switch(vis->GetVisualType()){
                case I3D_VISUAL_LIT_OBJECT:

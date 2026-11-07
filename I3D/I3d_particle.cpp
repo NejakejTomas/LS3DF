@@ -536,9 +536,6 @@ void I3D_emitor::UpdateV(){
 
 //----------------------------
 
-                              //not 100%: other register use at the loop start (LS3DF keeps FRAME_SECTOR
-                              // in edx); LS3DF has fchs + faddp for r * p - p * .5 (written + -p * .5 it stays
-                              // fsubp here; open)
 // LS3DF 0x1003eb30
 void I3D_emitor::Tick(int time){
    if(!(frm_flags & FRMF_ON))
@@ -552,12 +549,12 @@ void I3D_emitor::Tick(int time){
          return;
       }
       if(!sector){
-         for(I3D_frame *frm = parent; frm; frm = frm->GetParent()){
-            if(frm->GetType() == FRAME_SECTOR){
-               sector = (I3D_sector*)frm;
-               break;
-            }
-         }
+         I3D_frame *frm = parent;
+         while(frm && frm->GetType() != FRAME_SECTOR)
+            frm = frm->GetParent();
+                              //second type test: VC6 drops it, but keeps FRAME_SECTOR in a register
+         if(frm && frm->GetType() == FRAME_SECTOR)
+            sector = (I3D_sector*)frm;
          if(!sector)
             return;
       }
@@ -582,12 +579,12 @@ void I3D_emitor::Tick(int time){
                               //the local copies give LS3DF's code (factor stays on the FPU stack)
       float factor = element_scale;
       S_vector elem_scale = scale;
-      elem->SetScale(elem_scale * factor);
+      elem->SetScale(S_vector(elem_scale.x * factor, elem_scale.y * factor, elem_scale.z * factor));
                               //random position around the emitor
       S_vector pos = GetMatrix()(3);
-      pos.x += RandFloat() * init_pos_disp - init_pos_disp * .5;
-      pos.y += RandFloat() * init_pos_disp - .5 * init_pos_disp;
-      pos.z += RandFloat() * init_pos_disp - init_pos_disp * .5;
+      pos.x += RandFloat() * init_pos_disp + (-init_pos_disp) * .5;
+      pos.y += RandFloat() * init_pos_disp + (-init_pos_disp) * .5;
+      pos.z += RandFloat() * init_pos_disp + (-init_pos_disp) * .5;
       elem->SetPos(pos);
 
       I3D_scene *scene = sector->scene;
