@@ -84,7 +84,7 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
                if(!(i < rows))
                   *(unsigned short*)out = 0;
                else{
-                  for(j = 0; j < 4; p += bpp, j++){
+                  for(j = 0; j < 4; j++, p += bpp){
                      if(j < cols){
                         value = (lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask & *(unsigned long*)p) >> alpha_shift;
                         max = lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask >> alpha_shift;
@@ -257,15 +257,14 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
                k = 0;
                for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
                   for(j = 0; j < 4; j++, p += bpp){
-                     if(!(j < cols && i < rows))
-                        map[k++] = -1;
-                     else{
+                     if(j < cols && i < rows){
                         pixel = *(unsigned long*)p;
                         map[k++] = rgb.num_points;
                         point = rgb.points[rgb.num_points++];
                         for(c = 0; c < 3; c++)
                            point[c] = (double)((masks[c] & pixel) >> shift[c]) / (masks[c] >> shift[c]);
-                     }
+                     }else
+                        map[k++] = -1;
                   }
                }
                break;

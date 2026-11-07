@@ -459,19 +459,20 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
                         CLIP_Z_2(0.0f, -1.0f, 1.0f);
                   }
                }else
-               if(!(p0->flags & CLIPF_FAR)){
+               if(p0->flags & CLIPF_FAR){
+                  if(!(p1->flags & CLIPF_NEAR)){
+                     if(!(p1->flags & CLIPF_FAR))
+                        CLIP_Z_2(1.0f, -1.0f, 1.0f);
+                  }else{
+                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
+                     CLIP_Z_2(0.0f, -1.0f, 1.0f);
+                  }
+               }else{
                   *out++ = src[0];
                   if(p1->flags & CLIPF_NEAR)
                      CLIP_Z_2(0.0f, -1.0f, 1.0f);
                   else
                   if(p1->flags & CLIPF_FAR)
-                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
-               }else{
-                  if(p1->flags & CLIPF_NEAR){
-                     CLIP_Z_2(1.0f, -1.0f, 1.0f);
-                     CLIP_Z_2(0.0f, -1.0f, 1.0f);
-                  }else
-                  if(!(p1->flags & CLIPF_FAR))
                      CLIP_Z_2(1.0f, -1.0f, 1.0f);
                }
                ++src;
@@ -481,25 +482,25 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
          }
          if(or_flags & (CLIPF_LEFT | CLIPF_RIGHT)){
             while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                if(p0->flags & CLIPF_LEFT){
                   if(!(p1->flags & CLIPF_LEFT)){
-                     if(!(p1->flags & CLIPF_RIGHT))
-                        CLIP_X_ORTHO(-1.0f);
-                     else{
+                     if(p1->flags & CLIPF_RIGHT){
                         CLIP_X_ORTHO(-1.0f);
                         CLIP_X_ORTHO(1.0f);
-                     }
+                     }else
+                        CLIP_X_ORTHO(-1.0f);
                   }
                }else
                if(p0->flags & CLIPF_RIGHT){
-                  if(p1->flags & CLIPF_LEFT){
+                  if(!(p1->flags & CLIPF_LEFT)){
+                     if(!(p1->flags & CLIPF_RIGHT))
+                        CLIP_X_ORTHO(1.0f);
+                  }else{
                      CLIP_X_ORTHO(1.0f);
                      CLIP_X_ORTHO(-1.0f);
-                  }else
-                  if(!(p1->flags & CLIPF_RIGHT))
-                     CLIP_X_ORTHO(1.0f);
+                  }
                }else{
                   *out++ = src[0];
                   if(p1->flags & CLIPF_LEFT)
@@ -515,8 +516,8 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
          }
          if(or_flags & (CLIPF_BOTTOM | CLIPF_TOP)){
             while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                if(p0->flags & CLIPF_BOTTOM){
                   if(!(p1->flags & CLIPF_BOTTOM)){
                      if(p1->flags & CLIPF_TOP){
@@ -526,19 +527,20 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
                         CLIP_Y_ORTHO(-1.0f);
                   }
                }else
-               if(!(p0->flags & CLIPF_TOP)){
+               if(p0->flags & CLIPF_TOP){
+                  if(!(p1->flags & CLIPF_BOTTOM)){
+                     if(!(p1->flags & CLIPF_TOP))
+                        CLIP_Y_ORTHO(1.0f);
+                  }else{
+                     CLIP_Y_ORTHO(1.0f);
+                     CLIP_Y_ORTHO(-1.0f);
+                  }
+               }else{
                   *out++ = src[0];
                   if(p1->flags & CLIPF_BOTTOM)
                      CLIP_Y_ORTHO(-1.0f);
                   else
                   if(p1->flags & CLIPF_TOP)
-                     CLIP_Y_ORTHO(1.0f);
-               }else{
-                  if(p1->flags & CLIPF_BOTTOM){
-                     CLIP_Y_ORTHO(1.0f);
-                     CLIP_Y_ORTHO(-1.0f);
-                  }else
-                  if(!(p1->flags & CLIPF_TOP))
                      CLIP_Y_ORTHO(1.0f);
                }
                ++src;
@@ -574,237 +576,235 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
 // LS3DF 0x10002530
 bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
 
-   {
-      const int first_new_vert = clip_verts_num;
-      I3D_triface *dst = clip_to_a ? clip_face_next_a : clip_face_next;
-      for(; num_faces--; faces++){
-         const S_clip_vertex *v0 = &clip_verts_buf[faces->vertex[0]];
-         const S_clip_vertex *v2 = &clip_verts_buf[faces->vertex[2]];
-         const S_clip_vertex *v1 = &clip_verts_buf[faces->vertex[1]];
-                                 //all vertices outside of one plane
-         if(v0->flags & v1->flags & v2->flags)
+   const int first_new_vert = clip_verts_num;
+   I3D_triface *dst = clip_to_a ? clip_face_next_a : clip_face_next;
+   for(; num_faces--; faces++){
+      const S_clip_vertex *v0 = &clip_verts_buf[faces->vertex[0]];
+      const S_clip_vertex *v1 = &clip_verts_buf[faces->vertex[1]];
+      const S_clip_vertex *v2 = &clip_verts_buf[faces->vertex[2]];
+                              //all vertices outside of one plane
+      if(v0->flags & v1->flags & v2->flags)
+         continue;
+      if(!clip_two_sided){
+         S_vector normal;
+         normal.GetNormal(v0->pos, v1->pos, v2->pos);
+         if(IsSkippedBackFace(normal))
             continue;
-         if(!clip_two_sided){
-            S_vector normal;
-            normal.GetNormal(v0->pos, v1->pos, v2->pos);
-            if(IsSkippedBackFace(normal))
-               continue;
-            clip_poly_a[0] = faces->vertex[0];
-         }
-         else{
-            clip_poly_a[0] = faces->vertex[0];
-         }
-         unsigned short or_flags = (unsigned short)(v0->flags | v1->flags | v2->flags);
-         clip_poly_a[3] = faces->vertex[0];
-         clip_poly_a[1] = faces->vertex[1];
-         clip_poly_a[2] = faces->vertex[2];
-         const unsigned short *src = clip_poly_a;
-         unsigned short *out = clip_poly_b;
-         bool swapped = false;
-         if(!(or_flags & (CLIPF_NEAR | CLIPF_FAR))){
-            clip_poly_num = 3;
-         }
-         else{
-            clip_poly_num = 3;
-            while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
-               const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
-               if(p0->flags & CLIPF_NEAR){
-                  if(!(p1->flags & CLIPF_NEAR)){
-                     if(p1->flags & CLIPF_FAR){
-                        CLIP_Z(0.0f, 0.0f, 0.0f);
-                        CLIP_Z(1.0f, -1.0f, 1.0f);
-                     }else
-                        CLIP_Z(0.0f, 0.0f, 0.0f);
-                  }
-               }else
-               if(p0->flags & CLIPF_FAR){
-                  if(p1->flags & CLIPF_NEAR){
-                     CLIP_Z(1.0f, -1.0f, 1.0f);
+         clip_poly_a[0] = faces->vertex[0];
+      }
+      else{
+         clip_poly_a[0] = faces->vertex[0];
+      }
+      unsigned short or_flags = (unsigned short)(v0->flags | v1->flags | v2->flags);
+      clip_poly_a[3] = faces->vertex[0];
+      clip_poly_a[1] = faces->vertex[1];
+      clip_poly_a[2] = faces->vertex[2];
+      const unsigned short *src = clip_poly_a;
+      unsigned short *out = clip_poly_b;
+      bool swapped = false;
+      if(!(or_flags & (CLIPF_NEAR | CLIPF_FAR))){
+         clip_poly_num = 3;
+      }
+      else{
+         clip_poly_num = 3;
+         while(clip_poly_num--){
+            const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
+            const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+            if(p0->flags & CLIPF_NEAR){
+               if(!(p1->flags & CLIPF_NEAR)){
+                  if(p1->flags & CLIPF_FAR){
                      CLIP_Z(0.0f, 0.0f, 0.0f);
-                  }else
-                  if(!(p1->flags & CLIPF_FAR))
                      CLIP_Z(1.0f, -1.0f, 1.0f);
-               }else{
-                  *out++ = src[0];
-                  if(p1->flags & CLIPF_NEAR)
+                  }else
                      CLIP_Z(0.0f, 0.0f, 0.0f);
-                  else
-                  if(p1->flags & CLIPF_FAR)
-                     CLIP_Z(1.0f, -1.0f, 1.0f);
                }
-               ++src;
-            }
-            END_CLIP_PASS();
-            GET_POLY_FLAGS();
-         }
-         if(or_flags & (CLIPF_LEFT | CLIPF_RIGHT)){
-            while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
-               const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
-               if(p0->flags & CLIPF_LEFT){
-                  if(!(p1->flags & CLIPF_LEFT)){
-                     if(p1->flags & CLIPF_RIGHT){
-                        CLIP_LEFT_PERSP();
-                        CLIP_RIGHT_PERSP();
-                     }else
-                        CLIP_LEFT_PERSP();
-                  }
+            }else
+            if(p0->flags & CLIPF_FAR){
+               if(p1->flags & CLIPF_NEAR){
+                  CLIP_Z(1.0f, -1.0f, 1.0f);
+                  CLIP_Z(0.0f, 0.0f, 0.0f);
                }else
-               if(p0->flags & CLIPF_RIGHT){
-                  if(p1->flags & CLIPF_LEFT){
-                     CLIP_RIGHT_PERSP();
-                     CLIP_LEFT_PERSP();
-                  }else
-                  if(!(p1->flags & CLIPF_RIGHT))
-                     CLIP_RIGHT_PERSP();
-               }else{
-                  *out++ = src[0];
-                  if(p1->flags & CLIPF_LEFT)
-                     CLIP_LEFT_PERSP();
-                  else
-                  if(p1->flags & CLIPF_RIGHT)
-                     CLIP_RIGHT_PERSP();
-               }
-               ++src;
-            }
-            END_CLIP_PASS();
-            GET_POLY_FLAGS();
-         }
-         if(or_flags & (CLIPF_BOTTOM | CLIPF_TOP)){
-            while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
-               const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
-               if(p0->flags & CLIPF_BOTTOM){
-                  if(!(p1->flags & CLIPF_BOTTOM)){
-                     if(p1->flags & CLIPF_TOP){
-                        CLIP_BOTTOM_PERSP();
-                        CLIP_TOP_PERSP();
-                     }else
-                        CLIP_BOTTOM_PERSP();
-                  }
-               }else
-               if(p0->flags & CLIPF_TOP){
-                  if(p1->flags & CLIPF_BOTTOM){
-                     CLIP_TOP_PERSP();
-                     CLIP_BOTTOM_PERSP();
-                  }else
-                  if(!(p1->flags & CLIPF_TOP))
-                     CLIP_TOP_PERSP();
-               }else{
-                  *out++ = src[0];
-                  if(p1->flags & CLIPF_BOTTOM)
-                     CLIP_BOTTOM_PERSP();
-                  else
-                  if(p1->flags & CLIPF_TOP)
-                     CLIP_TOP_PERSP();
-               }
-               ++src;
-            }
-            END_CLIP_PASS();
-         }
-         if(clip_poly_num > 2){
-                                 //tessellate the edges in z, find the nearest vertex
-            float min_z = 10.0f;
-            int min_index;
-            int num = 0;
-            while(clip_poly_num--){
-               const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
-               if(min_z > p0->pos.z){
-                  min_z = p0->pos.z;
-                  min_index = num;
-               }
-               *out++ = src[0];
-               ++num;
-               const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
-               {
-                  float dz = (float)fabs(p0->pos.z - p1->pos.z);
-                  if(dz > RsNonOrthoTessellation){
-                     int num_steps = int(dz / RsNonOrthoTessellation);
-                     num += num_steps;
-                     S_vector step = (p1->pos - p0->pos) * (1.0f / dz);
-                     step = step * RsNonOrthoTessellation;
-                     S_vector pos;
-                     if(p0->pos.z < p1->pos.z)
-                        pos = p0->pos;
-                     else
-                        pos = p1->pos - step * (float)num_steps;
-                     for(; num_steps; num_steps--){
-                        BEGIN_CLIP_VERTEX();
-                        pos += step;
-                        clip_vert_next->pos = pos;
-                        END_CLIP_VERTEX();
-                     }
-                  }
-               }
-               ++src;
-            }
-            clip_poly_num = num;
-            unsigned short *poly, *rest;
-            if(swapped){
-               poly = clip_poly_a;
-               rest = clip_poly_b;
+               if(!(p1->flags & CLIPF_FAR))
+                  CLIP_Z(1.0f, -1.0f, 1.0f);
             }else{
-               poly = clip_poly_b;
-               rest = clip_poly_a;
+               *out++ = src[0];
+               if(p1->flags & CLIPF_NEAR)
+                  CLIP_Z(0.0f, 0.0f, 0.0f);
+               else
+               if(p1->flags & CLIPF_FAR)
+                  CLIP_Z(1.0f, -1.0f, 1.0f);
             }
-            if(num == 3){
-               dst->vertex[0] = poly[0];
-               dst->vertex[1] = poly[1];
-               dst->vertex[2] = poly[2];
-               dst++;
-            }
-            else{
-               int first = min_index + 1;
-               if(first < num){
-                  int num_rest = num - first;
-                  memcpy(rest, poly + first, num_rest * sizeof(unsigned short));
-                  if(min_index)
-                     memcpy(rest + num_rest, poly, min_index * sizeof(unsigned short));
+            ++src;
+         }
+         END_CLIP_PASS();
+         GET_POLY_FLAGS();
+      }
+      if(or_flags & (CLIPF_LEFT | CLIPF_RIGHT)){
+         while(clip_poly_num--){
+            const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
+            const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+            if(p0->flags & CLIPF_LEFT){
+               if(!(p1->flags & CLIPF_LEFT)){
+                  if(p1->flags & CLIPF_RIGHT){
+                     CLIP_LEFT_PERSP();
+                     CLIP_RIGHT_PERSP();
+                  }else
+                     CLIP_LEFT_PERSP();
+               }
+            }else
+            if(p0->flags & CLIPF_RIGHT){
+               if(p1->flags & CLIPF_LEFT){
+                  CLIP_RIGHT_PERSP();
+                  CLIP_LEFT_PERSP();
                }else
-                  memcpy(rest, poly, min_index * sizeof(unsigned short));
-               int hi = clip_poly_num - 2;
-               dst->vertex[0] = rest[hi];
-               dst->vertex[1] = poly[min_index];
-               dst->vertex[2] = rest[0];
-               dst++;
-               int lo = 1, lo_prev = 0, hi_prev = hi;
-               hi = clip_poly_num - 3;
-               while(hi > lo){
-                  if(clip_verts_buf[rest[hi]].pos.z < clip_verts_buf[rest[lo]].pos.z){
-                     dst->vertex[0] = rest[hi_prev];
-                     dst->vertex[1] = rest[lo_prev];
-                     dst->vertex[2] = rest[hi];
-                     dst++;
-                     hi_prev = hi;
-                     hi--;
-                  }else{
-                     dst->vertex[0] = rest[hi_prev];
-                     dst->vertex[1] = rest[lo_prev];
-                     dst->vertex[2] = rest[lo];
-                     dst++;
-                     lo_prev = lo;
-                     lo++;
+               if(!(p1->flags & CLIPF_RIGHT))
+                  CLIP_RIGHT_PERSP();
+            }else{
+               *out++ = src[0];
+               if(p1->flags & CLIPF_LEFT)
+                  CLIP_LEFT_PERSP();
+               else
+               if(p1->flags & CLIPF_RIGHT)
+                  CLIP_RIGHT_PERSP();
+            }
+            ++src;
+         }
+         END_CLIP_PASS();
+         GET_POLY_FLAGS();
+      }
+      if(or_flags & (CLIPF_BOTTOM | CLIPF_TOP)){
+         while(clip_poly_num--){
+            const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
+            const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+            if(p0->flags & CLIPF_BOTTOM){
+               if(!(p1->flags & CLIPF_BOTTOM)){
+                  if(p1->flags & CLIPF_TOP){
+                     CLIP_BOTTOM_PERSP();
+                     CLIP_TOP_PERSP();
+                  }else
+                     CLIP_BOTTOM_PERSP();
+               }
+            }else
+            if(p0->flags & CLIPF_TOP){
+               if(p1->flags & CLIPF_BOTTOM){
+                  CLIP_TOP_PERSP();
+                  CLIP_BOTTOM_PERSP();
+               }else
+               if(!(p1->flags & CLIPF_TOP))
+                  CLIP_TOP_PERSP();
+            }else{
+               *out++ = src[0];
+               if(p1->flags & CLIPF_BOTTOM)
+                  CLIP_BOTTOM_PERSP();
+               else
+               if(p1->flags & CLIPF_TOP)
+                  CLIP_TOP_PERSP();
+            }
+            ++src;
+         }
+         END_CLIP_PASS();
+      }
+      if(clip_poly_num > 2){
+                              //tessellate the edges in z, find the nearest vertex
+         float min_z = 10.0f;
+         int min_index;
+         int num = 0;
+         while(clip_poly_num--){
+            const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
+            if(min_z > p0->pos.z){
+               min_z = p0->pos.z;
+               min_index = num;
+            }
+            *out++ = src[0];
+            ++num;
+            const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+            {
+               float dz = (float)fabs(p0->pos.z - p1->pos.z);
+               if(dz > RsNonOrthoTessellation){
+                  int num_steps = int(dz / RsNonOrthoTessellation);
+                  num += num_steps;
+                  S_vector step = (p1->pos - p0->pos) * (1.0f / dz);
+                  step = step * RsNonOrthoTessellation;
+                  S_vector pos;
+                  if(p0->pos.z < p1->pos.z)
+                     pos = p0->pos;
+                  else
+                     pos = p1->pos - step * (float)num_steps;
+                  for(; num_steps; num_steps--){
+                     BEGIN_CLIP_VERTEX();
+                     pos += step;
+                     clip_vert_next->pos = pos;
+                     END_CLIP_VERTEX();
                   }
                }
-               dst->vertex[0] = rest[hi_prev];
-               dst->vertex[1] = rest[lo_prev];
-               dst->vertex[2] = rest[hi];
-               dst++;
             }
-            src = poly;
-            OFFSET_NEW_VERTICES();
+            ++src;
          }
-         if(clip_verts_num >= clip_verts_limit)
-            break;
+         clip_poly_num = num;
+         unsigned short *poly, *rest;
+         if(swapped){
+            poly = clip_poly_a;
+            rest = clip_poly_b;
+         }else{
+            poly = clip_poly_b;
+            rest = clip_poly_a;
+         }
+         if(num == 3){
+            dst->vertex[0] = poly[0];
+            dst->vertex[1] = poly[1];
+            dst->vertex[2] = poly[2];
+            dst++;
+         }
+         else{
+            int first = min_index + 1;
+            if(first < num){
+               int num_rest = num - first;
+               memcpy(rest, poly + first, num_rest * sizeof(unsigned short));
+               if(min_index)
+                  memcpy(rest + num_rest, poly, min_index * sizeof(unsigned short));
+            }else
+               memcpy(rest, poly, min_index * sizeof(unsigned short));
+            int hi = clip_poly_num - 2;
+            dst->vertex[0] = rest[hi];
+            dst->vertex[1] = poly[min_index];
+            dst->vertex[2] = rest[0];
+            dst++;
+            int lo = 1, lo_prev = 0, hi_prev = hi;
+            hi = clip_poly_num - 3;
+            while(hi > lo){
+               if(clip_verts_buf[rest[hi]].pos.z < clip_verts_buf[rest[lo]].pos.z){
+                  dst->vertex[0] = rest[hi_prev];
+                  dst->vertex[1] = rest[lo_prev];
+                  dst->vertex[2] = rest[hi];
+                  dst++;
+                  hi_prev = hi;
+                  hi--;
+               }else{
+                  dst->vertex[0] = rest[hi_prev];
+                  dst->vertex[1] = rest[lo_prev];
+                  dst->vertex[2] = rest[lo];
+                  dst++;
+                  lo_prev = lo;
+                  lo++;
+               }
+            }
+            dst->vertex[0] = rest[hi_prev];
+            dst->vertex[1] = rest[lo_prev];
+            dst->vertex[2] = rest[hi];
+            dst++;
+         }
+         src = poly;
+         OFFSET_NEW_VERTICES();
       }
-      if(clip_to_a){
-         clip_faces_added_a += dst - clip_face_next_a;
-         clip_face_next_a = dst;
-      }else{
-         clip_faces_added += dst - clip_face_next;
-         clip_face_next = dst;
-      }
+      if(clip_verts_num >= clip_verts_limit)
+         break;
+   }
+   if(clip_to_a){
+      clip_faces_added_a += dst - clip_face_next_a;
+      clip_face_next_a = dst;
+   }else{
+      clip_faces_added += dst - clip_face_next;
+      clip_face_next = dst;
    }
    return true;
 }

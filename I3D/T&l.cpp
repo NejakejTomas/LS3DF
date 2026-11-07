@@ -1,5 +1,6 @@
 // Vertex transform and lighting helpers (LS3DF.dll, game 1.2). The file name follows LS3D's T&l.obj.
 
+#include <assert.h>
 #include "I3D\I3d_math.h"
 #include "I3D\I3d_camera.h"
 #include "I3D\I3d_light.h"
@@ -604,6 +605,8 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       mat_emissive.Zero();
       mat_diffuse = mat_ambient;
    }
+   assert(pCurrentSector);
+   assert(lod <= 0 || frm);
    S_vector light_sum(0.0f, 0.0f, 0.0f);
    S_vector ambient_sum(0.0f, 0.0f, 0.0f);
                               //shadow rays tested and the ones that hit something
@@ -627,7 +630,6 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       switch(lp->GetLightType()){
       case I3DLIGHT_NULL:
       case I3DLIGHT_FOG:
-         continue;
       case I3DLIGHT_FOG_EXP:
       case I3DLIGHT_FOG_EXP2:
          continue;
@@ -726,20 +728,18 @@ void VertexLightingProcess(S_vector &color, S_vector pos, S_vector normal, I3D_m
       return;
    }
    color = mat_ambient * ambient_sum + mat_diffuse * light_sum + mat_emissive;
-   {
-      float max_c = max(color.x, max(color.y, color.z));
-      if(max_c > 2.0){
+   float max_c = max(color.x, max(color.y, color.z));
+   if(max_c > 2.0){
                               //keep the hue
-         float r = 1.0f / max_c;
-         color.x = r * color.x * 2.0f;
-         color.y = r * color.y * 2.0f;
-         color.z = r * color.z * 2.0f;
-      }
-      if(color.x < 0.0f)
-         color.x = 0.0f;
-      if(color.y < 0.0f)
-         color.y = 0.0f;
+      float r = 1.0f / max_c;
+      color.x = r * color.x * 2.0f;
+      color.y = r * color.y * 2.0f;
+      color.z = r * color.z * 2.0f;
    }
+   if(color.x < 0.0f)
+      color.x = 0.0f;
+   if(color.y < 0.0f)
+      color.y = 0.0f;
    if(color.z < 0.0f)
       color.z = 0.0f;
    if(shadowed)

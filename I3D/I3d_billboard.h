@@ -138,8 +138,8 @@ private:
    virtual void LoadImage();
 
 //----------------------------
-// Size of the texture of mat; 64 x 64 without a texture (name is ours).
-   static void GetFlareSize(const I3D_material *mat, int &size_x, int &size_y);
+// Size of the texture of mat (x, y); 64 x 64 without a texture (name is ours).
+   static void GetFlareSize(const I3D_material *mat, int tex_size[2]);
 };
 
 #endif   //!GHIDRA_TYPES

@@ -147,7 +147,6 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frm, unsigned int flags){
 
 //----------------------------
 
-                              //not 100%: register use, one operand order
                               //the 38 asserts are invented: their count gives LS3DF's inline decisions in the
                               // S_plane constructor (see docs/todo-after-matching.md)
 // LS3DF 0x1003a800
@@ -207,10 +206,8 @@ void I3D_occluder::UpdateV(){
       *plane = S_plane(world_vertices[face[0]], world_vertices[face[1]], world_vertices[face[2]]);
    }
                               //bounding sphere around the box of the world vertices
-   world_vert = world_vertices;
-   S_vector min = *world_vert, max = *world_vert;
-   for(i = num_vertices; --i; ){
-      ++world_vert;
+   S_vector min = *world_vertices, max = *world_vertices;
+   for(i = num_vertices - 1, world_vert = world_vertices + 1; i; i--, world_vert++){
       if(min.x > world_vert->x) min.x = world_vert->x;
       if(min.y > world_vert->y) min.y = world_vert->y;
       if(min.z > world_vert->z) min.z = world_vert->z;
