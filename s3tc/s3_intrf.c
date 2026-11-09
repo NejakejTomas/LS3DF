@@ -17,8 +17,8 @@ void __cdecl S3TCencode(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDESC
    S3TCencodeEx(lpSrc, lpPal, lpDest, lpDestBuf, dwEncodeType, weight, NULL, NULL, NULL);
 }
 
-//not 100%: register and stack slot choice differ in the explicit alpha loop and the color block tail (we are
-// 16 bytes longer); same logic. See docs/codegen.md, "Open problems"
+//not 100%: 3 instructions: the order of 3 stack reloads after the channel loop of the RGB_FULL case (registers,
+// stack slots and everything else match). See docs/codegen.md, "Open problems"
 // LS3DF 0x10081410
 int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDESC *lpDest, void *lpDestBuf,
    unsigned int dwEncodeType, float *weight, LP_S3TC_PROGRESS_CALLBACK lpS3TCProgressProc, LPVOID lpArg1, LPVOID lpArg2){
@@ -30,11 +30,11 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
    unsigned long *masks;
    unsigned long mask, bpp, rgb_mode, threshold, pixel, value, max, index_bits, alpha_bits;
    unsigned short colors[2], color, explicit_bits;
-   unsigned char *row, *block, *p, *out;
+   unsigned char *row, *block, *p, *out, *src;
    PALETTEENTRY *entry;
    double *point;
    float progress, step;
-   int x, y, i, j, k, c, rows, cols, index, swapped;
+   int x, y, i, j, k, c, rows, cols, index, swapped, line;
 
    lpDest->dwFlags = DDSD_HEIGHT | DDSD_WIDTH | DDSD_LPSURFACE | DDSD_PIXELFORMAT;
    lpDest->dwWidth = lpSrc->dwWidth;
@@ -50,9 +50,9 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
    masks = &lpSrc->ddpfPixelFormat.dwRBitMask;
    for(c = 0; c < 3; c++){
       mask = masks[c];
-      for(i = 0; !(mask & 1); i++)
+      for(x = 0; !(mask & 1); x++)
          mask >>= 1;
-      shift[c] = i;
+      shift[c] = x;
    }
    mask = lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask;
    alpha_shift = 0;
@@ -78,34 +78,14 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
          rgb.num_points = 0;
                               //alpha block
          switch(dwEncodeType & _S3TC_ENCODE_ALPHA_MASK){
-         case S3TC_ENCODE_ALPHA_EXPLICIT:
-            p = block;
-            for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
-               if(!(i < rows))
-                  *(unsigned short*)out = 0;
-               else{
-                  for(j = 0; j < 4; j++, p += bpp){
-                     if(j < cols){
-                        value = (lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask & *(unsigned long*)p) >> alpha_shift;
-                        max = lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask >> alpha_shift;
-                        explicit_bits = (explicit_bits >> 4) | ((int)floor((float)((double)value / max) * 15.0f + 0.5f) << 12);
-                     }else
-                        explicit_bits >>= 4;
-                  }
-                  *(unsigned short*)out = explicit_bits;
-               }
-               out += 2;
-            }
-            break;
-
          case S3TC_ENCODE_ALPHA_INTERPOLATED:
-            p = block;
+            src = block;
             alpha.num_points = 0;
             k = 0;
-            for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
-               for(j = 0; j < 4; j++, p += bpp){
+            for(i = 0; i < 4; i++, src += lpSrc->lPitch - bpp * 4){
+               for(j = 0; j < 4; j++, src += bpp){
                   if(j < cols && i < rows){
-                     value = (lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask & *(unsigned long*)p) >> alpha_shift;
+                     value = (lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask & *(unsigned long*)src) >> alpha_shift;
                      max = lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask >> alpha_shift;
                      map[k++] = alpha.num_points;
                      alpha.values[alpha.num_points++] = (value == max) ? 1.0f : (float)((double)value / max);
@@ -131,10 +111,10 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
             }
                               //the order of the ends selects the mode: ends[0] > ends[1] = 8 levels
             if((alpha.ends[0] > alpha.ends[1]) == (alpha.mode == 6)){
-               swapped = 1;
                index = alpha.ends[0];
                alpha.ends[0] = alpha.ends[1];
                alpha.ends[1] = index;
+               swapped = 1;
             }else
                swapped = 0;
             for(k = 0; k < 2; k++)
@@ -166,28 +146,28 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
                }
             }
             break;
+
+         case S3TC_ENCODE_ALPHA_EXPLICIT:
+            p = block;
+            for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
+               if(i < rows){
+                  for(j = 0; j < 4; j++, p += bpp){
+                     if(j < cols){
+                        explicit_bits = (explicit_bits >> 4) | ((int)floor((float)((double)((lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask & *(unsigned long*)p) >> alpha_shift) / (lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask >> alpha_shift)) * 15.0f + 0.5f) << 12);
+                     }else
+                        explicit_bits >>= 4;
+                  }
+                  *(unsigned short*)out = explicit_bits;
+               }else
+                  *(unsigned short*)out = 0;
+               out += 2;
+            }
+            break;
          }
                               //color points
          if(lpPal){
             p = block;
             switch(rgb_mode){
-            case S3TC_ENCODE_RGB_FULL:
-               k = 0;
-               for(i = 0; i < 4; i++, p += lpSrc->lPitch - 4){
-                  for(j = 0; j < 4; j++, p++){
-                     if(j < cols && i < rows){
-                        entry = &lpPal[*p];
-                        map[k++] = rgb.num_points;
-                        point = rgb.points[rgb.num_points++];
-                        *point++ = entry->peRed * (1.0 / 255.0);
-                        *point++ = entry->peGreen * (1.0 / 255.0);
-                        *point = entry->peBlue * (1.0 / 255.0);
-                     }else
-                        map[k++] = -1;
-                  }
-               }
-               break;
-
             case S3TC_ENCODE_RGB_COLOR_KEY:
                k = 0;
                for(i = 0; i < 4; i++, p += lpSrc->lPitch - 4){
@@ -209,15 +189,32 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
                   }
                }
                break;
+
+            case S3TC_ENCODE_RGB_FULL:
+               k = 0;
+               for(i = 0; i < 4; i++, p += lpSrc->lPitch - 4){
+                  for(j = 0; j < 4; j++, p++){
+                     if(j < cols && i < rows){
+                        entry = &lpPal[*p];
+                        map[k++] = rgb.num_points;
+                        point = rgb.points[rgb.num_points++];
+                        *point++ = entry->peRed * (1.0 / 255.0);
+                        *point++ = entry->peGreen * (1.0 / 255.0);
+                        *point = entry->peBlue * (1.0 / 255.0);
+                     }else
+                        map[k++] = -1;
+                  }
+               }
+               break;
             }
          }else{
             p = block;
             switch(rgb_mode){
             case S3TC_ENCODE_RGB_COLOR_KEY:
                k = 0;
-               for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
-                  for(j = 0; j < 4; j++, p += bpp){
-                     if(j < cols && i < rows){
+               for(line = 0; line < 4; line++, p += lpSrc->lPitch - bpp * 4){
+                  for(i = 0; i < 4; i++, p += bpp){
+                     if(i < cols && line < rows){
                         pixel = (lpSrc->ddpfPixelFormat.dwRBitMask | lpSrc->ddpfPixelFormat.dwGBitMask | lpSrc->ddpfPixelFormat.dwBBitMask) &
                            *(unsigned long*)p;
                         if(pixel < lpSrc->ddckCKSrcBlt.dwColorSpaceLowValue ||
@@ -236,17 +233,18 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
 
             case S3TC_ENCODE_RGB_ALPHA_COMPARE:
                k = 0;
-               for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
-                  for(j = 0; j < 4; j++, p += bpp){
-                     if(j < cols && i < rows){
+               for(line = 0; line < 4; line++, p += lpSrc->lPitch - bpp * 4){
+                  for(i = 0; i < 4; i++, p += bpp){
+                     if(i < cols && line < rows){
                         pixel = *(unsigned long*)p;
                         if((lpSrc->ddpfPixelFormat.dwRGBAlphaBitMask & pixel) > threshold){
                            map[k++] = rgb.num_points;
                            point = rgb.points[rgb.num_points++];
                            for(c = 0; c < 3; c++)
                               point[c] = (double)((masks[c] & pixel) >> shift[c]) / (masks[c] >> shift[c]);
-                        }else
-                           map[k++] = -1;
+                           continue;
+                        }
+                        map[k++] = -1;
                      }else
                         map[k++] = -1;
                   }
@@ -255,14 +253,14 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
 
             case S3TC_ENCODE_RGB_FULL:
                k = 0;
-               for(i = 0; i < 4; i++, p += lpSrc->lPitch - bpp * 4){
-                  for(j = 0; j < 4; j++, p += bpp){
-                     if(j < cols && i < rows){
-                        pixel = *(unsigned long*)p;
+               for(line = 0; line < 4; line++, p += lpSrc->lPitch - bpp * 4){
+                  for(i = 0; i < 4; i++, p += bpp){
+                     if(i < cols && line < rows){
+                        value = *(unsigned long*)p;
                         map[k++] = rgb.num_points;
                         point = rgb.points[rgb.num_points++];
                         for(c = 0; c < 3; c++)
-                           point[c] = (double)((masks[c] & pixel) >> shift[c]) / (masks[c] >> shift[c]);
+                           point[c] = (double)((masks[c] & value) >> shift[c]) / (masks[c] >> shift[c]);
                      }else
                         map[k++] = -1;
                   }
@@ -272,7 +270,6 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
          }
                               //color block; 3 colors if some pixels are transparent
          rgb.num_colors = (rgb.num_points >= cols * rows) ? 4 : 3;
-         swapped = 0;
          if(!rgb.num_points){
             for(i = 0; i < 2; i++)
                rgb.ends[i][0] = rgb.ends[i][1] = rgb.ends[i][2] = 0;
@@ -280,7 +277,7 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
             CodeRGBBlock(&rgb);
          for(i = 0; i < 2; i++)
             colors[i] = (unsigned short)((((rgb.ends[i][0] << 6) | rgb.ends[i][1]) << 5) | rgb.ends[i][2]);
-         if(colors[1] == colors[0]){
+         if(colors[0] == colors[1]){
             colors[1]++;
             for(k = 0; k < rgb.num_points; k++)
                rgb.indices[k] = 0;
@@ -289,10 +286,11 @@ int __cdecl S3TCencodeEx(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDES
                               //the order of the colors selects the mode: colors[0] > colors[1] = 4 colors
          if((colors[1] < colors[0]) == (rgb.out_colors == 3)){
             color = colors[0];
-            swapped = 1;
             colors[0] = colors[1];
             colors[1] = color;
-         }
+            swapped = 1;
+         }else
+            swapped = 0;
          *(unsigned long*)out = *(unsigned long*)colors;
          out += 4;
          for(k = MAX_BLOCK_POINTS - 1; k >= 0; k--){

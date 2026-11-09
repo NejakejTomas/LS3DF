@@ -534,8 +534,8 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
                               // transparent face filters the light; user is the light filter (starts as 1, 1, 1),
                               // multiplied by 1 - alpha and tinted by the texel color (the diffuse color without
                               // texture pixels); alpha under .1 lets the light through, over .95 stops it
-                              //not 100%: register use, stack layout (as TestColTexel: LS3DF copies u and v first
-                              // and reads tex->pixels again); GetBrightness adds y * .6 and z * .1 in the other
+                              //not 100%: register use, stack layout (LS3DF copies u and v first and reads
+                              // tex->pixels again); GetBrightness adds y * .6 and z * .1 in the other
                               // order (same result)
 // LS3DF 0x10066be0
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
