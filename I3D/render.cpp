@@ -94,7 +94,9 @@ inline int FindLevel(I3D_mesh_object *mesh, float dist){
 }
 
 //not 100%: other registers (LS3DF keeps the mesh in edi and num_lods in ecx; we: ebp, esi); the code shape
-// matches
+// matches. LS3DF's loop counter is lod_index itself (as in LS3D, which has the loop in place): the loop written
+// in place with a goto past the last-level test gives LS3DF's blocks and size, but other registers
+// (116 of 180 instructions, now 130)
 // LS3DF 0x10061e30
 int GetObjectLOD(I3D_object *obj, const float &dist_2){
    I3D_mesh_object *mesh = obj->mesh;

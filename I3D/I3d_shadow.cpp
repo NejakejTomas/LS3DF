@@ -668,7 +668,7 @@ bool I3D_shadow::UpdateShadowBox(){
       }
       frm = frm->parent;
    }
-   intensity = 0.0f;
+   SetIntensity(0.0f);
    shadow_flags |= SHDF_NO_SHADOW | SHDF_DIR_VALID | SHDF_0008 | SHDF_0002;
    return false;
 }

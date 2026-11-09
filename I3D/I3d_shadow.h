@@ -186,6 +186,10 @@ public:
 // Find the strongest light of the sector, set intensity, light_dir and light_matrix, project the vertices and
 // set up shadow_camera. False if no light makes a shadow.
    bool UpdateShadowBox();
+                              //invented (names ours, user's decision, todo): the value passed through two
+                              // inline levels gives UpdateShadowBox LS3DF's FPU operand order of a square
+   void SetIntensity(float i){ StoreIntensity(i); }
+   void StoreIntensity(float i){ intensity = i; }
 };
 
                               //visual drawing a shadow (only what is used so far)

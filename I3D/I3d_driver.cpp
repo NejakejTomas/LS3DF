@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 #include "I3D\I3d_material.h"
 #include "I3D\I3d_driver.h"
 #include "I3D\I3d_sector.h"
@@ -758,19 +759,35 @@ void I3D_driver::DrawLines(const S_vector *verts, unsigned int num_verts, const 
       D3DFMT_INDEX16, LVertList.begin(), sizeof(LVERTEX));
 }
 //----------------------------
+                              //vertex color from color and alpha (name ours; inline weight of
+                              // DrawTriangles, written out in the other functions)
+static inline unsigned int MakeDiffuse(float alpha, const S_vector &color){
+   return (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
+      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+}
 
-                              //not 100%: LS3DF inlines the last setNewCullState (we call it: inline budget), other
-                              // register roles (LS3DF keeps 0 in ebx and 1 in esi, flags in edi)
+//----------------------------
+
+                              //not 100%: one [reg+reg] operand order in the lit tc loop ([edi+ecx], LS3DF
+                              // [ecx+edi]); the asserts are invented (inline weight, todo)
 // LS3DF 0x10016ff0
 LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts, const unsigned short *indices,
    unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags,
    I3D_text_coor *tc){
 
+   assert(verts);
+   assert(num_verts);
+   assert(num_verts <= 0x10000);
+   assert(indices);
+   assert(num_indices);
+   assert(!(num_indices % 3));
+   assert(stride);
+   assert(!(stride & 3));
+   assert(m_pD3DDevice8);
    setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
    setNewClipState((CLIP_STATE)1);
    float alpha = FLAGS_ALPHA(flags);
-   unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
-      FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
+   unsigned int diffuse = MakeDiffuse(alpha, color);
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
@@ -787,19 +804,22 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
       setNewCullState(D3DCULL_CCW);
 
    if(!(flags & I3DDRAW_TRANSFORMED)){
+      assert(stride >= sizeof(S_vector));
       LVertList.reserve(num_verts);
       LVertList.set_count(num_verts);
+      assert(LVertList.size() == (int)num_verts);
       LVERTEX *v = LVertList.begin();
+      assert(v);
       if(tc){
-         for(unsigned int i = 0; i < num_verts; v++, i++){
-            const S_vector &pos = *(const S_vector*)((const char*)verts + i * stride);
-            const I3D_text_coor &uv = *(const I3D_text_coor*)((const char*)tc + i * stride);
-            v->x = pos.x;
-            v->y = pos.y;
-            v->z = pos.z;
+         assert(tc != verts);
+         unsigned int ofs = 0;
+         for(unsigned int i = 0; i < num_verts; v++, i++, ofs += stride){
+            v->x = ((const S_vector*)((const char*)verts + ofs))->x;
+            v->y = ((const S_vector*)((const char*)verts + ofs))->y;
+            v->z = ((const S_vector*)((const char*)verts + ofs))->z;
             v->diffuse = diffuse;
-            v->u = uv.u;
-            v->v = uv.v;
+            v->u = ((const I3D_text_coor*)((const char*)tc + ofs))->u;
+            v->v = ((const I3D_text_coor*)((const char*)tc + ofs))->v;
          }
       }else{
          for(unsigned int i = 0; i < num_verts; v++, i++){
@@ -815,23 +835,28 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
       m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indices / 3, indices,
          D3DFMT_INDEX16, LVertList.begin(), sizeof(LVERTEX));
    }else{
+      assert(stride >= sizeof(S_vectorw));
       TLVertList.reserve(num_verts);
       TLVertList.set_count(num_verts);
-      TLVERTEX *v = TLVertList.begin();
+      assert(TLVertList.size() == (int)num_verts);
       if(tc){
-         for(unsigned int i = 0; i < num_verts; v++, i++){
-            const S_vectorw &pos = *(const S_vectorw*)((const char*)verts + i * stride);
-            const I3D_text_coor &uv = *(const I3D_text_coor*)((const char*)tc + i * stride);
-            v->x = pos.x;
-            v->y = pos.y;
-            v->z = pos.z;
-            v->rhw = pos.w;
+         assert(tc != verts);
+         TLVERTEX *v = TLVertList.begin();
+         assert(v);
+         unsigned int ofs = 0;
+         for(unsigned int i = 0; i < num_verts; v++, i++, ofs += stride){
+            v->x = ((const S_vectorw*)((const char*)verts + ofs))->x;
+            v->y = ((const S_vectorw*)((const char*)verts + ofs))->y;
+            v->z = ((const S_vectorw*)((const char*)verts + ofs))->z;
+            v->rhw = ((const S_vectorw*)((const char*)verts + ofs))->w;
             v->diffuse = diffuse;
             v->specular = 0;
-            v->u = uv.u;
-            v->v = uv.v;
+            v->u = ((const I3D_text_coor*)((const char*)tc + ofs))->u;
+            v->v = ((const I3D_text_coor*)((const char*)tc + ofs))->v;
          }
       }else{
+         TLVERTEX *v = TLVertList.begin();
+         assert(v);
          for(unsigned int i = 0; i < num_verts; v++, i++){
             const S_vectorw &pos = *(const S_vectorw*)((const char*)verts + i * stride);
             v->x = pos.x;
@@ -848,10 +873,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
          D3DFMT_INDEX16, TLVertList.begin(), sizeof(TLVERTEX));
    }
                               //back to the default culling
-   if(flags & I3DDRAW_NOCULL)
-      setNewCullState(D3DCULL_CCW);
-   else
-   if(flags & I3DDRAW_CULL_CW)
+   if((flags & I3DDRAW_NOCULL) || (flags & I3DDRAW_CULL_CW))
       setNewCullState(D3DCULL_CCW);
    return I3D_OK;
 }
