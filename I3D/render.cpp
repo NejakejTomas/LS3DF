@@ -1,6 +1,7 @@
 // Rendering: I3D_driver::Render and its helpers (LS3DF.dll, game 1.2). The file name follows LS3D's render.obj.
 // Member names of the help structs are not known (guesses).
 
+#include <assert.h>
 #include "IGraph\IGraph_i.h"
 #include "I3D\render.h"
 #include "I3D\I3d_driver.h"
@@ -180,10 +181,11 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
                               //(a macro: LS3DF has this code in place, with other inline decisions than an
                               // inline function gives)
 #define SET_FOG_LIGHT(lp) \
-   switch((lp)->ltype){ \
+   switch((lp)->GetLightType()){ \
    case I3DLIGHT_FOG:{ \
          float end = (lp)->range_f_scaled * pCurrentCamera->range_f; \
-         setNewFogState((FOG_STATE)1, (FOG_TYPE)0, end * (lp)->range_n_scaled, end, D3D_COLOR((lp)->color)); \
+         float start = end * (lp)->range_n_scaled; \
+         setNewFogState((FOG_STATE)1, (FOG_TYPE)0, start, end, D3D_COLOR((lp)->color)); \
       }break; \
    case I3DLIGHT_FOG_EXP: \
       setNewFogState((FOG_STATE)1, (FOG_TYPE)1, (lp)->range_n, 0.0f, D3D_COLOR((lp)->color)); \
@@ -196,22 +198,11 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
                               //set the fog for a visual: lp is the fog light of its sector; no fog without it, with
                               // RS_FOG off or for visuals with VISF_NO_FOG
 #define SET_FGROUP_FOG(lp, vis) \
-   if(!(lp) || !renderState[RS_FOG] || ((vis)->vis_flags & VISF_NO_FOG)) \
+   if(!(lp) || !renderState[RS_FOG] || ((vis)->GetVisFlags() & VISF_NO_FOG)) \
       setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0); \
    else{ \
       SET_FOG_LIGHT(lp) \
    }
-
-//----------------------------
-                              //sort the render list by sort_key
-inline void I3D_driver::m_SortRenderList(){
-
-   int num = AddFGHlpStruct.fgroups.count;
-   AddFGHlpStruct.sort_list.Reserve(num);
-   for(unsigned int i = num; i--; )
-      AddFGHlpStruct.sort_list.Add(i, AddFGHlpStruct.fgroups.data[i].sort_key);
-   AddFGHlpStruct.sort_list.Sort();
-}
 
 //----------------------------
                               //draw the sorted render list: the opaque entries in sort order, then the alpha
@@ -219,25 +210,59 @@ inline void I3D_driver::m_SortRenderList(){
                               // part
 inline void I3D_driver::m_DrawRenderList(){
 
+                              //the asserts are ours: LS3DF's inline decisions need 26 of them here (24 to 28
+                              // give LS3DF's calls; todo)
+   assert(pCurrentScene);
+   assert(pCurrentCamera);
+   assert(m_pD3DDevice8);
+   assert(AddFGHlpStruct.num_opaque >= 0);
+   assert(AddFGHlpStruct.num_alpha >= 0);
+   assert(AddFGHlpStruct.num_opaque + AddFGHlpStruct.num_alpha == AddFGHlpStruct.fgroups.count);
+   assert(AddFGHlpStruct.sort_list.Count() == (unsigned int)AddFGHlpStruct.fgroups.count);
+   assert(!AddFGHlpStruct.fgroups.count || AddFGHlpStruct.fgroups.data);
+   assert(!AddFGHlpStruct.sort_list.Count() || AddFGHlpStruct.num_opaque <= AddFGHlpStruct.fgroups.count);
+   assert(AddFGHlpStruct.camera == pCurrentCamera);
    int i;
    for(i = 0; i < AddFGHlpStruct.num_opaque; i++){
+      assert(AddFGHlpStruct.sort_list[i] < (unsigned int)AddFGHlpStruct.fgroups.count);
       RENDER_FG_HELP_STRUCT *fg = &AddFGHlpStruct.fgroups.data[AddFGHlpStruct.sort_list[i]];
-      const I3D_light *lp = fg->sector ? fg->sector->fog_light : NULL;
+      assert(fg->vis);
+      assert(!(fg->sort_key & 0x80000000));
+      assert(fg->clip == 0 || fg->clip == 1);
+      const I3D_light *lp = fg->sector ? fg->sector->GetFogLight() : NULL;
+      assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);
+      assert(!lp || lp->GetLightType() <= I3DLIGHT_FOG_EXP2);
+      assert(m_pD3DDevice8);
+      assert(pCurrentCamera);
       SET_FGROUP_FOG(lp, fg->vis);
-      setNewClipState((CLIP_STATE)(fg->clip != 0));
+      if(fg->clip)
+         setNewClipState((CLIP_STATE)1);
+      else
+         setNewClipState((CLIP_STATE)0);
                               //VISF_ZBIAS -> z-bias 2
-      setNewZBias((fg->vis->vis_flags >> 7) & 2);
+      setNewZBias((fg->vis->GetVisFlags() >> 7) & 2);
       fg->vis->m_RenderFGroup(fg);
    }
    if(render_weather && !in_scene_callback)
       pCurrentScene->m_RenderWeatherSystem();
    if(AddFGHlpStruct.num_alpha){
       for(i = AddFGHlpStruct.fgroups.count - 1; i >= AddFGHlpStruct.num_opaque; i--){
+         assert(AddFGHlpStruct.sort_list[i] < (unsigned int)AddFGHlpStruct.fgroups.count);
          RENDER_FG_HELP_STRUCT *fg = &AddFGHlpStruct.fgroups.data[AddFGHlpStruct.sort_list[i]];
-         const I3D_light *lp = fg->sector->fog_light;
+         assert(fg->vis);
+         assert(fg->sort_key & 0x80000000);
+         assert(fg->clip == 0 || fg->clip == 1);
+         assert(fg->sector);
+         const I3D_light *lp = fg->sector->GetFogLight();
+         assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);
+         assert(!lp || lp->GetLightType() <= I3DLIGHT_FOG_EXP2);
+         assert(m_pD3DDevice8);
          SET_FGROUP_FOG(lp, fg->vis);
-         setNewClipState((CLIP_STATE)(fg->clip != 0));
-         setNewZBias((fg->vis->vis_flags >> 7) & 2);
+         if(fg->clip)
+            setNewClipState((CLIP_STATE)1);
+         else
+            setNewClipState((CLIP_STATE)0);
+         setNewZBias((fg->vis->GetVisFlags() >> 7) & 2);
          fg->vis->m_RenderFGroup(fg);
       }
    }
@@ -251,11 +276,18 @@ inline void I3D_driver::m_DrawRenderList(){
 
 //----------------------------
 
-                              //not 100%: LS3DF has an ebp frame (and doesn't use ebx), other inline decisions in
-                              // the render list parts and other register use; the code does the same
+                              //not 100%: other register use and stack slots in places, the fog-off call tails
+                              // of the render list, the FOV block scheduling; the code does the same
 // LS3DF 0x10062030
 LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
 
+                              //the asserts are ours: they give LS3DF's inline weight (todo)
+   assert(this);
+   assert(pI3DDriver == this);
+   assert(m_pD3DDevice8);
+   assert(pGlobalIGraph);
+   assert(pPERender);
+   assert(renderState);
    if(!scene)
       return I3DERR_GENERIC;
    if(!I3DIsInit)
@@ -352,9 +384,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       pCurrentCamera->last_sector_change_count = pCurrentCamera->curr_sector->change_count;
       if(!in_scene_callback && scene->listener){
                               //the listener follows the camera
-         scene->listener->SetPos(pCurrentCamera->GetMatrix()(3));
-         scene->listener->SetDir(pCurrentCamera->GetMatrix()(2), pCurrentCamera->GetMatrix()(1));
-         scene->listener->Update();
+                              //lsn (and land in the landscape loop) are guesses: LS3DF reloads the
+                              // pointer, but with them scene and this get LS3DF's registers (todo)
+         ISND_3Dlistener *lsn = scene->listener;
+         lsn->SetPos(pCurrentCamera->GetMatrix()(3));
+         lsn->SetDir(pCurrentCamera->GetMatrix()(2), pCurrentCamera->GetMatrix()(1));
+         lsn->Update();
       }
    }
    if(!in_scene_callback){
@@ -370,8 +405,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                continue;
             area->last_change_count = area->change_count;
             if(area->CheckPoint(cam_pos)){
-               if(!CurrentActiveAreaList.exist(area))
-                  CurrentActiveAreaList.push_back(area);
+               CurrentActiveAreaList.add_unique(area);
             }else{
                CurrentActiveAreaList.fast_pop(area);
                for(int j = area->sounds.size(); j--; ){
@@ -405,8 +439,9 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          for(i = SoundsForDeactivation.size(); i--; ){
             I3D_sound *snd = SoundsForDeactivation[i];
             snd->area_switch_time = time;
-            if(snd->snd_flags & SNDF_IN_AREA){
-               snd->snd_flags = (snd->snd_flags & ~SNDF_IN_AREA) | SNDF_OUT_AREA;
+            unsigned int flags = snd->snd_flags;
+            if(flags & SNDF_IN_AREA){
+               snd->snd_flags = (flags & ~SNDF_IN_AREA) | SNDF_OUT_AREA;
                if(snd->area_fade < 0.0f){
                   snd->area_fade = 1.0f;
                   snd->area_fade_time = area->switch_fade_time;
@@ -479,7 +514,8 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
             snd->change_count = snd->unknown_14c;
             snd->snd_flags |= 0x83;
          }else
-         if(!renderCameraChanged && !snd->fade_sector && !snd->snd_flags)
+                              //'<= 0' (unsigned): LS3DF's jbe (a guess)
+         if(!renderCameraChanged && !snd->fade_sector && snd->snd_flags <= 0)
             continue;
          snd->m_UpdateSound();
       }
@@ -491,25 +527,21 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
             continue;
          float step = (1.0 / sct->sound_props.unknown_24) * delta;
          sct->sound_blend_time = time;
-         float blend;
          if(sct->sct_flags & SCTF_SOUND_FADE_OUT){
             if(IsMrgZeroLess(sct->sound_blend)){
-               sound_fade_sectors.fast_remove(i--);
+               sound_fade_sectors.fast_remove(i);
+               i--;
                continue;
             }
-            blend = sct->sound_blend - step;
-            if(!(blend > 0.0))
-               blend = 0.0f;
+            sct->sound_blend = max(sct->sound_blend - step, 0.0);
          }else{
             if(IsMrgZeroLess(1.0 - sct->sound_blend)){
-               sound_fade_sectors.fast_remove(i--);
+               sound_fade_sectors.fast_remove(i);
+               i--;
                continue;
             }
-            blend = step + sct->sound_blend;
-            if(!(blend < 1.0))
-               blend = 1.0f;
+            sct->sound_blend = min(step + sct->sound_blend, 1.0);
          }
-         sct->sound_blend = blend;
          if(sct == pLastCameraSector && pPrevLastCameraSector)
             scene->m_UpdateSoundProperties(sct, pPrevLastCameraSector, sct->sound_blend);
       }
@@ -550,12 +582,13 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          m_AddSectorFrames(scene->extra_sectors[0]);
          int num = AddFGHlpStruct.fgroups.count;
          AddFGHlpStruct.sort_list.Reserve(num);
-         for(unsigned int i = num; i--; ){
-            I3D_visual *vis = AddFGHlpStruct.fgroups.data[i].vis;
+         while(num--){
+            I3D_visual *vis = AddFGHlpStruct.fgroups.data[num].vis;
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
             S_vector pos = vis->bound_volume_w.bsphere.pos;
-            AddFGHlpStruct.sort_list.Add(i, -FloatToInt(pos.Square() * 65536.0f));
+                              //Dot, not Square: LS3DF's operand order
+            AddFGHlpStruct.sort_list.Add(num, -FloatToInt(pos.Dot(pos) * 65536.0f));
          }
          AddFGHlpStruct.sort_list.Sort();
          cVBMan.m_UnlockAllVBuffers();
@@ -565,8 +598,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          AddFGHlpStruct.Clear();
          AddPrtEHlpStruct.Clear();
       }
-      if(renderState[RS_USEZB])
-         m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, pCurrentCamera->orthogonal ? D3DZB_TRUE : ZBufferEnable);
+      if(renderState[RS_USEZB]){
+         if(pCurrentCamera->orthogonal)
+            m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+         else
+            m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, ZBufferEnable);
+      }
 
       int num_mirrors = scene->mirrors.size();
       if(num_mirrors){
@@ -587,7 +624,13 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                   setNewCullState(D3DCULL_NONE);
                   cVBMan.m_UnlockAllVBuffers();
                   cIBMan.m_UnlockAllIBuffers();
-                  m_SortRenderList();
+                  {
+                     int num = AddFGHlpStruct.fgroups.count;
+                     AddFGHlpStruct.sort_list.Reserve(num);
+                     while(num--)
+                        AddFGHlpStruct.sort_list.Add(num, AddFGHlpStruct.fgroups.data[num].sort_key);
+                     AddFGHlpStruct.sort_list.Sort();
+                  }
                   m_DrawRenderList();
                   AddPrtEHlpStruct.Clear();
                   AddFGHlpStruct.Clear();
@@ -600,7 +643,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          if(any_visible){
             m_pD3DDevice8->Clear(0, NULL, CLEAR_ZB_FLAGS, 0, 1.0f, 0);
             m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 0);
-            mir = scene->mirrors.begin();
+            I3D_mirror **mir = scene->mirrors.begin();
             for(int i = scene->mirrors.size(); i; i--, mir++){
                if(!((*mir)->mirror_flags & MIRF_VISIBLE))
                   continue;
@@ -619,8 +662,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
    scene->SetViewProjMatrix(*pViewProjMatrix);
    m_pD3DDevice8->SetTransform(D3DTS_VIEW, (const D3DMATRIX*)&pCurrentCamera->view_matrix);
    m_pD3DDevice8->SetTransform(D3DTS_PROJECTION, (const D3DMATRIX*)&pCurrentCamera->m_proj);
-   if(renderState[RS_USEZB])
-      m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, pCurrentCamera->orthogonal ? D3DZB_TRUE : ZBufferEnable);
+   if(renderState[RS_USEZB]){
+      if(pCurrentCamera->orthogonal)
+         m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+      else
+         m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, ZBufferEnable);
+   }
    if(renderState[RS_DRAWVISUALS]){
       I3D_sector *sct = scene->first_sector;
       for(int i = scene->num_sectors; i; i--, sct = sct->next_sector){
@@ -642,16 +689,23 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          SET_FOG_LIGHT(fog_light);
       }
       for(int i = landscapes.size(); i--; ){
-         landscapes[i]->m_Reset();
-         landscapes[i]->m_Tessellate();
-         landscapes[i]->m_Render();
+         I3D_landscape *land = landscapes[i];
+         land->m_Reset();
+         land->m_Tessellate();
+         land->m_Render();
       }
    }
    scene->m_UpdateWeatherSystem();
    cVBMan.m_UnlockAllVBuffers();
    cIBMan.m_UnlockAllIBuffers();
    pPERender->m_AddFGroups();
-   m_SortRenderList();
+   {
+      int num = AddFGHlpStruct.fgroups.count;
+      AddFGHlpStruct.sort_list.Reserve(num);
+      while(num--)
+         AddFGHlpStruct.sort_list.Add(num, AddFGHlpStruct.fgroups.data[num].sort_key);
+      AddFGHlpStruct.sort_list.Sort();
+   }
    render_weather = true;
    m_DrawRenderList();
    render_weather = false;
@@ -663,16 +717,16 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       setNewAlphaState((ALPHA_STATE)1);
       setNewBlendState((BLEND_STATE)0);
       setNewClipState((CLIP_STATE)1);
-      I3D_camera *cam = pCurrentCamera;
       if(scene->scn_callback_user & 2){
                               //callback after the scene, before the near sector
+         I3D_camera *cam = pCurrentCamera;
          in_scene_callback = true;
          setNewZBias(0);
          scene->scn_callback((SCN_CALLBACK_MESSAGE)1, 0, 0);
+         pCurrentCamera = cam;
          pCurrentScene = scene;
          in_scene_callback = false;
       }
-      pCurrentCamera = cam;
       if(scene->extra_sectors[2]->first_child && renderState[RS_DRAWVISUALS]){
                               //the near sector: own projection, the z-buffer cleared first
          AddFGHlpStruct.Clear();
@@ -682,7 +736,13 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          scene->SetViewProjMatrix(*pViewProjMatrix);
          m_pD3DDevice8->SetTransform(D3DTS_PROJECTION, (const D3DMATRIX*)&pCurrentCamera->m_proj_near);
          m_AddSectorFrames(scene->extra_sectors[2]);
-         m_SortRenderList();
+         {
+            int num = AddFGHlpStruct.fgroups.count;
+            AddFGHlpStruct.sort_list.Reserve(num);
+            while(num--)
+               AddFGHlpStruct.sort_list.Add(num, AddFGHlpStruct.fgroups.data[num].sort_key);
+            AddFGHlpStruct.sort_list.Sort();
+         }
          cVBMan.m_UnlockAllVBuffers();
          cIBMan.m_UnlockAllIBuffers();
          m_DrawRenderList();
@@ -710,7 +770,8 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                lf->Draw(false);
                if(IsAbsMrgZero(lf->visibility)){
                   lf->Release();
-                  scene->lensflares.fast_remove(i--);
+                  scene->lensflares.fast_remove(i);
+                  i--;
                }
             }
          }

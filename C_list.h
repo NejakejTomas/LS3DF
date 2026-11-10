@@ -137,6 +137,12 @@ public:
    void touch_reserved(){ reserved = reserved; }
                               //remove all elements, keep the memory (name not known)
    void reset(){ count = 0; }
+                              //add t if it is not in the list yet (name is ours; I3D_driver::Render calls the
+                              // push_back of its inlined body as LS3DF does only with this nested form)
+   void add_unique(const T &t){
+      if(!exist(t))
+         push_back(t);
+   }
 // LS3DF 0x100508d0
    bool exist(const T &t) const{
       T *p = data;

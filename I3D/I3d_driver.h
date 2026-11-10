@@ -170,7 +170,6 @@ class I3D_driver{
    void closeRender();
                               //render.cpp; parts of Render (inline)
    static void m_AddSectorFrames(I3D_sector *sct);
-   static void m_SortRenderList();
    static void m_DrawRenderList();
                               //render.cpp; PrecacheScene for frm, its siblings and their children (name is ours)
    static void m_PrecacheFrames(I3D_frame *frm);

@@ -163,6 +163,7 @@ public:
 // Move the sector from its scene's ring to the ring of scn (NULL = only remove it).
    void AddToRemoveFromSceneRing(I3D_scene *scn);
    void MakeReady();
+   I3D_light *GetFogLight() const{ return fog_light; }   //Insanity3D name
    const C_list<I3D_light*> &GetLights() const{ return lights; }   //name from Insanity3D's GetLights1
 
 
