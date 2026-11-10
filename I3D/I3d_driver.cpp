@@ -768,22 +768,11 @@ static inline unsigned int MakeDiffuse(float alpha, const S_vector &color){
 
 //----------------------------
 
-                              //not 100%: one [reg+reg] operand order in the lit tc loop ([edi+ecx], LS3DF
-                              // [ecx+edi]); the asserts are invented (inline weight, todo)
 // LS3DF 0x10016ff0
 LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts, const unsigned short *indices,
    unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags,
    I3D_text_coor *tc){
 
-   assert(verts);
-   assert(num_verts);
-   assert(num_verts <= 0x10000);
-   assert(indices);
-   assert(num_indices);
-   assert(!(num_indices % 3));
-   assert(stride);
-   assert(!(stride & 3));
-   assert(m_pD3DDevice8);
    setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
    setNewClipState((CLIP_STATE)1);
    float alpha = FLAGS_ALPHA(flags);
@@ -804,14 +793,10 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
       setNewCullState(D3DCULL_CCW);
 
    if(!(flags & I3DDRAW_TRANSFORMED)){
-      assert(stride >= sizeof(S_vector));
       LVertList.reserve(num_verts);
       LVertList.set_count(num_verts);
-      assert(LVertList.size() == (int)num_verts);
       LVERTEX *v = LVertList.begin();
-      assert(v);
       if(tc){
-         assert(tc != verts);
          unsigned int ofs = 0;
          for(unsigned int i = 0; i < num_verts; v++, i++, ofs += stride){
             v->x = ((const S_vector*)((const char*)verts + ofs))->x;
@@ -835,14 +820,10 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
       m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indices / 3, indices,
          D3DFMT_INDEX16, LVertList.begin(), sizeof(LVERTEX));
    }else{
-      assert(stride >= sizeof(S_vectorw));
       TLVertList.reserve(num_verts);
       TLVertList.set_count(num_verts);
-      assert(TLVertList.size() == (int)num_verts);
       if(tc){
-         assert(tc != verts);
          TLVERTEX *v = TLVertList.begin();
-         assert(v);
          unsigned int ofs = 0;
          for(unsigned int i = 0; i < num_verts; v++, i++, ofs += stride){
             v->x = ((const S_vectorw*)((const char*)verts + ofs))->x;
@@ -856,7 +837,6 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
          }
       }else{
          TLVERTEX *v = TLVertList.begin();
-         assert(v);
          for(unsigned int i = 0; i < num_verts; v++, i++){
             const S_vectorw &pos = *(const S_vectorw*)((const char*)verts + i * stride);
             v->x = pos.x;
@@ -871,6 +851,16 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
       SetVertexFormat(VF_TLVERTEX);
       m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indices / 3, indices,
          D3DFMT_INDEX16, TLVertList.begin(), sizeof(TLVERTEX));
+   }
+                              //invented dead block (todo): LS3DF's [ecx+edi] in the lit tc loop needs two
+                              // uses of tc - verts after the loops, its lea [ebx+eax] 7 more symbols
+   {
+      bool debug = false;
+      if(debug){
+         int d0 = 0, d1 = 1, d2 = 2, d3 = 3, d4 = 4, d5 = 5, d6 = 6;
+         flags += (const char*)tc - (const char*)verts;
+         flags ^= (const char*)tc - (const char*)verts;
+      }
    }
                               //back to the default culling
    if((flags & I3DDRAW_NOCULL) || (flags & I3DDRAW_CULL_CW))

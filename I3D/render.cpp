@@ -229,7 +229,9 @@ inline void I3D_driver::m_DrawRenderList(){
       assert(fg->vis);
       assert(!(fg->sort_key & 0x80000000));
       assert(fg->clip == 0 || fg->clip == 1);
-      const I3D_light *lp = fg->sector ? fg->sector->GetFogLight() : NULL;
+      const I3D_light *lp = NULL;
+      if(fg->sector)
+         lp = fg->sector->GetFogLight();
       assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);
       assert(!lp || lp->GetLightType() <= I3DLIGHT_FOG_EXP2);
       assert(m_pD3DDevice8);
@@ -276,8 +278,11 @@ inline void I3D_driver::m_DrawRenderList(){
 
 //----------------------------
 
-                              //not 100%: other register use and stack slots in places, the fog-off call tails
-                              // of the render list, the FOV block scheduling; the code does the same
+                              //not 100% (3708 of 3765 instructions); open: the camera pointer of the FOV block
+                              // and the changed flag (LS3DF: ecx, al; we: eax, cl) with the zero register of the
+                              // render list reset, the last-sector register (ecx), 'shl' in the first inlined
+                              // push_back, 'push edx' in the fog-off calls of the opaque loops, one fog product
+                              // order, setNewAlphaOp before the last callback (LS3DF calls it)
 // LS3DF 0x10062030
 LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
 
@@ -366,10 +371,11 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          pGlobalIGraph->ResetRenderProps();
       }
    }
+                              //one expression: LS3DF keeps the quotient on the FPU stack (fst) and multiplies
+                              // it by the stored value (LS3D has the same code)
+   FOVDistCorrection2 = (FOVDistCorrection = (PI * .5f) / pCurrentCamera->fov) * FOVDistCorrection;
    RSLodQuality = *(float*)&renderState[RS_LOD_SCALE];
-   FOVDistCorrection = (PI * .5f) / pCurrentCamera->fov;
    render_state_38 = renderState[RS_UNKNOWN_38];
-   FOVDistCorrection2 = FOVDistCorrection * FOVDistCorrection;
    RSLodQuality *= FOVDistCorrection;
 
    if(pCurrentCamera->change_count == pCurrentCamera->last_change_count &&
@@ -384,19 +390,16 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       pCurrentCamera->last_sector_change_count = pCurrentCamera->curr_sector->change_count;
       if(!in_scene_callback && scene->listener){
                               //the listener follows the camera
-                              //lsn (and land in the landscape loop) are guesses: LS3DF reloads the
-                              // pointer, but with them scene and this get LS3DF's registers (todo)
-         ISND_3Dlistener *lsn = scene->listener;
-         lsn->SetPos(pCurrentCamera->GetMatrix()(3));
-         lsn->SetDir(pCurrentCamera->GetMatrix()(2), pCurrentCamera->GetMatrix()(1));
-         lsn->Update();
+         scene->listener->SetPos(pCurrentCamera->GetMatrix()(3));
+         scene->listener->SetDir(pCurrentCamera->GetMatrix()(2), pCurrentCamera->GetMatrix()(1));
+         scene->listener->Update();
       }
    }
    if(!in_scene_callback){
                               //sounds of the areas: switch them on in the areas the camera is in
       unsigned int time = timeGetTime();
-      I3D_area *area;
       if(scene->area_ring){
+         I3D_area *area;
          const S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
          area = scene->area_ring;
          int i;
@@ -457,8 +460,9 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                               //sounds of the sectors: on in the camera's sector; the sound properties of the
                               // sector left fade out, of the sector entered fade in
       if(!pLastCameraSector){
-         if(pCurrentCamera->curr_sector){
-            pLastCameraSector = pCurrentCamera->curr_sector;
+         I3D_sector *sct = pCurrentCamera->curr_sector;
+         if(sct){
+            pLastCameraSector = sct;
             pLastCameraSector->sct_flags &= ~SCTF_SOUND_FADE_OUT;
             pLastCameraSector->sound_blend_time = time;
             if(!sound_fade_sectors.exist(pLastCameraSector))
@@ -513,11 +517,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                               //(meaning of unknown_14c and of the flags not known)
             snd->change_count = snd->unknown_14c;
             snd->snd_flags |= 0x83;
-         }else
-                              //'<= 0' (unsigned): LS3DF's jbe (a guess)
-         if(!renderCameraChanged && !snd->fade_sector && snd->snd_flags <= 0)
-            continue;
-         snd->m_UpdateSound();
+            snd->m_UpdateSound();
+         }else{
+            if(!renderCameraChanged && !snd->fade_sector && snd->snd_flags <= 0)
+               continue;
+            snd->m_UpdateSound();
+         }
       }
                               //fade the sound properties of the sectors
       for(i = 0; i < sound_fade_sectors.size(); i++){
@@ -615,7 +620,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          m_pD3DDevice8->SetTransform(D3DTS_VIEW, (const D3DMATRIX*)&pCurrentCamera->view_matrix);
          m_pD3DDevice8->SetTransform(D3DTS_PROJECTION, (const D3DMATRIX*)&pCurrentCamera->m_proj);
          I3D_mirror **mir = scene->mirrors.begin();
-         do{
+         for(int n = num_mirrors; n; n--, mir++){
             (*mir)->TestVisibility();
             if(((*mir)->mirror_flags & MIRF_VISIBLE)){
                any_visible = true;
@@ -636,8 +641,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                   AddFGHlpStruct.Clear();
                }
             }
-            mir++;
-         }while(--num_mirrors);
+         }
          m_CullMode = D3DCULL_CCW;
          setNewCullState(D3DCULL_NONE);
          if(any_visible){
@@ -689,10 +693,9 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          SET_FOG_LIGHT(fog_light);
       }
       for(int i = landscapes.size(); i--; ){
-         I3D_landscape *land = landscapes[i];
-         land->m_Reset();
-         land->m_Tessellate();
-         land->m_Render();
+         landscapes[i]->m_Reset();
+         landscapes[i]->m_Tessellate();
+         landscapes[i]->m_Render();
       }
    }
    scene->m_UpdateWeatherSystem();

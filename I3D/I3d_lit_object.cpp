@@ -123,8 +123,9 @@ void *I3D_lit_object::GetRectInfos(int lod, int level){
 
 //----------------------------
 
-                              //not 100%: other register and stack slot choice (LS3DF keeps 'light_map' in ebp
-                              // and the 3 x 3 row counter on the stack)
+                              //not 100%: stack slots (LS3DF's frame is 0x24, ours 0x14; LS3DF keeps 'pitch',
+                              // 'src', 'dst' in the dead parameter slots), registers of the 'dst' computation and
+                              // the 3 x 3 color shifts, resize test branch order (LS3DF: 'src = rect->data' first)
 // LS3DF 0x10021830
 void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
 
@@ -143,17 +144,18 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
       return;
    RECTANGLE_INFO *rect = lit_level.lods[lod]->rect_infos;
    for(int i = lit_level.lods[lod]->num_rect_infos; i; i--, rect++){
-      ITexture *texture = light_map->texture;
       bool rotated;
       int x;
       if(rect->u < LM_RECT_ROTATED_U){
          rotated = false;
-         x = (int)(texture->size_x * rect->u);
+         x = (int)(light_map->texture->size_x * rect->u);
       }else{
          rotated = true;
-         x = (int)(texture->size_x * (rect->u - LM_RECT_ROTATED_U));
+                              //a float local: LS3DF converts the size before the subtraction (a guess, todo)
+         float size_x = light_map->texture->size_x;
+         x = (int)(size_x * (rect->u - LM_RECT_ROTATED_U));
       }
-      int y = (int)(texture->size_y * rect->v);
+      int y = (int)(light_map->texture->size_y * rect->v);
       unsigned char *dst = bits + y * pitch + x * LM_PIXEL_SIZE;
       if(rect->lm_size_x == LM_COLOR_RECT_SIZE && rect->lm_size_y == LM_COLOR_RECT_SIZE){
                               //3 x 3 rectangle: 'data' is the color
