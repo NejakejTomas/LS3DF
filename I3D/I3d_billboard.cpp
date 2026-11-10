@@ -1041,8 +1041,7 @@ inline void I3D_lensflare::GetFlareSize(const I3D_material *mat, int tex_size[2]
 }
 
 //----------------------------
-                              //not 100%: scheduling of the '* .5f' in both projections and of the single
-                              // flare's first diffuse store; behavior checked against LS3DF
+
 // LS3DF 0x10009890
 void I3D_lensflare::Draw(bool visible){
    TLVERTEX verts[4];
@@ -1143,8 +1142,8 @@ void I3D_lensflare::Draw(bool visible){
       }
       pw = 1.0f / pw;
       p *= m;
-      p.x = (p.x * pw + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
-      p.y = (1.0f - p.y * pw) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
+      p.x = p.x * pw * (m_D3DViewPort8.Width * .5f) + (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
+      p.y = -p.y * pw * (m_D3DViewPort8.Height * .5f) + (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
       float x0 = p.x - w * .5f, y0 = p.y - h * .5f, x1 = p.x + w * .5f, y1 = p.y + h * .5f;
       unsigned int diffuse = (FloatToInt(alpha * visibility * 255.0f) << 24) | (FloatToInt(color.x * 255.0f) << 16) |
          (FloatToInt(color.y * 255.0f) << 8) | FloatToInt(color.z * 255.0f);
@@ -1179,8 +1178,10 @@ void I3D_lensflare::Draw(bool visible){
          if(!(pw <= 0.0f)){
             pw = 1.0f / pw;
             p *= m;
-            p.x = (p.x * pw + 1.0f) * (m_D3DViewPort8.Width * .5f) + m_D3DViewPort8.X;
-            p.y = (1.0f - p.y * pw) * (m_D3DViewPort8.Height * .5f) + m_D3DViewPort8.Y;
+            p.x = p.x * pw * (m_D3DViewPort8.Width * .5f) + (m_D3DViewPort8.Width * .5f) +
+               m_D3DViewPort8.X;
+            p.y = -p.y * pw * (m_D3DViewPort8.Height * .5f) + (m_D3DViewPort8.Height * .5f) +
+               m_D3DViewPort8.Y;
             w *= .5f;
             float x0 = p.x - w;
             h *= .5f;
