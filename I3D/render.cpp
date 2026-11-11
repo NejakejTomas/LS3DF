@@ -44,7 +44,7 @@ unsigned int RenderNumberMinus1; //LS3DF 0x100bfda0, RenderNumber - 1
                               //LS3D names (place in the data section not checked)
 I3D_scene *pCurrentScene;     //LS3DF 0x101c4cf4
 float FOVDistCorrection;      //LS3DF 0x101c4ca0
-float RSLodQuality;           //LS3DF 0x101c4ca4
+CONVERT_UNION RSLodQuality;   //LS3DF 0x101c4ca4
 const S_matrix *pViewProjMatrix; //LS3DF 0x101c4cd0 (LS3D: const S_matrix *const, written by a cast)
 float FOVDistCorrection2;     //LS3DF 0x101c4cd4
 bool renderCameraChanged;     //LS3DF 0x101c4ce0
@@ -210,12 +210,7 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
                               // part
 inline void I3D_driver::m_DrawRenderList(){
 
-                              //the asserts are ours: LS3DF's inline decisions need 26 of them here (24 to 28
-                              // give LS3DF's calls; todo)
-   assert(pCurrentScene);
-   assert(pCurrentCamera);
-   assert(m_pD3DDevice8);
-   assert(AddFGHlpStruct.num_opaque >= 0);
+                              //the asserts are ours: LS3DF's inline decisions need 22 of them here (todo)
    assert(AddFGHlpStruct.num_alpha >= 0);
    assert(AddFGHlpStruct.num_opaque + AddFGHlpStruct.num_alpha == AddFGHlpStruct.fgroups.count);
    assert(AddFGHlpStruct.sort_list.Count() == (unsigned int)AddFGHlpStruct.fgroups.count);
@@ -229,14 +224,15 @@ inline void I3D_driver::m_DrawRenderList(){
       assert(fg->vis);
       assert(!(fg->sort_key & 0x80000000));
       assert(fg->clip == 0 || fg->clip == 1);
-      const I3D_light *lp = NULL;
-      if(fg->sector)
-         lp = fg->sector->GetFogLight();
-      assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);
-      assert(!lp || lp->GetLightType() <= I3DLIGHT_FOG_EXP2);
-      assert(m_pD3DDevice8);
-      assert(pCurrentCamera);
-      SET_FGROUP_FOG(lp, fg->vis);
+      if(fg->sector){
+         const I3D_light *lp = fg->sector->GetFogLight();
+         assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);
+         assert(!lp || lp->GetLightType() <= I3DLIGHT_FOG_EXP2);
+         assert(m_pD3DDevice8);
+         assert(pCurrentCamera);
+         SET_FGROUP_FOG(lp, fg->vis);
+      }else
+         setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
       if(fg->clip)
          setNewClipState((CLIP_STATE)1);
       else
@@ -278,21 +274,31 @@ inline void I3D_driver::m_DrawRenderList(){
 
 //----------------------------
 
-                              //not 100% (3708 of 3765 instructions); open: the camera pointer of the FOV block
-                              // and the changed flag (LS3DF: ecx, al; we: eax, cl) with the zero register of the
-                              // render list reset, the last-sector register (ecx), 'shl' in the first inlined
-                              // push_back, 'push edx' in the fog-off calls of the opaque loops, one fog product
-                              // order, setNewAlphaOp before the last callback (LS3DF calls it)
+                              //ours (todo): 6 calls at the start of Render give LS3DF's inline weight and its
+                              // 42 unused locals the compiler symbols that LS3DF's fog product order in the
+                              // mirror pass needs (37 to 47 more before it; docs/codegen.md); what the original
+                              // had there is not known
+static inline void RenderPad(){
+   int pad0 = 0;
+   int pad1 = 1;
+   int pad2 = 2;
+   int pad3 = 3;
+   int pad4 = 4;
+   int pad5 = 5;
+   int pad6 = 6;
+}
+
+//----------------------------
+
 // LS3DF 0x10062030
 LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
 
-                              //the asserts are ours: they give LS3DF's inline weight (todo)
-   assert(this);
-   assert(pI3DDriver == this);
-   assert(m_pD3DDevice8);
-   assert(pGlobalIGraph);
-   assert(pPERender);
-   assert(renderState);
+   RenderPad();
+   RenderPad();
+   RenderPad();
+   RenderPad();
+   RenderPad();
+   RenderPad();
    if(!scene)
       return I3DERR_GENERIC;
    if(!I3DIsInit)
@@ -374,9 +380,9 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                               //one expression: LS3DF keeps the quotient on the FPU stack (fst) and multiplies
                               // it by the stored value (LS3D has the same code)
    FOVDistCorrection2 = (FOVDistCorrection = (PI * .5f) / pCurrentCamera->fov) * FOVDistCorrection;
-   RSLodQuality = *(float*)&renderState[RS_LOD_SCALE];
    render_state_38 = renderState[RS_UNKNOWN_38];
-   RSLodQuality *= FOVDistCorrection;
+   RSLodQuality.i = renderState[RS_LOD_SCALE];
+   RSLodQuality.f *= FOVDistCorrection;
 
    if(pCurrentCamera->change_count == pCurrentCamera->last_change_count &&
       pCurrentCamera->curr_sector->change_count == pCurrentCamera->last_sector_change_count &&
@@ -459,22 +465,19 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       }
                               //sounds of the sectors: on in the camera's sector; the sound properties of the
                               // sector left fade out, of the sector entered fade in
-      if(!pLastCameraSector){
-         I3D_sector *sct = pCurrentCamera->curr_sector;
-         if(sct){
-            pLastCameraSector = sct;
-            pLastCameraSector->sct_flags &= ~SCTF_SOUND_FADE_OUT;
-            pLastCameraSector->sound_blend_time = time;
-            if(!sound_fade_sectors.exist(pLastCameraSector))
-               sound_fade_sectors.push_back(pLastCameraSector);
-            for(int i = pLastCameraSector->sound_list.size(); i--; ){
-               I3D_sound *snd = pLastCameraSector->sound_list[i];
-               if(!(snd->snd_flags & SNDF_IN_SECTOR)){
-                  snd->fade_sector = pLastCameraSector;
-                  if(snd->sound_state == SNDSTATE_3)
-                     snd->m_SetState(SNDSTATE_4);
-                  snd->snd_flags |= SNDF_IN_SECTOR;
-               }
+      if(!pLastCameraSector && pCurrentCamera->curr_sector){
+         pLastCameraSector = pCurrentCamera->curr_sector;
+         pLastCameraSector->sct_flags &= ~SCTF_SOUND_FADE_OUT;
+         pLastCameraSector->sound_blend_time = time;
+         if(!sound_fade_sectors.exist(pLastCameraSector))
+            sound_fade_sectors.push_back(pLastCameraSector);
+         for(int i = pLastCameraSector->sound_list.size(); i--; ){
+            I3D_sound *snd = pLastCameraSector->sound_list[i];
+            if(!(snd->snd_flags & SNDF_IN_SECTOR)){
+               snd->fade_sector = pLastCameraSector;
+               if(snd->sound_state == SNDSTATE_3)
+                  snd->m_SetState(SNDSTATE_4);
+               snd->snd_flags |= SNDF_IN_SECTOR;
             }
          }
       }else
@@ -555,8 +558,11 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                               //with hardware T&L (meaning not checked)
       if(m_HardwareCaps & 1){
          I3D_mirror **mir = scene->mirrors.begin();
-         for(i = scene->mirrors.size(); i; i--, mir++)
+         i = scene->mirrors.size();
+         while(i--){
             (*mir)->Tick(0);
+            mir++;
+         }
       }
    }
                               //the render list
@@ -874,7 +880,7 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
                if(!(vis->vis_flags & VISF_40000))
                   vis->UpdateWBoundProc();
                AddFGHlpStruct.cam_pos = vis->bound_volume_w.bsphere.pos;
-               RSLodQuality = 1.0f / vis->world_scale;
+               RSLodQuality.f = 1.0f / vis->world_scale;
                float dist = (float)sqrt(sqrt(obj->mesh->GetLOD(i)->lod_range));
                AddFGHlpStruct.cam_pos.z += (dist + prev_dist) * .5f;
                vis->m_AddFGroups();
@@ -884,7 +890,7 @@ void I3D_driver::m_PrecacheFrames(I3D_frame *frm){
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
             AddFGHlpStruct.cam_pos = vis->bound_volume_w.bsphere.pos;
-            RSLodQuality = 1.0f / vis->world_scale;
+            RSLodQuality.f = 1.0f / vis->world_scale;
             vis->m_AddFGroups();
          }
                               //the entries are not drawn

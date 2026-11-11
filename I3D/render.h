@@ -139,7 +139,16 @@ extern unsigned int RenderNumber;  //incremented by each I3D_driver::Render (the
 extern unsigned int RenderNumberMinus1;
 extern float FOVDistCorrection;    //(PI / 2) / camera FOV
 extern float FOVDistCorrection2;   //FOVDistCorrection squared
-extern float RSLodQuality;         //RS_LOD_SCALE * FOVDistCorrection
+                              //a value read as float or as int (LS3D name, from the mangled name of
+                              // RSLodQuality; members are ours: the float is read through an inline function,
+                              // I3D_singlemesh::m_AddFGroups needs its inline weight)
+union CONVERT_UNION{
+   float f;
+   int i;
+
+   operator float() const{ return f; }
+};
+extern CONVERT_UNION RSLodQuality; //RS_LOD_SCALE * FOVDistCorrection
 extern const S_matrix *pViewProjMatrix;   //view-projection matrix of the current render pass
 extern bool renderCameraChanged;   //the camera or its sector changed since the last frame
 
