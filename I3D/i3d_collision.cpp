@@ -217,49 +217,53 @@ I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, unsi
 }
 
 //----------------------------
-                              //can the ray hit box bb (name ours; inline: LS3DF calls the S_vector operators in it
-                              // out of line, as an inlined body gets only the rest of the inline budget)
-inline bool TestColGeoBBox(const I3D_bbox &bb){
-   if(col_from.x >= bb.min.x && col_from.x <= bb.max.x &&
-      col_from.y >= bb.min.y && col_from.y <= bb.max.y &&
-      col_from.z >= bb.min.z && col_from.z <= bb.max.z)
+                              //can the ray hit the box bb_min - bb_max (name ours; inline: LS3DF calls the S_vector
+                              // operators in it out of line, as an inlined body gets only the rest of the inline
+                              // budget)
+inline bool TestColGeoBBox(const S_vector &bb_min, const S_vector &bb_max){
+   if(col_from.x >= bb_min.x && col_from.x <= bb_max.x &&
+      col_from.y >= bb_min.y && col_from.y <= bb_max.y &&
+      col_from.z >= bb_min.z && col_from.z <= bb_max.z)
       return true;
                               //the line of the ray against the box: separating axes dir x (x, y, z axis)
-   S_vector diff = S_vector(bb.max.x + bb.min.x, bb.max.y + bb.min.y, bb.max.z + bb.min.z);
-   S_vector center = diff * .5f;
+   S_vector center = (bb_max + bb_min) * .5f;
    S_vector to_center = center - col_from;
    float d = col_dir.x * to_center.x + col_dir.y * to_center.y + col_dir.z * to_center.z;
-   diff = center - (col_from + col_dir * d);
-   S_vector half_size = (bb.max - bb.min) * .5f;
-   float abs_y = (float)fabs(col_dir.y);
-   float abs_z = (float)fabs(col_dir.z);
-   if(fabs(col_dir.z * diff.y - diff.z * col_dir.y) > abs_y * half_size.z + abs_z * half_size.y)
+   S_vector point_on_line = col_from + col_dir * d;
+   S_vector diff = center - point_on_line;
+   S_vector half_size = (bb_max - bb_min) * .5f;
+   float rhs = half_size.y * (float)fabs(col_dir.z) + half_size.z * (float)fabs(col_dir.y);
+   if(fabs(col_dir.z * diff.y - diff.z * col_dir.y) > rhs)
       return false;
-   if(fabs(diff.z * col_dir.x - diff.x * col_dir.z) > fabs(col_dir.x) * half_size.z + abs_z * half_size.x)
+   rhs = half_size.x * (float)fabs(col_dir.z) + half_size.z * (float)fabs(col_dir.x);
+   if(fabs(diff.z * col_dir.x - diff.x * col_dir.z) > rhs)
       return false;
-   if(fabs(diff.x * col_dir.y - col_dir.x * diff.y) > fabs(col_dir.x) * half_size.y + abs_y * half_size.x)
+   rhs = half_size.x * (float)fabs(col_dir.y) + half_size.y * (float)fabs(col_dir.x);
+   if(fabs(diff.x * col_dir.y - col_dir.x * diff.y) > rhs)
       return false;
    return true;
 }
 
 //----------------------------
-                              //does the ray hit sphere bs (name ours; inline as TestColGeoBBox)
+                              //does the ray hit sphere bs (name ours; inline as TestColGeoBBox; Insanity3D's
+                              // pickBSphereTest)
 inline bool TestColGeoBSphere(const I3D_bsphere &bs){
-   S_vector to_center = bs.pos - col_from;
-   float d = to_center.Dot(col_dir);
-   if(d < -bs.radius)
+   float u = (bs.pos - col_from).Dot(col_dir);
+   if(u < -bs.radius)
       return false;
-   if(!(col_flags & TCF_RAY) && d > col_dir_len + bs.radius)
+   if(!(col_flags & TCF_RAY) && u > col_dir_len + bs.radius)
       return false;
-   S_vector diff = (col_from + col_dir * d) - bs.pos;
-   return (diff.Dot(diff) < bs.radius * bs.radius);
+   S_vector point_on_line = col_from + col_dir * u;
+   S_vector dir = point_on_line - bs.pos;
+   float dist_2 = dir.Dot(dir);
+   if(dist_2 >= (bs.radius * bs.radius))
+      return false;
+   return true;
 }
 
 //----------------------------
                               //test the ray against frm's hierarchy: skip it if the ray misses its hierarchy box,
                               // test its visual if the ray hits the visual's sphere, then the children
-                              //not 100%: inline budget: LS3DF calls all S_vector operators of the box and sphere
-                              // tests out of line (we inline some); stack layout
 // LS3DF 0x1000e370
 void __fastcall TestColGeoFrame(I3D_frame *frm){
    if(frm == col_skip_frame)
@@ -268,7 +272,7 @@ void __fastcall TestColGeoFrame(I3D_frame *frm){
       return;
    const I3D_bvolume &hr_bvol = frm->GetHRBoundVolW();
    if(hr_bvol.bbox.IsValid()){
-      if(!TestColGeoBBox(hr_bvol.bbox))
+      if(!TestColGeoBBox(hr_bvol.bbox.min, hr_bvol.bbox.max))
          return;
    }else{
                               //sectors are always entered
