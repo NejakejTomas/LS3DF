@@ -124,11 +124,16 @@ static C_list<TEXBL_STRUCT> tex_blocks(3);
 
 //----------------------------
 
+                              //the 3 asserts are invented: m_CreateLM needs 3 or more for LS3DF's inline
+                              // decisions (see docs/todo-after-matching.md)
 inline void LightMap::m_EraseRectList(TEXBL_STRUCT *tb){
 
+   assert(tb);
+   assert(tb->offsets.size() >= 0);
    tb->offsets.clear();
    RECT_STRUCT *rs = tb->first_rect;
    while(rs){
+      assert(tb->rect_area >= rs->area);
       RECT_STRUCT *next = rs->next;
       tb->rect_area -= rs->area;
       delete rs;
@@ -139,7 +144,7 @@ inline void LightMap::m_EraseRectList(TEXBL_STRUCT *tb){
 //----------------------------
 
                               //not 100%: LS3DF inlines one more TEXBL_STRUCT::operator= (ours is 26 bytes longer)
-                              //the 40 asserts are invented: their count gives LS3DF's inline decisions (see
+                              //the 44 asserts are invented: their count gives LS3DF's inline decisions (see
                               // docs/todo-after-matching.md)
 // LS3DF 0x1005d550
 LightMap::~LightMap(){
@@ -232,6 +237,10 @@ LightMap::~LightMap(){
    }
    assert(tb.texture == texture);
    assert(i == tex_blocks.size());
+   assert(i >= 0);
+   assert(tb.first_rect);
+   assert(tb.last_rect);
+   assert(tb.rect_area >= 0);
    tex_blocks.push_back(tb);
 }
 
@@ -589,9 +598,6 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int size_x, int size_y, unsigned cha
 
 //----------------------------
 
-                              //not 100%: stack slots (other sharing of slots), one register choice in the resize
-                              // loop (address of rect); calls and code shape are LS3DF's (docs/codegen.md,
-                              // "LightMap::m_CreateLM")
 // LS3DF 0x1005e3f0
 bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_indices, unsigned int *lm_memory){
 
@@ -661,12 +667,8 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
    }
                               //no room: try new textures of all sizes, take the one with the least free area
    C_list<TEXBL_STRUCT> new_blocks(3);
-   unsigned int max_size_y = m_MaxTextureHeight;
-   if(max_size_y >= 512)
-      max_size_y = 512;
-   unsigned int max_size_x = m_MaxTextureWidth;
-   if(max_size_x >= 512)
-      max_size_x = 512;
+   unsigned int max_size_y = min(m_MaxTextureHeight, 512);
+   unsigned int max_size_x = min(m_MaxTextureWidth, 512);
    if(!best){
       for(;;){
          for(int size_y = 128; size_y <= (int)max_size_y; size_y <<= 1){
@@ -711,9 +713,9 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
          dbgPrintf("m_CreateLM() - !! NEVESLO !! => zmensuji %i LM na ctvrtinu.", rect_indices.size());
          int old_total_area = total_area;
          for(int j = 0; j < rect_indices.size(); j++){
-            RECTANGLE_INFO *rect = &ri[rect_indices[j]];
-            if(rect->lm_size_x < 4 || rect->lm_size_y < 4)
+            if(ri[rect_indices[j]].lm_size_x < 4 || ri[rect_indices[j]].lm_size_y < 4)
                continue;
+            RECTANGLE_INFO *rect = &ri[rect_indices[j]];
             total_area -= rect->area;
             unsigned short new_size_x = (rect->lm_size_x >> 1) < 4 ? 4 : rect->lm_size_x >> 1;
             unsigned short new_size_y = (rect->lm_size_y >> 1) < 4 ? 4 : rect->lm_size_y >> 1;
@@ -795,7 +797,9 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             unsigned short *src = (unsigned short*)rect.lm_data;
             unsigned int pitch16 = pitch / 2;
             unsigned short *dst = (unsigned short*)bits + pitch16 * y + x;
+            int skip;
             if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
+               skip = pitch16 - LM_COLOR_RECT_SIZE;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                unsigned int color = (unsigned int)rect.data;
@@ -806,7 +810,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                for(int row = LM_COLOR_RECT_SIZE; row; row--){
                   for(int col = LM_COLOR_RECT_SIZE; col; col--)
                      *dst++ = pixel;
-                  dst += pitch16 - LM_COLOR_RECT_SIZE;
+                  dst += skip;
                }
             }else if(rotated){
                rect.u = (float)x / (float)best->size_x + LM_RECT_ROTATED_U;
@@ -818,7 +822,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                   dst++;
                }
             }else{
-               int skip = pitch / 2 - rect.lm_size_x;
+               skip = pitch16 - rect.lm_size_x;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                for(int row = 0; row < rect.lm_size_y; row++){
@@ -875,8 +879,9 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             unsigned char *dst_r = bits + texture->SizeX1() * y + x;
             unsigned char *dst_g = dst_r + texture->SizeX1() * texture->SizeY1();
             unsigned char *dst_b = dst_r + texture->SizeX1() * texture->SizeY1() * 2;
+            int skip;
             if(rect.lm_size_x == LM_COLOR_RECT_SIZE && rect.lm_size_y == LM_COLOR_RECT_SIZE){
-               int skip = best->size_x - LM_COLOR_RECT_SIZE;
+               skip = best->size_x - LM_COLOR_RECT_SIZE;
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
                unsigned int color = (unsigned int)rect.data;
@@ -905,7 +910,7 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
             }else{
                rect.u = (float)x / (float)best->size_x;
                rect.v = (float)y / (float)best->size_y;
-               int skip = best->size_x - rect.lm_size_x;
+               skip = best->size_x - rect.lm_size_x;
                for(int row = 0; row < rect.lm_size_y; row++){
                   m_FillLineRGB(&src, &dst_r, &dst_g, &dst_b, rect.lm_size_x, 1);
                   dst_r += skip;
