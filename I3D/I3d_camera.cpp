@@ -240,6 +240,11 @@ void I3D_camera::SetAspectRatio(float aspect){
 
 // LS3DF 0x1000b9d0
 void I3D_camera::UpdateSector(){
+                              //unused (ours): inlined into UpdateV, their symbols give its plane
+                              // normalizes LS3DF's square order (guess, todo; docs/codegen.md,
+                              // "The same order measured cleanly")
+   int unused_0 = 0, unused_1 = 0, unused_2 = 0, unused_3 = 0, unused_4 = 0, unused_5 = 0, unused_6 = 0,
+      unused_7 = 0;
    if(scene)
       curr_sector = scene->GetSector((const S_vector&)GetMatrix().m[3], curr_sector);
    else{
@@ -254,7 +259,8 @@ void I3D_camera::UpdateSector(){
                               //S_vector::NormalizeNormal as a free function (name ours): LS3D and LS3DF reach
                               // the plane normals through a parameter (a member gives the reversed order of
                               // the squares); __forceinline as NormalizeNormal (user, 2026-11-03; a body
-                              // written out by hand counts for the inline weight; docs/todo-after-matching.md)
+                              // written out by hand counts for the inline weight; docs/todo-after-matching.md);
+                              // sq reused for 1 / length as in NormalizeNormal (one symbol less per plane)
 __forceinline void NormalizePlaneNormal(S_vector &v){
    float sq = v.x*v.x + v.y*v.y + v.z*v.z;
    if(fabs(sq - 1.0f) < MRG_ZERO)
@@ -269,16 +275,20 @@ __forceinline void NormalizePlaneNormal(S_vector &v){
       }
       return;
    }
-   float inv_mag = 1.0f / (float)sqrt(sq);
-   v.x = inv_mag * v.x;
-   v.y = inv_mag * v.y;
-   v.z = inv_mag * v.z;
+   sq = 1.0f / (float)sqrt(sq);
+   v.x = sq * v.x;
+   v.y = sq * v.y;
+   v.z = sq * v.z;
 }
 
                               //normalize normal and set n, d to the plane through p (name ours; only
                               // the first near plane uses it: LS3DF calls its Dot, a nested site; the
                               // normalize inside makes it heavy enough for that)
 inline void SetPlane(S_frustum_normal &n, float &d, S_vector &normal, const S_vector &p){
+                              //unused (ours): symbols after the last perspective plane block; they
+                              // give the ortho blocks of UpdateV LS3DF's square order (guess, todo)
+   int unused_0 = 0, unused_1 = 0, unused_2 = 0, unused_3 = 0, unused_4 = 0, unused_5 = 0, unused_6 = 0,
+      unused_7 = 0, unused_8 = 0, unused_9 = 0;
    NormalizePlaneNormal(normal);
    d = -normal.Dot(p);
    (S_vector&)n = normal;
@@ -317,14 +327,24 @@ inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, co
 #define CORNER_SCALE          100.0f
 
                               //the asserts (ours, also in SetFrustumPlane) give the function LS3DF's inline
-                              // budget (docs/codegen.md, "Inlining")
-                              //not 100%: square order of the normalize of the perspective backdrop
-                              // plane 4, three temporaries at the frame end in another order;
-                              // docs/codegen.md, "Open problems"
+                              // budget (docs/codegen.md, "Inlining"; 11 to 15 of the _finite ones match)
 // LS3DF 0x1000ba30
 void I3D_camera::UpdateV(){
    assert(fov > 0.0f);
    assert(aspect_ratio > 0.0f);
+   assert(_finite(fov));
+   assert(_finite(aspect_ratio));
+   assert(_finite(range_n));
+   assert(_finite(range_f));
+   assert(_finite(near_range_n));
+   assert(_finite(near_range_f));
+   assert(_finite(ortho_scale));
+   assert(_finite(near_half_x));
+   assert(_finite(near_half_y));
+   assert(_finite(near_proj_half_x));
+   assert(_finite(near_proj_half_y));
+   assert(_finite(matrix.m[2][0]) && _finite(matrix.m[2][1]) && _finite(matrix.m[2][2]));
+   assert(_finite(matrix.m[3][0]) && _finite(matrix.m[3][1]) && _finite(matrix.m[3][2]));
    UpdateSector();
                               //view matrix: inverse of the world matrix (transposed rotation)
    view_matrix.Identity();
@@ -481,27 +501,25 @@ void I3D_camera::UpdateV(){
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_3, near_corner_2);
          NormalizePlaneNormal(pl.normal);
-                              //a local d in planes 2-4 (not pl.d): the counted symbols give
-                              // backdrop plane 3 LS3DF's square order (guess, todo)
-         float d = -pl.normal.Dot(pos);
+         pl.d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[2] = pl.normal;
-         frustum[I3D_FRUSTUM_NEAR].d[2] = d;
+         frustum[I3D_FRUSTUM_NEAR].d[2] = pl.d;
       }
       {
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_2, near_corner_0);
          NormalizePlaneNormal(pl.normal);
-         float d = -pl.normal.Dot(pos);
+         pl.d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[3] = pl.normal;
-         frustum[I3D_FRUSTUM_NEAR].d[3] = d;
+         frustum[I3D_FRUSTUM_NEAR].d[3] = pl.d;
       }
       {
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_1, near_corner_3);
          NormalizePlaneNormal(pl.normal);
-         float d = -pl.normal.Dot(pos);
+         pl.d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[4] = pl.normal;
-         frustum[I3D_FRUSTUM_NEAR].d[4] = d;
+         frustum[I3D_FRUSTUM_NEAR].d[4] = pl.d;
       }
    }
 }
