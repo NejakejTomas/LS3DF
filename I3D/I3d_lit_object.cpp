@@ -123,9 +123,6 @@ void *I3D_lit_object::GetRectInfos(int lod, int level){
 
 //----------------------------
 
-                              //not 100%: stack slots (LS3DF's frame is 0x24, ours 0x14; LS3DF keeps 'pitch',
-                              // 'src', 'dst' in the dead parameter slots), registers of the 'dst' computation and
-                              // the 3 x 3 color shifts, resize test branch order (LS3DF: 'src = rect->data' first)
 // LS3DF 0x10021830
 void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
 
@@ -144,57 +141,57 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod, int level){
       return;
    RECTANGLE_INFO *rect = lit_level.lods[lod]->rect_infos;
    for(int i = lit_level.lods[lod]->num_rect_infos; i; i--, rect++){
-      bool rotated;
-      int x;
+                              //LS3DF's frame has the 12 bytes of this struct, only 'rotated' in memory
+      OFFSET_STRUCT os;
+      unsigned char *resized;
       if(rect->u < LM_RECT_ROTATED_U){
-         rotated = false;
-         x = (int)(light_map->texture->size_x * rect->u);
+         os.rotated = false;
+         os.x = (int)(light_map->texture->size_x * rect->u);
       }else{
-         rotated = true;
-                              //a float local: LS3DF converts the size before the subtraction (a guess, todo)
-         float size_x = light_map->texture->size_x;
-         x = (int)(size_x * (rect->u - LM_RECT_ROTATED_U));
+         os.rotated = true;
+         os.x = (int)(light_map->texture->size_x * (rect->u - LM_RECT_ROTATED_U));
       }
-      int y = (int)(light_map->texture->size_y * rect->v);
-      unsigned char *dst = bits + y * pitch + x * LM_PIXEL_SIZE;
+      os.y = (int)(light_map->texture->size_y * rect->v);
+      unsigned char *dst = bits + os.y * pitch + os.x * LM_PIXEL_SIZE;
       if(rect->lm_size_x == LM_COLOR_RECT_SIZE && rect->lm_size_y == LM_COLOR_RECT_SIZE){
                               //3 x 3 rectangle: 'data' is the color
          int row_skip = pitch - rect->lm_size_x * LM_PIXEL_SIZE;
          unsigned int color = (unsigned int)rect->data;
-         for(int row = 0; row < LM_COLOR_RECT_SIZE; row++){
-            for(int col = 0; col < LM_COLOR_RECT_SIZE; col++){
-               *dst++ = (unsigned char)color;
-               *dst++ = (unsigned char)(color >> 8);
-               *dst = (unsigned char)(color >> 16);
-               dst += 2;
+         unsigned char r = (unsigned char)(color >> 16), g = (unsigned char)(color >> 8),
+            b = (unsigned char)color;
+         for(int row = LM_COLOR_RECT_SIZE; row; row--){
+            for(int col = LM_COLOR_RECT_SIZE; col; col--){
+               *dst++ = b;
+               *dst++ = g;
+               *dst++ = r;
+               dst++;
             }
             dst += row_skip;
          }
       }else{
-         unsigned char *resized = NULL;
          unsigned char *src;
-                              //'(...) == 0' gives LS3DF's code, '!=' or '!(...)' don't
-         if((rect->size_x == rect->lm_size_x && rect->size_y == rect->lm_size_y) == 0){
+         resized = NULL;
+         if(rect->size_x == rect->lm_size_x && rect->size_y == rect->lm_size_y)
+            src = rect->data;
+         else{
             light_map->m_Resize(rect, rect->lm_size_x, rect->lm_size_y, &resized);
             src = resized;
-         }else
-            src = rect->data;
-         if(rotated){
+         }
+         if(os.rotated){
                               //the lines go down the columns
             for(int line = 0; line < rect->lm_size_y; line++){
                unsigned char *column = dst;
                light_map->m_FillLineRGB(&src, &column, rect->lm_size_x, pitch);
                dst += LM_PIXEL_SIZE;
             }
-            delete[] resized;
          }else{
             int row_skip = pitch - rect->lm_size_x * LM_PIXEL_SIZE;
             for(int line = 0; line < rect->lm_size_y; line++){
                light_map->m_FillLineRGB(&src, &dst, rect->lm_size_x, LM_PIXEL_SIZE);
                dst += row_skip;
             }
-            delete[] resized;
          }
+         delete[] resized;
       }
    }
    light_map->texture->Unlock();
