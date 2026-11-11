@@ -1,94 +1,167 @@
 // Radix sort (LS3DF.dll, game 1.2). The file name follows LS3D's RADIX_S.obj.
-// Global names are not known; they are named after what the code does with them.
+// Names of the sort_?_b functions and GlobalStorage* are LS3D's; MakeCountIndicies and Swap are Insanity3D's
+// (Base_lib\RadixSort.cpp, Include\Rules.h); the names of the counter tables are ours (VC6 orders uninitialized
+// statics in .bss by a hash of their names: count0..count3 give LS3DF's order 1, 2, 0, 3).
 
 #include <string.h>
 #include "I3D\RADIX_S.h"
 
-typedef unsigned long dword;
+#pragma warning(disable:4731)
 
-                              //histograms of the 4 bytes of sort_value; each pass leaves its table zeroed
-static dword radix_count_1[256];   //LS3DF 0x101c3c30
-static dword radix_count_2[256];   //LS3DF 0x101c4030
-static dword radix_count_0[256];   //LS3DF 0x101c4430
-static dword radix_count_3[256];   //LS3DF 0x101c4830
-static void *radix_temp;      //LS3DF 0x101c4c30, temporary buffer, kept between calls
-static dword radix_temp_size; //LS3DF 0x101c4c34, size of radix_temp in bytes
+                              //counts of the 4 bytes of sort_value; each pass leaves its table zeroed
+static unsigned int count0[256];   //LS3DF 0x101c4430
+static unsigned int count1[256];   //LS3DF 0x101c3c30
+static unsigned int count2[256];   //LS3DF 0x101c4030
+static unsigned int count3[256];   //LS3DF 0x101c4830
+                              //explicitly zero-initialized: VC6 puts them at the end of .bss, in this order
+unsigned char *GlobalStorage = NULL;   //LS3DF 0x101c4c30, temporary buffer, kept between calls
+unsigned int GlobalStorageSize = 0;    //LS3DF 0x101c4c34, size of GlobalStorage in bytes
 
 //----------------------------
-                              //turn the histogram cnt into start offsets (stored into offsets) and zero cnt
-                              //__asm: a macro with a hand-written loop (inc bl), see RadixSort32
-#define RADIX_PREFIX(cnt) \
-   { \
-      dword *ofs = offsets; \
-      __asm mov eax, ofs \
-      __asm mov edx, offset cnt \
-      __asm xor edi, edi \
-      __asm xor esi, esi \
-      __asm xor ebx, ebx \
-      __asm l_prefix_##cnt: \
-      __asm mov [eax+ebx*4], edi \
-      __asm add edi, [edx+ebx*4] \
-      __asm mov [edx+ebx*4], esi \
-      __asm inc bl \
-      __asm jnz l_prefix_##cnt \
+
+template<class T>
+inline void Swap(T &l, T &r){ T tmp = r; r = l; l = tmp; }
+
+//----------------------------
+// Build indicies into tables by count.
+// Also clear the counter table (256 values).
+static void MakeCountIndicies(unsigned int *indx, unsigned int *count){
+
+   __asm{
+      mov eax, indx
+      mov edx, count
+      xor edi, edi
+      xor esi, esi
+      xor ebx, ebx
+   l:
+      mov [eax+ebx*4], edi
+      add edi, [edx+ebx*4]
+      mov [edx+ebx*4], esi
+      inc bl
+      jnz l
    }
+}
 
 //----------------------------
-                              //move all entries from src to dst, to the slot given by their byte at byte_index
-#define RADIX_SCATTER(byte_index) \
-   { \
-      dword *ofs = offsets; \
-      const sort_entry_32 *s = src; \
-      sort_entry_32 *d = dst; \
-      __asm push ecx \
-      __asm mov edi, d \
-      __asm mov esi, s \
-      __asm mov edx, ofs \
-      __asm mov ebx, num \
-      __asm push ebp \
-      __asm xor eax, eax \
-      __asm l_scatter_##byte_index: \
-      __asm mov al, [esi+byte_index] \
-      __asm mov ebp, [edx+eax*4] \
-      __asm inc dword ptr [edx+eax*4] \
-      __asm mov ecx, [esi] \
-      __asm mov [edi+ebp*8], ecx \
-      __asm mov ecx, [esi+4] \
-      __asm mov [edi+ebp*8+4], ecx \
-      __asm add esi, 8 \
-      __asm dec ebx \
-      __asm jnz l_scatter_##byte_index \
-      __asm pop ebp \
-      __asm pop ecx \
+// Sort by byte 0.
+void sort_0_b(sort_entry_32 *dst, sort_entry_32 *src, unsigned int *indx, unsigned int num){
+
+   __asm{
+      push ecx
+      mov edi, dst
+      mov esi, src
+      mov edx, indx
+      mov ebx, num
+      push ebp
+      xor eax, eax
+   l:
+      mov al, [esi]
+      mov ebp, [edx+eax*4]
+      inc dword ptr [edx+eax*4]
+      mov ecx, [esi]
+      mov [edi+ebp*8], ecx
+      mov ecx, [esi+4]
+      mov [edi+ebp*8+4], ecx
+      add esi, 8
+      dec ebx
+      jnz l
+      pop ebp
+      pop ecx
    }
+}
 
 //----------------------------
-                              //one pass: skipped when all entries have the same byte (cnt[same] == num), then
-                              // only that counter is zeroed
-#define RADIX_PASS(cnt, byte_index, same_0, same_1) \
-   if(cnt[same_0] == (dword)num) \
-      cnt[same_0] = 0; \
-   else if(cnt[same_1] == (dword)num) \
-      cnt[same_1] = 0; \
-   else{ \
-      RADIX_PREFIX(cnt); \
-      RADIX_SCATTER(byte_index); \
-      sort_entry_32 *tmp = src; \
-      src = dst; \
-      dst = tmp; \
+// Sort by byte 1.
+void sort_1_b(sort_entry_32 *dst, sort_entry_32 *src, unsigned int *indx, unsigned int num){
+
+   __asm{
+      push ecx
+      mov edi, dst
+      mov esi, src
+      mov edx, indx
+      mov ebx, num
+      push ebp
+      xor eax, eax
+   l:
+      mov al, [esi+1]
+      mov ebp, [edx+eax*4]
+      inc dword ptr [edx+eax*4]
+      mov ecx, [esi]
+      mov [edi+ebp*8], ecx
+      mov ecx, [esi+4]
+      mov [edi+ebp*8+4], ecx
+      add esi, 8
+      dec ebx
+      jnz l
+      pop ebp
+      pop ecx
    }
+}
 
 //----------------------------
-                              //__asm: LS3DF's loops are hand-written (byte registers, push ebp inside the loop)
-//not 100%: same instructions and logic, but other stack slots for the locals (num at ebp-0Ch instead of
-// ebp-14h, ...), radix_temp is read before the size test instead of after it, and an extra
-// "mov ecx, [dst]" after passes 1 and 2 (786 bytes instead of 793)
+// Sort by byte 2.
+void sort_2_b(sort_entry_32 *dst, sort_entry_32 *src, unsigned int *indx, unsigned int num){
+
+   __asm{
+      push ecx
+      mov edi, dst
+      mov esi, src
+      mov edx, indx
+      mov ebx, num
+      push ebp
+      xor eax, eax
+   l:
+      mov al, [esi+2]
+      mov ebp, [edx+eax*4]
+      inc dword ptr [edx+eax*4]
+      mov ecx, [esi]
+      mov [edi+ebp*8], ecx
+      mov ecx, [esi+4]
+      mov [edi+ebp*8+4], ecx
+      add esi, 8
+      dec ebx
+      jnz l
+      pop ebp
+      pop ecx
+   }
+}
+
+//----------------------------
+// Sort by byte 3.
+void sort_3_b(sort_entry_32 *dst, sort_entry_32 *src, unsigned int *indx, unsigned int num){
+
+   __asm{
+      push ecx
+      mov edi, dst
+      mov esi, src
+      mov edx, indx
+      mov ebx, num
+      push ebp
+      xor eax, eax
+   l:
+      mov al, [esi+3]
+      mov ebp, [edx+eax*4]
+      inc dword ptr [edx+eax*4]
+      mov ecx, [esi]
+      mov [edi+ebp*8], ecx
+      mov ecx, [esi+4]
+      mov [edi+ebp*8+4], ecx
+      add esi, 8
+      dec ebx
+      jnz l
+      pop ebp
+      pop ecx
+   }
+}
+
+//----------------------------
+// Skips sorting certain radix, if all values are similar.
 // LS3DF 0x100619b0
 void RadixSort32(sort_entry_32 *entries, int num){
 
    if(!num)
       return;
-                              //histograms of all 4 bytes
+                              //make counts of all 4 bytes
    __asm{
       push ecx
       mov esi, entries
@@ -101,33 +174,74 @@ void RadixSort32(sort_entry_32 *entries, int num){
       mov ecx, edx
       mov al, dl
       shr ecx, 16
-      inc dword ptr radix_count_0[eax*4]
+      inc dword ptr count0[eax*4]
       mov bl, cl
       mov al, dh
-      inc dword ptr radix_count_2[ebx*4]
+      inc dword ptr count2[ebx*4]
       shr ecx, 8
-      inc dword ptr radix_count_1[eax*4]
-      inc dword ptr radix_count_3[ecx*4]
+      inc dword ptr count1[eax*4]
+      inc dword ptr count3[ecx*4]
       dec edi
       jns l_count
       pop ecx
    }
-   dword size = num * sizeof(sort_entry_32);
-   if(radix_temp_size < size){
-      delete[] (char*)radix_temp;
-      radix_temp = new char[size];
-      radix_temp_size = size;
+   unsigned int size = num * sizeof(sort_entry_32);
+   if(GlobalStorageSize < size){
+      delete[] GlobalStorage;
+      GlobalStorage = new unsigned char[size];
+      GlobalStorageSize = size;
    }
-   sort_entry_32 *temp = (sort_entry_32*)radix_temp;
+   sort_entry_32 *temp = (sort_entry_32*)GlobalStorage;
    sort_entry_32 *src = entries, *dst = temp;
-   dword offsets[256];
+   unsigned int index[256];
 
-   RADIX_PASS(radix_count_0, 0, 0, 255);
-   RADIX_PASS(radix_count_1, 1, 0, 255);
-   RADIX_PASS(radix_count_2, 2, 0, 255);
-                              //the highest byte tests the counters 128 and 127 (as if signed)
-   RADIX_PASS(radix_count_3, 3, 128, 127);
-
+                              //sort by byte 0
+   if(count0[0] == (unsigned int)num)
+      count0[0] = 0;
+   else
+   if(count0[0xff] == (unsigned int)num)
+      count0[0xff] = 0;
+   else{
+      MakeCountIndicies(index, count0);
+      sort_0_b(dst, src, index, num);
+      Swap((int&)dst, (int&)src);
+   }
+                              //sort by byte 1
+   if(count1[0] == (unsigned int)num)
+      count1[0] = 0;
+   else
+   if(count1[0xff] == (unsigned int)num)
+      count1[0xff] = 0;
+   else{
+      MakeCountIndicies(index, count1);
+      sort_1_b(dst, src, index, num);
+      Swap((int&)dst, (int&)src);
+   }
+                              //sort by byte 2
+   if(count2[0] == (unsigned int)num)
+      count2[0] = 0;
+   else
+   if(count2[0xff] == (unsigned int)num)
+      count2[0xff] = 0;
+   else{
+      MakeCountIndicies(index, count2);
+      sort_2_b(dst, src, index, num);
+      Swap((int&)dst, (int&)src);
+   }
+                              //sort by byte 3 (tests the counters 0x80 and 0x7f, as if signed)
+   if(count3[0x80] == (unsigned int)num)
+      count3[0x80] = 0;
+   else
+   if(count3[0x7f] == (unsigned int)num)
+      count3[0x7f] = 0;
+   else{
+      MakeCountIndicies(index, count3);
+      sort_3_b(dst, src, index, num);
+      Swap((int&)dst, (int&)src);
+   }
+                              //make sure that data end up back in user's memory
    if(src != entries)
       memcpy(entries, temp, size);
 }
+
+//----------------------------
