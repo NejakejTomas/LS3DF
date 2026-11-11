@@ -368,8 +368,12 @@ void I3D_camera::UpdateV(){
                               // it, LS3DF has 4 calls)
       float size_x = 1.0f / ortho_scale;
       float size_y = size_x / aspect_ratio;
+                              //a double here: VC6 then stores and reloads -size_x for the first corner
+                              // (one counted use more; the reload is merged into fst later), which gives
+                              // LS3DF's stack slots of -size_x, &d[0], -size_y (guess, todo)
+      double neg_x = -size_x;
       {
-         S_vector v(-size_x, size_y, 0.0f);
+         S_vector v((float)neg_x, size_y, 0.0f);
          frustum_pts[0] = v * matrix;
       }
       {
@@ -477,7 +481,7 @@ void I3D_camera::UpdateV(){
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_3, near_corner_2);
          NormalizePlaneNormal(pl.normal);
-                              //a local here, pl.d in planes 3-4: one counted symbol more gives
+                              //a local d in planes 2-4 (not pl.d): the counted symbols give
                               // backdrop plane 3 LS3DF's square order (guess, todo)
          float d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[2] = pl.normal;
@@ -487,17 +491,17 @@ void I3D_camera::UpdateV(){
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_2, near_corner_0);
          NormalizePlaneNormal(pl.normal);
-         pl.d = -pl.normal.Dot(pos);
+         float d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[3] = pl.normal;
-         frustum[I3D_FRUSTUM_NEAR].d[3] = pl.d;
+         frustum[I3D_FRUSTUM_NEAR].d[3] = d;
       }
       {
          S_plane pl;
          pl.normal.GetNormal(pos, near_corner_1, near_corner_3);
          NormalizePlaneNormal(pl.normal);
-         pl.d = -pl.normal.Dot(pos);
+         float d = -pl.normal.Dot(pos);
          (S_vector&)frustum[I3D_FRUSTUM_NEAR].normals[4] = pl.normal;
-         frustum[I3D_FRUSTUM_NEAR].d[4] = pl.d;
+         frustum[I3D_FRUSTUM_NEAR].d[4] = d;
       }
    }
 }
