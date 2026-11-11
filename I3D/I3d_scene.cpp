@@ -1215,23 +1215,6 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
 
 //----------------------------
 
-                              //new random position of an element in the box around the camera (area size
-                              // ws_area_size in x and z, ws_area_height in y); name is ours
-static inline S_vector RandomElementPos(const S_vector &cam_pos, float size, float height){
-   S_vector pos = cam_pos - S_vector(size, height, size);
-   pos.x += RandFloat() * size * 2.0f;
-   pos.y += RandFloat() * height * 2.0f;
-   pos.z += RandFloat() * size * 2.0f;
-   return pos;
-}
-
-                              //name is ours
-static inline void SetVertexPos(LVERTEX &v, const S_vector &pos){
-   v.x = pos.x;
-   v.y = pos.y;
-   v.z = pos.z;
-}
-
                               //point inside the box of the dummy (between its 3 side planes and the opposite
                               // sides); name is ours
 static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
@@ -1314,7 +1297,12 @@ void I3D_scene::m_UpdateWeatherSystem(){
       ws_elements.reserve(ws_num_elements);
       for(int i = num_elements; i < ws_num_elements; i++){
          WE_STRUCT we;
-         we.pos = RandomElementPos(cam_pos, ws_area_size, ws_area_height);
+                              //random position in the box around the camera (area size ws_area_size in x
+                              // and z, ws_area_height in y)
+         we.pos = cam_pos - S_vector(ws_area_size, ws_area_height, ws_area_size);
+         we.pos.x += RandFloat() * ws_area_size * 2.0f;
+         we.pos.y += RandFloat() * ws_area_height * 2.0f;
+         we.pos.z += RandFloat() * ws_area_size * 2.0f;
          we.min_y = cam_pos.y - ws_area_height;
          we.angle = RandFloat() * PI;
          S_matrix m = RotateZMatrix(we.angle);
@@ -1407,7 +1395,10 @@ void I3D_scene::m_UpdateWeatherSystem(){
       S_vector to_pos = pos - cam_pos;
       if(pos.y <= we->min_y || to_pos.Square() >= ws_area_radius * ws_area_radius){
                               //fell out of the area: start again at a random place
-         pos = RandomElementPos(cam_pos, ws_area_size, ws_area_height);
+         pos = cam_pos - S_vector(ws_area_size, ws_area_height, ws_area_size);
+         pos.x += RandFloat() * ws_area_size * 2.0f;
+         pos.y += RandFloat() * ws_area_height * 2.0f;
+         pos.z += RandFloat() * ws_area_size * 2.0f;
          we->min_y = cam_pos.y - ws_area_height;
          to_pos = pos - cam_pos;
       }
@@ -1454,18 +1445,42 @@ void I3D_scene::m_UpdateWeatherSystem(){
       S_vector c0 = pos + we->corners[0] * ws_matrix;
       S_vector c3 = pos + we->corners[3] * ws_matrix;
       S_vector c2 = pos + we->corners[2] * ws_matrix;
-      SetVertexPos(verts[0], c1);
-      SetVertexPos(verts[1], c0);
-      SetVertexPos(verts[2], pos);
-      SetVertexPos(verts[3], c0);
-      SetVertexPos(verts[4], c2);
-      SetVertexPos(verts[5], pos);
-      SetVertexPos(verts[6], c2);
-      SetVertexPos(verts[7], c3);
-      SetVertexPos(verts[8], pos);
-      SetVertexPos(verts[9], c3);
-      SetVertexPos(verts[10], c1);
-      SetVertexPos(verts[11], pos);
+      verts[0].x = c1.x;
+      verts[0].y = c1.y;
+      verts[0].z = c1.z;
+      verts[1].x = c0.x;
+      verts[1].y = c0.y;
+      verts[1].z = c0.z;
+      verts[2].x = pos.x;
+      verts[2].y = pos.y;
+      verts[2].z = pos.z;
+      verts[3].x = c0.x;
+      verts[3].y = c0.y;
+      verts[3].z = c0.z;
+      verts[4].x = c2.x;
+      verts[4].y = c2.y;
+      verts[4].z = c2.z;
+      verts[5].x = pos.x;
+      verts[5].y = pos.y;
+      verts[5].z = pos.z;
+      verts[6].x = c2.x;
+      verts[6].y = c2.y;
+      verts[6].z = c2.z;
+      verts[7].x = c3.x;
+      verts[7].y = c3.y;
+      verts[7].z = c3.z;
+      verts[8].x = pos.x;
+      verts[8].y = pos.y;
+      verts[8].z = pos.z;
+      verts[9].x = c3.x;
+      verts[9].y = c3.y;
+      verts[9].z = c3.z;
+      verts[10].x = c1.x;
+      verts[10].y = c1.y;
+      verts[10].z = c1.z;
+      verts[11].x = pos.x;
+      verts[11].y = pos.y;
+      verts[11].z = pos.z;
       verts += WE_NUM_VERTICES;
       ++ws_num_drawn;
    }

@@ -225,10 +225,11 @@ inline bool TestColGeoBBox(const I3D_bbox &bb){
       col_from.z >= bb.min.z && col_from.z <= bb.max.z)
       return true;
                               //the line of the ray against the box: separating axes dir x (x, y, z axis)
-   S_vector center = S_vector(bb.max.x + bb.min.x, bb.max.y + bb.min.y, bb.max.z + bb.min.z) * .5f;
+   S_vector diff = S_vector(bb.max.x + bb.min.x, bb.max.y + bb.min.y, bb.max.z + bb.min.z);
+   S_vector center = diff * .5f;
    S_vector to_center = center - col_from;
    float d = col_dir.x * to_center.x + col_dir.y * to_center.y + col_dir.z * to_center.z;
-   S_vector diff = center - (col_from + col_dir * d);
+   diff = center - (col_from + col_dir * d);
    S_vector half_size = (bb.max - bb.min) * .5f;
    float abs_y = (float)fabs(col_dir.y);
    float abs_z = (float)fabs(col_dir.z);
@@ -1089,8 +1090,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                float u = d1 * dot22 - d2 * dot12;
                float v = d2 * dot11 - d1 * dot12;
                if(u >= 0.0 && v >= 0.0 && u + v <= fabs(dot22 * dot11 - dot12 * dot12)){
-                  col_contact = p;
                   best_t = 0.0f;
+                  col_contact = p;
                   if(col_flags & TCF_ANY_FACE){
                      done = true;
                      break;
@@ -1189,7 +1190,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             bb_max.z += loc_radius;
             if(p.x >= bb_min.x && p.x <= bb_max.x && p.y >= bb_min.y && p.y <= bb_max.y &&
                p.z >= bb_min.z && p.z <= bb_max.z){
-               S_vector e1 = v1 - v0;
+               S_vector e1;
+               e1 = v1 - v0;
                S_vector e2;
                e2 = v2 - v0;
                float dot11 = e1.Dot(e1);

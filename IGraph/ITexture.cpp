@@ -158,7 +158,7 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
-//not 100%: other register use and stack layout (1790 of 2621 instructions); 'sx', 'sy', 'levels' are read with
+//not 100%: other register use and stack layout (1891 of 2624 instructions); 'sx', 'sy', 'levels' are read with
 // word loads (LS3DF: dword loads, form not found); the mipmap loop keeps 'level_sx - 1' in a stack slot (frame 4
 // bytes smaller) and picks another base for the bottom row pointers
 // LS3DF 0x10075f50
@@ -749,10 +749,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
             }else
                ok = m_Convert((unsigned char*)pixels, surface, size_x, size_y, compress_type);
          }else{
-            unsigned int dst_pitch = pitch / 2;
             for(int y = 0, dy = 0; y < (int)level_sy - 1; y += 2, dy++){
                for(int x = 0; x < (int)level_sx - 1; x += 2){
-                  int k = dy * dst_pitch + x * 2;
+                  int k = dy * (pitch / 2) + x * 2;
                               //the 2x2 pixels: top left, top right, bottom left, bottom right
                   int i0 = y * pitch + x * 4;
                   int i1 = y * pitch + (x + 1) * 4;
@@ -778,7 +777,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                level_sx = 1;
             if(!level_sy)
                level_sy = 1;
-            pitch = dst_pitch;
+            pitch /= 2;
             if(src_texture){
                IDirect3DSurface8 *src_surface;
                if(FAILED(src_texture->GetSurfaceLevel(level, &src_surface))){
