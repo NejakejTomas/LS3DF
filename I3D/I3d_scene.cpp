@@ -1230,8 +1230,9 @@ static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
    return true;
 }
 
-                              //not 100%: register and stack slot choices, square orders (symbol numbering);
-                              // behavior checked against LS3DF
+                              //not 100%: square and product orders (symbol numbering), LS3DF's rain form
+                              // (cam_move.y = 0, + cam_move) needs more inline weight; behavior checked
+                              // against LS3DF
 // LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
    if(!(ws_flags & WSF_ON) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_num_elements){
@@ -1244,7 +1245,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
    last_time = driverTickTime;
    ws_num_drawn = 0;
                               //cosine of half the view angle over the screen diagonal
-   float cos_view = (float)cos((float)sqrt(pCurrentCamera->aspect_ratio * pCurrentCamera->aspect_ratio + 1.0f) *
+   float cos_view = (float)cos((float)sqrt(pCurrentCamera->GetAspectRatio() * pCurrentCamera->GetAspectRatio() + 1.0f) *
       pCurrentCamera->fov * .5f);
    S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
    S_vector cam_dir = pCurrentCamera->GetWorldDir();
@@ -1263,7 +1264,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
    }else{
                               //rain: the drops slant against the camera movement in x and z
       S_vector dir;
-      if(!IsMrgZeroLess(cam_move.x * cam_move.x + cam_move.z * cam_move.z)){
+      if(!IsMrgZeroLess(cam_move.z * cam_move.z + cam_move.x * cam_move.x)){
          S_vector d = ws_dir * (float)time_delta * ws_speed;
          d.x += cam_move.x;
          d.z += cam_move.z;
@@ -1393,10 +1394,9 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
    }
 
-   float time = (float)time_delta;
    WE_STRUCT *we = ws_elements.begin();
    for(int i = ws_num_elements; i; i--, we++){
-      S_vector pos = ws_dir * time * speed + we->pos;
+      S_vector pos = ws_dir * (float)time_delta * speed + we->pos;
       S_vector to_pos = pos - cam_pos;
       if(pos.y <= we->min_y || to_pos.Square() >= ws_area_radius * ws_area_radius){
                               //fell out of the area: start again at a random place
@@ -1409,9 +1409,8 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
       if(ws_flags & WSF_SNOW){
                               //snow sways in x and z
-         unsigned int t = driverTickTime + we->time_offset;
-         pos.x = (float)(pos.x - sin(t * .002f) * .004f);
-         pos.z = (float)(sin((t + 500) * .002f) * .004f + pos.z);
+         pos.x = (float)(pos.x - sin((driverTickTime + we->time_offset) * .002f) * .004f);
+         pos.z = (float)(sin((driverTickTime + we->time_offset + 500) * .002f) * .004f + pos.z);
       }
       we->pos = pos;
                               //not in front of the camera, or outside the view

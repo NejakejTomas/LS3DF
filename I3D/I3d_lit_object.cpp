@@ -293,11 +293,11 @@ static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
 };
 
-                              //not 100%: register use, stack layout (LS3DF's frame is 0xC bytes larger), FPU
-                              // operand order (Square of the face normal, LineLineIntersect arguments), UV loop
-                              // counter (LS3DF: byte offset), constants of the sample loop counters (LS3DF doesn't
-                              // propagate them); the inline decisions are LS3DF's only with the dead cancel and
-                              // debug blocks (LS3DF's function is over VC6's size limit, docs/codegen.md)
+                              //not 100%: register use, stack slot order, FPU operand order (Square of the face
+                              // normal, plane Dot, position and normal at the sample point), scheduling of the
+                              // LineLineIntersect arguments, first box point of the plane loop, one destructor of
+                              // the last error path called; the inline decisions are LS3DF's only with the dead
+                              // cancel blocks (LS3DF's function is over VC6's size limit, docs/codegen.md)
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
@@ -490,7 +490,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                S_vector proj_j = pos_j - group_normal * (group_normal.Dot(pos_j) + plane_d);
                for(int k = j; k--; ){
                   const S_vector &pos_k = verts[group_verts[k]].pos;
-                  S_vector edge = (pos_k - group_normal * (group_normal.Dot(pos_k) + plane_d)) - proj_j;
+                  S_vector proj_k = pos_k - group_normal * (group_normal.Dot(pos_k) + plane_d);
+                  S_vector edge = proj_k - proj_j;
                   if(IsMrgZeroLess(edge.Square()))
                      continue;
                   (S_vector&)plane_m.m[0] = edge;
@@ -545,8 +546,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             ri.lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, rect_size_y));
                               //UVs of the group's vertices in the rectangle
             for(k = 0; k < group.size(); k++){
-               const I3D_triface &f = faces[group[k]].face;
                for(int a = 3; a--; ){
+                  const I3D_triface &f = faces[group[k]].face;
                   if(verts[f.vertex[a]].marked)
                      continue;
                   S_vector p = verts[f.vertex[a]].pos * lm_m;
@@ -886,7 +887,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            for(int dy = -1; dy < 2; dy++){
                               for(int dx = -1; dx < 2; dx++){
                                  const unsigned char *p = &bordered[((y + 1 + dy) * border_size_x + x + 1 + dx) * 3];
-                                 unsigned char pr = p[0], pg = p[1], pb = p[2];
+                                 unsigned char pr = *p++, pg = *p++, pb = *p++;
                                  if(pr == 0xff && !pg && pb == 0xff)
                                     continue;
                                  float k = blur_kernel[dy + 1][dx + 1];

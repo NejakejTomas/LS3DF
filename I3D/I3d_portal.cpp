@@ -1310,8 +1310,6 @@ inline void __fastcall CullThruPortal_First(I3D_frame *frm, I3D_portal *prt, uns
                               // (the portal we look through, NULL = the screen) and parse the sector behind it;
                               // 'backward': the portal is seen from its back side (it leads into the current
                               // sector)
-                              //not 100% (544 of 546 instructions): the copy target's 3 * n and address come after the
-                              // loop guard, 3 * n in eax (LS3DF: before the guard, 3 * n in edx; docs/codegen.md)
 // LS3DF 0x10044600
 void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward){
    I3D_sector *sct = backward ? prt->sector : prt->connect_sector;
@@ -1327,8 +1325,13 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
       --num;
       float w = pViewProjMatrix->m[0][3] * v->x + pViewProjMatrix->m[1][3] * v->y +
          pViewProjMatrix->m[2][3] * v->z + pViewProjMatrix->m[3][3];
-      if(w == 0.0f)
-         goto full_screen;
+      if(w == 0.0f){
+                              //a vertex in the camera plane: the whole screen
+         prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
+         prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
+         ParsePortalsInSector(sct, prt);
+         return;
+      }
       if(w < 0.0f)
          prt->clip_flags |= PRTCLIP_SOME_BEHIND;
       else
@@ -1345,16 +1348,20 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
                               //some behind: the box of the vertices in front; a side that goes behind the camera
                               // opens the box to the screen border
                               //vertices twice, so a side can be followed over the end
-      int n = prt->num_vertices;
-      S_vector *src = proj;
-      for(int k = 0; k != n; k++, src++)
-         proj[n + k] = *src;
-                              //first vertex behind, then first vertex in front after it
       int i = prt->num_vertices;
+      S_vector *src = proj;
+      S_vector *dst = proj + i;
+      for(; i; i--)
+         *dst++ = *src++;
+                              //first vertex behind, then first vertex in front after it
+      i = prt->num_vertices;
       for(p = proj; i && (--i, p->z > 0.0f); p++);
       if(p->z > 0.0f){
          dbgPrintf("!! ParsePortal ERROR 1 !!");
-         goto full_screen;
+         prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
+         prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
+         ParsePortalsInSector(sct, prt);
+         return;
       }
       i = prt->num_vertices;
       for(; i && (--i, p->z <= 0.0f); p++);
@@ -1482,11 +1489,6 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
       else
          prt->clip_max.y = prt->rect_max.y;
    }
-   ParsePortalsInSector(sct, prt);
-   return;
-full_screen:
-   prt->clip_min = S_vector(-1.01f, -1.01f, 0.0f);
-   prt->clip_max = S_vector(1.01f, 1.01f, 0.0f);
    ParsePortalsInSector(sct, prt);
 }
 

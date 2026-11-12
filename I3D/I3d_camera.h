@@ -121,6 +121,10 @@ public:
 //----------------------------
 // Set aspect ratio (height / width scale of the projection).
    virtual void I3DAPI SetAspectRatio(float aspect);
+
+//----------------------------
+// Get aspect ratio (name ours; non-virtual, as Insanity3D's GetFOV1).
+   float GetAspectRatio() const{ return aspect_ratio; }
 private:
 
 //----------------------------
