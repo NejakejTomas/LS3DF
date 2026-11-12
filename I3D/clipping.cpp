@@ -219,7 +219,7 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
 
                               //new vertex where the edge p0 - p1 crosses the plane z = z_plane; x and y flags out
                               // of lo .. hi
-#define CLIP_Z(z_plane, lo, hi) do{ \
+#define CLIP_Z(z_plane, lo, hi){ \
    BEGIN_CLIP_VERTEX(); \
    clip_vert_next->pos.z = z_plane; \
    float t = (z_plane - p0->pos.z) / (p1->pos.z - p0->pos.z); \
@@ -227,10 +227,10 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
    clip_vert_next->pos.y = (p1->pos.y - p0->pos.y) * t + p0->pos.y; \
    SET_FLAGS_XY(lo, hi); \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //the same with y set twice (orthogonal clipping has the line twice in all but one
                               // place; the result is the same)
-#define CLIP_Z_2(z_plane, lo, hi) do{ \
+#define CLIP_Z_2(z_plane, lo, hi){ \
    BEGIN_CLIP_VERTEX(); \
    clip_vert_next->pos.z = z_plane; \
    float t = (z_plane - p0->pos.z) / (p1->pos.z - p0->pos.z); \
@@ -239,9 +239,9 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
    clip_vert_next->pos.y = (p1->pos.y - p0->pos.y) * t + p0->pos.y; \
    SET_FLAGS_XY(lo, hi); \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //orthogonal: new vertex on the plane x = x_plane
-#define CLIP_X_ORTHO(x_plane) do{ \
+#define CLIP_X_ORTHO(x_plane){ \
    BEGIN_CLIP_VERTEX(); \
    clip_vert_next->pos.x = x_plane; \
    float t = (x_plane - p0->pos.x) / (p1->pos.x - p0->pos.x); \
@@ -249,18 +249,18 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
    clip_vert_next->pos.z = (p1->pos.z - p0->pos.z) * t + p0->pos.z; \
    SET_FLAGS_Y(-1.0f, 1.0f); \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //orthogonal: new vertex on the plane y = y_plane (no flags: the last pass)
-#define CLIP_Y_ORTHO(y_plane) do{ \
+#define CLIP_Y_ORTHO(y_plane){ \
    BEGIN_CLIP_VERTEX(); \
    clip_vert_next->pos.y = y_plane; \
    float t = (y_plane - p0->pos.y) / (p1->pos.y - p0->pos.y); \
    clip_vert_next->pos.x = (p1->pos.x - p0->pos.x) * t + p0->pos.x; \
    clip_vert_next->pos.z = (p1->pos.z - p0->pos.z) * t + p0->pos.z; \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //perspective: new vertex on the plane x = -z
-#define CLIP_LEFT_PERSP() do{ \
+#define CLIP_LEFT_PERSP(){ \
    BEGIN_CLIP_VERTEX(); \
    float t = (p0->pos.z + p0->pos.x) / (p0->pos.z + p0->pos.x - p1->pos.x - p1->pos.z); \
    clip_vert_next->pos.x = (p1->pos.x - p0->pos.x) * t + p0->pos.x; \
@@ -268,9 +268,9 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
    clip_vert_next->pos.z = -clip_vert_next->pos.x; \
    SET_FLAGS_Y_PERSP(); \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //perspective: new vertex on the plane x = z
-#define CLIP_RIGHT_PERSP() do{ \
+#define CLIP_RIGHT_PERSP(){ \
    BEGIN_CLIP_VERTEX(); \
    float t = (p0->pos.z - p0->pos.x) / (p1->pos.x - p0->pos.x - p1->pos.z + p0->pos.z); \
    clip_vert_next->pos.x = (p1->pos.x - p0->pos.x) * t + p0->pos.x; \
@@ -278,7 +278,7 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
    clip_vert_next->pos.z = clip_vert_next->pos.x; \
    SET_FLAGS_Y_PERSP(); \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //perspective: flags of a new vertex: y out of -z .. z
 #define SET_FLAGS_Y_PERSP() \
    if(fabs(clip_vert_next->pos.y) > clip_vert_next->pos.z) \
@@ -289,23 +289,23 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
    else \
       clip_vert_next->flags = 0
                               //perspective: new vertex on the plane y = -z (no flags: the last pass)
-#define CLIP_BOTTOM_PERSP() do{ \
+#define CLIP_BOTTOM_PERSP(){ \
    BEGIN_CLIP_VERTEX(); \
    float t = (p0->pos.z + p0->pos.y) / (p0->pos.z + p0->pos.y - p1->pos.y - p1->pos.z); \
    clip_vert_next->pos.x = (p1->pos.x - p0->pos.x) * t + p0->pos.x; \
    clip_vert_next->pos.y = (p1->pos.y - p0->pos.y) * t + p0->pos.y; \
    clip_vert_next->pos.z = -clip_vert_next->pos.y; \
    END_CLIP_VERTEX(); \
-}while(0)
+}
                               //perspective: new vertex on the plane y = z
-#define CLIP_TOP_PERSP() do{ \
+#define CLIP_TOP_PERSP(){ \
    BEGIN_CLIP_VERTEX(); \
    float t = (p0->pos.z - p0->pos.y) / (p1->pos.y - p0->pos.y - p1->pos.z + p0->pos.z); \
    clip_vert_next->pos.x = (p1->pos.x - p0->pos.x) * t + p0->pos.x; \
    clip_vert_next->pos.y = (p1->pos.y - p0->pos.y) * t + p0->pos.y; \
    clip_vert_next->pos.z = clip_vert_next->pos.y; \
    END_CLIP_VERTEX(); \
-}while(0)
+}
 
                               //end of a clip pass: close the polygon written to out, continue with it
 #define END_CLIP_PASS() \
@@ -337,8 +337,8 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
                               //clip faces to the orthogonal view volume (-1 .. 1, -1 .. 1, 0 .. 1) (name is ours;
                               // LS3D has it static after ClipThisMesh, which LS3DF does not have; not static here
                               // so VC6 emits it at its LS3DF place)
-                              //each pass has its 4 vertex blocks once; the other cases jump into them with goto
-                              // (no form without goto found that gives LS3DF's code, see docs/codegen.md)
+                              //each pass has its 4 vertex blocks once; 'add' leads the other cases into them
+                              // (VC6 turns its tests into jumps, see docs/codegen.md)
 // LS3DF 0x100013e0
 void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
 
@@ -377,112 +377,109 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
          bool swapped = false;
          clip_poly_num = 3;
          if(or_flags & (CLIPF_NEAR | CLIPF_FAR)){
-            while(clip_poly_num--){
+            for(; clip_poly_num--; ++src){
                const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+                              //plane of the second vertex to add; 0: by p1's flags
+               int add = 0;
                if(p0->flags & CLIPF_NEAR){
                   if(p1->flags & CLIPF_NEAR)
-                     goto next_z;
+                     continue;
                   if(p1->flags & CLIPF_FAR){
                      CLIP_Z(0.0f, -1.0f, 1.0f);
-                     goto add_far;
-                  }
-                  goto add_near;
+                     add = CLIPF_FAR;
+                  }else
+                     add = CLIPF_NEAR;
                }else
                if(p0->flags & CLIPF_FAR){
                   if(p1->flags & CLIPF_NEAR){
                      CLIP_Z_2(1.0f, -1.0f, 1.0f);
-                     goto add_near;
+                     add = CLIPF_NEAR;
+                  }else{
+                     if(p1->flags & CLIPF_FAR)
+                        continue;
+                     add = CLIPF_FAR;
                   }
-                  if(p1->flags & CLIPF_FAR)
-                     goto next_z;
-                  goto add_far;
-               }
-               *out++ = src[0];
-               if(p1->flags & CLIPF_NEAR){
-add_near:
+               }else
+                  *out++ = src[0];
+               if(add != CLIPF_FAR && (add == CLIPF_NEAR || (p1->flags & CLIPF_NEAR))){
                   CLIP_Z_2(0.0f, -1.0f, 1.0f);
                }else
-               if(p1->flags & CLIPF_FAR){
-add_far:
+               if(add == CLIPF_FAR || (p1->flags & CLIPF_FAR)){
                   CLIP_Z_2(1.0f, -1.0f, 1.0f);
                }
-next_z:
-               ++src;
             }
             END_CLIP_PASS();
             GET_POLY_FLAGS();
          }
          if(or_flags & (CLIPF_LEFT | CLIPF_RIGHT)){
-            while(clip_poly_num--){
+            for(; clip_poly_num--; ++src){
                const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+                              //plane of the second vertex to add; 0: by p1's flags
+               int add = 0;
                if(p0->flags & CLIPF_LEFT){
                   if(p1->flags & CLIPF_LEFT)
-                     goto next_x;
+                     continue;
                   if(p1->flags & CLIPF_RIGHT){
                      CLIP_X_ORTHO(-1.0f);
-                     goto add_right;
-                  }
-                  goto add_left;
+                     add = CLIPF_RIGHT;
+                  }else
+                     add = CLIPF_LEFT;
                }else
                if(p0->flags & CLIPF_RIGHT){
                   if(p1->flags & CLIPF_LEFT){
                      CLIP_X_ORTHO(1.0f);
-                     goto add_left;
+                     add = CLIPF_LEFT;
+                  }else{
+                     if(p1->flags & CLIPF_RIGHT)
+                        continue;
+                     add = CLIPF_RIGHT;
                   }
-                  if(p1->flags & CLIPF_RIGHT)
-                     goto next_x;
-                  goto add_right;
-               }
-               *out++ = src[0];
-               if(p1->flags & CLIPF_LEFT){
-add_left:
+               }else
+                  *out++ = src[0];
+               if(add != CLIPF_RIGHT && (add == CLIPF_LEFT || (p1->flags & CLIPF_LEFT))){
                   CLIP_X_ORTHO(-1.0f);
                }else
-               if(p1->flags & CLIPF_RIGHT){
-add_right:
+               if(add == CLIPF_RIGHT || (p1->flags & CLIPF_RIGHT)){
                   CLIP_X_ORTHO(1.0f);
                }
-next_x:
-               ++src;
             }
             END_CLIP_PASS();
             GET_POLY_FLAGS();
          }
          if(or_flags & (CLIPF_BOTTOM | CLIPF_TOP)){
-            while(clip_poly_num--){
+            for(; clip_poly_num--; ++src){
                const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
                const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+                              //plane of the second vertex to add; 0: by p1's flags
+               int add = 0;
                if(p0->flags & CLIPF_BOTTOM){
                   if(p1->flags & CLIPF_BOTTOM)
-                     goto next_y;
+                     continue;
                   if(p1->flags & CLIPF_TOP){
                      CLIP_Y_ORTHO(-1.0f);
-                     goto add_top;
-                  }
-                  goto add_bottom;
+                     add = CLIPF_TOP;
+                  }else
+                     add = CLIPF_BOTTOM;
                }else
                if(p0->flags & CLIPF_TOP){
                   if(p1->flags & CLIPF_BOTTOM){
                      CLIP_Y_ORTHO(1.0f);
-                     goto add_bottom;
+                     add = CLIPF_BOTTOM;
+                  }else{
+                     if(p1->flags & CLIPF_TOP)
+                        continue;
+                     add = CLIPF_TOP;
                   }
-                  if(p1->flags & CLIPF_TOP)
-                     goto next_y;
-                  goto add_top;
-               }
-               *out++ = src[0];
-               if(p1->flags & CLIPF_BOTTOM){
-add_bottom:
+               }else
+                  *out++ = src[0];
+               if(add != CLIPF_TOP && (add == CLIPF_BOTTOM || (p1->flags & CLIPF_BOTTOM))){
                   CLIP_Y_ORTHO(-1.0f);
                }else
-               if(p1->flags & CLIPF_TOP){
-add_top:
+               if(add == CLIPF_TOP || (p1->flags & CLIPF_TOP)){
                   CLIP_Y_ORTHO(1.0f);
                }
-next_y:
-               ++src;
             }
             END_CLIP_PASS();
          }
@@ -555,7 +552,7 @@ next_y:
 //----------------------------
                               //clip faces to the perspective view volume (x and y in -z .. z, z in 0 .. 1); the
                               // polygons are tessellated by RsNonOrthoTessellation in z (name is ours)
-                              //vertex blocks with goto, as ClipFacesOrtho
+                              //vertex blocks with 'add', as ClipFacesOrtho
 // LS3DF 0x10002530
 bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
 
@@ -590,112 +587,109 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
       bool swapped = false;
       clip_poly_num = 3;
       if(or_flags & (CLIPF_NEAR | CLIPF_FAR)){
-      while(clip_poly_num--){
-         const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
-         const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
-         if(p0->flags & CLIPF_NEAR){
-            if(p1->flags & CLIPF_NEAR)
-               goto next_z;
-            if(p1->flags & CLIPF_FAR){
-               CLIP_Z(0.0f, 0.0f, 0.0f);
-               goto add_far;
-            }
-            goto add_near;
-         }else
-         if(p0->flags & CLIPF_FAR){
-            if(p1->flags & CLIPF_NEAR){
-               CLIP_Z(1.0f, -1.0f, 1.0f);
-               goto add_near;
-            }
-            if(p1->flags & CLIPF_FAR)
-               goto next_z;
-            goto add_far;
-         }
-         *out++ = src[0];
-         if(p1->flags & CLIPF_NEAR){
-add_near:
-            CLIP_Z(0.0f, 0.0f, 0.0f);
-         }else
-         if(p1->flags & CLIPF_FAR){
-add_far:
-            CLIP_Z(1.0f, -1.0f, 1.0f);
-         }
-next_z:
-         ++src;
-      }
-      END_CLIP_PASS();
-      GET_POLY_FLAGS();
-      }
-      if(or_flags & (CLIPF_LEFT | CLIPF_RIGHT)){
-         while(clip_poly_num--){
+         for(; clip_poly_num--; ++src){
             const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
             const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+                              //plane of the second vertex to add; 0: by p1's flags
+            int add = 0;
+            if(p0->flags & CLIPF_NEAR){
+               if(p1->flags & CLIPF_NEAR)
+                  continue;
+               if(p1->flags & CLIPF_FAR){
+                  CLIP_Z(0.0f, 0.0f, 0.0f);
+                  add = CLIPF_FAR;
+               }else
+                  add = CLIPF_NEAR;
+            }else
+            if(p0->flags & CLIPF_FAR){
+               if(p1->flags & CLIPF_NEAR){
+                  CLIP_Z(1.0f, -1.0f, 1.0f);
+                  add = CLIPF_NEAR;
+               }else{
+                  if(p1->flags & CLIPF_FAR)
+                     continue;
+                  add = CLIPF_FAR;
+               }
+            }else
+               *out++ = src[0];
+            if(add != CLIPF_FAR && (add == CLIPF_NEAR || (p1->flags & CLIPF_NEAR))){
+               CLIP_Z(0.0f, 0.0f, 0.0f);
+            }else
+            if(add == CLIPF_FAR || (p1->flags & CLIPF_FAR)){
+               CLIP_Z(1.0f, -1.0f, 1.0f);
+            }
+         }
+         END_CLIP_PASS();
+         GET_POLY_FLAGS();
+      }
+      if(or_flags & (CLIPF_LEFT | CLIPF_RIGHT)){
+         for(; clip_poly_num--; ++src){
+            const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
+            const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+                              //plane of the second vertex to add; 0: by p1's flags
+            int add = 0;
             if(p0->flags & CLIPF_LEFT){
                if(p1->flags & CLIPF_LEFT)
-                  goto next_x;
+                  continue;
                if(p1->flags & CLIPF_RIGHT){
                   CLIP_LEFT_PERSP();
-                  goto add_right;
-               }
-               goto add_left;
+                  add = CLIPF_RIGHT;
+               }else
+                  add = CLIPF_LEFT;
             }else
             if(p0->flags & CLIPF_RIGHT){
                if(p1->flags & CLIPF_LEFT){
                   CLIP_RIGHT_PERSP();
-                  goto add_left;
+                  add = CLIPF_LEFT;
+               }else{
+                  if(p1->flags & CLIPF_RIGHT)
+                     continue;
+                  add = CLIPF_RIGHT;
                }
-               if(p1->flags & CLIPF_RIGHT)
-                  goto next_x;
-               goto add_right;
-            }
-            *out++ = src[0];
-            if(p1->flags & CLIPF_LEFT){
-add_left:
+            }else
+               *out++ = src[0];
+            if(add != CLIPF_RIGHT && (add == CLIPF_LEFT || (p1->flags & CLIPF_LEFT))){
                CLIP_LEFT_PERSP();
             }else
-            if(p1->flags & CLIPF_RIGHT){
-add_right:
+            if(add == CLIPF_RIGHT || (p1->flags & CLIPF_RIGHT)){
                CLIP_RIGHT_PERSP();
             }
-next_x:
-            ++src;
          }
          END_CLIP_PASS();
          GET_POLY_FLAGS();
       }
       if(or_flags & (CLIPF_BOTTOM | CLIPF_TOP)){
-         while(clip_poly_num--){
+         for(; clip_poly_num--; ++src){
             const S_clip_vertex *p0 = &clip_verts_buf[src[0]];
             const S_clip_vertex *p1 = &clip_verts_buf[src[1]];
+                              //plane of the second vertex to add; 0: by p1's flags
+            int add = 0;
             if(p0->flags & CLIPF_BOTTOM){
                if(p1->flags & CLIPF_BOTTOM)
-                  goto next_y;
+                  continue;
                if(p1->flags & CLIPF_TOP){
                   CLIP_BOTTOM_PERSP();
-                  goto add_top;
-               }
-               goto add_bottom;
+                  add = CLIPF_TOP;
+               }else
+                  add = CLIPF_BOTTOM;
             }else
             if(p0->flags & CLIPF_TOP){
                if(p1->flags & CLIPF_BOTTOM){
                   CLIP_TOP_PERSP();
-                  goto add_bottom;
+                  add = CLIPF_BOTTOM;
+               }else{
+                  if(p1->flags & CLIPF_TOP)
+                     continue;
+                  add = CLIPF_TOP;
                }
-               if(p1->flags & CLIPF_TOP)
-                  goto next_y;
-               goto add_top;
-            }
-            *out++ = src[0];
-            if(p1->flags & CLIPF_BOTTOM){
-add_bottom:
+            }else
+               *out++ = src[0];
+            if(add != CLIPF_TOP && (add == CLIPF_BOTTOM || (p1->flags & CLIPF_BOTTOM))){
                CLIP_BOTTOM_PERSP();
             }else
-            if(p1->flags & CLIPF_TOP){
-add_top:
+            if(add == CLIPF_TOP || (p1->flags & CLIPF_TOP)){
                CLIP_TOP_PERSP();
             }
-next_y:
-            ++src;
          }
          END_CLIP_PASS();
       }
