@@ -678,9 +678,8 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
                               // interpolation mode allowed by *num_colors the best 565 end values per channel;
                               // returns the error of the best mode, writes the end values and the color index
                               // of each point (all the same)
-//not 100%: in the inner loop of the table setup LS3DF reloads a_exp, i, 8 - bits, bits (we: bits, a_exp,
-// 8 - bits, i) and does the >> of b_exp first (we: the <<); 5 instructions. Same logic. The same variables
-// are used in both parts (ch, i, w), and 'valid' is a char: that gives LS3DF's stack slots
+                              // (the same variables in both parts (ch, i, w), a char 'valid', size[c] at each
+                              // use and the table stores through grid[][][], not e: LS3DF's code)
 // LS3DF 0x10084250
 static double allSame(int *num_colors, int num_points, double (*points)[3], double scale[], int ends[][3],
    int indices[]){
@@ -699,7 +698,7 @@ static double allSame(int *num_colors, int num_points, double (*points)[3], doub
                               //error of each interpolation mode
    static double colorError[3];
 
-   int c, ch, bits, max, a_exp, b_exp, v, w, i, k, n, dir;
+   int c, ch, max, a_exp, b_exp, v, w, i, k, n, dir;
    char valid;
    int cand[2];
    int choice[3][3];          //[channel][mode]
@@ -710,20 +709,19 @@ static double allSame(int *num_colors, int num_points, double (*points)[3], doub
       initFlag = 1;
                               //ch, i: the two end values; w: interpolation mode
       for(c = 0; c < 3; c++){
-         bits = size[c];
-         max = (1 << bits) - 1;
+         max = (1 << size[c]) - 1;
          for(ch = max; ch >= 0; ch--){
-            for(i = (1 << bits) - 1; i >= 0; i--){
-               a_exp = (ch >> (2*bits - 8)) | (ch << (8 - bits));
-               b_exp = (i >> (2*bits - 8)) | (i << (8 - bits));
+            for(i = (1 << size[c]) - 1; i >= 0; i--){
+               a_exp = (ch >> (2*size[c] - 8)) | (ch << (8 - size[c]));
+               b_exp = (i >> (2*size[c] - 8)) | (i << (8 - size[c]));
                for(w = 0; w < 3; w++){
                   v = (intCoeff[w][0]*a_exp + intCoeff[w][1]*b_exp + intCoeff[w][2]) /
                      intCoeff[w][3];
                   e = &grid[v][c][w];
                   if(!e->valid || abs(e->end[0] - e->end[1]) > abs(b_exp - a_exp)){
-                     e->valid = 1;
-                     e->end[0] = ch << (8 - bits);
-                     e->end[1] = i << (8 - bits);
+                     grid[v][c][w].valid = 1;
+                     grid[v][c][w].end[0] = ch << (8 - size[c]);
+                     grid[v][c][w].end[1] = i << (8 - size[c]);
                   }
                }
             }
