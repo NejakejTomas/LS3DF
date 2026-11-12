@@ -70,13 +70,11 @@ void I3D_singlemorph::SetMesh(I3D_mesh_object *const new_mesh, bool keep_lods){
 
 //----------------------------
 
-                              //not 100%: register use (eax/edx for vis_flags; esi/edi swapped in the inlined
-                              // DeleteLods of the emitor branch)
 // LS3DF 0x10057100
 LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *const src){
    if(!src || src == this)
       return I3DERR_INVALIDPARAMS;
-   vis_flags &= ~VISF_40000;
+   ResetWBound();
    I3D_frame::Duplicate(src);
    ++vertex_change_count;
    ResetMorphDef();
