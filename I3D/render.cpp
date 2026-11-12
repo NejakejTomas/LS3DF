@@ -79,30 +79,15 @@ ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT(){
 
 //----------------------------
 
-                              //first level of detail whose range reaches dist; beyond the range of the last
-                              // level num_lods (nothing is drawn); name is ours (inline in GetObjectLOD)
-inline int FindLevel(I3D_mesh_object *mesh, float dist){
-   int last = mesh->num_lods - 1;
-   int i;
-   for(i = 0; i < last; i++){
-      if(mesh->lods[i] && dist <= mesh->lods[i]->lod_range)
-         return i;
-   }
-   I3D_mesh_level *mlevel = mesh->lods[i];
-   if(mlevel && mlevel->lod_range > 0.0f && dist > mlevel->lod_range)
-      return mesh->num_lods;
-   return i;
-}
-
-//not 100%: other registers (LS3DF keeps the mesh in edi and num_lods in ecx; we: ebp, esi); the code shape
-// matches. LS3DF's loop counter is lod_index itself (as in LS3D, which has the loop in place): the loop written
-// in place with a goto past the last-level test gives LS3DF's blocks and size, but other registers
-// (116 of 180 instructions, now 130)
+//not 100%: code shape matches; in the texture search loop the counter i and the material pointer have swapped
+// registers (LS3DF: edi, ebx; 168 of 180 instructions). Any store in that loop gives all 180 (docs/codegen.md,
+// "Forms found in `GetObjectLOD`")
 // LS3DF 0x10061e30
 int GetObjectLOD(I3D_object *obj, const float &dist_2){
    I3D_mesh_object *mesh = obj->mesh;
+   int num_lods = mesh->num_lods;
    int lod_index;
-   if(mesh->num_lods == 1){
+   if(num_lods == 1){
       I3D_mesh_level *mlevel = mesh->lods[0];
       if(!mlevel)
          return 0;
@@ -115,7 +100,22 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
          lod_index = 0;
    }else{
       float scale = RSLodQuality * obj->world_scale;
-      lod_index = FindLevel(mesh, dist_2 / (scale * scale));
+      float dist = dist_2 / (scale * scale);
+                              //first level whose range reaches dist; beyond the range of the last level:
+                              // num_lods (nothing is drawn)
+      --num_lods;
+      bool found = false;
+      for(lod_index = 0; lod_index < num_lods; lod_index++){
+         if(mesh->lods[lod_index] && dist <= mesh->lods[lod_index]->lod_range){
+            found = true;
+            break;
+         }
+      }
+      if(!found){
+         I3D_mesh_level *mlevel = mesh->lods[lod_index];
+         if(mlevel && mlevel->lod_range > 0.0f && dist > mlevel->lod_range)
+            lod_index = num_lods + 1;
+      }
    }
    if(lod_index != obj->curr_lod && (obj->frm_flags & OBJ_CB_LOD_CHANGE))
       obj->callback(obj, (LS3D_CALLBACK_MESSAGE)OBJ_CB_LOD_CHANGE, obj->curr_lod, lod_index);
@@ -127,7 +127,10 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
             ++lod_index;
                               //texture not loaded yet: use the first other level whose texture is ready
          ITexture *tex = mesh->lods[lod_index]->fgroups->material->GetTexture();
-         if(tex && !tex->IsAvailable()){
+         bool avail = true;   //a flag, not the test in the if: LS3DF's registers of obj and mesh (a guess)
+         if(tex)
+            avail = tex->IsAvailable();
+         if(!avail){
             int i;
             for(i = 0; i < last; i++){
                if(i != lod_index && (mesh->lods[i]->fgroups->material->GetTexture()->flags & TEXTF_CREATED))

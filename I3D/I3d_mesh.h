@@ -97,7 +97,6 @@ class I3D_face_group{
    friend class I3D_billboard;   //m_AddFGroups
    friend class I3D_part_element_base;   //m_AddFGroups
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
-   friend int __fastcall FindLevel(class I3D_mesh_object*, float);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);
    friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const struct S_matrix&, unsigned int, bool, class lod*);
@@ -166,7 +165,6 @@ class I3D_mesh_level{
    friend class I3D_projector;   //ProcessRecList reads num_vertices, fgroups
    friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
-   friend int __fastcall FindLevel(class I3D_mesh_object*, float);
    friend void __fastcall TransparencyProcess(void*, unsigned int, I3D_mesh_level*, class I3D_object*, class lod*);
    friend bool __fastcall LightingProcess(void*, unsigned int, I3D_mesh_level*, void*, unsigned int,
       class I3D_object*, const S_matrix&, unsigned int, bool, class lod*);
@@ -227,7 +225,6 @@ class I3D_mesh_object{
    friend class I3D_singlemesh;  //LoadImage: num_lods; UpdateBVolumeProc: bounding volume
    friend I3D_mesh_object *LoadMeshImage();
    friend int __fastcall GetObjectLOD(class I3D_object*, const float&);
-   friend int __fastcall FindLevel(class I3D_mesh_object*, float);
 protected:
    int ref;                   //+0x04
    unsigned int num_lods;     //+0x08
