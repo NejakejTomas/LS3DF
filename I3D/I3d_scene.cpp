@@ -1215,24 +1215,6 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
 
 //----------------------------
 
-                              //point inside the box of the dummy (between its 3 side planes and the opposite
-                              // sides); name is ours
-static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
-   float d = p.Dot(ds.planes[0].normal) + ds.planes[0].d;
-   if(d < 0.0f || d > ds.size[0])
-      return false;
-   d = p.Dot(ds.planes[1].normal) + ds.planes[1].d;
-   if(d < 0.0f || d > ds.size[1])
-      return false;
-   d = p.Dot(ds.planes[2].normal) + ds.planes[2].d;
-   if(d < 0.0f || d > ds.size[2])
-      return false;
-   return true;
-}
-
-                              //not 100%: square and product orders (symbol numbering), LS3DF's rain form
-                              // (cam_move.y = 0, + cam_move) needs more inline weight; behavior checked
-                              // against LS3DF
 // LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
    if(!(ws_flags & WSF_ON) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_num_elements){
@@ -1254,6 +1236,8 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //normalized but not used (LS3D and LS3DF compute it)
    S_vector move_dir = cam_pos - last_cam_pos;
    S_vector cam_move = last_cam_pos - cam_pos;
+                              //only the movement in x and z slants the rain
+   cam_move.y = 0.0f;
    last_cam_pos = cam_pos;
    move_dir.Normalize();
 
@@ -1265,9 +1249,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //rain: the drops slant against the camera movement in x and z
       S_vector dir;
       if(!IsMrgZeroLess(cam_move.z * cam_move.z + cam_move.x * cam_move.x)){
-         S_vector d = ws_dir * (float)time_delta * ws_speed;
-         d.x += cam_move.x;
-         d.z += cam_move.z;
+         S_vector d = ws_dir * (float)time_delta * ws_speed + cam_move;
                               //LS3DF normalizes the copy (reads d, writes dir)
          dir = d;
          dir.Normalize();
@@ -1398,6 +1380,9 @@ void I3D_scene::m_UpdateWeatherSystem(){
    for(int i = ws_num_elements; i; i--, we++){
       S_vector pos = ws_dir * (float)time_delta * speed + we->pos;
       S_vector to_pos = pos - cam_pos;
+                              //not used: a guess. LS3DF's operand order in both cam_dir.Dot(to_pos) needs
+                              // to_pos.x named in the source and one more local (docs/codegen.md)
+      float to_pos_x = to_pos.x;
       if(pos.y <= we->min_y || to_pos.Square() >= ws_area_radius * ws_area_radius){
                               //fell out of the area: start again at a random place
          pos = cam_pos - S_vector(ws_area_size, ws_area_height, ws_area_size);
@@ -1440,8 +1425,26 @@ void I3D_scene::m_UpdateWeatherSystem(){
                m_PrepareDummyStruct(&ds, ds.dummy);
             if((ds.center - pos).Square() > ds.radius_2 && (ds.center - end).Square() > ds.radius_2)
                continue;
-            if(IsInDummyBox(ds, pos) || IsInDummyBox(ds, end))
-               break;
+                              //position or end inside the box: between its 3 side planes and the
+                              // opposite sides
+            float d = pos.DistanceToPlane(ds.planes[0]);
+            if(!(d < 0.0f || d > ds.size[0])){
+               d = pos.DistanceToPlane(ds.planes[1]);
+               if(!(d < 0.0f || d > ds.size[1])){
+                  d = pos.DistanceToPlane(ds.planes[2]);
+                  if(!(d < 0.0f || d > ds.size[2]))
+                     break;
+               }
+            }
+            d = end.DistanceToPlane(ds.planes[0]);
+            if(!(d < 0.0f || d > ds.size[0])){
+               d = end.DistanceToPlane(ds.planes[1]);
+               if(!(d < 0.0f || d > ds.size[1])){
+                  d = end.DistanceToPlane(ds.planes[2]);
+                  if(!(d < 0.0f || d > ds.size[2]))
+                     break;
+               }
+            }
          }
          if(j >= 0){
             we->min_y = WE_RESTART_Y;
