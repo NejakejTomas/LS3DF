@@ -1230,8 +1230,8 @@ static inline bool IsInDummyBox(const DUMMY_STRUCT &ds, const S_vector &p){
    return true;
 }
 
-                              //not 100%: bigger frame, other inline decisions and register use; behavior
-                              // checked against LS3DF
+                              //not 100%: register and stack slot choices, square orders (symbol numbering);
+                              // behavior checked against LS3DF
 // LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
    if(!(ws_flags & WSF_ON) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_num_elements){
@@ -1247,30 +1247,34 @@ void I3D_scene::m_UpdateWeatherSystem(){
    float cos_view = (float)cos((float)sqrt(pCurrentCamera->aspect_ratio * pCurrentCamera->aspect_ratio + 1.0f) *
       pCurrentCamera->fov * .5f);
    S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
-   S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
-   cam_dir.Normalize();
+   S_vector cam_dir = pCurrentCamera->GetWorldDir();
                               //movement of the camera since the last update
    static S_vector last_cam_pos = pCurrentCamera->GetMatrix()(3);
+                              //normalized but not used (LS3D and LS3DF compute it)
+   S_vector move_dir = cam_pos - last_cam_pos;
    S_vector cam_move = last_cam_pos - cam_pos;
    last_cam_pos = cam_pos;
+   move_dir.Normalize();
 
    if(ws_flags & WSF_SNOW){
                               //snow: the direction turns around y
-      ws_dir_2 = ws_dir * RotateYMatrix(driverTickTime * .0007f);
+      S_matrix m = RotateYMatrix(driverTickTime * .0007f);
+      ws_dir_2 = ws_dir * m;
    }else{
                               //rain: the drops slant against the camera movement in x and z
       S_vector dir;
       if(!IsMrgZeroLess(cam_move.x * cam_move.x + cam_move.z * cam_move.z)){
-         dir = ws_dir * (float)time_delta * ws_speed;
-         dir.x += cam_move.x;
-         dir.z += cam_move.z;
+         S_vector d = ws_dir * (float)time_delta * ws_speed;
+         d.x += cam_move.x;
+         d.z += cam_move.z;
+                              //LS3DF normalizes the copy (reads d, writes dir)
+         dir = d;
          dir.Normalize();
       }else
          dir = ws_dir;
                               //blend the direction in slowly
       if(!IsMrgZeroLess((ws_dir_2 - dir).Square())){
-         float blend = (float)time_delta * .01f;
-         blend = min(blend, 1.0f);
+         float blend = min(1.0f, (float)time_delta * .01f);
          ws_dir_2 = dir * blend + ws_dir_2 * (1.0f - blend);
       }
    }
@@ -1295,7 +1299,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
    int num_elements = ws_elements.size();
    if(num_elements < ws_num_elements){
       ws_elements.reserve(ws_num_elements);
-      for(int i = num_elements; i < ws_num_elements; i++){
+      for(int i = ws_num_elements; i > num_elements; i--){
          WE_STRUCT we;
                               //random position in the box around the camera (area size ws_area_size in x
                               // and z, ws_area_height in y)
@@ -1336,39 +1340,39 @@ void I3D_scene::m_UpdateWeatherSystem(){
       LVERTEX *v = verts;
       for(int i = ws_num_elements; i; i--, v += WE_NUM_VERTICES){
          v[0].diffuse = color_2;
+         v[1].diffuse = color_2;
+         v[2].diffuse = color_1;
+         v[3].diffuse = color_2;
+         v[4].diffuse = color_2;
+         v[5].diffuse = color_1;
+         v[6].diffuse = color_2;
+         v[7].diffuse = color_2;
+         v[8].diffuse = color_1;
+         v[9].diffuse = color_2;
+         v[10].diffuse = color_2;
+         v[11].diffuse = color_1;
          v[0].u = 0.0f;
          v[0].v = 0.0f;
-         v[1].diffuse = color_2;
          v[1].u = 1.0f;
          v[1].v = 0.0f;
-         v[2].diffuse = color_1;
          v[2].u = .5f;
          v[2].v = .5f;
-         v[3].diffuse = color_2;
          v[3].u = 1.0f;
          v[3].v = 0.0f;
-         v[4].diffuse = color_2;
          v[4].u = 1.0f;
          v[4].v = 1.0f;
-         v[5].diffuse = color_1;
          v[5].u = .5f;
          v[5].v = .5f;
-         v[6].diffuse = color_2;
          v[6].u = 1.0f;
          v[6].v = 1.0f;
-         v[7].diffuse = color_2;
          v[7].u = 0.0f;
          v[7].v = 1.0f;
-         v[8].diffuse = color_1;
          v[8].u = .5f;
          v[8].v = .5f;
-         v[9].diffuse = color_2;
          v[9].u = 0.0f;
          v[9].v = 1.0f;
-         v[10].diffuse = color_2;
          v[10].u = 0.0f;
          v[10].v = 0.0f;
-         v[11].diffuse = color_1;
          v[11].u = .5f;
          v[11].v = .5f;
       }
@@ -1382,8 +1386,9 @@ void I3D_scene::m_UpdateWeatherSystem(){
       I3D_sector *sct = first_sector;
       for(int i = num_sectors; i; i--, sct = sct->next_sector){
          I3D_bsphere bsphere = sct->GetHRBoundVolW().bsphere;
+         S_vector d = cam_pos - bsphere.pos;
          float radius = bsphere.radius + ws_area_radius;
-         if((cam_pos - bsphere.pos).Square() < radius * radius)
+         if(d.Square() < radius * radius)
             ws_sectors.push_back(sct);
       }
    }
@@ -1410,8 +1415,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
       we->pos = pos;
                               //not in front of the camera, or outside the view
-      float dot = cam_dir.Dot(to_pos);
-      if(dot <= 0.0f)
+      if(cam_dir.Dot(to_pos) <= 0.0f)
          continue;
       to_pos.Normalize();
       if(cam_dir.Dot(to_pos) <= cos_view)
@@ -1419,8 +1423,11 @@ void I3D_scene::m_UpdateWeatherSystem(){
 
       S_vector end = tail + pos;
       if(ws_sectors.size() > 0){
-         if(GetSector(pos, ws_sectors.begin(), ws_sectors.size()) != primary_sector ||
-            GetSector(end, ws_sectors.begin(), ws_sectors.size()) != primary_sector){
+         if(GetSector(pos, ws_sectors.begin(), ws_sectors.size()) != primary_sector){
+            we->min_y = WE_RESTART_Y;
+            continue;
+         }
+         if(GetSector(end, ws_sectors.begin(), ws_sectors.size()) != primary_sector){
             we->min_y = WE_RESTART_Y;
             continue;
          }
@@ -1429,10 +1436,12 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //elements in a dummy's box are not drawn (e.g. under a roof)
          int j;
          for(j = ws_dummies.size(); j--; ){
-            if(ws_dummies[j].dummy->change_count != ws_dummies[j].change_count)
-               m_PrepareDummyStruct(&ws_dummies[j], ws_dummies[j].dummy);
-            if(((ws_dummies[j].center - pos).Square() <= ws_dummies[j].radius_2 || (ws_dummies[j].center - end).Square() <= ws_dummies[j].radius_2) &&
-               (IsInDummyBox(ws_dummies[j], pos) || IsInDummyBox(ws_dummies[j], end)))
+            DUMMY_STRUCT &ds = ws_dummies[j];
+            if(ds.change_count != ds.dummy->change_count)
+               m_PrepareDummyStruct(&ds, ds.dummy);
+            if((ds.center - pos).Square() > ds.radius_2 && (ds.center - end).Square() > ds.radius_2)
+               continue;
+            if(IsInDummyBox(ds, pos) || IsInDummyBox(ds, end))
                break;
          }
          if(j >= 0){
@@ -1441,46 +1450,23 @@ void I3D_scene::m_UpdateWeatherSystem(){
          }
       }
                               //4 triangles from the corners to the position
-      S_vector c1 = pos + we->corners[1] * ws_matrix;
       S_vector c0 = pos + we->corners[0] * ws_matrix;
-      S_vector c3 = pos + we->corners[3] * ws_matrix;
+      S_vector c1 = pos + we->corners[1] * ws_matrix;
       S_vector c2 = pos + we->corners[2] * ws_matrix;
-      verts[0].x = c1.x;
-      verts[0].y = c1.y;
-      verts[0].z = c1.z;
-      verts[1].x = c0.x;
-      verts[1].y = c0.y;
-      verts[1].z = c0.z;
-      verts[2].x = pos.x;
-      verts[2].y = pos.y;
-      verts[2].z = pos.z;
-      verts[3].x = c0.x;
-      verts[3].y = c0.y;
-      verts[3].z = c0.z;
-      verts[4].x = c2.x;
-      verts[4].y = c2.y;
-      verts[4].z = c2.z;
-      verts[5].x = pos.x;
-      verts[5].y = pos.y;
-      verts[5].z = pos.z;
-      verts[6].x = c2.x;
-      verts[6].y = c2.y;
-      verts[6].z = c2.z;
-      verts[7].x = c3.x;
-      verts[7].y = c3.y;
-      verts[7].z = c3.z;
-      verts[8].x = pos.x;
-      verts[8].y = pos.y;
-      verts[8].z = pos.z;
-      verts[9].x = c3.x;
-      verts[9].y = c3.y;
-      verts[9].z = c3.z;
-      verts[10].x = c1.x;
-      verts[10].y = c1.y;
-      verts[10].z = c1.z;
-      verts[11].x = pos.x;
-      verts[11].y = pos.y;
-      verts[11].z = pos.z;
+      S_vector c3 = pos + we->corners[3] * ws_matrix;
+                              //vector copies (LS3DF: 3 moves through a pointer per vertex)
+      (S_vector&)verts[0] = c1;
+      (S_vector&)verts[1] = c0;
+      (S_vector&)verts[2] = pos;
+      (S_vector&)verts[3] = c0;
+      (S_vector&)verts[4] = c2;
+      (S_vector&)verts[5] = pos;
+      (S_vector&)verts[6] = c2;
+      (S_vector&)verts[7] = c3;
+      (S_vector&)verts[8] = pos;
+      (S_vector&)verts[9] = c3;
+      (S_vector&)verts[10] = c1;
+      (S_vector&)verts[11] = pos;
       verts += WE_NUM_VERTICES;
       ++ws_num_drawn;
    }
