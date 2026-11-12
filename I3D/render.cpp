@@ -79,9 +79,6 @@ ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT(){
 
 //----------------------------
 
-//not 100%: code shape matches; in the texture search loop the counter i and the material pointer have swapped
-// registers (LS3DF: edi, ebx; 168 of 180 instructions). Any store in that loop gives all 180 (docs/codegen.md,
-// "Forms found in `GetObjectLOD`")
 // LS3DF 0x10061e30
 int GetObjectLOD(I3D_object *obj, const float &dist_2){
    I3D_mesh_object *mesh = obj->mesh;
@@ -127,16 +124,16 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
             ++lod_index;
                               //texture not loaded yet: use the first other level whose texture is ready
          ITexture *tex = mesh->lods[lod_index]->fgroups->material->GetTexture();
-         bool avail = true;   //a flag, not the test in the if: LS3DF's registers of obj and mesh (a guess)
-         if(tex)
-            avail = tex->IsAvailable();
-         if(!avail){
+         if(tex && !tex->IsAvailable()){
             int i;
             for(i = 0; i < last; i++){
-               if(i != lod_index && (mesh->lods[i]->fgroups->material->GetTexture()->flags & TEXTF_CREATED))
+               if(i != lod_index && (mesh->lods[i]->fgroups->material->GetTexture()->flags & TEXTF_CREATED)){
+                  lod_index = i;
                   break;
+               }
             }
-            lod_index = (i < last) ? i : last;
+            if(i >= last)
+               lod_index = last;
          }
          if(obj->curr_lod != lod_index){
             obj->curr_lod = lod_index;
