@@ -534,12 +534,26 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
                               // transparent face filters the light; user is the light filter (starts as 1, 1, 1),
                               // multiplied by 1 - alpha and tinted by the texel color (the diffuse color without
                               // texture pixels); alpha under .1 lets the light through, over .95 stops it
-                              //not 100%: LS3DF calls the S_vector constructor of the last product, we inline
-                              // it; register use, stack layout; GetBrightness adds y * .6 and z * .1 in the
-                              // other order (same result)
+                              //ours (todo): inline weight (264 units; 126 to 144 of these work) that makes VC6
+                              // call the S_vector constructor of the last product as LS3DF and LS3D do; what
+                              // the original had there is not known
+static inline void TexelCallbackPad(){
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+}
+
 // LS3DF 0x10066be0
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
-   S_vector dimmed;
+   TexelCallbackPad();
                               //user: the light filter (S_vector)
    S_vector &filter = *(S_vector*)user;
    const S_col_texel *texel = (const S_col_texel*)data;
@@ -563,12 +577,9 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
          return COL_TEXEL_TRANSPARENT;
       if(alpha > .95)
          return COL_TEXEL_SOLID_END;
-      dimmed = filter * (float)(1.0 - alpha);
-      S_vector tint = color * dimmed;
-      tint *= alpha;
-      filter.x = dimmed.x + tint.x;
-      filter.y = dimmed.y + tint.y;
-      filter.z = dimmed.z + tint.z;
+      float inv_alpha = 1.0 - alpha;
+      filter *= inv_alpha;
+      filter += filter * color * alpha;
       return COL_TEXEL_SOLID;
    }
    S_vector diffuse = mat->diffuse;
@@ -577,8 +588,9 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
       return COL_TEXEL_TRANSPARENT;
    if(alpha > .95)
       return COL_TEXEL_SOLID_END;
-   filter = filter * (float)(1.0 - alpha);
-   filter = filter + filter * diffuse * alpha;
+   float inv_alpha = 1.0 - alpha;
+   filter *= inv_alpha;
+   filter += filter * diffuse * alpha;
    return COL_TEXEL_SOLID;
 }
 
