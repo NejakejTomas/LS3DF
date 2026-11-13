@@ -249,9 +249,9 @@ inline DWORD GetTime(){
                               // GetFocus() == GetMainHWND(), left out here for that size
 static const bool allow_cancel = false;
 
-                              //invented (not in the original, docs/todo-after-matching.md): 320 no-op statements,
+                              //invented (not in the original, docs/todo-after-matching.md): 270 no-op statements,
                               // the inline weight of LS3D's cancel block in the group search (not written here);
-                              // with it all inline decisions of Construct are LS3DF's (290 to 350 work)
+                              // with it all inline decisions of Construct are LS3DF's (240 to 300 work)
 static inline void ConstructPad(){
    assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
    assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
@@ -286,13 +286,7 @@ static inline void ConstructPad(){
    assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
    assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
    assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
 }
 
                               //face normal from its 3 vertices, scaled up for small faces (name is ours)
@@ -536,9 +530,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   S_vector edge = proj_k - proj_j;
                   if(IsMrgZeroLess(edge.Square()))
                      continue;
-                  (S_vector&)plane_m.m[0] = edge;
-                  ((S_vector&)plane_m.m[0]).Normalize();
-                  (S_vector&)plane_m.m[1] = plane_m(0).Cross(plane_m(2));
+                  plane_m(0) = edge;
+                  plane_m(0).Normalize();
+                  plane_m(1) = plane_m(0).Cross(plane_m(2));
                   S_matrix inv_m = ~plane_m;
                   I3D_bbox box;
                   box.min = box.max = verts[group_verts[group_verts.size() - 1]].pos * inv_m;
@@ -940,10 +934,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               }
                            }
                            col /= weight;
-                           unsigned char *dst = &pixels[(y * lm_w + x) * 3];
-                           dst[0] = min(255, (unsigned char)col.x);
-                           dst[1] = min(255, (unsigned char)col.y);
-                           dst[2] = min(255, (unsigned char)col.z);
+                           pixels[(y * lm_w + x) * 3] = min(255, (unsigned char)col.x);
+                           pixels[(y * lm_w + x) * 3 + 1] = min(255, (unsigned char)col.y);
+                           pixels[(y * lm_w + x) * 3 + 2] = min(255, (unsigned char)col.z);
                         }
                      }
                   }
