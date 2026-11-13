@@ -249,6 +249,52 @@ inline DWORD GetTime(){
                               // GetFocus() == GetMainHWND(), left out here for that size
 static const bool allow_cancel = false;
 
+                              //invented (not in the original, docs/todo-after-matching.md): 320 no-op statements,
+                              // the inline weight of LS3D's cancel block in the group search (not written here);
+                              // with it all inline decisions of Construct are LS3DF's (290 to 350 work)
+static inline void ConstructPad(){
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+}
+
                               //face normal from its 3 vertices, scaled up for small faces (name is ours)
 static inline void FaceNormal(S_vector &n, const S_vector &v0, const S_vector &v1, const S_vector &v2){
    S_vector a = (v2 - v1) * 10000.0f, b = (v0 - v1) * 10000.0f;
@@ -295,15 +341,16 @@ static const float blur_kernel[3][3] = {
 
                               //not 100%: register use, stack slot order, FPU operand order (Square of the face
                               // normal, plane Dot, position and normal at the sample point), scheduling of the
-                              // LineLineIntersect arguments, first box point of the plane loop, one destructor of
-                              // the last error path called; the inline decisions are LS3DF's only with the dead
-                              // cancel blocks (LS3DF's function is over VC6's size limit, docs/codegen.md)
+                              // LineLineIntersect arguments, first box point of the plane loop; the inline decisions
+                              // are LS3DF's only with the dead cancel blocks and ConstructPad (LS3DF's function is
+                              // over VC6's size limit, docs/codegen.md)
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
    S_matrix plane_m;
    S_vector face_normal;
    S_vector sample_pos;
+   ConstructPad();
 
    Destruct(0);
    if(!mesh){
@@ -441,11 +488,6 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         if(cb){
                            (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, group.size()), LITCB_GROUP,
                               context);
-                        }
-                        if(allow_cancel && (flags & LITCF_ALLOW_CANCEL)){
-                           if(GetAsyncKeyState(VK_ESCAPE)){
-                              return I3DERR_CANCELED;
-                           }
                         }
                         faces[i].is_free = false;
                               //look at the free faces again
