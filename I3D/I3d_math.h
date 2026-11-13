@@ -81,15 +81,13 @@ struct S_vector2{
    inline void Normalize(){
       float m = Magnitude();
       if(m > MRG_ZERO){
-         m = 1.0f / m;
-         x *= m, y *= m;
+         float inv = 1.0f / m;
+         x *= inv, y *= inv;
       }
    }
                               //signed distance to the line through p in direction dir (> 0: right side)
    inline float DistanceToLine(const S_vector2 &p, const S_vector2 &dir) const{
-      S_vector2 n;
-      n.x = -dir.y;
-      n.y = dir.x;
+      S_vector2 n(-dir.y, dir.x);
       n.Normalize();
       return Dot(n) - p.Dot(n);
    }

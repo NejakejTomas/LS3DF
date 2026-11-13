@@ -534,9 +534,9 @@ void TransparencyProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mle
                               // transparent face filters the light; user is the light filter (starts as 1, 1, 1),
                               // multiplied by 1 - alpha and tinted by the texel color (the diffuse color without
                               // texture pixels); alpha under .1 lets the light through, over .95 stops it
-                              //not 100%: register use, stack layout (LS3DF copies u and v first and reads
-                              // tex->pixels again); GetBrightness adds y * .6 and z * .1 in the other
-                              // order (same result)
+                              //not 100%: LS3DF calls the S_vector constructor of the last product, we inline
+                              // it; register use, stack layout; GetBrightness adds y * .6 and z * .1 in the
+                              // other order (same result)
 // LS3DF 0x10066be0
 int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *data){
    S_vector dimmed;
@@ -546,7 +546,11 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
    const I3D_material *mat = texel->material;
    const ITexture *tex = mat->texture;
    if(tex && tex->pixels){
-      const unsigned char *pixel = tex->GetPixel(texel->u, texel->v);
+      float u = texel->u, v = texel->v;
+      unsigned int x = min((unsigned int)(int)(u * tex->size_x), tex->size_x - 1u);
+      unsigned int y = min((unsigned int)(int)(v * tex->size_y), tex->size_y - 1u);
+                              //pixels read through mat->texture (a guess, as TestColTexel)
+      const unsigned char *pixel = (const unsigned char*)&mat->texture->pixels[tex->size_x * y + x];
       S_vector color;
       color = S_vector(pixel[1] * (1.0f / 255.0f), pixel[2] * (1.0f / 255.0f), pixel[3] * (1.0f / 255.0f));
       float alpha;
@@ -560,19 +564,21 @@ int I3DAPI TexelCallback(const S_vector&, float, I3D_frame*, void *user, void *d
       if(alpha > .95)
          return COL_TEXEL_SOLID_END;
       dimmed = filter * (float)(1.0 - alpha);
-      S_vector tint = color * dimmed * alpha;
+      S_vector tint = color * dimmed;
+      tint *= alpha;
       filter.x = dimmed.x + tint.x;
       filter.y = dimmed.y + tint.y;
       filter.z = dimmed.z + tint.z;
       return COL_TEXEL_SOLID;
    }
+   S_vector diffuse = mat->diffuse;
    float alpha = mat->alpha;
    if(alpha < .1)
       return COL_TEXEL_TRANSPARENT;
    if(alpha > .95)
       return COL_TEXEL_SOLID_END;
    filter = filter * (float)(1.0 - alpha);
-   filter = filter + filter * mat->diffuse * alpha;
+   filter = filter + filter * diffuse * alpha;
    return COL_TEXEL_SOLID;
 }
 

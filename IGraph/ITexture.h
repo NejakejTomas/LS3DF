@@ -157,19 +157,6 @@ public:
    unsigned short SizeX1() const{ return size_x; }
    unsigned short SizeY1() const{ return size_y; }
 
-//----------------------------
-                              //pixel of 'pixels' at texture coordinates u, v (0 .. 1, clamped to the last column
-                              // and row) (name is ours)
-   const unsigned char *GetPixel(float u, float v) const{
-      unsigned int x = (int)(u * size_x);
-      if(x >= size_x - 1u)
-         x = size_x - 1;
-      unsigned int y = (int)(v * size_y);
-      if(y >= size_y - 1u)
-         y = size_y - 1;
-      return (const unsigned char*)&pixels[size_x * y + x];
-   }
-
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI Duplicate(ITexture *src);
    virtual LS3D_RESULT I3DAPI Create(const char *name, const char *alpha_name, unsigned int flags,

@@ -158,9 +158,9 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
-//not 100%: other register use and stack slot order (2048 of 2621 instructions); the mipmap loop keeps
+//not 100%: other register use and stack slot order (2144 of 2621 instructions); the mipmap loop keeps
 // 'level_sx - 1' for its trip count in a stack slot (LS3DF reads 'level_sx' again) and reads 3 bytes as bytes,
-// not words; the 8-bit loop has other register roles
+// not words; the format block has no zero register (LS3DF: 'xor ecx,ecx' used by the compares)
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
@@ -497,10 +497,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          return I3DERR_OUTOFMEM;
       }
       color_key = 0;
-      unsigned char *dst = (unsigned char*)pixels;
       switch(bmi.biBitCount){
       case 8:
          {
+            unsigned char *dst = (unsigned char*)pixels;
                               //color key = palette entry 0 (B, G, R) in 'format'
             switch(format){
             case D3DFMT_R5G6B5:
@@ -566,6 +566,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          break;
       case 16:
          {
+            unsigned char *dst = (unsigned char*)pixels;
             const unsigned char *alpha_src = NULL;
             if(alpha)
                alpha_src = alpha + (alpha_bmi.biHeight - 1) * alpha_bmi.biXPelsPerMeter;
@@ -599,6 +600,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          break;
       case 24:
          {
+            unsigned char *dst = (unsigned char*)pixels;
             const unsigned char *alpha_src = NULL;
             if(alpha)
                alpha_src = alpha + (alpha_bmi.biHeight - 1) * alpha_bmi.biXPelsPerMeter;
@@ -627,6 +629,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          break;
       case 32:
          {
+            unsigned char *dst = (unsigned char*)pixels;
             const unsigned char *alpha_src = NULL;
             if(alpha)
                alpha_src = alpha + (alpha_bmi.biHeight - 1) * alpha_bmi.biXPelsPerMeter;
