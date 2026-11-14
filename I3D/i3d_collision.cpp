@@ -1012,25 +1012,16 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
 }
 
 //----------------------------
-                              //ours (todo): an inline call (0 to 9 statements work) that keeps LS3DF's inline
-                              // decisions in TestColSphereFaces with e2 initialized (weighs like the implicit
-                              // operator= of an assignment); what the original had there is not known
-static inline void TestColSphereFacesPad(){
-   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-}
-
-//----------------------------
                               //test the moving sphere against the faces of one visual (in the space of its
                               // geometry): first the sphere at the start touching a face, then the sphere hitting
                               // a face's plane on its way; a point out of the face counts if it is near an edge;
                               // keeps the nearest hit in col_hit_...
-                              //not 100%: FPU operand orders (3 spots: part 1's p for d_from < 0, both square
-                              // sums of v1 - v2 at part 1's second edge)
 // LS3DF 0x10012520
 void __fastcall TestColSphereFaces(I3D_visual *vis){
    S_vector loc_from, loc_to;    //the move in the space of the geometry
    float loc_radius;
-                              //invented: inline weight for LS3DF's inline decisions (14 to 16 work)
+   S_vector dir;                 //direction of the move (unused), then of the edges in the touching test
+                              //invented: inline weight for LS3DF's inline decisions (13 to 17 work)
    assert(true); assert(true); assert(true); assert(true); assert(true);
    assert(true); assert(true); assert(true); assert(true); assert(true);
    assert(true); assert(true); assert(true); assert(true); assert(true);
@@ -1082,7 +1073,6 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
       loc_from = col_from * *m_inv;
       loc_to = col_to * *m_inv;
                               //unused (LS3D and LS3DF keep its first test as a dead store)
-      S_vector dir;
       dir.SetNormalized(loc_to - loc_from);
       loc_radius = col_radius / m_inv->GetUScale();
    }
@@ -1196,7 +1186,6 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                }else{
                               //nearest points on the edges v0-v1, v2-v1, v0-v2 (bug: points before the
                               // start of an edge count too)
-                  S_vector dir;
                   dir.SetNormalized(v1 - v0);
                   t = dir.Dot(p - v0);
                   S_vector q = v0 + dir * t;
@@ -1241,7 +1230,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
          if(d_from > loc_radius && d_to < loc_radius){
                               //the sphere hits the plane on its way, at move_t: its point touching the plane
             float move_t = (d_from - loc_radius) / (d_from - d_to);
-            S_vector pos = loc_from * (1.0f - move_t) + loc_to * move_t;
+            S_vector pos;
+            pos = loc_from * (1.0f - move_t) + loc_to * move_t;
             S_vector p = pos - normal * loc_radius;
             S_vector bb_min, bb_max;
             if(v0.x < v1.x)
@@ -1288,7 +1278,6 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             bb_max.z += loc_radius;
             if(p.x >= bb_min.x && p.x <= bb_max.x && p.y >= bb_min.y && p.y <= bb_max.y &&
                p.z >= bb_min.z && p.z <= bb_max.z){
-               TestColSphereFacesPad();
                S_vector e1 = v1 - v0;
                S_vector e2 = v2 - v0;
                float dot11 = e1.Dot(e1);
@@ -1315,9 +1304,10 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                   S_vector q = v0 + dir * t;
                   float dist_2 = (p - q).Magnitude2();
                               //edge before t squared in place: t stays on the FPU stack for the compare
+                              // (Dot, not Magnitude2: LS3DF's order of the sum)
                   S_vector e = v1 - v0;
                   t *= t;
-                  if(e.Magnitude2() >= t && dist_2 <= radius_2){
+                  if(e.Dot(e) >= t && dist_2 <= radius_2){
                      if(best_t > move_t){
                         best_t = move_t;
                         col_contact = q;
