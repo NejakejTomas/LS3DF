@@ -651,7 +651,7 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
             if(strcmp(mask, orig_name))
                goto children;
          }else
-         if(_strcmpi(mask, orig_name))
+         if(strcmpi(mask, orig_name))
             goto children;
       }else{
                               //compare up to the shorter string (incl. its terminator); '*' matches
@@ -772,7 +772,7 @@ I3D_frame *I3D_frame::GetChildFrame(const char *mask, unsigned int flags){
             if(strcmp(mask, name))
                goto children;
          }else
-         if(_strcmpi(mask, name))
+         if(strcmpi(mask, name))
             goto children;
       }else{
                               //compare up to the shorter string (incl. its terminator); '*' matches

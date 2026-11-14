@@ -21,15 +21,14 @@ $vc6sp3 = Join-Path $toolchain 'VC6-SP3\VC98\Bin'
 $vc7 = Join-Path $toolchain 'VC7'
 $dxsdk = Join-Path $toolchain 'DXSDK'
 
-# 1. Downloads. VS6 SP3 comes from a TechNet disc (August 1999): 2 of its 10 parts are enough, part 1 for the
-#    back-end and part 5 for the front-ends (Path = folder inside the item, for files inside the ISO).
+# 1. Downloads (Path = folder inside the item). VS6 SP3 comes from a TechNet disc (August 1999), downloaded whole:
+#    archive.org's extraction of single files from inside the ISO fails (503).
 $files = @(
     @{ Item = 'en_vs6_ent'; Name = 'en_vs6_ent_cd1.iso'; Md5 = 'fe437c83c55cc98a58a87c04f8b1a82d' },
     @{ Item = 'vs6sp5'; Name = 'vs6sp5.exe'; Md5 = '971e5b1791ee90e6f397ec7fae520ba9' },
     @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Md5 = '574e04a0bc863e8e1e8e28606da9d12f' },
     @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' },
-    @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_1.EXE'; Md5 = 'a56b7e7b06c2c80f0e3423922cc68c42' },
-    @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_5.EXE'; Md5 = '437164f621903a64b2c5f85e2cd3ffd5' },
+    @{ Item = 'ms-technet-tnsb9908'; Name = 'TNSB9908.iso'; Md5 = 'da374266af4409677480c81949736982' },
     @{ Item = 'en_vs.net_2002_pro'; Path = 'cd1/'; Name = 'VSPROD1.iso'; Md5 = 'ed451571587553f7b35f805a9c332e08' }
 )
 foreach ($file in $files) {
@@ -37,7 +36,8 @@ foreach ($file in $files) {
     if (-not (Test-Path $path)) {
         New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
         Write-Host "Downloading $($file.Name)"
-        Invoke-WebRequest "https://archive.org/download/$($file.Item)/$($file.Path)$($file.Name)" -OutFile $path
+        Invoke-WebRequest "https://archive.org/download/$($file.Item)/$($file.Path)$($file.Name)" -OutFile $path `
+            -MaximumRetryCount 10 -RetryIntervalSec 60
     }
     if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.Md5) {
         throw "MD5 of $path is wrong"
@@ -110,10 +110,19 @@ foreach ($file in 'main.c', 'cpuid.c', 'cpuid.h') {
 # 7. VC6 SP3 over the CD tools. Part 1 has the back-end c2.dll 12.00.8447 as msvcep.dll (like SP5); part 5 is
 #    cabinet 4 of a spanned set (each part's CAB has the name of the part after it) with c1.dll, c1xx.dll
 #    (12.00.8472), link.exe and cvtres.exe; extrac32 without /A extracts the files that are whole in it.
+#    Only parts 1 and 5 of the 10 on the disc are needed.
 New-Item -ItemType Directory -Force "$extracted\sp3", "$extracted\sp3files" | Out-Null
-python -I -c $carve (Join-Path $Downloads 'ms-technet-tnsb9908\VS6SP3_1.EXE') "$extracted\sp3_1.cab"
+$iso3 = Join-Path $Downloads 'ms-technet-tnsb9908\TNSB9908.iso'
+$drive = powershell.exe -NoProfile -Command "(Mount-DiskImage -ImagePath '$iso3' -PassThru | Get-Volume).DriveLetter"
+try {
+    Copy-Item "${drive}:\VSTUDIO\SP3\VS6SP3_1.EXE", "${drive}:\VSTUDIO\SP3\VS6SP3_5.EXE" $extracted
+    Get-ChildItem "$extracted\VS6SP3_*.EXE" | ForEach-Object { $_.IsReadOnly = $false }
+} finally {
+    powershell.exe -NoProfile -Command "Dismount-DiskImage -ImagePath '$iso3'" | Out-Null
+}
+python -I -c $carve "$extracted\VS6SP3_1.EXE" "$extracted\sp3_1.cab"
 expand.exe -F:msvcep.dll "$extracted\sp3_1.cab" "$extracted\sp3" | Out-Null
-python -I -c $carve (Join-Path $Downloads 'ms-technet-tnsb9908\VS6SP3_5.EXE') "$extracted\sp3_5.cab"
+python -I -c $carve "$extracted\VS6SP3_5.EXE" "$extracted\sp3_5.cab"
 New-Item -ItemType Directory -Force "$extracted\sp3_5" | Out-Null
 expand.exe -F:* "$extracted\sp3_5.cab" "$extracted\sp3_5" | Out-Null
 Copy-Item (Get-ChildItem "$extracted\sp3_5\*.cab").FullName "$extracted\sp3\Vs6sp3_4.cab"

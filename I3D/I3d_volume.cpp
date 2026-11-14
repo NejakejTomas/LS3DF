@@ -1,4 +1,6 @@
 #include "I3D\I3d_volume.h"
+#include "I3D\I3d_dummy.h"
+#include <string.h>
 
 //----------------------------
 
@@ -54,4 +56,16 @@ void I3D_volume::UpdateV(){
    }
    matrix = GetLocalMatrix();
    frm_flags = GetFrameFlags() | FRMF_WMAT_VALID;
+}
+
+//----------------------------
+
+                              //LS3D 0x100794a0; dropped by the linker in LS3DF
+I3D_volume *I3D_volume::CreateAutoVolume(I3D_dummy *dummy, char *name){
+
+   if(strnicmp(name, "vol", 3))
+      return NULL;
+   dummy->SetName(name);
+   dummy->Update();
+   return (I3D_volume*)dummy;
 }

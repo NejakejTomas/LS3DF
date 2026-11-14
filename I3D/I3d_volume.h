@@ -44,6 +44,12 @@ public:
 //----------------------------
 // Type of the volume.
    virtual I3D_VOLUMETYPE I3DAPI GetVolumeType() const;
+
+//----------------------------
+// If 'name' starts with "vol", give it to 'dummy' and return the dummy as a volume; otherwise NULL.
+// Not called in LS3D nor LS3DF (the linker drops it), but its strnicmp reference keeps strnicmp.obj and an
+// OLDNAMES alias object in LS3DF (docs/toolchain.md, "A dropped function still pulls its CRT objects").
+   static I3D_volume *CreateAutoVolume(class I3D_dummy *dummy, char *name);
 };
 
 #endif   //!GHIDRA_TYPES

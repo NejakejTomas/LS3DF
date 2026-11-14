@@ -99,7 +99,7 @@ LS3D_RESULT I3D_sound::Open(const char *fname, unsigned int flags, LS3D_CALLBACK
                               //share a source of the same file
    for(int i = pISndDriver->sources.size(); i; ){
       ISND_source *src = pISndDriver->sources[--i];
-      if(!_strcmpi(fname, src->GetFileName())){
+      if(!strcmpi(fname, src->GetFileName())){
          snd_src = src;
          ++src->ref;
          break;

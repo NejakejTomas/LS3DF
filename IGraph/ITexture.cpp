@@ -852,7 +852,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          strncat(cache_name, alpha_title, alpha_len);
       }
       char num[32];
-      _itoa(num_levels, num, 10);
+      itoa(num_levels, num, 10);
       cache_name[len] = '_';
       strcat(cache_name, num);
       if(this->flags&ITC_HALF_SIZE)
@@ -908,7 +908,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       int len = strlen(name) - 4;
       strncpy(cache_name, name, len);
       char num[32];
-      _itoa(num_levels, num, 10);
+      itoa(num_levels, num, 10);
       cache_name[len] = '_';
       strcat(cache_name, num);
       if(this->flags&ITC_HALF_SIZE)
@@ -978,7 +978,7 @@ bool ITexture::m_TryPresavedDXT(const char *name, const char *alpha_name, int fo
       strncat(cache_name, alpha_name, alpha_len);
    }
    char num[20];
-   _itoa(num_levels, num, 10);
+   itoa(num_levels, num, 10);
    cache_name[len] = '_';
    strcat(cache_name, num);
    if(flags&ITC_HALF_SIZE)
@@ -1047,7 +1047,7 @@ bool ITexture::m_TryPresaved_555_565(const char *name, FILETIME *time){
    int len = strlen(name) - 4;
    strncpy(cache_name, name, len);
    char num[20];
-   _itoa(num_levels, num, 10);
+   itoa(num_levels, num, 10);
    cache_name[len] = '_';
    strcat(cache_name, num);
    if(flags&ITC_HALF_SIZE)

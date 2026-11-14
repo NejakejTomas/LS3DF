@@ -94,7 +94,7 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
          break;
       --ext;
    }
-   if(i <= 0 || !_strcmpi(ext, ".4ds") || *ext == '\\'){
+   if(i <= 0 || !strcmpi(ext, ".4ds") || *ext == '\\'){
       dbgPrintf("!! Bad file name: %s  load.cpp  ?::Open()", fname);
       EndLoad();
       return I3DERR_INVALIDPARAMS;
@@ -205,7 +205,7 @@ LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_P
          break;
       --ext;
    }
-   if(i <= 0 || !_strcmpi(ext, ".5ds") || *ext == '\\'){
+   if(i <= 0 || !strcmpi(ext, ".5ds") || *ext == '\\'){
       dbgPrintf("!! Bad file name: %s  I3D_animation_set::Open()", fname);
       loading_anim = false;
       return I3DERR_INVALIDPARAMS;
@@ -264,7 +264,7 @@ LS3D_RESULT LoadShadow(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC
          break;
       --ext;
    }
-   if(i <= 0 || !_strcmpi(ext, ".6ds") || *ext == '\\'){
+   if(i <= 0 || !strcmpi(ext, ".6ds") || *ext == '\\'){
       dbgPrintf("!! Bad file name: %s  I3D_shadow::Open()", fname);
       loading = false;
       return I3DERR_INVALIDPARAMS;

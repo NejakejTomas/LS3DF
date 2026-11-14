@@ -270,7 +270,7 @@ LS3D_RESULT IGraph::CreateITexture(char *name, char *alpha_name, unsigned int fl
          ITexture *cached = m_CachedTextureList[--i];
          if(cached->create_flags != flags)
             continue;
-         if(_strcmpi(cached->title, name) || ((flags&ITC_USE_ALPHA) && _strcmpi(cached->alpha_title, alpha_name)))
+         if(stricmp(cached->title, name) || ((flags&ITC_USE_ALPHA) && stricmp(cached->alpha_title, alpha_name)))
             continue;
          cached->AddRef();
          *tex = cached;
