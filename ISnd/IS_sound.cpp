@@ -12,9 +12,19 @@ C_list<S_snd_waiting> snd_waiting(512);   //LS3DF 0x101c62e4
 
 //----------------------------
 
-//not 100%: in the priority loop LS3DF reads snd_waiting[best] as [ecx+esi], we as [esi+ecx]
+                              //ours (todo): 22 unused locals (8 to 38 work) open one more block of c2's
+                              // local symbol records, so the priority loop's offset temporary gets a number
+                              // that puts snd_waiting's base first in [ecx+esi] as LS3DF (docs/codegen.md,
+                              // "`[reg+reg]` order read from c2"); what the original had there is not known
+static inline void SoundManagementPad(){
+   int pad0 = 0, pad1 = 0, pad2 = 0, pad3 = 0, pad4 = 0, pad5 = 0, pad6 = 0, pad7 = 0, pad8 = 0, pad9 = 0, pad10 = 0;
+   int pad11 = 0, pad12 = 0, pad13 = 0, pad14 = 0, pad15 = 0, pad16 = 0, pad17 = 0, pad18 = 0, pad19 = 0, pad20 = 0,
+      pad21 = 0;
+}
+
 // LS3DF 0x1007c340
 void UpdateSoundManagement(){
+   SoundManagementPad();
    if(!snd_num_channels || !(pISndDriver->flags&ISNDF_SOUND_MANAGEMENT))
       return;
    DWORD time = timeGetTime();
@@ -53,9 +63,8 @@ void UpdateSoundManagement(){
                               //play the waiting sound with the highest priority
    int best = snd_waiting.size() - 1;
    for(i = snd_waiting.size() - 1; i--; ){
-      if(snd_waiting[i].priority > snd_waiting[best].priority ||
-         (snd_waiting[i].priority == snd_waiting[best].priority &&
-         snd_waiting[i].snd->GetVolume() > snd_waiting[best].snd->GetVolume()))
+      S_snd_waiting &sw = snd_waiting[i], &sb = snd_waiting[best];
+      if(sw.priority > sb.priority || (sw.priority == sb.priority && sw.snd->GetVolume() > sb.snd->GetVolume()))
          best = i;
    }
    S_snd_playing *playing = snd_playing.push_back();
