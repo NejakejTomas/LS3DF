@@ -13,7 +13,8 @@ param(
     [string]$VisualStudio = (Join-Path $PSScriptRoot 'Toolchain\VC6'),     # VC6 root (contains VC98 and Common)
     [string]$VisualStudioSp5 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP5'), # VC6 SP5 without Processor Pack
     [string]$VisualStudioSp3 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP3'), # VC6 SP3 compiler (only VC98\Bin)
-    [string]$DxSdk = (Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
+    [string]$VisualStudio7 = (Join-Path $PSScriptRoot 'Toolchain\VC7'),     # VS .NET 2002 link (binkw32.lib)
+    [string]$DxSdk =(Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
     [switch]$CompileOnly,
     [switch]$DebugInfo
 )
@@ -116,17 +117,19 @@ if ($LASTEXITCODE) { throw 'compile failed: eax\eaxguid.c' }
 & link.exe /lib /nologo "/out:$eaxguid" $eaxguidObject
 if ($LASTEXITCODE) { throw 'eaxguid lib failed' }
 
-# Import libraries of the third-party DLLs, made from their export lists in lib\ with VC6 lib (LS3DF's Rich header
-# shows that the original rw_data.lib and vorbisfile.lib came from it). The hint of an import is the index of its
-# name in the sorted export list, so the lists keep all exports. rw_data and binkw32 export decorated names
-# (_dtaOpen@8), which a .def file can't express: they come from an object file with /EXPORT directives.
+# Import libraries of the third-party DLLs, made from their export lists in lib\. LS3DF's Rich header shows the
+# tools: rw_data.lib and vorbisfile.lib came from VC6 lib, binkw32.lib from VS .NET 2002 lib (Implib700 9466).
+# The hint of an import is the index of its name in the sorted export list, so the lists keep all exports. rw_data
+# and binkw32 export decorated names (_dtaOpen@8), which a .def file can't express: they come from an object file
+# with /EXPORT directives.
 $imports = Join-Path $output 'imports'
 New-Item -ItemType Directory -Force $imports | Out-Null
 foreach ($name in @('rw_data', 'binkw32')) {
     $object = "$imports\$name.obj"
     & cl.exe /nologo /Zl /c "/Fo$object" (Join-Path $PSScriptRoot "lib\$name.c")
     if ($LASTEXITCODE) { throw "compile failed: lib\$name.c" }
-    & link.exe /lib /nologo /def "/name:$name.dll" "/out:$imports\$name.lib" $object
+    $libLinker = if ($name -eq 'binkw32') { "$VisualStudio7\link.exe" } else { 'link.exe' }
+    & $libLinker /lib /nologo /def "/name:$name.dll" "/out:$imports\$name.lib" $object
     if ($LASTEXITCODE) { throw "$name.lib failed" }
 }
 & link.exe /lib /nologo /machine:IX86 "/def:$PSScriptRoot\lib\vorbisfile.def" "/out:$imports\vorbisfile.lib"

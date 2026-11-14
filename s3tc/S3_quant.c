@@ -1116,11 +1116,13 @@ static double quantizeAlpha(int num_colors, int num_points, double values[], int
    static double e;
 
    int tries = 64;
+   double s = 1.0;
+   double fh = 0.0;
+   double d = 0.0;
    int i, k, j, m1, stable, used, dir, old, pt;
    int counts[8];             //points per level; at the end: the 8-bit levels
    int ext[2][8];
-   double step, a, b, emax, aa, ab, bb, det, emax2, scale, one_m, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g;
-   double gab, h, f, fh, d, sxx1, s, msx, t2, sxy2, sxx2, num2;
+   double step, a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, gab, h, f, sxx1, msx, t2, sxy2, sxx2, num2;
 
    if(!num_points)
       return 0.0;
@@ -1144,14 +1146,15 @@ static double quantizeAlpha(int num_colors, int num_points, double values[], int
    endPoint[1] -= qS;
 again:
    stable = 1;
+   k = 0;
    if(m1 > 0){
       step = (endPoint[1] - endPoint[0]) / m1;
-      for(k = 0; m1 > k; k++){
+      for(; m1 > k; k++){
          counts[k] = 0;
          binBoundary[k] = (k + 0.5)*step + endPoint[0];
       }
    }
-   counts[m1] = 0;
+   counts[num_colors - 1] = 0;
    for(i = 0; i < num_points; i++){
       for(k = 0; k < m1; k++)
          if(alphaCentered[i] < binBoundary[k])
@@ -1177,22 +1180,19 @@ again:
    kS = kS * nR;
    k2 = k2 - (kS*kS*nD);
    a = -kS;
-   emax = num_colors - 1.0;
-   b = emax - kS;
+   b = (num_colors - 1.0) - kS;
    aa = nD*a*a + k2;
    ab = nD*b*a + k2;
-   emax2 = emax*emax;
    bb = nD*b*b + k2;
    det = aa*bb;
-   scale = emax2*k2*det*det;
-   p0 = -(k2*qS);
-   one_m = 1.0 - qS;
+   scale = (num_colors - 1.0)*(num_colors - 1.0)*k2*det*det;
+   p0 = -k2*qS;
+   p1 = (1.0 - qS)*k2;
    q = kq*a;
    r = kq*b;
-   p1 = one_m*k2;
-   lo1 = (p0 - r)*aa;
-   hi0 = p1 - q;
    lo0 = p0 - q;
+   hi0 = p1 - q;
+   lo1 = (p0 - r)*aa;
    hi1 = (p1 - r)*aa;
    z = CLAMP0(lo0, hi0)*ab;
    lo0 *= det;
@@ -1207,8 +1207,8 @@ again:
    d = h*a - b*f;
    num = k2*fh*fh + d*nD*d - kq*kq*scale;
    den = k2*scale;
-   endPoint[0] = (f/det + q)/k2;
-   endPoint[1] = (h/det + r)/k2;
+   endPoint[0] = (f/det + kq*a)/k2;
+   endPoint[1] = (h/det + kq*b)/k2;
    if(!tries--)
       goto done;
    if(!stable)
@@ -1228,29 +1228,37 @@ again:
       }
    }
    sxx1 = k2 + 1.0;
-   for(dir = 0; dir < 2; dir++){
-      s = 1.0;
-      if(dir)
+   dir = 0;
+   do{
+      if(!dir)
+         s = 1.0;
+      else
          s = -1.0;
       msx = nR*s + kS;
       t2 = sxx1 - 2.0*kS*s - nR;
-      for(j = dir; j < dir + m1; j++){
+      for(j = dir; j < dir + num_colors - 1; j++){
+         double a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, lo1, hi1, z, g, h, f, fh, d;
+
          if(!counts[j])
             continue;
-         if(counts[j] <= 1 && used <= 2)
-            continue;
-         pt = ext[1 - dir][j];
+         if(counts[j] > 1)
+            pt = ext[1 - dir][j];
+         else{
+            if(used <= 2)
+               continue;
+            pt = ext[1 - dir][j];
+         }
          sxy2 = s*alphaCentered[pt] + kq;
-         a = -msx;
          sxx2 = 2.0*j*s + t2;
-         b = emax - msx;
+         a = -msx;
+         b = (num_colors - 1.0) - msx;
          aa = a*a*nD + sxx2;
-         bb = b*b*nD + sxx2;
          ab = b*a*nD + sxx2;
+         bb = b*b*nD + sxx2;
          det = bb*aa;
-         scale = emax2*det*det*sxx2;
-         p1 = sxx2*one_m;
+         scale = (num_colors - 1.0)*(num_colors - 1.0)*det*det*sxx2;
          p0 = -(qS*sxx2);
+         p1 = sxx2*(1.0 - qS);
          q = sxy2*a;
          r = b*sxy2;
          lo0 = p0 - q;
@@ -1261,22 +1269,22 @@ again:
          lo0 *= det;
          hi0 *= det;
          g = CLAMP(z, lo1, hi1);
-         h = bb*g;
          gab = g*ab;
+         h = bb*g;
          f = CLAMP(gab, lo0, hi0);
-         d = h*a - f*b;
          fh = f - h;
+         d = h*a - f*b;
          num2 = d*d*nD + fh*fh*sxx2 - scale*sxy2*sxy2;
          scale *= sxx2;
-         if(num2*den < scale*num){
-            num = num2;
+         if(scale*num > num2*den){
             endPoint[0] = (f/det + a*sxy2)/sxx2;
-            den = scale;
             endPoint[1] = (h/det + b*sxy2)/sxx2;
+            num = num2;
+            den = scale;
             goto again;
          }
       }
-   }
+   }while(++dir < 2);
 done:
    for(k = 0; k < 2; k++){
       counts[k] = (int)floor((qS + endPoint[k])*255.0 + 0.5);

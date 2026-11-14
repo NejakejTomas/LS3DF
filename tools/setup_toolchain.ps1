@@ -2,6 +2,7 @@
 #   VC6      Visual C++ 6.0 Enterprise (CD1) + SP5 + Processor Pack (the engine)
 #   VC6-SP5  the same without the Processor Pack (strmbase.lib)
 #   VC6-SP3  Visual C++ 6.0 (CD1) + SP3 compiler files, only VC98\Bin (s3tc.lib)
+#   VC7      Visual Studio .NET 2002 link 7.00.9466, only the tools (binkw32.lib)
 #   DXSDK    DirectX 8.1 SDK: Include, Lib, DirectShow BaseClasses source
 # Downloads the original files from the Internet Archive (if missing) and checks their MD5. Nothing is installed
 # into Windows and no installer is run: files are copied from the ISO and unpacked from the CAB/ZIP archives.
@@ -17,6 +18,7 @@ $extracted = Join-Path $toolchain 'extracted'
 $vc6 = Join-Path $toolchain 'VC6'
 $vc6sp5 = Join-Path $toolchain 'VC6-SP5\VC98\Bin'
 $vc6sp3 = Join-Path $toolchain 'VC6-SP3\VC98\Bin'
+$vc7 = Join-Path $toolchain 'VC7'
 $dxsdk = Join-Path $toolchain 'DXSDK'
 
 # 1. Downloads. VS6 SP3 comes from a TechNet disc (August 1999): 2 of its 10 parts are enough, part 1 for the
@@ -27,7 +29,8 @@ $files = @(
     @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Md5 = '574e04a0bc863e8e1e8e28606da9d12f' },
     @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' },
     @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_1.EXE'; Md5 = 'a56b7e7b06c2c80f0e3423922cc68c42' },
-    @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_5.EXE'; Md5 = '437164f621903a64b2c5f85e2cd3ffd5' }
+    @{ Item = 'ms-technet-tnsb9908'; Path = 'TNSB9908.iso/VSTUDIO/SP3/'; Name = 'VS6SP3_5.EXE'; Md5 = '437164f621903a64b2c5f85e2cd3ffd5' },
+    @{ Item = 'en_vs.net_2002_pro'; Path = 'cd1/'; Name = 'VSPROD1.iso'; Md5 = 'ed451571587553f7b35f805a9c332e08' }
 )
 foreach ($file in $files) {
     $path = Join-Path $Downloads "$($file.Item)\$($file.Name)"
@@ -123,7 +126,20 @@ Copy-Item -Force "$extracted\sp3\msvcep.dll" "$vc6sp3\c2.dll"
 Get-ChildItem -Recurse $vc6, (Split-Path (Split-Path $vc6sp5)), (Split-Path (Split-Path $vc6sp3)) -File |
     ForEach-Object { $_.IsReadOnly = $false }
 
-# 8. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
+# 8. VS .NET 2002 CD1: link.exe (used as link /lib) and the DLLs it needs; the files are not packed.
+$iso7 = Join-Path $Downloads 'en_vs.net_2002_pro\VSPROD1.iso'
+$drive = powershell.exe -NoProfile -Command "(Mount-DiskImage -ImagePath '$iso7' -PassThru | Get-Volume).DriveLetter"
+try {
+    New-Item -ItemType Directory -Force $vc7 | Out-Null
+    $vs7 = "${drive}:\Program Files\Microsoft Visual Studio .NET"
+    Copy-Item -Force "$vs7\Vc7\bin\link.exe", "$vs7\Common7\IDE\mspdb70.dll",
+        "$vs7\Common7\IDE\msobj10.dll", "${drive}:\msvcr70.dll" $vc7
+} finally {
+    powershell.exe -NoProfile -Command "Dismount-DiskImage -ImagePath '$iso7'" | Out-Null
+}
+Get-ChildItem $vc7 -File | ForEach-Object { $_.IsReadOnly = $false }
+
+# 9. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
 python -I -c @"
 import os, sys, zipfile
 archive = zipfile.ZipFile(sys.argv[1])
