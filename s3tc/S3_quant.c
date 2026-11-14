@@ -1024,7 +1024,6 @@ static double roundMult(int num_colors, int num_points, double (*points)[3], dou
 //----------------------------
                               //5 modes: 8 levels; 6 levels; 6 levels without the zeros (index 6), without the
                               // ones (index 7), without both; the valid mode with the smallest error
-//not 100%: register choice and the order of the array initializations differ. Same logic
 // LS3DF 0x10085c50
 void CodeAlphaBlock(struct S_alpha_block *block){
 
@@ -1035,13 +1034,15 @@ void CodeAlphaBlock(struct S_alpha_block *block){
    int mode_colors[5] = {8, 6, 6, 6, 6};
    int zero_code[5] = {0, 0, 1, 0, 1};
    int one_code[5] = {0, 0, 0, 1, 1};
-   int count[5] = {0, 0, 0, 0, 0};
+   int count[5];
    int has_zero, has_one;
    int try_mode[5];
    int mode_ends[5][2];
    int mode_indices[5][16];
    int i, m, best, k;
 
+   for(i = 0; i < 5; i++)
+      count[i] = 0;
    for(i = 0; i < block->num_points; i++){
       alphaFiltered[0][count[0]++] = block->values[i];
       alphaFiltered[1][count[1]++] = block->values[i];
@@ -1058,7 +1059,7 @@ void CodeAlphaBlock(struct S_alpha_block *block){
    try_mode[1] = 1;
    try_mode[2] = (count[2] != count[1]);
    try_mode[3] = (count[3] != count[1]);
-   try_mode[4] = (count[1] != count[4]);
+   try_mode[4] = (count[4] != count[1]);
    for(m = 0; m < 5; m++){
       if(try_mode[m]){
          e[m] = quantizeAlpha(mode_colors[m], count[m], alphaFiltered[m], mode_ends[m], mode_indices[m]);
@@ -1077,8 +1078,8 @@ void CodeAlphaBlock(struct S_alpha_block *block){
       if(try_mode[m] && e[m] < e[best])
          best = m;
    block->mode = mode_colors[best];
-   block->ends[1] = mode_ends[best][1];
    block->ends[0] = mode_ends[best][0];
+   block->ends[1] = mode_ends[best][1];
    k = 0;
    for(i = 0; i < block->num_points; i++){
       if(block->values[i] == 0.0 && zero_code[best])
