@@ -1649,26 +1649,25 @@ struct S_dither_error{
    float r, g, b, a;
 };
 
-//not 100%: same code shape, other register use and stack slots (LS3DF keeps 'this' in edi, sx in esi, sy in
-// ebx)
 // LS3DF 0x100798c0
 bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned int sx, unsigned int sy, int format){
 
                               //errors of the pixels: sy + 1 rows of sx + 2 (one more on each side)
    S_dither_error *err = NULL;
    if(!format && (flags&ITC_DITHER)){
-         err = new S_dither_error[(sx + 2) * (sy + 1)];
-         if(sx <= 1024 && sy <= 1024)
-            memset(err, 0, (sx + 2) * (sy + 1) * sizeof(S_dither_error));
-         else{
-            for(unsigned int i = (sx + 2) * (sy + 1); i--; ){
-               err[i].r = 0.0f;
-               err[i].g = 0.0f;
-               err[i].b = 0.0f;
-               err[i].a = 0.0f;
-            }
+      err = new S_dither_error[(sx + 2) * (sy + 1)];
+      if(sx <= 1024 && sy <= 1024)
+                              //<< 4: sizeof(S_dither_error) (that form gives other code)
+         memset(err, 0, ((sx + 2) * (sy + 1)) << 4);
+      else{
+         for(unsigned int i = (sx + 2) * (sy + 1); i--; ){
+            err[i].r = 0.0f;
+            err[i].g = 0.0f;
+            err[i].b = 0.0f;
+            err[i].a = 0.0f;
          }
       }
+   }
    D3DSURFACE_DESC desc;
    dst->GetDesc(&desc);
    D3DLOCKED_RECT lr;
@@ -1721,44 +1720,44 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
          }else{
                               //in pixels
             int pitch = lr.Pitch >> 1;
-            const unsigned char *pixel = src;
                               //bug of the original: the error is taken modulo 8, not 16
             for(int y = 0; y < (int)sy; y++){
                for(int x = 0; x < (int)sx; x++){
-                              //error of this pixel, errors of the next row from x - 1
-                  S_dither_error *cur = err + y * (sx + 2) + x + 1;
-                  S_dither_error *next = err + (y + 1) * (sx + 2) + x;
-                  float a = *pixel++ + cur->a;
-                  float r = *pixel++ + cur->r;
-                  float g = *pixel++ + cur->g;
-                  float b = *pixel++ + cur->b;
+                  S_dither_error &below_left = err[(sx + 2) * (y + 1) + x];
+                              //error of pixel (x, y) at (sx + 2) * y + x + 1; the pointer moves past b at
+                              // the end of the loop (LS3DF's order)
+                  float a = *src++ + err[(sx + 2) * y + x + 1].a;
+                  float r = *src++ + err[(sx + 2) * y + x + 1].r;
+                  float g = *src++ + err[(sx + 2) * y + x + 1].g;
+                  float b = *src + err[(sx + 2) * y + x + 1].b;
                   float err_a = (float)fmod(a, 8.0) / 16;
                   float err_r = (float)fmod(r, 8.0) / 16;
                   float err_g = (float)fmod(g, 8.0) / 16;
                   float err_b = (float)fmod(b, 8.0) / 16;
                               //Floyd-Steinberg: 7/16 to the right, 3/16, 5/16 and 1/16 to the next row
-                  cur[1].a += err_a * 7;
-                  cur[1].r += err_r * 7;
-                  cur[1].g += err_g * 7;
-                  cur[1].b += err_b * 7;
-                  next[0].a += err_a * 3;
-                  next[0].r += err_r * 3;
-                  next[0].g += err_g * 3;
-                  next[0].b += err_b * 3;
-                  next[1].a += err_a * 5;
-                  next[1].r += err_r * 5;
-                  next[1].g += err_g * 5;
-                  next[1].b += err_b * 5;
-                  next[2].a += err_a;
-                  next[2].r += err_r;
-                  next[2].g += err_g;
-                  next[2].b += err_b;
+                  err[(sx + 2) * y + x + 2].a += err_a * 7;
+                  err[(sx + 2) * y + x + 2].r += err_r * 7;
+                  err[(sx + 2) * y + x + 2].g += err_g * 7;
+                  err[(sx + 2) * y + x + 2].b += err_b * 7;
+                  below_left.a += err_a * 3;
+                  below_left.r += err_r * 3;
+                  below_left.g += err_g * 3;
+                  below_left.b += err_b * 3;
+                  err[(sx + 2) * (y + 1) + x + 1].a += err_a * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].r += err_r * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].g += err_g * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].b += err_b * 5;
+                  err[(sx + 2) * (y + 1) + x + 2].a += err_a;
+                  err[(sx + 2) * (y + 1) + x + 2].r += err_r;
+                  err[(sx + 2) * (y + 1) + x + 2].g += err_g;
+                  err[(sx + 2) * (y + 1) + x + 2].b += err_b;
                   if(a > 255.0f) a = 255.0f;
                   if(r > 255.0f) r = 255.0f;
                   if(g > 255.0f) g = 255.0f;
                   if(b > 255.0f) b = 255.0f;
                   bits[y * pitch + x] = (unsigned short)(((FloatToInt(a) & 0xf0) << 8) | ((FloatToInt(r) & 0xf0) << 4) |
                      (FloatToInt(g) & 0xf0) | ((FloatToInt(b) & 0xf0) >> 4));
+                  src++;
                }
             }
          }
@@ -1804,37 +1803,35 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
             }
          }else{
             int pitch = lr.Pitch >> 1;
-            const unsigned char *pixel = src;
             for(int y = 0; y < (int)sy; y++){
                for(int x = 0; x < (int)sx; x++){
-                              //error of this pixel, errors of the next row from x - 1
-                  S_dither_error *cur = err + y * (sx + 2) + x + 1;
-                  S_dither_error *next = err + (y + 1) * (sx + 2) + x;
+                  S_dither_error &below_left = err[(sx + 2) * (y + 1) + x];
                               //alpha is not used
-                  pixel++;
-                  float r = *pixel++ + cur->r;
-                  float g = *pixel++ + cur->g;
-                  float b = *pixel++ + cur->b;
+                  src++;
+                  float r = *src++ + err[(sx + 2) * y + x + 1].r;
+                  float g = *src++ + err[(sx + 2) * y + x + 1].g;
+                  float b = *src + err[(sx + 2) * y + x + 1].b;
                   float err_r = (float)fmod(r, 8.0) / 16;
                   float err_g = (float)fmod(g, 4.0) / 16;
                   float err_b = (float)fmod(b, 8.0) / 16;
-                  cur[1].r += err_r * 7;
-                  cur[1].g += err_g * 7;
-                  cur[1].b += err_b * 7;
-                  next[0].r += err_r * 3;
-                  next[0].g += err_g * 3;
-                  next[0].b += err_b * 3;
-                  next[1].r += err_r * 5;
-                  next[1].g += err_g * 5;
-                  next[1].b += err_b * 5;
-                  next[2].r += err_r;
-                  next[2].g += err_g;
-                  next[2].b += err_b;
+                  err[(sx + 2) * y + x + 2].r += err_r * 7;
+                  err[(sx + 2) * y + x + 2].g += err_g * 7;
+                  err[(sx + 2) * y + x + 2].b += err_b * 7;
+                  below_left.r += err_r * 3;
+                  below_left.g += err_g * 3;
+                  below_left.b += err_b * 3;
+                  err[(sx + 2) * (y + 1) + x + 1].r += err_r * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].g += err_g * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].b += err_b * 5;
+                  err[(sx + 2) * (y + 1) + x + 2].r += err_r;
+                  err[(sx + 2) * (y + 1) + x + 2].g += err_g;
+                  err[(sx + 2) * (y + 1) + x + 2].b += err_b;
                   if(r > 255.0f) r = 255.0f;
                   if(g > 255.0f) g = 255.0f;
                   if(b > 255.0f) b = 255.0f;
-                  bits[y * pitch + x] = (unsigned short)(((FloatToInt(r) & 0xf8) << 8) | ((FloatToInt(g) & 0xfc) * 8) |
+                  bits[y * pitch + x] = (unsigned short)(((FloatToInt(r) & 0xf8) << 8) | ((FloatToInt(g) & 0xfc) << 3) |
                      ((FloatToInt(b) & 0xf8) >> 3));
+                  src++;
                }
             }
          }
@@ -1885,42 +1882,40 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
             }
          }else{
             int pitch = lr.Pitch >> 1;
-            const unsigned char *pixel = src;
             for(int y = 0; y < (int)sy; y++){
                for(int x = 0; x < (int)sx; x++){
-                              //error of this pixel, errors of the next row from x - 1
-                  S_dither_error *cur = err + y * (sx + 2) + x + 1;
-                  S_dither_error *next = err + (y + 1) * (sx + 2) + x;
-                  float a = *pixel++ + cur->a;
-                  float r = *pixel++ + cur->r;
-                  float g = *pixel++ + cur->g;
-                  float b = *pixel++ + cur->b;
+                  S_dither_error &below_left = err[(sx + 2) * (y + 1) + x];
+                  float a = *src++ + err[(sx + 2) * y + x + 1].a;
+                  float r = *src++ + err[(sx + 2) * y + x + 1].r;
+                  float g = *src++ + err[(sx + 2) * y + x + 1].g;
+                  float b = *src + err[(sx + 2) * y + x + 1].b;
                   float err_a = (float)fmod(a, 128.0) / 16;
                   float err_r = (float)fmod(r, 8.0) / 16;
                   float err_g = (float)fmod(g, 8.0) / 16;
                   float err_b = (float)fmod(b, 8.0) / 16;
-                  cur[1].a += err_a * 7;
-                  cur[1].r += err_r * 7;
-                  cur[1].g += err_g * 7;
-                  cur[1].b += err_b * 7;
-                  next[0].a += err_a * 3;
-                  next[0].r += err_r * 3;
-                  next[0].g += err_g * 3;
-                  next[0].b += err_b * 3;
-                  next[1].a += err_a * 5;
-                  next[1].r += err_r * 5;
-                  next[1].g += err_g * 5;
-                  next[1].b += err_b * 5;
-                  next[2].a += err_a;
-                  next[2].r += err_r;
-                  next[2].g += err_g;
-                  next[2].b += err_b;
+                  err[(sx + 2) * y + x + 2].a += err_a * 7;
+                  err[(sx + 2) * y + x + 2].r += err_r * 7;
+                  err[(sx + 2) * y + x + 2].g += err_g * 7;
+                  err[(sx + 2) * y + x + 2].b += err_b * 7;
+                  below_left.a += err_a * 3;
+                  below_left.r += err_r * 3;
+                  below_left.g += err_g * 3;
+                  below_left.b += err_b * 3;
+                  err[(sx + 2) * (y + 1) + x + 1].a += err_a * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].r += err_r * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].g += err_g * 5;
+                  err[(sx + 2) * (y + 1) + x + 1].b += err_b * 5;
+                  err[(sx + 2) * (y + 1) + x + 2].a += err_a;
+                  err[(sx + 2) * (y + 1) + x + 2].r += err_r;
+                  err[(sx + 2) * (y + 1) + x + 2].g += err_g;
+                  err[(sx + 2) * (y + 1) + x + 2].b += err_b;
                   if(a > 255.0f) a = 255.0f;
                   if(r > 255.0f) r = 255.0f;
                   if(g > 255.0f) g = 255.0f;
                   if(b > 255.0f) b = 255.0f;
                   bits[y * pitch + x] = (unsigned short)(((FloatToInt(a) & 0x80) << 8) | ((FloatToInt(r) & 0xf8) << 7) |
                      ((FloatToInt(g) & 0xf8) << 2) | ((FloatToInt(b) & 0xf8) >> 3));
+                  src++;
                }
             }
          }
@@ -1975,9 +1970,12 @@ bool ITexture::m_Convert(unsigned char *src, IDirect3DSurface8 *dst, unsigned in
          unsigned char *dst_b = dst_r + sx * sy * 2;
          for(unsigned int y = sy; y--; ){
             for(unsigned int x = sx; x--; ){
-               *dst_r++ = src[1];
-               *dst_g++ = src[2];
-               *dst_b++ = src[3];
+               *dst_r = src[1];
+               *dst_g = src[2];
+               *dst_b = src[3];
+               dst_r++;
+               dst_g++;
+               dst_b++;
                src += 4;
             }
          }

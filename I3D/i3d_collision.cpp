@@ -1024,8 +1024,8 @@ static inline void TestColSphereFacesPad(){
                               // geometry): first the sphere at the start touching a face, then the sphere hitting
                               // a face's plane on its way; a point out of the face counts if it is near an edge;
                               // keeps the nearest hit in col_hit_...
-                              //not 100%: FPU operand orders (4 spots: part 1's p for d_from < 0, both square
-                              // sums of v1 - v2 at part 1's second edge, e's square sum in part 2)
+                              //not 100%: FPU operand orders (3 spots: part 1's p for d_from < 0, both square
+                              // sums of v1 - v2 at part 1's second edge)
 // LS3DF 0x10012520
 void __fastcall TestColSphereFaces(I3D_visual *vis){
    S_vector loc_from, loc_to;    //the move in the space of the geometry
@@ -1121,6 +1121,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
          S_vector from_v0 = loc_from - v0, to_v0 = loc_to - v0;
          float d_from = from_v0.Dot(normal);
          float d_to = to_v0.Dot(normal);
+         float t;
          if(fabs(d_from) <= loc_radius){
                               //the sphere touches the plane at the start: the nearest point of the plane
             S_vector p;
@@ -1197,7 +1198,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                               // start of an edge count too)
                   S_vector dir;
                   dir.SetNormalized(v1 - v0);
-                  float t = dir.Dot(p - v0);
+                  t = dir.Dot(p - v0);
                   S_vector q = v0 + dir * t;
                   float dist_2 = (p - q).Magnitude2();
                   if((v1 - v0).Magnitude2() >= t * t && dist_2 <= radius_2){
@@ -1310,7 +1311,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                               //nearest points on the edges, as above
                   S_vector dir;
                   dir.SetNormalized(v1 - v0);
-                  float t = dir.Dot(p - v0);
+                  t = dir.Dot(p - v0);
                   S_vector q = v0 + dir * t;
                   float dist_2 = (p - q).Magnitude2();
                               //edge before t squared in place: t stays on the FPU stack for the compare
