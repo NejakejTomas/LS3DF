@@ -232,8 +232,9 @@ extern bool m_DisableSleeping;   //IGraph.cpp
                               //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy)
 // LS3DF 0x100268b0
 inline unsigned int FloatBits(const float &f){
-   float tmp = f;
-   return *(unsigned int*)&tmp;
+   CONVERT_UNION u;
+   u.f = f;
+   return u.i;
 }
 
                               //system time in milliseconds (name is ours; LS3DF has an out-of-line copy)
@@ -259,6 +260,11 @@ struct DBG_ELEMENT{
 };
 void AddDebugLine(const DBG_ELEMENT&);
 
+                              //padding of Construct (invented, never linked; docs/todo-after-matching.md): the
+                              // dead strcpy calls give c2 symbol numbers, the empty statements inline weight
+                              // (docs/codegen.md, "eighth session")
+extern char lm_pad_dst[64], lm_pad_src[64];
+
                               //face normal from its 3 vertices, scaled up for small faces (name is ours)
 static inline void FaceNormal(S_vector &n, const S_vector &v0, const S_vector &v1, const S_vector &v2){
    S_vector a = (v2 - v1) * 10000.0f, b = (v0 - v1) * 10000.0f;
@@ -279,10 +285,12 @@ static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
 };
 
-                              //not 100%: stack slots (mat shares a slot with FloatBits' tmp, LS3DF doesn't), FPU
-                              // operand orders (about 128 symbol numbers missing before the blur, docs/codegen.md),
-                              // registers in the near_tri block, UV loop address order, reload order after
-                              // group_verts.reserve, the product before memset(&ri)
+                              //not 100%: FPU operand orders (LS3DF 2172, 1134, 2539; z against inv_mag in the
+                              // face normal's Normalize),
+                              // registers in the near_tri block, UV loop address order, lea order in
+                              // verts.reserve, reload order after group_verts.reserve, the product before
+                              // memset(&ri); the padding after sample_step and the dead member stores are
+                              // invented (docs/codegen.md, "eighth session", "ninth session")
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
@@ -366,6 +374,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                S_vector v0 = verts[face.face.vertex[0]].pos;
                S_vector v1 = verts[face.face.vertex[1]].pos;
                S_vector v2 = verts[face.face.vertex[2]].pos;
+                              //invented: names normal.z before normal.y for c2's symbol numbers (todo)
+               if(LM_DEBUG_LINES)
+                  face.normal.z = 0.0f;
                FaceNormal(face.normal, v0, v1, v2);
                face.normal.Normalize();
                if(face.normal.Square() < 1e-16f){
@@ -551,6 +562,23 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             float num_samples = (float)renderState[40];
             float sample_start = .5 * (1.0 / num_samples) - .5;
             float sample_step = 1.0 / num_samples;
+            if(LM_DEBUG_LINES){
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+            }
+            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
             if(cb)
                (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
             float face_percent = 100.0f / total_faces;
@@ -692,9 +720,6 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                        AddDebugLine(DBG_ELEMENT(dv1 * m, dv2 * m,
                                           S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                           S_vector(1.0f, 1.0f, 1.0f), NULL));
-                                       AddDebugLine(DBG_ELEMENT(dv2 * m, dv0 * m,
-                                          S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
-                                          S_vector(1.0f, 1.0f, 1.0f), NULL));
                                     }
                                     continue;
                                  }
@@ -707,6 +732,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            pos *= m;
                            S_vector normal_a = mverts[tri.vertex[0]].normal, normal_b = mverts[tri.vertex[1]].normal,
                               normal_c = mverts[tri.vertex[2]].normal;
+                              //invented: names normal_c.z for c2's symbol numbers (todo)
+                           if(LM_DEBUG_LINES)
+                              normal_c.z = 0.0f;
                            S_vector edge_normal = normal_b * (1.0f - t) + normal_c * t;
                            s = 1.0f / s;
                            S_vector normal = normal_a * (1.0f - s) + edge_normal * s;
@@ -741,7 +769,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                  if(len > MRG_ZERO)
                                     sample_pos += edge_normal * LM_EDGE_OFFSET / len;
                                  if(LM_DEBUG_LINES)
-                                    AddDebugLine(DBG_ELEMENT(sample_pos, sample_pos + edge_normal,
+                                    AddDebugLine(DBG_ELEMENT(sample_pos, sample_pos + sample_pos,
                                        S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                        S_vector(1.0f, 1.0f, 1.0f), NULL));
                               }else

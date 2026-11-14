@@ -12,9 +12,7 @@ C_list<S_snd_waiting> snd_waiting(512);   //LS3DF 0x101c62e4
 
 //----------------------------
 
-//not 100%: LS3DF copies the frequency to the stack with fld/fstp (ours: mov; getter, local, double, helper
-// with a float parameter tried), so its frame is 4 bytes bigger; register roles in the priority loop differ.
-// Same logic
+//not 100%: in the priority loop LS3DF reads snd_waiting[best] as [ecx+esi], we as [esi+ecx]
 // LS3DF 0x1007c340
 void UpdateSoundManagement(){
    if(!snd_num_channels || !(pISndDriver->flags&ISNDF_SOUND_MANAGEMENT))
@@ -43,7 +41,9 @@ void UpdateSoundManagement(){
       if(snd_waiting[i].loop)
          continue;
       ISND_source *src = snd_waiting[i].snd->GetSource();
-      float frequency = snd_waiting[i].snd->GetFrequency();
+                              //(float)(double): LS3DF copies the frequency through the FPU (a guess, todo;
+                              // a plain float copy gives mov)
+      float frequency = (float)(double)snd_waiting[i].snd->GetFrequency();
       float curr_time = (float)(snd_waiting[i].play_pos - snd_waiting[i].wait_time + time);
       if(src->GetPlayTime() / frequency <= curr_time)
          snd_waiting.fast_remove(i);
@@ -52,7 +52,7 @@ void UpdateSoundManagement(){
       return;
                               //play the waiting sound with the highest priority
    int best = snd_waiting.size() - 1;
-   for(i = best; i--; ){
+   for(i = snd_waiting.size() - 1; i--; ){
       if(snd_waiting[i].priority > snd_waiting[best].priority ||
          (snd_waiting[i].priority == snd_waiting[best].priority &&
          snd_waiting[i].snd->GetVolume() > snd_waiting[best].snd->GetVolume()))
@@ -66,8 +66,9 @@ void UpdateSoundManagement(){
    playing->start_time = time;
    if(snd_waiting[best].loop){
       ISND_source *src = snd_waiting[best].snd->GetSource();
+      float frequency = (float)(double)snd_waiting[best].snd->GetFrequency();
       DWORD curr_time = (snd_waiting[best].play_pos - snd_waiting[best].wait_time + time) %
-         (DWORD)(src->GetPlayTime() / snd_waiting[best].snd->GetFrequency());
+         (DWORD)(src->GetPlayTime() / frequency);
       snd_waiting[best].snd->SetCurrTime(curr_time);
       playing->start_time -= curr_time;
       snd_waiting[best].lpDSB8->Play(0, 0, DSBPLAY_LOOPING);
