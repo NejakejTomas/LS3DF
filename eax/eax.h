@@ -30,7 +30,7 @@ DEFINE_GUID(CLSID_EAXDirectSound,
 DEFINE_GUID(CLSID_EAXDirectSound8,
    0xca503b60, 0xb176, 0x11d4, 0xa0, 0x94, 0xd0, 0xc0, 0xbf, 0x3a, 0x56, 0x0c);
 
-#ifdef __cplusplus
+#ifndef EAX_GUIDS_ONLY       //eaxguid.c: the GUIDs only (I3d_math.h would add a dynamic initializer)
 
 #include "I3D\I3d_math.h"
 
@@ -92,6 +92,6 @@ struct S_eax3_listener_properties{
 #define DSPROPERTY_EAXLISTENER_ROOMROLLOFFFACTOR 24
 #define DSPROPERTY_EAXLISTENER_FLAGS         25
 
-#endif   //__cplusplus
+#endif   //!EAX_GUIDS_ONLY
 
 #endif

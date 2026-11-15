@@ -13,7 +13,8 @@ param(
     [string]$VisualStudio = (Join-Path $PSScriptRoot 'Toolchain\VC6'),     # VC6 root (contains VC98 and Common)
     [string]$VisualStudioSp5 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP5'), # VC6 SP5 without Processor Pack
     [string]$VisualStudioSp3 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP3'), # VC6 SP3 compiler (only VC98\Bin)
-    [string]$VisualStudio7 = (Join-Path $PSScriptRoot 'Toolchain\VC7'),     # VS .NET 2002 link (binkw32.lib)
+    [string]$VisualStudioSp4 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP4'), # VC6 SP4 compiler (only VC98\Bin)
+    [string]$VisualStudio7 =(Join-Path $PSScriptRoot 'Toolchain\VC7'),     # VS .NET 2002 link (binkw32.lib)
     [string]$DxSdk =(Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
     [switch]$CompileOnly,
     [switch]$DebugInfo
@@ -110,10 +111,17 @@ try {
 & link.exe /lib /nologo "/out:$s3tc" @s3tcObjects
 if ($LASTEXITCODE) { throw 's3tc lib failed' }
 
-# eaxguid.lib = the GUIDs of Creative's EAX 3.0 SDK (data only; the compiler that built it is not known).
+# eaxguid.lib = the GUIDs of Creative's EAX 3.0 SDK (data only). LS3DF's Rich header: one C++ object of build
+# 8799 = VC6 SP4's c2.dll, so it is compiled as C++ (/TP) with VC6-SP4.
 $eaxguidObject = "$output\eaxguid.obj"
-& cl.exe /nologo /MT /W3 /O2 /I $PSScriptRoot /c "/Fo$eaxguidObject" (Join-Path $PSScriptRoot 'eax\eaxguid.c')
-if ($LASTEXITCODE) { throw 'compile failed: eax\eaxguid.c' }
+$savedPath = $env:PATH
+$env:PATH = "$VisualStudioSp4\VC98\Bin;$env:PATH"
+try {
+    & cl.exe /nologo /MT /W3 /O2 /TP /I $PSScriptRoot /c "/Fo$eaxguidObject" (Join-Path $PSScriptRoot 'eax\eaxguid.c')
+    if ($LASTEXITCODE) { throw 'compile failed: eax\eaxguid.c' }
+} finally {
+    $env:PATH = $savedPath
+}
 & link.exe /lib /nologo "/out:$eaxguid" $eaxguidObject
 if ($LASTEXITCODE) { throw 'eaxguid lib failed' }
 

@@ -2,4 +2,5 @@
 
 #include <windows.h>
 #include <initguid.h>
+#define EAX_GUIDS_ONLY
 #include "eax\eax.h"

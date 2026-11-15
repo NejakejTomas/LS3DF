@@ -2,6 +2,7 @@
 #   VC6      Visual C++ 6.0 Enterprise (CD1) + SP5 + Processor Pack (the engine)
 #   VC6-SP5  the same without the Processor Pack (strmbase.lib)
 #   VC6-SP3  Visual C++ 6.0 (CD1) + SP3 compiler files, only VC98\Bin (s3tc.lib)
+#   VC6-SP4  Visual C++ 6.0 (CD1) + SP4 compiler files, only VC98\Bin (eaxguid.lib)
 #   VC7      Visual Studio .NET 2002 link 7.00.9466, only the tools (binkw32.lib)
 #   DXSDK    DirectX 8.1 SDK: Include, Lib, DirectShow BaseClasses source
 # Downloads the original files from the Internet Archive (if missing) and checks their MD5. Nothing is installed
@@ -18,6 +19,7 @@ $extracted = Join-Path $toolchain 'extracted'
 $vc6 = Join-Path $toolchain 'VC6'
 $vc6sp5 = Join-Path $toolchain 'VC6-SP5\VC98\Bin'
 $vc6sp3 = Join-Path $toolchain 'VC6-SP3\VC98\Bin'
+$vc6sp4 = Join-Path $toolchain 'VC6-SP4\VC98\Bin'
 $vc7 = Join-Path $toolchain 'VC7'
 $dxsdk = Join-Path $toolchain 'DXSDK'
 
@@ -29,6 +31,7 @@ $files = @(
     @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Md5 = '574e04a0bc863e8e1e8e28606da9d12f' },
     @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' },
     @{ Item = 'ms-technet-tnsb9908'; Name = 'TNSB9908.iso'; Md5 = 'da374266af4409677480c81949736982' },
+    @{ Item = 'X05-86594'; Name = '2000-08_X05-86594_X05-86829_vs6sp4.7z'; Md5 = 'aa8654befa6a002947fc180b1bbaf59f' },
     @{ Item = 'en_vs.net_2002_pro'; Path = 'cd1/'; Name = 'VSPROD1.iso'; Md5 = 'ed451571587553f7b35f805a9c332e08' }
 )
 foreach ($file in $files) {
@@ -63,9 +66,10 @@ $longNames = @{ 'ALGRITHM' = 'algorithm'; 'FCTIONAL' = 'functional'; 'STDXCEPT' 
 foreach ($short in $longNames.Keys) {
     Rename-Item "$vc6\VC98\Include\$short" $longNames[$short]
 }
-# The CD tools are the base of VC6-SP3 (SP3 has no cl.exe of its own).
-New-Item -ItemType Directory -Force $vc6sp3 | Out-Null
+# The CD tools are the base of VC6-SP3 (SP3 has no cl.exe of its own) and VC6-SP4.
+New-Item -ItemType Directory -Force $vc6sp3, $vc6sp4 | Out-Null
 Copy-Item "$vc6\VC98\Bin\*" $vc6sp3 -Force
+Copy-Item "$vc6\VC98\Bin\*" $vc6sp4 -Force
 
 # 3. SP5 and Processor Pack: cut the CAB out of the IExpress installers and unpack it.
 $carve = @"
@@ -132,10 +136,36 @@ foreach ($file in 'c1.dll', 'c1xx.dll', 'link.exe', 'cvtres.exe') {
     Copy-Item -Force "$extracted\sp3files\vc98\bin\$file" "$vc6sp3\$file"
 }
 Copy-Item -Force "$extracted\sp3\msvcep.dll" "$vc6sp3\c2.dll"
-Get-ChildItem -Recurse $vc6, (Split-Path (Split-Path $vc6sp5)), (Split-Path (Split-Path $vc6sp3)) -File |
-    ForEach-Object { $_.IsReadOnly = $false }
 
-# 8. VS .NET 2002 CD1: link.exe (used as link /lib) and the DLLs it needs; the files are not packed.
+# 8. VC6 SP4 over the CD tools: cl.exe 12.00.8804, c1.dll and c1xx.dll 12.00.8867, back-end c2.dll 12.00.8799
+#    (as msvcep.dll, like SP3 and SP5). The 7z holds an MDF image with raw 2448-byte sectors (Mode 1); its
+#    2048 data bytes per sector make a normal ISO.
+$sp4 = '2000-08_X05-86594_X05-86829_vs6sp4'
+tar -xf (Join-Path $Downloads "X05-86594\$sp4.7z") -C $extracted "$sp4/image/vs6sp4.mdf"
+if ($LASTEXITCODE) { throw 'SP4 extraction failed' }
+$iso4 = "$extracted\vs6sp4.iso"
+python -I -c @"
+import sys
+with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
+    while True:
+        sector = src.read(2448)
+        if len(sector) < 2448:
+            break
+        dst.write(sector[16:16 + 2048])
+"@ "$extracted\$sp4\image\vs6sp4.mdf" $iso4
+$drive = powershell.exe -NoProfile -Command "(Mount-DiskImage -ImagePath '$iso4' -PassThru | Get-Volume).DriveLetter"
+try {
+    foreach ($file in 'cl.exe', 'c1.dll', 'c1xx.dll') {
+        Copy-Item -Force "${drive}:\enu\vc98\bin\$file" "$vc6sp4\$file"
+    }
+    Copy-Item -Force "${drive}:\enu\os\system\msvcep.dll" "$vc6sp4\c2.dll"
+} finally {
+    powershell.exe -NoProfile -Command "Dismount-DiskImage -ImagePath '$iso4'" | Out-Null
+}
+Get-ChildItem -Recurse $vc6, (Split-Path (Split-Path $vc6sp5)), (Split-Path (Split-Path $vc6sp3)),
+    (Split-Path (Split-Path $vc6sp4)) -File | ForEach-Object { $_.IsReadOnly = $false }
+
+# 9. VS .NET 2002 CD1: link.exe (used as link /lib) and the DLLs it needs; the files are not packed.
 $iso7 = Join-Path $Downloads 'en_vs.net_2002_pro\VSPROD1.iso'
 $drive = powershell.exe -NoProfile -Command "(Mount-DiskImage -ImagePath '$iso7' -PassThru | Get-Volume).DriveLetter"
 try {
@@ -148,7 +178,7 @@ try {
 }
 Get-ChildItem $vc7 -File | ForEach-Object { $_.IsReadOnly = $false }
 
-# 9. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
+# 10. DirectX 8.1 SDK: the installer is a WinZip self-extractor; take include, lib and the DirectShow BaseClasses.
 python -I -c @"
 import os, sys, zipfile
 archive = zipfile.ZipFile(sys.argv[1])
