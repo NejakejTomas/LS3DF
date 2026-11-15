@@ -1095,8 +1095,7 @@ void CodeAlphaBlock(struct S_alpha_block *block){
 //----------------------------
                               //level indices and 8-bit end values for 1-D values (alpha) with num_colors levels;
                               // returns the error (in 0..255 units, squared)
-//not 100%: register and stack slot choice differ; some 3-factor products are evaluated in another order,
-// which can round differently in the last bit
+//not 100%: stack slot groups differ (frame 8 bytes bigger), one register (stable)
 // LS3DF 0x10085f90
 static double quantizeAlpha(int num_colors, int num_points, double values[], int ends[], int indices[]){
 
@@ -1148,7 +1147,7 @@ again:
    stable = 1;
    k = 0;
    if(m1 > 0){
-      step = (endPoint[1] - endPoint[0]) / m1;
+      step = (endPoint[1] - endPoint[0]) / (num_colors - 1);
       for(; m1 > k; k++){
          counts[k] = 0;
          binBoundary[k] = (k + 0.5)*step + endPoint[0];
@@ -1237,7 +1236,7 @@ again:
       msx = nR*s + kS;
       t2 = sxx1 - 2.0*kS*s - nR;
       for(j = dir; j < dir + num_colors - 1; j++){
-         double a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, lo1, hi1, z, g, h, f, fh, d;
+         double a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, h, f, fh, d;
 
          if(!counts[j])
             continue;

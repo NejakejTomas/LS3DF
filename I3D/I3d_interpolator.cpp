@@ -188,8 +188,8 @@ void I3D_interpolator::Update(){
    }
                               //pose
    if(pose && pose_blend > 0.0f){
-      unsigned int flags = pose->flags;
       if(pose_blend >= 1.0f){
+         unsigned int flags = pose->flags;
          if(flags & POSEF_POS)
             pos = pose->pos;
          if(flags & POSEF_SCALE)
@@ -208,6 +208,7 @@ void I3D_interpolator::Update(){
             rot = pose->rot;
          }
       }else{
+         unsigned int flags = pose->flags;
          if(flags & POSEF_POS){
             if(num_pos){
                pos = pose->pos * pose_blend + pos * (1.0f - pose_blend);

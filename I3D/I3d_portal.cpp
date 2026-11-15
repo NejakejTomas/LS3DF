@@ -188,8 +188,8 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
       if((frm->frm_flags & FRMF_08000000) || !(frm->frm_flags & FRMF_ON))
          continue;
       S_vector pos = frm->GetHRBoundVolW().bsphere.pos;
-      float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
       float radius = frm->hr_bound_w.bsphere.radius;
+      float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
       if(frm->type == FRAME_VISUAL){
          float depth = view_dist + 10000.0f;
          if(depth < 0.0f)
@@ -1200,15 +1200,14 @@ near_plane3:
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
    ctp_portal = prt;
    I3D_sector *sct = (I3D_sector*)frm;
-   I3D_camera *cam = pCurrentCamera;
-   float half_y = cam->near_half_y * 100.0f;
-   float near_z = cam->range_n * 100.0f;
+   float half_y = pCurrentCamera->near_half_y * 100.0f;
+   float near_z = pCurrentCamera->range_n * 100.0f;
    ctp_mode = mode;
-   float half_x = cam->near_half_x * 100.0f;
+   float half_x = pCurrentCamera->near_half_x * 100.0f;
                               //corners of the rectangle in world space
    S_vector c0, c1, c2, c3;
    if(!prt){
-      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->inv_view_matrix_backdrop : cam->inv_view_matrix;
+      S_matrix m = (mode == CTP_MODE_BACKDROP) ? pCurrentCamera->inv_view_matrix_backdrop : pCurrentCamera->inv_view_matrix;
       S_vector dy = *(S_vector*)m.m[1] * half_y;
       S_vector center = *(S_vector*)m.m[2] * near_z + *(S_vector*)m.m[3];
       S_vector dx = *(S_vector*)m.m[0] * half_x;
@@ -1221,7 +1220,7 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
       if(prt->clip_max.x - prt->clip_min.x < 2.0f / (float)pGlobalIGraph->Scrn_sx() * 10.0f &&
          prt->clip_max.y - prt->clip_min.y < 2.0f / (float)pGlobalIGraph->Scrn_sy() * 10.0f)
          ctp_far_portal = true;
-      S_matrix m = (mode == CTP_MODE_BACKDROP) ? cam->inv_view_matrix_backdrop : cam->inv_view_matrix;
+      S_matrix m = (mode == CTP_MODE_BACKDROP) ? pCurrentCamera->inv_view_matrix_backdrop : pCurrentCamera->inv_view_matrix;
       float x0 = prt->clip_min.x;
       float x1 = prt->clip_max.x;
       float y1 = prt->clip_max.y;
@@ -1238,29 +1237,29 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
    S_vector cam_pos;
    if(mode != CTP_MODE_BACKDROP){
       if(mode == CTP_MODE_NEAR){
-         cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
-         ctp_view_n.x = cam->frustum[I3D_FRUSTUM_NEAR].normals[0].x;
-         ctp_view_n.y = cam->frustum[I3D_FRUSTUM_NEAR].normals[0].y;
-         ctp_view_n.z = cam->frustum[I3D_FRUSTUM_NEAR].normals[0].z;
-         ctp_view_d = cam->frustum[I3D_FRUSTUM_NEAR].d[0];
-         ctp_near_range = cam->near_range_n;
-         ctp_far_range = cam->near_range_f;
+         cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+         ctp_view_n.x = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0].x;
+         ctp_view_n.y = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0].y;
+         ctp_view_n.z = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0].z;
+         ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
+         ctp_near_range = pCurrentCamera->near_range_n;
+         ctp_far_range = pCurrentCamera->near_range_f;
       }else{
-         cam_pos = *(const S_vector*)cam->GetMatrix().m[3];
-         const S_frustum_planes &fp = cam->frustum[I3D_FRUSTUM_NORMAL];
+         cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+         const S_frustum_planes &fp = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL];
          ctp_view_n.x = fp.normals[0].x;
          ctp_view_n.y = fp.normals[0].y;
-         ctp_near_range = cam->range_n;
+         ctp_near_range = pCurrentCamera->range_n;
          ctp_view_d = fp.d[0];
-         ctp_far_range = cam->range_f;
+         ctp_far_range = pCurrentCamera->range_f;
          ctp_view_n.z = fp.normals[0].z;
       }
    }else{
       cam_pos = S_vector(0.0f, 0.0f, 0.0f);
-      ctp_view_d = cam->frustum[I3D_FRUSTUM_BACKDROP].d[0];
-      ctp_view_n.x = cam->frustum[I3D_FRUSTUM_BACKDROP].normals[0].x;
-      ctp_view_n.y = cam->frustum[I3D_FRUSTUM_BACKDROP].normals[0].y;
-      ctp_view_n.z = cam->frustum[I3D_FRUSTUM_BACKDROP].normals[0].z;
+      ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d[0];
+      ctp_view_n.x = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0].x;
+      ctp_view_n.y = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0].y;
+      ctp_view_n.z = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0].z;
       ctp_near_range = sct->scene->backdrop_range_n;
       ctp_far_range = sct->scene->backdrop_range_f;
    }

@@ -470,10 +470,10 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             col_hit_normal = normal;
             col_hit_face[0] = hit_face->vertex[0];
             col_hit_dist_2 = best_dist_2;
-            col_hit_fgroup = NULL;
             col_hit_frm = vis;
             col_hit_face[1] = hit_face->vertex[1];
             col_hit_face[2] = hit_face->vertex[2];
+            col_hit_fgroup = NULL;
          }
          return;
       }

@@ -313,24 +313,32 @@ LS3D_RESULT I3D_occluder::Build(){
 
                               //meaning of the frame flag not known (UpdateShadow wants it set)
 
-                              //plane through the camera and the side of the current face from vertex 'a'
-                              // to vertex 'b' (macro: LS3DF has the code three times)
-#define EDGE_PLANE(a, b) \
-   if(!((face_info[*neighbour++] & OCCFACE_FRONT))){ \
-      const S_vector &va = world_vertices[faces[fn * 3 + a]]; \
-      S_vector vb = world_vertices[faces[fn * 3 + b]]; \
-      S_vector en; \
-      en.GetNormal(cam_pos, vb, va); \
-      en.Normalize(); \
-      *edge_ptr++ = S_plane(en, -en.Dot(cam_pos)); \
+                              //plane through the camera and the current side of the current face (from its
+                              // vertex to the vertex 'next' places further) if the neighbour face of that side
+                              // is not front facing (macro: LS3DF has the code three times)
+#define EDGE_PLANE(next) \
+   if(!(face_info[*neighbour] & OCCFACE_FRONT)){ \
+      vb = world_vertices[faces[neighbour - neighbour_faces + next]]; \
+      const S_vector &va = world_vertices[faces[neighbour - neighbour_faces]]; \
+      S_plane pl; \
+      pl.normal.GetNormal(cam_pos, vb, va); \
+      pl.normal.NormalizeNormal(); \
+      pl.d = -pl.normal.Dot(cam_pos); \
+      *edge_ptr++ = pl; \
       ++num_edge_planes; \
-      float dist = vb.x * view_plane.normal.x + vb.y * view_plane.normal.y + vb.z * view_plane.normal.z + view_plane.d; \
+      float dist = vb.DistanceToPlane(view_plane); \
       if(dist > 0.0f) \
          view_plane.d -= dist; \
-   }
+   } \
+   neighbour++;
 
-                              //not 100%: inline decisions (LS3DF calls 7 of the 8 nested S_vector::operator-
-                              // of GetNormal, we inline most), block layout and registers; the logic is the same
+                              //invented (todo): 25 to 26 calls of it at the end of UpdateShadow spend the inline
+                              // budget so that VC6 calls the nested S_vector::operator- of GetNormal as LS3DF
+                              // (docs/codegen.md, "Too much budget for nested sites"); the original's form is not
+                              // known
+static inline void Pad(){}
+
+                              //not 100%: registers, stack slots and some FPU orders; the logic is the same
 // LS3DF 0x1003b130
 void I3D_occluder::UpdateShadow(){
    occ_flags &= ~(OCCF_ACTIVE | OCCF_PORTAL_SPLIT);
@@ -368,35 +376,40 @@ void I3D_occluder::UpdateShadow(){
       else
          *fi &= ~OCCFACE_FRONT;
    }
-   num_edge_planes = 0;
    const unsigned short *neighbour = neighbour_faces;
+   num_edge_planes = 0;
    num_front_planes = 0;
-   S_plane *front_ptr = front_planes;
+   unsigned int num = num_faces;
    S_plane *edge_ptr = edge_planes;
+   S_plane *front_ptr = front_planes;
    const S_matrix &cam_mat = pCurrentCamera->GetMatrix();
    const S_vector &cam_pos = *(const S_vector*)cam_mat.m[3];
    S_vector view_dir = *(const S_vector*)pCurrentCamera->GetMatrix().m[2];
    view_dir.Normalize();
    view_plane = S_plane(view_dir, 0.0f);
-   view_plane.d = -(view_plane.normal.Dot(pCurrentCamera->GetMatrix()(3)) + view_plane.d);
-   for(unsigned int fn = 0; fn < num_faces; fn++){
+   view_plane.d = -pCurrentCamera->GetMatrix()(3).DistanceToPlane(view_plane);
+   for(unsigned int fn = 0; num--; ){
       if((face_info[fn] & OCCFACE_FRONT)){
                               //plane of the face
-         const S_vector &v0 = world_vertices[faces[fn * 3 + 0]];
-         const S_vector &v1 = world_vertices[faces[fn * 3 + 1]];
-         const S_vector &v2 = world_vertices[faces[fn * 3 + 2]];
-         S_vector n;
-         n.GetNormal(v1, v0, v2);
-         n.Normalize();
-         *front_ptr++ = S_plane(n, -(n.x * v1.x + n.z * v1.z + n.y * v1.y));
+         int first = neighbour - neighbour_faces;
+         const S_vector &v0 = world_vertices[faces[first + 0]];
+         const S_vector &v1 = world_vertices[faces[first + 1]];
+         const S_vector &v2 = world_vertices[faces[first + 2]];
+         S_plane pl;
+         pl.normal.GetNormal(v1, v0, v2);
+         pl.normal.NormalizeNormal();
+         pl.d = -pl.normal.Dot(v1);
+         *front_ptr++ = pl;
          ++num_front_planes;
+         S_vector vb;
                               //planes through the camera and the sides of the face that have no front
                               // facing neighbour; the view plane must be behind the side
-         EDGE_PLANE(0, 1)
-         EDGE_PLANE(1, 2)
-         EDGE_PLANE(2, 0)
+         EDGE_PLANE(1)
+         EDGE_PLANE(1)
+         EDGE_PLANE(-2)
       }else
          neighbour += 3;
+      fn++;
       if((int)num_edge_planes > 0x20)
          return;
       if((int)num_front_planes > 0x20)
@@ -404,6 +417,8 @@ void I3D_occluder::UpdateShadow(){
    }
    if(num_edge_planes)
       occ_flags |= OCCF_ACTIVE;
+   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
+   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
 }
 
 #undef EDGE_PLANE
