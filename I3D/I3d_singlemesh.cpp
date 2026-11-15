@@ -333,10 +333,15 @@ POS_NORM *I3D_singlemesh::GetVertices(int lod_index){
 
 //----------------------------
 
-//not 100%: other inline decisions (LS3DF calls C_list::push_back in the 2nd and 4th C_VBuffer::m_Lock out of line,
-// we only in the 4th); the calls of the joint loop and their order are the same
 // LS3DF 0x10054f60
 void I3D_singlemesh::UpdateLod(int lod_index){
+                              //the places of the matrix declarations are a guess (todo): their constructors are
+                              // inline calls, and LS3DF's inline decisions (push_back inlined in the 1st and
+                              // 3rd m_Lock) need 2 of them before the locks and 1 between the 2nd and 3rd lock;
+                              //LS3DF aligns the stack frame to 16 bytes (and esp, -16); only an aligned local
+                              // gives that
+   __declspec(align(16)) S_matrix m;
+   S_matrix m_rot;
    if(!joints && !(vis_flags & VISF_MIRROR_COPY))
       DBuild();
    SMeshLod *mesh_lod = (SMeshLod*)lods[lod_index];
@@ -372,15 +377,12 @@ void I3D_singlemesh::UpdateLod(int lod_index){
       ((I3D_singlemesh*)mirror_src)->UpdateLod(lod_index);
       return;
    }
+   S_matrix blend_m;
    const S_smesh_joint *sj = joint_data->joints;
    I3D_joint **jnt = joints;
    POS_NORM *dst = (POS_NORM*)mesh_lod->vertices.vbuf->m_Lock(mesh_lod->vertices.base_index, 0);
    LS3DVERTEX *src = (LS3DVERTEX*)mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index, 0);
-                              //LS3DF aligns the stack frame to 16 bytes (and esp, -16); only an aligned local
-                              // gives that
-   __declspec(align(16)) S_matrix m;
-   S_matrix m_rot;
-   S_matrix blend_m, blend_m_rot;
+   S_matrix blend_m_rot;
    for(int i = num_joints; i; i--, jnt++, sj++){
       if(sj->num_verts_2 || sj->num_verts){
          m = sj->matrix * (*jnt)->GetMeshMatrix();

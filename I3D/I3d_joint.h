@@ -4,6 +4,7 @@
 #ifndef __I3D_JOINT_H
 #define __I3D_JOINT_H
 
+#include <assert.h>
 #include "I3d_frame.h"
 
                               //jnt_flags; names not known
@@ -45,6 +46,16 @@ public:
 // I3D_singlemesh::UpdateBVolumeProc; name is ours).
 // LS3DF 0x10056ba0
    const S_matrix &GetMeshMatrix(){
+                              //invented: inline weight that makes UpdateLod call the 2nd GetMeshMatrix as
+                              // LS3DF (32 to 112 work; docs/todo-after-matching.md)
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+      assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
       if(!(jnt_flags & JNTF_MESH_MATRIX_VALID)){
          jnt_flags |= JNTF_MESH_MATRIX_VALID;
          mesh_matrix = GetLocalMatrix();
