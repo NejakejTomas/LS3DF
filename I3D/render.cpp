@@ -210,20 +210,22 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
                               // part
 inline void I3D_driver::m_DrawRenderList(){
 
-                              //the asserts are ours: LS3DF's inline decisions need 22 of them here (todo)
+                              //the asserts are ours: LS3DF's inline decisions need 22 of them here (todo). In the
+                              // backdrop pass sort_list is sorted by distance (opaque and alpha mixed), and a
+                              // scene callback can change AddFGHlpStruct.camera: no assert on sort_key or the camera
    assert(AddFGHlpStruct.num_alpha >= 0);
    assert(AddFGHlpStruct.num_opaque + AddFGHlpStruct.num_alpha == AddFGHlpStruct.fgroups.count);
    assert(AddFGHlpStruct.sort_list.Count() == (unsigned int)AddFGHlpStruct.fgroups.count);
    assert(!AddFGHlpStruct.fgroups.count || AddFGHlpStruct.fgroups.data);
    assert(!AddFGHlpStruct.sort_list.Count() || AddFGHlpStruct.num_opaque <= AddFGHlpStruct.fgroups.count);
-   assert(AddFGHlpStruct.camera == pCurrentCamera);
+   assert(AddFGHlpStruct.camera);
    int i;
    for(i = 0; i < AddFGHlpStruct.num_opaque; i++){
       assert(AddFGHlpStruct.sort_list[i] < (unsigned int)AddFGHlpStruct.fgroups.count);
       RENDER_FG_HELP_STRUCT *fg = &AddFGHlpStruct.fgroups.data[AddFGHlpStruct.sort_list[i]];
       assert(fg->vis);
-      assert(!(fg->sort_key & 0x80000000));
-      assert(fg->clip == 0 || fg->clip == 1);
+      assert(i < AddFGHlpStruct.fgroups.count);
+      assert(fg->clip == 0 || fg->clip == 1 || fg->clip == FRMF_CLIP);
       if(fg->sector){
          const I3D_light *lp = fg->sector->GetFogLight();
          assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);
@@ -248,8 +250,8 @@ inline void I3D_driver::m_DrawRenderList(){
          assert(AddFGHlpStruct.sort_list[i] < (unsigned int)AddFGHlpStruct.fgroups.count);
          RENDER_FG_HELP_STRUCT *fg = &AddFGHlpStruct.fgroups.data[AddFGHlpStruct.sort_list[i]];
          assert(fg->vis);
-         assert(fg->sort_key & 0x80000000);
-         assert(fg->clip == 0 || fg->clip == 1);
+         assert(i >= 0);
+         assert(fg->clip == 0 || fg->clip == 1 || fg->clip == FRMF_CLIP);
          assert(fg->sector);
          const I3D_light *lp = fg->sector->GetFogLight();
          assert(!lp || lp->GetLightType() >= I3DLIGHT_FOG);

@@ -2367,3 +2367,12 @@ bool litLod::postProcess(I3D_mesh_level *mesh_level, bool loaded){
    }
    return true;
 }
+
+//----------------------------
+                              //VC6 drops the dead code that uses these; current compilers keep it in the
+                              // Visual Studio Debug/Release builds, so they need definitions there
+#if _MSC_VER > 1200
+DBG_ELEMENT::DBG_ELEMENT(S_vector, S_vector, S_vector, S_vector, S_vector, S_vector, char*){}
+void AddDebugLine(const DBG_ELEMENT&){}
+char lm_pad_dst[64], lm_pad_src[64];
+#endif

@@ -46,6 +46,9 @@ double __cdecl ov_time_tell(OggVorbis_File *vf);
 
 //----------------------------
                               //binkw32.dll (Bink SDK names); only what IShow uses
+                              //LS3DF's Rich header and import order: binkw32.lib came as a default library
+                              // from an object, after LIBCMT and OLDNAMES (docs/toolchain.md)
+#pragma comment(lib, "binkw32.lib")
 typedef void *(__stdcall *BINKSNDSYSOPEN)(unsigned long param);
 
 extern "C"{

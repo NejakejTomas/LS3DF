@@ -48,17 +48,18 @@ if ($DebugInfo) {
     $linkFlags = @('/nologo', '/dll', '/machine:X86', '/DEBUG', "/PDB:$output\LS3DF.pdb",
         '/OPT:REF', '/INCREMENTAL:NO', '/BASE:0x10000000', '/DYNAMICBASE:NO', '/NXCOMPAT:NO', '/SAFESEH:NO')
 }
-# Same order as the original link line, minus the libraries LS3DF does not use. eax.lib and eaxac3.lib (between
-# vorbisfile.lib and strmbase.lib in LS3D's link) add nothing to LS3DF: no import, no code.
+# LS3D's link line, minus the libraries LS3DF does not use, with winmm.lib before vorbisfile.lib (LS3DF's import
+# order). eax.lib and eaxac3.lib (between vorbisfile.lib and strmbase.lib in LS3D's link) add nothing to LS3DF: no
+# import, no code. binkw32.lib is not here: IShow.cpp pulls it in with #pragma comment(lib) (LS3DF's Rich header
+# and import order; docs/toolchain.md); the linker finds it through LIB.
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
-    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib',
-    "$output\imports\vorbisfile.lib", $eaxguid, "$output\strmbase.lib",
-    "$output\imports\binkw32.lib", 'winmm.lib', "$output\imports\rw_data.lib")
+    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib', 'winmm.lib',
+    "$output\imports\vorbisfile.lib", $eaxguid, "$output\strmbase.lib", "$output\imports\rw_data.lib")
 
 $env:PATH = "$VisualStudio\VC98\Bin;$VisualStudio\Common\MSDev98\Bin;$env:PATH"
 $env:INCLUDE = "$DxSdk\Include;$VisualStudio\VC98\Include"
-$env:LIB = "$DxSdk\Lib;$VisualStudio\VC98\Lib"
+$env:LIB = "$DxSdk\Lib;$VisualStudio\VC98\Lib;$output\imports"
 
 if (-not (Test-Path "$VisualStudio\VC98\Bin\cl.exe")) {
     throw "VC6 not found in '$VisualStudio'. Run tools\setup_toolchain.ps1 or pass -VisualStudio <path>."

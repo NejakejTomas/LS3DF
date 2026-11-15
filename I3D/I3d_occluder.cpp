@@ -315,26 +315,22 @@ LS3D_RESULT I3D_occluder::Build(){
 
                               //plane through the camera and the side of the current face from vertex 'a'
                               // to vertex 'b' (macro: LS3DF has the code three times)
-#define EDGE_PLANE(side, a, b) \
-   if(!((face_info[neighbour[side]] & OCCFACE_FRONT))){ \
+#define EDGE_PLANE(a, b) \
+   if(!((face_info[*neighbour++] & OCCFACE_FRONT))){ \
       const S_vector &va = world_vertices[faces[fn * 3 + a]]; \
       S_vector vb = world_vertices[faces[fn * 3 + b]]; \
       S_vector en; \
       en.GetNormal(cam_pos, vb, va); \
       en.Normalize(); \
-      edge_ptr->normal.x = en.x; \
-      edge_ptr->normal.y = en.y; \
-      edge_ptr->normal.z = en.z; \
-      edge_ptr->d = -(en.x * cam_pos.x + en.y * cam_pos.y + en.z * cam_pos.z); \
-      edge_ptr++; \
+      *edge_ptr++ = S_plane(en, -en.Dot(cam_pos)); \
       ++num_edge_planes; \
       float dist = vb.x * view_plane.normal.x + vb.y * view_plane.normal.y + vb.z * view_plane.normal.z + view_plane.d; \
       if(dist > 0.0f) \
          view_plane.d -= dist; \
    }
 
-                              //not 100%: block layout and register use differ (ours is 223 bytes shorter); the
-                              // logic is the same
+                              //not 100%: inline decisions (LS3DF calls 7 of the 8 nested S_vector::operator-
+                              // of GetNormal, we inline most), block layout and registers; the logic is the same
 // LS3DF 0x1003b130
 void I3D_occluder::UpdateShadow(){
    occ_flags &= ~(OCCF_ACTIVE | OCCF_PORTAL_SPLIT);
@@ -382,10 +378,8 @@ void I3D_occluder::UpdateShadow(){
    S_vector view_dir = *(const S_vector*)pCurrentCamera->GetMatrix().m[2];
    view_dir.Normalize();
    view_plane = S_plane(view_dir, 0.0f);
-   view_plane.d = -(view_plane.normal.x * pCurrentCamera->GetMatrix().m[3][0] +
-      view_plane.normal.y * pCurrentCamera->GetMatrix().m[3][1] +
-      view_plane.normal.z * pCurrentCamera->GetMatrix().m[3][2] + view_plane.d);
-   for(unsigned int fn = 0; fn < num_faces; fn++, neighbour += 3){
+   view_plane.d = -(view_plane.normal.Dot(pCurrentCamera->GetMatrix()(3)) + view_plane.d);
+   for(unsigned int fn = 0; fn < num_faces; fn++){
       if((face_info[fn] & OCCFACE_FRONT)){
                               //plane of the face
          const S_vector &v0 = world_vertices[faces[fn * 3 + 0]];
@@ -394,18 +388,15 @@ void I3D_occluder::UpdateShadow(){
          S_vector n;
          n.GetNormal(v1, v0, v2);
          n.Normalize();
-         front_ptr->normal.x = n.x;
-         front_ptr->normal.y = n.y;
-         front_ptr->normal.z = n.z;
-         front_ptr->d = -(n.x * v1.x + n.z * v1.z + n.y * v1.y);
-         front_ptr++;
+         *front_ptr++ = S_plane(n, -(n.x * v1.x + n.z * v1.z + n.y * v1.y));
          ++num_front_planes;
                               //planes through the camera and the sides of the face that have no front
                               // facing neighbour; the view plane must be behind the side
-         EDGE_PLANE(0, 0, 1)
-         EDGE_PLANE(1, 1, 2)
-         EDGE_PLANE(2, 2, 0)
-      }
+         EDGE_PLANE(0, 1)
+         EDGE_PLANE(1, 2)
+         EDGE_PLANE(2, 0)
+      }else
+         neighbour += 3;
       if((int)num_edge_planes > 0x20)
          return;
       if((int)num_front_planes > 0x20)

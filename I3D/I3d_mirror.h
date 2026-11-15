@@ -105,7 +105,7 @@ private:
 
 //----------------------------
 // Add the visuals under frm whose bound box is inside the current mirror's view box (recursive).
-void FindVisualsR(I3D_frame *frm);
+void __fastcall FindVisualsR(I3D_frame *frm);
 
 #endif   //!GHIDRA_TYPES
 

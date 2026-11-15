@@ -264,7 +264,7 @@ static C_list<I3D_visual*> found_visuals;
 #define CLIP_IN_ALL           0x3f
 
 // LS3DF 0x10032500
-void FindVisualsR(I3D_frame *frm){
+void __fastcall FindVisualsR(I3D_frame *frm){
    if(!(frm->frm_flags & (FRMF_ON | FRMF_TICK_LIST)))
       return;
    if(!(frm->frm_flags & FRMF_HR_BOUND_VALID_W))
