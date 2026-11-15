@@ -332,21 +332,35 @@ LS3D_RESULT I3D_occluder::Build(){
    } \
    neighbour++;
 
-                              //invented (todo): 25 to 26 calls of it at the end of UpdateShadow spend the inline
-                              // budget so that VC6 calls the nested S_vector::operator- of GetNormal as LS3DF
-                              // (docs/codegen.md, "Too much budget for nested sites"); the original's form is not
-                              // known
+                              //invented padding of UpdateShadow (todo; the original's code is not known, maybe
+                              // dead debug code; docs/codegen.md, "UpdateShadow matched"):
+                              // - 28 inline calls after the face loop spend the inline budget so that VC6 calls
+                              //   the nested S_vector::operator- of GetNormal as LS3DF ("Too much budget for
+                              //   nested sites")
+                              // - their unused locals (1100) and the PadSymbols1() call before the view plane
+                              //   move c2's symbol numbers to LS3DF's FPU operand orders
 static inline void Pad(){}
+static inline void PadSymbols1(){ int pad0 = 0; }
+static inline void PadSymbols3(){ int pad0 = 0, pad1 = 0, pad2 = 0; }
+static inline void PadSymbols9(){ PadSymbols3(); PadSymbols3(); PadSymbols3(); }
+static inline void PadSymbols27(){ PadSymbols9(); PadSymbols9(); PadSymbols9(); }
+static inline void PadSymbols81(){ PadSymbols27(); PadSymbols27(); PadSymbols27(); }
+static inline void PadSymbols243(){ PadSymbols81(); PadSymbols81(); PadSymbols81(); }
+static inline void PadSymbols729(){ PadSymbols243(); PadSymbols243(); PadSymbols243(); }
+static inline void PadSymbolsA(){ PadSymbols729(); PadSymbols243(); PadSymbols81(); PadSymbols27(); }
+static inline void PadSymbolsB(){ PadSymbols9(); PadSymbols9(); PadSymbols1(); PadSymbols1(); }
 
-                              //not 100%: registers, stack slots and some FPU orders; the logic is the same
 // LS3DF 0x1003b130
 void I3D_occluder::UpdateShadow(){
+                              //the parent search frame, later the camera (one variable: c2 numbers it before
+                              // pl, which gives LS3DF's operand order in the face test)
+   I3D_frame *frm;
    occ_flags &= ~(OCCF_ACTIVE | OCCF_PORTAL_SPLIT);
    if(!num_vertices)
       return;
    if(!scene){
                               //find the sector the occluder is in
-      for(I3D_frame *frm = GetParent(); frm; frm = frm->GetParent()){
+      for(frm = GetParent(); frm; frm = frm->GetParent()){
          if(frm->GetType() == FRAME_SECTOR){
             I3D_scene *sct_scene = ((I3D_sector*)frm)->scene;
             if(sct_scene){
@@ -366,26 +380,30 @@ void I3D_occluder::UpdateShadow(){
                               //find the faces that face the camera
    const S_plane *fp = face_planes;
    unsigned short *fi = face_info;
-   for(int i = num_faces; i; i--, fi++){
+   for(int i = num_faces; i; i--){
       const S_plane &pl = *fp++;
-      I3D_frame *cam = pCurrentCamera;
-      if(!(cam->frm_flags & FRMF_WMAT_VALID))
-         cam->UpdateWMatrixProc();
-      if(cam->matrix.m[3][0] * pl.normal.x + pl.normal.y * cam->matrix.m[3][1] + (pl.normal.z * cam->matrix.m[3][2]) + pl.d > 0.0f)
-         *fi |= OCCFACE_FRONT;
+      frm = pCurrentCamera;
+      if(!(frm->frm_flags & FRMF_WMAT_VALID))
+         frm->UpdateWMatrixProc();
+      if(frm->matrix.m[3][0] * pl.normal.x + pl.normal.y * frm->matrix.m[3][1] + pl.normal.z * frm->matrix.m[3][2] + pl.d > 0.0f)
+         *fi++ |= OCCFACE_FRONT;
       else
-         *fi &= ~OCCFACE_FRONT;
+         *fi++ &= ~OCCFACE_FRONT;
    }
+   S_vector vb;
    const unsigned short *neighbour = neighbour_faces;
    num_edge_planes = 0;
-   num_front_planes = 0;
-   unsigned int num = num_faces;
    S_plane *edge_ptr = edge_planes;
+   num_front_planes = 0;
    S_plane *front_ptr = front_planes;
+   unsigned int num = num_faces;
    const S_matrix &cam_mat = pCurrentCamera->GetMatrix();
    const S_vector &cam_pos = *(const S_vector*)cam_mat.m[3];
    S_vector view_dir = *(const S_vector*)pCurrentCamera->GetMatrix().m[2];
    view_dir.Normalize();
+                              //invented (todo): view_dir.x named for its symbol number, see Pad
+   (void)view_dir.x;
+   PadSymbols1();
    view_plane = S_plane(view_dir, 0.0f);
    view_plane.d = -pCurrentCamera->GetMatrix()(3).DistanceToPlane(view_plane);
    for(unsigned int fn = 0; num--; ){
@@ -401,7 +419,6 @@ void I3D_occluder::UpdateShadow(){
          pl.d = -pl.normal.Dot(v1);
          *front_ptr++ = pl;
          ++num_front_planes;
-         S_vector vb;
                               //planes through the camera and the sides of the face that have no front
                               // facing neighbour; the view plane must be behind the side
          EDGE_PLANE(1)
@@ -417,8 +434,16 @@ void I3D_occluder::UpdateShadow(){
    }
    if(num_edge_planes)
       occ_flags |= OCCF_ACTIVE;
-   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
-   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
+                              //invented (todo): dead code that passes &vb to a call; c2 then treats vb as
+                              // escaped, which gives LS3DF's stack slots (docs/codegen.md, "Why vb lacks the
+                              // escape flag"); the original's dead code is not known
+   if(false)
+      dbgPrintf("", &vb);
+                              //invented padding (todo, see Pad): 12 unused locals, 28 inline calls
+   int pad0 = 0, pad1 = 0, pad2 = 0, pad3 = 0, pad4 = 0, pad5 = 0, pad6 = 0, pad7 = 0, pad8 = 0, pad9 = 0, pad10 = 0,
+      pad11 = 0;
+   PadSymbolsA(); PadSymbolsB(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
+   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
 }
 
 #undef EDGE_PLANE

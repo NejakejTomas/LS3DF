@@ -59,7 +59,8 @@ public:
       if(!(jnt_flags & JNTF_MESH_MATRIX_VALID)){
          jnt_flags |= JNTF_MESH_MATRIX_VALID;
          mesh_matrix = GetLocalMatrix();
-         for(I3D_frame *prnt = parent; prnt; prnt = prnt->parent){
+                              //GetParent() (a guess, todo): the 3rd inline site of the out-of-line copy
+         for(I3D_frame *prnt = GetParent(); prnt; prnt = prnt->parent){
             switch(prnt->type){
             case FRAME_VISUAL:
             case FRAME_SECTOR:
@@ -70,9 +71,10 @@ public:
                   mesh_matrix = mesh_matrix * ((I3D_joint*)prnt)->mesh_matrix;
                   return mesh_matrix;
                }
-               break;
+                              //fall through
+            default:
+               mesh_matrix = mesh_matrix * prnt->GetLocalMatrix();
             }
-            mesh_matrix = mesh_matrix * prnt->GetLocalMatrix();
          }
       }
       return mesh_matrix;

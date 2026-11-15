@@ -1095,7 +1095,6 @@ void CodeAlphaBlock(struct S_alpha_block *block){
 //----------------------------
                               //level indices and 8-bit end values for 1-D values (alpha) with num_colors levels;
                               // returns the error (in 0..255 units, squared)
-//not 100%: stack slot groups differ (frame 8 bytes bigger), one register (stable)
 // LS3DF 0x10085f90
 static double quantizeAlpha(int num_colors, int num_points, double values[], int ends[], int indices[]){
 
@@ -1116,12 +1115,10 @@ static double quantizeAlpha(int num_colors, int num_points, double values[], int
 
    int tries = 64;
    double s = 1.0;
-   double fh = 0.0;
-   double d = 0.0;
-   int i, k, j, m1, stable, used, dir, old, pt;
+   int i, k, j, m1, stable, used, dir, pt;
    int counts[8];             //points per level; at the end: the 8-bit levels
    int ext[2][8];
-   double step, a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, gab, h, f, sxx1, msx, t2, sxy2, sxx2, num2;
+   double step, a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, f, d, sxx1, msx, t2, sxy2, sxx2, num2;
 
    if(!num_points)
       return 0.0;
@@ -1158,10 +1155,9 @@ again:
       for(k = 0; k < m1; k++)
          if(alphaCentered[i] < binBoundary[k])
             break;
-      old = indices[i];
-      indices[i] = k;
       counts[k]++;
-      stable &= (old == k);
+      stable &= (indices[i] == k);
+      indices[i] = k;
    }
    used = 0;
    for(k = 0; k < num_colors; k++)
@@ -1199,15 +1195,17 @@ again:
    hi0 = hi0 * det;
    endPoint_[1] = endPoint[1];
    g = CLAMP(z, lo1, hi1);
-   gab = g*ab;
-   h = g*bb;
-   f = CLAMP(gab, lo0, hi0);
-   fh = f - h;
-   d = h*a - b*f;
-   num = k2*fh*fh + d*nD*d - kq*kq*scale;
+   f = g*ab;
+                              //dead locals reused (as lo0 in searchClipped43Mult): r for h, lo0 for f - h,
+                              // hi0 for h*a - b*f; LS3DF's stack slots and operand orders
+   r = g*bb;
+   f = CLAMP(f, lo0, hi0);
+   lo0 = f - r;
+   hi0 = r*a - b*f;
+   num = k2*lo0*lo0 + hi0*nD*hi0 - kq*kq*scale;
    den = k2*scale;
    endPoint[0] = (f/det + kq*a)/k2;
-   endPoint[1] = (h/det + kq*b)/k2;
+   endPoint[1] = (r/det + kq*b)/k2;
    if(!tries--)
       goto done;
    if(!stable)
@@ -1236,7 +1234,7 @@ again:
       msx = nR*s + kS;
       t2 = sxx1 - 2.0*kS*s - nR;
       for(j = dir; j < dir + num_colors - 1; j++){
-         double a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, h, f, fh, d;
+         double a, b, aa, ab, bb, det, scale, p0, p1, q, r, lo0, hi0, lo1, hi1, z, g, f;
 
          if(!counts[j])
             continue;
@@ -1268,16 +1266,17 @@ again:
          lo0 *= det;
          hi0 *= det;
          g = CLAMP(z, lo1, hi1);
-         gab = g*ab;
-         h = bb*g;
-         f = CLAMP(gab, lo0, hi0);
-         fh = f - h;
-         d = h*a - f*b;
-         num2 = d*d*nD + fh*fh*sxx2 - scale*sxy2*sxy2;
+         f = g*ab;
+                              //as above
+         r = bb*g;
+         f = CLAMP(f, lo0, hi0);
+         lo0 = f - r;
+         hi0 = r*a - f*b;
+         num2 = hi0*hi0*nD + lo0*lo0*sxx2 - scale*sxy2*sxy2;
          scale *= sxx2;
          if(scale*num > num2*den){
             endPoint[0] = (f/det + a*sxy2)/sxx2;
-            endPoint[1] = (h/det + b*sxy2)/sxx2;
+            endPoint[1] = (r/det + b*sxy2)/sxx2;
             num = num2;
             den = scale;
             goto again;
