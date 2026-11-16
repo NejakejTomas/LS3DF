@@ -169,5 +169,38 @@ if ($DebugInfo) {
     return                    # not byte-identical anyway: keep the link time
 }
 # VC6 link.exe always writes the current time; set the original one (2003-06-24 13:27:14 UTC).
-python -I (Join-Path $PSScriptRoot 'tools\set_timestamp.py') "$output\LS3DF.dll" 3ef851b2
-if ($LASTEXITCODE) { throw 'set_timestamp failed' }
+$dll = "$output\LS3DF.dll"
+$timestamp = [uint32]0x3ef851b2
+$stream = [IO.File]::Open($dll, 'Open', 'ReadWrite')
+try {
+    $reader = New-Object IO.BinaryReader $stream
+    $writer = New-Object IO.BinaryWriter $stream
+    function Read-UInt32([long]$offset) { $stream.Position = $offset; $reader.ReadUInt32() }
+    function Read-UInt16([long]$offset) { $stream.Position = $offset; $reader.ReadUInt16() }
+    function Write-Timestamp([long]$offset) { $stream.Position = $offset; $writer.Write($timestamp); $writer.Flush() }
+
+    $pe = Read-UInt32 0x3c
+    $optional = $pe + 24
+    if (Read-UInt32 ($optional + 64)) {
+        throw 'PE checksum is set - it would need to be recomputed'
+    }
+    Write-Timestamp ($pe + 8)
+    $exportRva = Read-UInt32 ($optional + 96)
+    if ($exportRva) {
+        $count = Read-UInt16 ($pe + 6)
+        $table = $optional + (Read-UInt16 ($pe + 20))
+        for ($i = 0; $i -lt $count; $i++) {
+            $section = $table + $i * 40
+            $virtualSize = Read-UInt32 ($section + 8)
+            $address = Read-UInt32 ($section + 12)
+            $rawSize = Read-UInt32 ($section + 16)
+            $rawPointer = Read-UInt32 ($section + 20)
+            if ($address -le $exportRva -and $exportRva -lt $address + [Math]::Max($virtualSize, $rawSize)) {
+                Write-Timestamp ($exportRva - $address + $rawPointer + 4)
+            }
+        }
+    }
+}
+finally {
+    $stream.Dispose()
+}

@@ -176,13 +176,45 @@ static bool sector_stack_overflow;     //LS3DF 0x101b45e8
                               //first pass on the frames under 'root' in this frame: test them against the view
                               // ranges (and without a portal against the side planes); set the occluders'
                               // distances and FRMF_IN_VIEW of the occluders in view when 'root' is a sector
-                              //not 100%: stack layout (LS3DF's frame 0x114, ours 0xD0); the occluder planes
-                              // inline less than LS3DF (LS3DF also inlines
-                              // the second operator- of planes 1 and 2, constructor called, and the first one
-                              // of plane 3 whole; our build does that only with about 310 more ((void)0););
-                              // the logic is the same
+                              //not 100%: tie order of some stack slots (planes, c2/c3, d1-d3/root) and a few
+                              // FPU orders (docs/codegen.md, "CTP_EnumProcFirst, 2026-11-16"); the logic is the same
 // LS3DF 0x10041df0
 void __fastcall CTP_EnumProcFirst(I3D_frame *root){
+                              //invented: inline weight for LS3DF's inline decisions in the occluder planes
+                              // (320 to 343 work; the original probably has dead debug code here; todo)
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
    for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){
       frm->frm_flags &= ~(FRMF_IN_VIEW | FRMF_CLIP);
       if((frm->frm_flags & FRMF_08000000) || !(frm->frm_flags & FRMF_ON))
@@ -674,37 +706,43 @@ near_plane3:
       if(frm->first_child)
          CTP_EnumProcFirst(frm);
    }
-   if(root->type != FRAME_SECTOR)
-      return;
+   if(root->type == FRAME_SECTOR){
                               //the occluders of the sector: distance from the view plane, FRMF_IN_VIEW if in
                               // the view frustum (side planes through the corners of the near plane)
-   float half_x = pCurrentCamera->near_half_x * 100.0f;
-   float half_y = pCurrentCamera->near_half_y * 100.0f;
-   float near_z = pCurrentCamera->range_n * 100.0f;
-   S_vector c0 = S_vector(-half_x, half_y, near_z) * pCurrentCamera->inv_view_matrix;
-   S_vector c1 = S_vector(-half_x, -half_y, near_z) * pCurrentCamera->inv_view_matrix;
-   S_vector c2 = S_vector(half_x, half_y, near_z) * pCurrentCamera->inv_view_matrix;
-   S_vector c3 = S_vector(half_x, -half_y, near_z) * pCurrentCamera->inv_view_matrix;
-   S_vector cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
-   S_plane planes[4];
-   S_frustum_normal view_n = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
-   float view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
-   planes[0].ComputePlane(cam_pos, c0, c1);
-   planes[1].ComputePlane(cam_pos, c3, c2);
-   planes[2].ComputePlane(cam_pos, c2, c0);
-   planes[3].ComputePlane(cam_pos, c1, c3);
-   for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
-      S_vector pos = occ->sphere_pos;
-      float dist = view_n.x * pos.x + pos.y * view_n.y + pos.z * view_n.z + view_d;
-      occ->distance = dist;
-      if(!(occ->sphere_radius + dist > pCurrentCamera->range_n && dist - occ->sphere_radius < pCurrentCamera->range_f))
-         continue;
-      float neg_radius = -occ->sphere_radius;
-      if(neg_radius < planes[0].normal.Dot(pos) + planes[0].d &&
-         neg_radius < planes[1].normal.Dot(pos) + planes[1].d &&
-         neg_radius < planes[2].normal.Dot(pos) + planes[2].d &&
-         neg_radius < planes[3].d + planes[3].normal.Dot(pos))
-         occ->frm_flags |= FRMF_IN_VIEW;
+      float half_x = pCurrentCamera->near_half_x * 100.0f;
+      float half_y = pCurrentCamera->near_half_y * 100.0f;
+      float near_z = pCurrentCamera->range_n * 100.0f;
+      S_vector c0 = S_vector(-half_x, half_y, near_z) * pCurrentCamera->inv_view_matrix;
+      S_vector c1 = S_vector(-half_x, -half_y, near_z) * pCurrentCamera->inv_view_matrix;
+      S_vector c2 = S_vector(half_x, half_y, near_z) * pCurrentCamera->inv_view_matrix;
+      S_vector c3 = S_vector(half_x, -half_y, near_z) * pCurrentCamera->inv_view_matrix;
+      S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
+                              //invented (todo): dead code that passes &cam_pos to a call; c2 then treats cam_pos
+                              // as escaped, which gives LS3DF's stack slots (as vb in I3D_occluder::UpdateShadow)
+      if(false)
+         dbgPrintf("", &cam_pos);
+      S_plane pl_left, pl_right, pl_top, pl_bottom;
+                              //the view plane (LS3DF's frame has a whole S_frustum_planes, only plane 0 used)
+      S_frustum_planes vf;
+      vf.normals[0] = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+      vf.d[0] = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
+      pl_left.ComputePlane(cam_pos, c0, c1);
+      pl_right.ComputePlane(cam_pos, c3, c2);
+      pl_top.ComputePlane(cam_pos, c2, c0);
+      pl_bottom.ComputePlane(cam_pos, c1, c3);
+      for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
+         S_vector pos = occ->sphere_pos;
+         float dist = vf.normals[0].x * pos.x + pos.y * vf.normals[0].y + pos.z * vf.normals[0].z + vf.d[0];
+         occ->distance = dist;
+         if(!(occ->sphere_radius + dist > pCurrentCamera->range_n && dist - occ->sphere_radius < pCurrentCamera->range_f))
+            continue;
+         float neg_radius = -occ->sphere_radius;
+         if(neg_radius < pl_left.normal.Dot(pos) + pl_left.d &&
+            neg_radius < pl_right.normal.Dot(pos) + pl_right.d &&
+            neg_radius < pl_top.normal.Dot(pos) + pl_top.d &&
+            neg_radius < pl_bottom.d + pl_bottom.normal.Dot(pos))
+            occ->frm_flags |= FRMF_IN_VIEW;
+      }
    }
 }
 

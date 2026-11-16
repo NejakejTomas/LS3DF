@@ -280,12 +280,20 @@ static inline void FaceNormal(S_vector &n, const S_vector &v0, const S_vector &v
    n.z = a.x * b.y - a.y * b.x;
 }
 
-                              //invented, never called (todo, docs/codegen.md "tenth session"): its two locals take
-                              // two of c2's free symbol records after FaceNormal, so Normalize's inv_mag gets a new
-                              // record (LS3DF's operand order in the face normal's Normalize)
+                              //invented, never called (todo, docs/codegen.md "tenth session", "eleventh session"): its
+                              // locals take c2's free symbol records after FaceNormal, so Normalize's inv_mag gets a
+                              // new record (LS3DF's operand order in the face normal's Normalize)
 static inline void FaceNormalPad(){
    int pad0 = 0;
    int pad1 = 0;
+   int pad2 = 0;
+   int pad3 = 0;
+}
+
+                              //size of a box (name is ours; the helper is a guess: it gives LS3DF's c2 numbering
+                              // after it, docs/codegen.md "twelfth session")
+static inline S_vector BoxDiagonal(const I3D_bbox &bb){
+   return S_vector(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
 }
 
                               //lightmap pixel not lit yet (magenta)
@@ -300,11 +308,11 @@ static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
 };
 
-                              //not 100%: UV loop address order (c2 needs about 96 more numbers in its late passes),
-                              // lea order in verts.reserve, the product before memset(&ri); the padding after
-                              // sample_step, FaceNormalPad, the weight in FloatBits/GetTime and the dead member
-                              // stores are invented, done's split is a guess (docs/codegen.md, "eighth session",
-                              // "ninth session", "tenth session")
+                              //not 100%: UV loop address order (c2 needs more numbers in its late passes), lea
+                              // order in verts.reserve; the padding after sample_step, FaceNormalPad, the weight
+                              // in FloatBits/GetTime, the dead member stores and the border brackets are invented,
+                              // done's split and BoxDiagonal are guesses (docs/codegen.md, "eighth session" to
+                              // "twelfth session")
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
@@ -461,11 +469,12 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               //the vertices of the group
             group_verts.reset();
             group_verts.reserve(group.size() * 3);
+            const I3D_triface *f;
             for(int k = group.size(); k--; ){
-               const I3D_triface &f = faces[group[k]].face;
+               f = &faces[group[k]].face;
                for(int a = 0; a < 3; a++){
-                  if(!group_verts.exist(f.vertex[a]))
-                     group_verts.push_back(f.vertex[a]);
+                  if(!group_verts.exist(f->vertex[a]))
+                     group_verts.push_back(f->vertex[a]);
                }
             }
                               //rectangle on the group's plane with the smallest area: one side along a line
@@ -488,6 +497,17 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                const S_vector &pos_j = verts[group_verts[j]].pos;
                S_vector proj_j = pos_j - lm_plane.normal * pos_j.DistanceToPlane(lm_plane);
                for(int k = j; k--; ){
+                              //invented: box, n and area declared here and named in the dead line, so c2
+                              // numbers their records before pos_k (LS3DF's operand order in pos_k's
+                              // DistanceToPlane; todo, docs/codegen.md "fourteenth session")
+                  I3D_bbox box;
+                  int n;
+                  float area;
+                  if(LM_DEBUG_LINES){
+                     n = 0;
+                     area = 0.0f;
+                     box.max = box.min;
+                  }
                   const S_vector &pos_k = verts[group_verts[k]].pos;
                   S_vector proj_k = pos_k - lm_plane.normal * pos_k.DistanceToPlane(lm_plane);
                   S_vector edge = proj_k - proj_j;
@@ -497,15 +517,14 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   plane_m(0).Normalize();
                   plane_m(1) = plane_m(0).Cross((S_vector&)plane_m.m[2]);
                   S_matrix inv_m = ~plane_m;
-                  I3D_bbox box;
-                  int n = group_verts.size() - 1;
+                  n = group_verts.size() - 1;
                   box.min = box.max = verts[group_verts[n]].pos * inv_m;
                   while(n--){
                      const S_vector &pos_n = verts[group_verts[n]].pos;
                      S_vector p = pos_n * inv_m;
                      AbsorbVertex(box, p);
                   }
-                  float area = (box.max.x - box.min.x) * (box.max.y - box.min.y);
+                  area = (box.max.x - box.min.x) * (box.max.y - box.min.y);
                   if(best_area > area){
                      best_area = area;
                      best_box = box;
@@ -515,17 +534,19 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             }
                               //size of the lightmap by the density; smaller for the higher LODs
             S_matrix lm_m = best_m;
-            S_vector bbox_diag = best_box.max - best_box.min;
+            S_vector bbox_diag = BoxDiagonal(best_box);
             float size_x = (bbox_diag.x * level->resolution + 1.0f) / (lod_i + 1);
             float lm_size_x = max(LM_MIN_SIZE, min(LM_MAX_SIZE, (int)size_x));
             float size_y = (bbox_diag.y * level->resolution + 1.0f) / (lod_i + 1);
             float lm_size_y = max(LM_MIN_SIZE, min(LM_MAX_SIZE, (int)size_y));
-                              //border of half a pixel
-            float border = ((lod_i + 1) * .5f) / level->resolution;
-            float border_x = (size_x / lm_size_x + 1.0f) * border;
+                              //border of half a pixel; the outer brackets of border and border_x and the
+                              // min.y form are invented: VC6's scheduling at memset(&ri) below (docs/codegen.md,
+                              // "twelfth session")
+            float border = (((lod_i + 1) * .5f) / level->resolution);
+            float border_x = ((size_x / lm_size_x + 1.0f) * border);
             float border_y = (size_y / lm_size_y + 1.0f) * border;
             best_box.min.x -= border_x;
-            best_box.min.y -= border_y;
+            best_box.min.y = (best_box.min.y - border_y);
             best_box.max.x += border_x;
             best_box.max.y += border_y;
                               //lm_m: world space -> 0 .. 1 in the rectangle
@@ -547,13 +568,13 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               //UVs of the group's vertices in the rectangle
             for(k = 0; k < group.size(); k++){
                for(int a = 3; a--; ){
-                  const I3D_triface &f = faces[group[k]].face;
-                  if(verts[f.vertex[a]].marked)
+                  f = &faces[group[k]].face;
+                  if(verts[f->vertex[a]].marked)
                      continue;
-                  S_vector p = verts[f.vertex[a]].pos * lm_m;
-                  verts[f.vertex[a]].lm_uv.x = p.x;
-                  verts[f.vertex[a]].lm_uv.y = p.y;
-                  verts[f.vertex[a]].marked = true;
+                  S_vector p = verts[f->vertex[a]].pos * lm_m;
+                  verts[f->vertex[a]].lm_uv.x = p.x;
+                  verts[f->vertex[a]].lm_uv.y = p.y;
+                  verts[f->vertex[a]].marked = true;
                }
             }
                               //positions of all vertices in pixels
@@ -574,23 +595,26 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             float num_samples = (float)renderState[40];
             float sample_start = .5 * (1.0 / num_samples) - .5;
             float sample_step = 1.0 / num_samples;
-            if(LM_DEBUG_LINES){
-               strcpy(lm_pad_dst, lm_pad_src);
-               strcpy(lm_pad_dst, lm_pad_src);
-               strcpy(lm_pad_dst, lm_pad_src);
-               strcpy(lm_pad_dst, lm_pad_src);
-               strcpy(lm_pad_dst, lm_pad_src);
+                              //invented: a local flag instead of LM_DEBUG_LINES; c2 removes its code only
+                              // after its first optimizer pass, which makes value-number entries there (the
+                              // loop temporaries' numbers: LS3DF's lea order in verts.reserve; todo,
+                              // docs/codegen.md "thirteenth session", "fourteenth session")
+            bool lm_debug = false;
+            if(lm_debug){
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
             }
+            if(LM_DEBUG_LINES){
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+               strcpy(lm_pad_dst, lm_pad_src);
+            }
             ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0); ((void)0);
             if(cb)
                (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
             float face_percent = 100.0f / total_faces;
@@ -646,6 +670,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         for(int sx = 0; sx < num_samples; sx++){
                            point.x = sample_step * sx + sample_start + x;
                            point.y = sample_step * sy + sample_start + y;
+                              //invented: names t here for c2's symbol numbers (LS3DF's operand order of
+                              // normal_c.y * t; todo, docs/codegen.md "thirteenth session")
+                           float s, t;
+                           if(lm_debug)
+                              t = 0.0f;
                               //face of the group with the point in it, or the nearest one (nearest edge)
                            int in_face_i = -1, out_face_i = -1, out_edge_i = 0;
                            float out_face_dist = 1e16f;
@@ -701,8 +730,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            const S_vector2 *v[3] = {
                               &verts[tri.vertex[0]].lm_pos, &verts[tri.vertex[1]].lm_pos, &verts[tri.vertex[2]].lm_pos
                            };
-                           float s, t;
                            S_vector2 edge_dir = *v[2] - *v[1];
+                              //invented: names group_normal.x here for c2's symbol numbers (LS3DF's square
+                              // order in group_normal.Normalize(); todo)
+                           if(lm_debug)
+                              group_normal.x = 0.0f;
                            S_vector2 p_dir = point - *v[0];
                            if(!LineLineIntersect(S_vector(v[0]->x, v[0]->y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(v[1]->x, v[1]->y, 0.0f),
                               S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || fabs(s) < MRG_ZERO){
@@ -722,11 +754,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                  p_dir = point - *v[0];
                                  if(!LineLineIntersect(S_vector(v[0]->x, v[0]->y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(v[1]->x, v[1]->y, 0.0f),
                                     S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || IsAbsMrgZero(s)){
-                                    if(LM_DEBUG_LINES){
+                                    if(lm_debug){
                                        AddDebugLine(DBG_ELEMENT(mverts[tri.vertex[0]].pos * m, mverts[tri.vertex[1]].pos * m,
                                           S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                           S_vector(1.0f, 1.0f, 1.0f), NULL));
-                                       AddDebugLine(DBG_ELEMENT(mverts[tri.vertex[1]].pos * m, mverts[tri.vertex[2]].pos * m,
+                                       AddDebugLine(DBG_ELEMENT(mverts[tri.vertex[1]].pos * m, mverts[tri.vertex[2]].pos,
                                           S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                           S_vector(1.0f, 1.0f, 1.0f), NULL));
                                     }
@@ -742,21 +774,21 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            S_vector normal_a = mverts[tri.vertex[0]].normal, normal_b = mverts[tri.vertex[1]].normal,
                               normal_c = mverts[tri.vertex[2]].normal;
                               //invented: names normal_c.z for c2's symbol numbers (todo)
-                           if(LM_DEBUG_LINES)
+                           if(lm_debug)
                               normal_c.z = 0.0f;
                            S_vector edge_normal = normal_b * (1.0f - t) + normal_c * t;
                            s = 1.0f / s;
                            S_vector normal = normal_a * (1.0f - s) + edge_normal * s;
                            normal = normal.RotateByMatrix(m);
                            normal.Normalize();
-                           if(LM_DEBUG_LINES)
+                           if(lm_debug)
                               AddDebugLine(DBG_ELEMENT(pos, pos + normal,
                                  S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                  S_vector(1.0f, 1.0f, 1.0f), NULL));
                            S_vector sample_pos;
                               //invented: names the face normal's z here for c2's symbol numbers (LS3DF's
                               // operand orders in the face normal's Normalize; todo)
-                           if(LM_DEBUG_LINES)
+                           if(lm_debug)
                               face.normal.z = 0.0f;
                            if(in_face_i == -1){
                               //outside of all faces: move the point onto the nearest edge of the nearest face,
@@ -787,7 +819,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                     if(len > MRG_ZERO)
                                        sample_pos += edge_normal * LM_EDGE_OFFSET / len;
                                  }
-                                 if(LM_DEBUG_LINES)
+                                 if(lm_debug)
                                     AddDebugLine(DBG_ELEMENT(sample_pos, sample_pos + sample_pos,
                                        S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                        S_vector(1.0f, 1.0f, 1.0f), NULL));
@@ -915,8 +947,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   }
                }
                if(is_one_color){
-                  ri.lm_size_x = ri.size_x = LM_COLOR_RECT_SIZE;
-                  ri.lm_size_y = ri.size_y = LM_COLOR_RECT_SIZE;
+                  ri.size_x = ri.lm_size_x = LM_COLOR_RECT_SIZE;
+                  ri.size_y = ri.lm_size_y = LM_COLOR_RECT_SIZE;
                   ri.area = LM_COLOR_RECT_SIZE * LM_COLOR_RECT_SIZE;
                   delete[] pixels;
                   delete[] bordered;
