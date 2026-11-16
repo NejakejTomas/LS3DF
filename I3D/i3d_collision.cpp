@@ -314,15 +314,14 @@ inline float TestColRayBBox(const I3D_bbox &bbox, const S_vector &from, const S_
                               // faces of the mirror or of the mesh's level of detail; keeps the nearest hit in
                               // col_hit_...
                               //not 100%: inline decisions (LS3DF calls both operator- of the mirror face normal),
-                              // registers, stack layout
+                              // registers, stack layout; LS3DF (and LS3D) keep the mirror's 3 vertex addresses in
+                              // esi/ebx/ebp across calls and colour face (edi) before v1/v2; with plain references
+                              // our c2 keys are v0 206, v1 108, v2 96, face 53 (face raised above v1 under the
+                              // debugger gives LS3DF's registers up to the mirror loop); the e2 branch below lowers
+                              // v2 (assignment v0 esi, v1 edi, face ebx, v2 ebp); e1 in such a branch too gives
+                              // LS3DF's whole assignment but 20 instructions; the original's form is open
 // LS3DF 0x1000e780
 void __fastcall TestColGeoVisual(I3D_visual *vis){
-                              //invented: inline weight for LS3DF's inline decisions (todo)
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
    S_vector loc_from, loc_dir;   //the ray in the space of the geometry
    S_matrix m;                   //world space -> geometry space
    S_matrix bb_matrix;           //world matrix of a billboard (turned to the ray)
@@ -435,7 +434,14 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             const S_vector &v1 = verts[face->vertex[1]];
             const S_vector &v2 = verts[face->vertex[2]];
             S_vector e1 = v1 - v0;
-            S_vector e2 = v2 - v0;
+                              //invented (todo): identical arms lower v2's c2 key, so face is coloured before it
+                              // and zero/I3D_VISUAL_BILLBOARD get LS3DF's registers; the arms stay as code
+            S_vector e2;
+            if(col_flags & TCF_RAY){
+               e2 = v2 - v0;
+            }else{
+               e2 = v2 - v0;
+            }
             S_vector pvec = loc_dir.Cross(e2);
             float det = e1.Dot(pvec);
                               //invented: the dead TCF_RAY test gives LS3DF's block order (VC6 removes it late)
@@ -469,7 +475,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             if(best_dist_2 > face_dist_2){
                best_dist_2 = face_dist_2;
                if(col_normal_out || col_cb)
-                  normal = (v2 - v1).Cross(v0 - v1);
+                  normal.GetNormal(v0, v1, v2);
                hit_face = face;
                if(col_flags & TCF_ANY_FACE)
                   break;

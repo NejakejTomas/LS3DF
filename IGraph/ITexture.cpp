@@ -158,9 +158,9 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
-//not 100%: other register use and stack slot order (2144 of 2621 instructions); the mipmap loop keeps
-// 'level_sx - 1' for its trip count in a stack slot (LS3DF reads 'level_sx' again) and reads 3 bytes as bytes,
-// not words; the format block has no zero register (LS3DF: 'xor ecx,ecx' used by the compares)
+//not 100%: other register use and stack slot order (2271 of 2621 instructions), all in the mipmap loop
+// besides alignment padding: it keeps 'level_sx - 1' for its trip count in a stack slot (LS3DF reads 'level_sx'
+// again) and reads 3 bytes as bytes, not words
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
@@ -500,7 +500,6 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       switch(bmi.biBitCount){
       case 8:
          {
-            unsigned char *dst = (unsigned char*)pixels;
                               //color key = palette entry 0 (B, G, R) in 'format'
             switch(format){
             case D3DFMT_R5G6B5:
@@ -521,6 +520,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
             if(alpha)
                alpha_src = alpha + (alpha_bmi.biHeight - 1) * alpha_bmi.biWidth;
             const unsigned char *src = image + (bmi.biHeight - 1) * bmi.biXPelsPerMeter;
+            unsigned char *dst = (unsigned char*)pixels;
                               //not set for other formats (LS3DF compares with the last value)
             unsigned int color;
             for(int y = bmi.biHeight - 1; y >= 0; y--){
@@ -692,7 +692,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
 
                               //fill the levels; a level is made from the one before it in 'mip_src' (each pixel
                               // of the smaller level from 2x2 pixels, weights 3/8 3/8 1/8 1/8)
-   unsigned int level_sx = size_x, level_sy = size_y;
+   unsigned int level_sy = size_y, level_sx = size_x;
    unsigned int pitch = size_x * 4;
    unsigned char *mip_src = NULL, *mip_dst = NULL;
    if(!(this->flags&ITC_EMPTY) && num_levels > 1){
@@ -798,9 +798,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                src_surface->Release();
             }else
                ok = m_Convert(mip_dst, surface, level_sx, level_sy, compress_type);
-            unsigned char *swap = mip_src;
-            mip_src = mip_dst;
-            mip_dst = swap;
+            unsigned char *swap = mip_dst;
+            mip_dst = mip_src;
+            mip_src = swap;
          }
                               //bug of the original: 'surface' is not released
          if(!ok){
@@ -851,7 +851,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          len += alpha_len + 1;
          strncat(cache_name, alpha_title, alpha_len);
       }
-      char num[32];
+      char num[16];
       itoa(num_levels, num, 10);
       cache_name[len] = '_';
       strcat(cache_name, num);
@@ -907,7 +907,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       memset(cache_name, 0, sizeof(cache_name) - 1);
       int len = strlen(name) - 4;
       strncpy(cache_name, name, len);
-      char num[32];
+      char num[16];
       itoa(num_levels, num, 10);
       cache_name[len] = '_';
       strcat(cache_name, num);

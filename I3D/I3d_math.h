@@ -108,6 +108,41 @@ struct S_vector{
    S_vector(){}
 // LS3DF 0x1000dd60
    S_vector(float x1, float y1, float z1): x(x1), y(y1), z(z1){}
+// LS3DF 0x100112a0
+   S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
+// LS3DF 0x10056e60
+   inline S_vector &operator *=(const float &f){
+      x *= f;
+      y *= f;
+      z *= f;
+      return *this;
+   }
+   inline S_vector operator -() const{ return S_vector(-x, -y, -z); }
+                              //from Insanity3D
+   inline S_vector operator /(float f) const{
+      f = 1.0f / f;
+      return S_vector(x * f, y * f, z * f);
+   }
+                              //Insanity3D's form (f reused); LS3D: out-of-line copy in T&l.obj
+   inline S_vector &operator /=(float f){
+      f = 1.0f / f;
+      x *= f, y *= f, z *= f;
+      return *this;
+   }
+
+// LS3DF 0x100112d0
+   S_vector operator +(const S_vector &v) const{ return S_vector(x + v.x, y + v.y, z + v.z); }
+                              //LS3D: out-of-line copy in T&l.obj
+   inline S_vector &operator +=(const S_vector &v){
+      x += v.x;
+      y += v.y;
+      z += v.z;
+      return *this;
+   }
+// LS3DF 0x1000dd80
+   S_vector operator -(const S_vector &v) const{ return S_vector(x - v.x, y - v.y, z - v.z); }
+                              //component-wise product (LS3D: out-of-line copy in T&l.obj)
+   inline S_vector operator *(const S_vector &v) const{ return S_vector(x * v.x, y * v.y, z * v.z); }
 
                               //name from Insanity3D
    inline void Zero(){ x = 0.0f, y = 0.0f, z = 0.0f; }
@@ -219,41 +254,6 @@ struct S_vector{
       y = sq * y;
       z = sq * z;
    }
-// LS3DF 0x100112d0
-   S_vector operator +(const S_vector &v) const{ return S_vector(x + v.x, y + v.y, z + v.z); }
-// LS3DF 0x1000dd80
-   S_vector operator -(const S_vector &v) const{ return S_vector(x - v.x, y - v.y, z - v.z); }
-   inline S_vector operator -() const{ return S_vector(-x, -y, -z); }
-                              //component-wise product (LS3D: out-of-line copy in T&l.obj)
-   inline S_vector operator *(const S_vector &v) const{ return S_vector(x * v.x, y * v.y, z * v.z); }
-// LS3DF 0x100112a0
-   S_vector operator *(const float &f) const{ return S_vector(x * f, y * f, z * f); }
-                              //from Insanity3D
-   inline S_vector operator /(float f) const{
-      f = 1.0f / f;
-      return S_vector(x * f, y * f, z * f);
-   }
-                              //LS3D: out-of-line copy in T&l.obj
-   inline S_vector &operator +=(const S_vector &v){
-      x += v.x;
-      y += v.y;
-      z += v.z;
-      return *this;
-   }
-// LS3DF 0x10056e60
-   inline S_vector &operator *=(const float &f){
-      x *= f;
-      y *= f;
-      z *= f;
-      return *this;
-   }
-                              //Insanity3D's form (f reused); LS3D: out-of-line copy in T&l.obj
-   inline S_vector &operator /=(float f){
-      f = 1.0f / f;
-      x *= f, y *= f, z *= f;
-      return *this;
-   }
-
    I3D_EXPORT S_vector I3DAPI operator *(const S_matrix&) const;
    I3D_EXPORT S_vector &I3DAPI operator *=(const S_matrix&);
    I3D_EXPORT S_vector I3DAPI RotateByMatrix(const S_matrix&) const;

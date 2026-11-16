@@ -373,19 +373,15 @@ inline void LightMap::m_RemoveRectFromRectList(TEXBL_STRUCT *tb, RECT_STRUCT *rs
       rs->prev->next = rs->next;
    else
       tb->first_rect = rs->next;
-   if(rs->next){
+   if(rs->next)
       rs->next->prev = rs->prev;
-      delete rs;
-   }else{
+   else
       tb->last_rect = rs->prev;
-      delete rs;
-   }
+   delete rs;
 }
 
 //----------------------------
 
-                              //not 100%: block order: LS3DF keeps num_ways = 1 out of line and both delete
-                              // tails of m_RemoveRectFromRectList (docs/codegen.md, "m_AddTexture")
 // LS3DF 0x1005dd40
 ADDTEX_RESULT LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri){
 
@@ -413,14 +409,6 @@ ADDTEX_RESULT LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri){
             break;
          }
          num_ways = (rs->rc.bottom >= size_x && rs->rc.right >= size_y) ? 2 : 1;
-         os.x = rs->rc.left;
-         os.y = rs->rc.top;
-         os.rotated = false;
-         tb->offsets.push_back(os);
-         if(rs->rc.right == size_x && rs->rc.bottom == size_y){
-            m_RemoveRectFromRectList(tb, rs);
-            return ADDTEX_OK;
-         }
          break;
       }
       if(rs->rc.bottom >= size_x && rs->rc.right >= size_y){
@@ -428,113 +416,119 @@ ADDTEX_RESULT LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri){
          break;
       }
    }
-   if(rs){
-      if(rotated){
+   if(!rs)
+      return ADDTEX_NO_ROOM;
+   if(rotated){
                               //fits rotated
-         os.x = rs->rc.left;
-         os.y = rs->rc.top;
-         os.rotated = true;
-         tb->offsets.push_back(os);
-         if(rs->rc.right == size_y && rs->rc.bottom == size_x){
-            m_RemoveRectFromRectList(tb, rs);
-            return ADDTEX_OK;
+      os.x = rs->rc.left;
+      os.y = rs->rc.top;
+      os.rotated = true;
+      tb->offsets.push_back(os);
+      if(rs->rc.right == size_y && rs->rc.bottom == size_x){
+         m_RemoveRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      tb->rect_area -= rs->area;
+      if(rs->rc.right == size_y){
+         rs->rc.top += size_x;
+         rs->rc.bottom -= size_x;
+         rs->area = rs->rc.bottom * rs->rc.right;
+         m_ReplaceRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      if(rs->rc.bottom == size_x){
+         rs->rc.left += size_y;
+         rs->rc.right -= size_y;
+         rs->area = rs->rc.bottom * rs->rc.right;
+         m_ReplaceRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      int area_below = (rs->rc.bottom - size_x) * rs->rc.right;
+      int area_right = (rs->rc.right - size_y) * rs->rc.bottom;
+      int max_area = max(area_below, area_right);
+      RECT rc = rs->rc;
+      rc.top += size_x;
+      rs->rc.left += size_y;
+      if(max_area == area_below){
+         rc.bottom -= size_x;
+         rs->rc.right -= size_y;
+         rc.right = size_y;
+      }else{
+         rc.bottom -= size_x;
+         rs->rc.right -= size_y;
+         rs->rc.bottom = size_x;
+      }
+      rs->area = rs->rc.bottom * rs->rc.right;
+      m_ReplaceRectFromRectList(tb, rs);
+      m_AddRectToRectList(tb, &rc);
+   }else{
+                              //fits normally
+      os.x = rs->rc.left;
+      os.y = rs->rc.top;
+      os.rotated = false;
+      tb->offsets.push_back(os);
+      if(rs->rc.right == size_x && rs->rc.bottom == size_y){
+         m_RemoveRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      tb->rect_area -= rs->area;
+      if(rs->rc.right == size_x){
+         rs->rc.top += size_y;
+         rs->rc.bottom -= size_y;
+         rs->area = rs->rc.bottom * rs->rc.right;
+         m_ReplaceRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+      if(rs->rc.bottom == size_y){
+         rs->rc.left += size_x;
+         rs->rc.right -= size_x;
+         rs->area = rs->rc.bottom * rs->rc.right;
+         m_ReplaceRectFromRectList(tb, rs);
+         return ADDTEX_OK;
+      }
+                              //split the rest into two rectangles, keep the largest piece whole
+      int area_right = (rs->rc.right - size_x) * rs->rc.bottom;
+      int area_below = (rs->rc.bottom - size_y) * rs->rc.right;
+      int area_below_rot = (rs->rc.bottom - size_x) * rs->rc.right;
+      int max_area = max(area_right, max(area_below, max(area_below_rot, (rs->rc.right - size_y) * rs->rc.bottom)));
+      RECT rc;
+      if(num_ways == 1 || max_area == area_right || max_area == area_below){
+         rc = rs->rc;
+         rc.top += size_y;
+         rs->rc.left += size_x;
+         if(max_area == area_right){
+            rc.bottom -= size_y;
+            rc.right = size_x;
+            rs->rc.right -= size_x;
+         }else{
+            rc.bottom -= size_y;
+            rs->rc.bottom = size_y;
+            rs->rc.right -= size_x;
          }
-         tb->rect_area -= rs->area;
-         if(rs->rc.right == size_y){
-            rs->rc.top += size_x;
-            rs->rc.bottom -= size_x;
-            rs->area = rs->rc.bottom * rs->rc.right;
-            m_ReplaceRectFromRectList(tb, rs);
-            return ADDTEX_OK;
-         }
-         if(rs->rc.bottom == size_x){
-            rs->rc.left += size_y;
-            rs->rc.right -= size_y;
-            rs->area = rs->rc.bottom * rs->rc.right;
-            m_ReplaceRectFromRectList(tb, rs);
-            return ADDTEX_OK;
-         }
-         int area_below = (rs->rc.bottom - size_x) * rs->rc.right;
-         int area_right = (rs->rc.right - size_y) * rs->rc.bottom;
-         int max_area = max(area_below, area_right);
-         RECT rc = rs->rc;
+      }else{
+                              //rotated leaves the largest piece
+         rc = rs->rc;
          rc.top += size_x;
          rs->rc.left += size_y;
-         if(max_area == area_below){
+         if(max_area == area_below_rot){
             rc.bottom -= size_x;
-            rs->rc.right -= size_y;
             rc.right = size_y;
+            rs->rc.right -= size_y;
+            tb->offsets.pop_back();
          }else{
             rc.bottom -= size_x;
-            rs->rc.right -= size_y;
             rs->rc.bottom = size_x;
+            rs->rc.right -= size_y;
+            tb->offsets.pop_back();
          }
-         rs->area = rs->rc.bottom * rs->rc.right;
-         m_ReplaceRectFromRectList(tb, rs);
-         m_AddRectToRectList(tb, &rc);
-      }else{
-                              //fits normally
-         tb->rect_area -= rs->area;
-         if(rs->rc.right == size_x){
-            rs->rc.top += size_y;
-            rs->rc.bottom -= size_y;
-            rs->area = rs->rc.bottom * rs->rc.right;
-            m_ReplaceRectFromRectList(tb, rs);
-            return ADDTEX_OK;
-         }
-         if(rs->rc.bottom == size_y){
-            rs->rc.left += size_x;
-            rs->rc.right -= size_x;
-            rs->area = rs->rc.bottom * rs->rc.right;
-            m_ReplaceRectFromRectList(tb, rs);
-            return ADDTEX_OK;
-         }
-                              //split the rest into two rectangles, keep the largest piece whole
-         int area_right = (rs->rc.right - size_x) * rs->rc.bottom;
-         int area_below = (rs->rc.bottom - size_y) * rs->rc.right;
-         int area_below_rot = (rs->rc.bottom - size_x) * rs->rc.right;
-         int area_right_rot = (rs->rc.right - size_y) * rs->rc.bottom;
-         int max_area = max(area_right, max(area_below, max(area_below_rot, area_right_rot)));
-         RECT rc;
-         if(num_ways == 1 || max_area == area_right || max_area == area_below){
-            rc = rs->rc;
-            rc.top += size_y;
-            rs->rc.left += size_x;
-            if(max_area == area_right){
-               rc.bottom -= size_y;
-               rc.right = size_x;
-               rs->rc.right -= size_x;
-            }else{
-               rc.bottom -= size_y;
-               rs->rc.bottom = size_y;
-               rs->rc.right -= size_x;
-            }
-         }else{
-                              //rotated leaves the largest piece
-            rc = rs->rc;
-            rc.top += size_x;
-            rs->rc.left += size_y;
-            if(max_area == area_below_rot){
-               rc.bottom -= size_x;
-               rc.right = size_y;
-               rs->rc.right -= size_y;
-               tb->offsets.pop_back();
-            }else{
-               rc.bottom -= size_x;
-               rs->rc.bottom = size_x;
-               rs->rc.right -= size_y;
-               tb->offsets.pop_back();
-            }
-            os.rotated = true;
-            tb->offsets.push_back(os);
-         }
-         rs->area = rs->rc.bottom * rs->rc.right;
-         m_ReplaceRectFromRectList(tb, rs);
-         m_AddRectToRectList(tb, &rc);
+         os.rotated = true;
+         tb->offsets.push_back(os);
       }
-      return ADDTEX_OK;
+      rs->area = rs->rc.bottom * rs->rc.right;
+      m_ReplaceRectFromRectList(tb, rs);
+      m_AddRectToRectList(tb, &rc);
    }
-   return ADDTEX_NO_ROOM;
+   return ADDTEX_OK;
 }
 //----------------------------
 
