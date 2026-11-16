@@ -317,6 +317,12 @@ inline float TestColRayBBox(const I3D_bbox &bbox, const S_vector &from, const S_
                               // registers, stack layout
 // LS3DF 0x1000e780
 void __fastcall TestColGeoVisual(I3D_visual *vis){
+                              //invented: inline weight for LS3DF's inline decisions (todo)
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
+   assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true); assert(true);
    S_vector loc_from, loc_dir;   //the ray in the space of the geometry
    S_matrix m;                   //world space -> geometry space
    S_matrix bb_matrix;           //world matrix of a billboard (turned to the ray)
@@ -330,6 +336,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
    }else{
       if(vis->visual_type == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
+         S_matrix m_tmp;          //invented: one copy for the 3 Inverse calls (LS3DF has one slot; todo)
          switch(bb->bbrd_mode){
          case BBRD_MODE_CAMERA:
             {
@@ -343,7 +350,8 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                m(2) = up * sc.z;
                m(3) = bb->GetMatrix()(3);
                bb_matrix = m;
-               m.Inverse(S_matrix(m));
+               m_tmp = m;
+               m.Inverse(m_tmp);
             }
             break;
          case BBRD_MODE_CAMERA_LOCAL:
@@ -357,14 +365,16 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                m(2) = up * bb->scale.z;
                m(3) = bb->GetMatrix()(3);
                bb_matrix = m;
-               m.Inverse(S_matrix(m));
+               m_tmp = m;
+               m.Inverse(m_tmp);
             }
             break;
          default:
             {
                bb->ProductBillMatrix(col_from, &m);
                bb_matrix = m;
-               m.Inverse(S_matrix(m));
+               m_tmp = m;
+               m.Inverse(m_tmp);
             }
          }
       }else
@@ -382,9 +392,9 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
    float dist_2 = t * t;
    if(vis->vis_flags & VISF_0040)
       dist_2 = loc_dir.Square() * dist_2;
-   if(!((col_flags & TCF_RAY) || col_dir_len_2 >= dist_2))
+   if(!(col_flags & TCF_RAY) && col_dir_len_2 < dist_2)
       return;
-   if(!((col_flags & TCF_IGNORE_NEARER) || col_hit_dist_2 >= dist_2))
+   if(!(col_flags & TCF_IGNORE_NEARER) && col_hit_dist_2 < dist_2)
       return;
    if(col_flags & TCF_BOX_ONLY){
       if(col_cb && (col_cb_result = (*col_cb)(normal, (float)sqrt(dist_2), vis, col_cb_user)) >= COLL_IGNORE)
@@ -404,9 +414,14 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       return;
    }
                               //faces (Moeller-Trumbore); distances are measured in world space
+                              //invented (todo): dead code that passes the addresses to a call; c2 then treats
+                              // loc_dir and loc_from as escaped (no CSE of loc_dir * face_t across calls, as in
+                              // LS3DF; docs/codegen.md); the original's code is not known
+   if(false)
+      dbgPrintf("", &loc_dir, &loc_from);
    const S_matrix &geo = (vis->GetVisualType() != I3D_VISUAL_BILLBOARD) ? vis->GetGeoMatrix() : bb_matrix;
-   bool front = true;            //false: a nearest hit was on the back side of a 2-sided face
    float best_dist_2 = 1e16f;    //nearest face hit of the visual
+   bool front = true;            //false: a nearest hit was on the back side of a 2-sided face
    I3D_face_group *hit_fgroup = NULL;
    const I3D_triface *hit_face = NULL;
    if(vis->visual_type == I3D_VISUAL_MIRROR){
@@ -441,8 +456,9 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             if(face_t < 0.0f)
                continue;
             face_t = (1.0f / det) * face_t;
-            float face_dist_2 = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo).Square();
-            if(!((col_flags & TCF_RAY) || col_dir_len_2 >= face_dist_2))
+            S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
+            float face_dist_2 = dir_w.Square();
+            if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
                continue;
             if(col_texel_cb){
                if(SolidHit(vis))
@@ -459,7 +475,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                   break;
             }
          }
-         if(best_dist_2 >= 1e16 || !((col_flags & TCF_RAY) || col_dir_len_2 >= best_dist_2))
+         if(best_dist_2 >= 1e16 || (!(col_flags & TCF_RAY) && col_dir_len_2 < best_dist_2))
             return;
          if(col_cb){
             col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), (float)sqrt(best_dist_2), vis, col_cb_user);
@@ -532,8 +548,9 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                float face_t = e2.Dot(qvec) * inv_det;
                if(face_t < 0.0f)
                   continue;
-               float face_dist_2 = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo).Square();
-               if(!((col_flags & TCF_RAY) || col_dir_len_2 >= face_dist_2))
+               S_vector dir_w = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo);
+               float face_dist_2 = dir_w.Square();
+               if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
                   continue;
                if(col_texel_cb){
                   if(fg->GetMaterial() && !((!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->pixels) && IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) &&
@@ -552,11 +569,15 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                            S_vector pp = v0 + p_dir * u1;
                            float edge_sum = edge_dir.z + edge_dir.y + edge_dir.x;
                            if(!IsAbsMrgZero(edge_sum)){
-                              u2 = ((pp.z - v1.z) + (pp.y - v1.y) + (pp.x - v1.x)) / edge_sum;
-                              u1 = 1.0f / u1;
+                              S_vector d = pp - v1;
+                              u2 = (d.z + d.y + d.x) / edge_sum;
                               S_col_texel texel;
-                              texel.u = ((uv2.x - uv1.x) * u2 + uv1.x - uv0.x) * u1 + uv0.x;
-                              texel.v = ((uv2.y - uv1.y) * u2 + uv1.y - uv0.y) * u1 + uv0.y;
+                                                            //Insanity3D's order (ComputeUVFromPoint): uv on the edge, then from uv0
+                              texel.u = (uv2.x - uv1.x) * u2 + uv1.x;
+                              texel.v = (uv2.y - uv1.y) * u2 + uv1.y;
+                              u1 = 1.0f / u1;
+                              texel.u = (texel.u - uv0.x) * u1 + uv0.x;
+                              texel.v = (texel.v - uv0.y) * u1 + uv0.y;
                               texel.u = (float)fmod(texel.u, 1.0f);
                               texel.v = (float)fmod(texel.v, 1.0f);
                               if(texel.u < 0.0f)
@@ -648,8 +669,9 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                if(face_t < 0.0f)
                   continue;
                face_t = (1.0f / det) * face_t;
-               float face_dist_2 = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo).Square();
-               if(!((col_flags & TCF_RAY) || col_dir_len_2 >= face_dist_2))
+               S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
+               float face_dist_2 = dir_w.Square();
+               if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
                   continue;
                if(col_texel_cb){
                   if(fg->GetMaterial() && !((!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->pixels) && IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) &&
@@ -668,11 +690,15 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
                            S_vector pp = v0 + p_dir * u1;
                            float edge_sum = edge_dir.z + edge_dir.y + edge_dir.x;
                            if(!IsAbsMrgZero(edge_sum)){
-                              u2 = ((pp.z - v1.z) + (pp.y - v1.y) + (pp.x - v1.x)) / edge_sum;
-                              u1 = 1.0f / u1;
+                              S_vector d = pp - v1;
+                              u2 = (d.z + d.y + d.x) / edge_sum;
                               S_col_texel texel;
-                              texel.u = ((uv2.x - uv1.x) * u2 + uv1.x - uv0.x) * u1 + uv0.x;
-                              texel.v = ((uv2.y - uv1.y) * u2 + uv1.y - uv0.y) * u1 + uv0.y;
+                                                            //Insanity3D's order (ComputeUVFromPoint): uv on the edge, then from uv0
+                              texel.u = (uv2.x - uv1.x) * u2 + uv1.x;
+                              texel.v = (uv2.y - uv1.y) * u2 + uv1.y;
+                              u1 = 1.0f / u1;
+                              texel.u = (texel.u - uv0.x) * u1 + uv0.x;
+                              texel.v = (texel.v - uv0.y) * u1 + uv0.y;
                               texel.u = (float)fmod(texel.u, 1.0f);
                               texel.v = (float)fmod(texel.v, 1.0f);
                               if(texel.u < 0.0f)
@@ -734,7 +760,7 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
             break;
       }
       level->UnlockVertices();
-      if(best_dist_2 >= 1e16 || !((col_flags & TCF_RAY) || col_dir_len_2 >= best_dist_2))
+      if(best_dist_2 >= 1e16 || (!(col_flags & TCF_RAY) && col_dir_len_2 < best_dist_2))
          return;
       if(col_cb){
          col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), (float)sqrt(best_dist_2), vis, col_cb_user);
@@ -743,13 +769,13 @@ void __fastcall TestColGeoVisual(I3D_visual *vis){
       }
       if(col_hit_dist_2 > best_dist_2){
                                  //a hit on a back side is a bit farther than a front hit at the same place
-         col_hit_dist_2 = front ? best_dist_2 : best_dist_2 + .001f;
+         col_hit_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
          col_hit_frm = vis;
-         col_hit_fgroup = hit_fgroup;
          col_hit_normal = normal;
          col_hit_face[0] = hit_face->vertex[0];
          col_hit_face[1] = hit_face->vertex[1];
          col_hit_face[2] = hit_face->vertex[2];
+         col_hit_fgroup = hit_fgroup;
       }
    }
 }

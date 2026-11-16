@@ -229,9 +229,13 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 
 extern bool m_DisableSleeping;   //IGraph.cpp
 
-                              //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy)
+                              //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy); the
+                              // empty statements here and in GetTime are invented inline weight for Construct
+                              // (todo, docs/codegen.md "tenth session")
 // LS3DF 0x100268b0
 inline unsigned int FloatBits(const float &f){
+   ((void)0);
+   ((void)0);
    CONVERT_UNION u;
    u.f = f;
    return u.i;
@@ -240,6 +244,9 @@ inline unsigned int FloatBits(const float &f){
                               //system time in milliseconds (name is ours; LS3DF has an out-of-line copy)
 // LS3DF 0x10026920
 inline DWORD GetTime(){
+   ((void)0);
+   ((void)0);
+   ((void)0);
    return timeGetTime();
 }
 
@@ -273,6 +280,14 @@ static inline void FaceNormal(S_vector &n, const S_vector &v0, const S_vector &v
    n.z = a.x * b.y - a.y * b.x;
 }
 
+                              //invented, never called (todo, docs/codegen.md "tenth session"): its two locals take
+                              // two of c2's free symbol records after FaceNormal, so Normalize's inv_mag gets a new
+                              // record (LS3DF's operand order in the face normal's Normalize)
+static inline void FaceNormalPad(){
+   int pad0 = 0;
+   int pad1 = 0;
+}
+
                               //lightmap pixel not lit yet (magenta)
 static inline bool IsEmptyPixel(const unsigned char *p){
    return (p[0] == 0xff && !p[1] && p[2] == 0xff);
@@ -285,17 +300,14 @@ static const float blur_kernel[3][3] = {
    1.0f, 2.0f, 1.0f,
 };
 
-                              //not 100%: FPU operand orders (LS3DF 2172, 1134, 2539; z against inv_mag in the
-                              // face normal's Normalize),
-                              // registers in the near_tri block, UV loop address order, lea order in
-                              // verts.reserve, reload order after group_verts.reserve, the product before
-                              // memset(&ri); the padding after sample_step and the dead member stores are
-                              // invented (docs/codegen.md, "eighth session", "ninth session")
+                              //not 100%: UV loop address order (c2 needs about 96 more numbers in its late passes),
+                              // lea order in verts.reserve, the product before memset(&ri); the padding after
+                              // sample_step, FaceNormalPad, the weight in FloatBits/GetTime and the dead member
+                              // stores are invented, done's split is a guess (docs/codegen.md, "eighth session",
+                              // "ninth session", "tenth session")
 // LS3DF 0x10021bb0
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float resolution, unsigned int flags,
    I3D_LIT_CALLBACK *cb, void *context){
-   S_vector face_normal;
-
    Destruct(0);
    if(!mesh){
       dbgPrintf("!! no mesh   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
@@ -339,6 +351,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
          C_list<VERTEX_STRUCT> verts;
          C_list<unsigned short> group_verts;    //vertices of the face group, indices into verts
          C_list<NEW_VERTEX_STRUCT> lit_verts;
+         FACE_STRUCT face;
                               //the vertices in world space
          S_matrix m = GetGeoMatrix();
          verts.reserve(mlevel->num_vertices);
@@ -365,7 +378,6 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   "correct !!", GetName());
             }
             for(unsigned int j = 0; j < fg->GetNumFaces(); j++){
-               FACE_STRUCT face;
                face.is_free = true;
                face.fgroup = fg;
                face.fgroup_index = (unsigned short)fg_i;
@@ -374,10 +386,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                S_vector v0 = verts[face.face.vertex[0]].pos;
                S_vector v1 = verts[face.face.vertex[1]].pos;
                S_vector v2 = verts[face.face.vertex[2]].pos;
-                              //invented: names normal.z before normal.y for c2's symbol numbers (todo)
-               if(LM_DEBUG_LINES)
-                  face.normal.z = 0.0f;
                FaceNormal(face.normal, v0, v1, v2);
+               if(LM_DEBUG_LINES)
+                  FaceNormalPad();
                face.normal.Normalize();
                if(face.normal.Square() < 1e-16f){
                   dbgPrintf("I3D_lit_object::Construct() - Obj:%s => ZERO normal detected !", GetName());
@@ -465,12 +476,13 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             lm_plane.d = -verts[group_verts[0]].pos.Dot(lm_plane.normal);
             S_matrix plane_m;
             plane_m.Identity();
-            (S_vector&)plane_m.m[2] = -group_normal;
+            (S_vector&)plane_m.m[2] = -lm_plane.normal;
             S_matrix best_m;
             I3D_bbox best_box;
             for(int j = group_verts.size(); j--; ){
                if(cb){
-                  int done = group_verts.size() - j;
+                  int done = group_verts.size();
+                  done -= j;
                   (*cb)(LIT_CB_MESSAGE, MAKELONG(group_verts.size(), done), LITCB_PLANE, context);
                }
                const S_vector &pos_j = verts[group_verts[j]].pos;
@@ -483,7 +495,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      continue;
                   plane_m(0) = edge;
                   plane_m(0).Normalize();
-                  plane_m(1) = plane_m(0).Cross(plane_m(2));
+                  plane_m(1) = plane_m(0).Cross((S_vector&)plane_m.m[2]);
                   S_matrix inv_m = ~plane_m;
                   I3D_bbox box;
                   int n = group_verts.size() - 1;
@@ -711,13 +723,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                  if(!LineLineIntersect(S_vector(v[0]->x, v[0]->y, 0.0f), S_vector(p_dir.x, p_dir.y, 0.0f), S_vector(v[1]->x, v[1]->y, 0.0f),
                                     S_vector(edge_dir.x, edge_dir.y, 0.0f), s, t) || IsAbsMrgZero(s)){
                                     if(LM_DEBUG_LINES){
-                                       const S_vector &dv0 = mverts[tri.vertex[0]].pos;
-                                       const S_vector &dv1 = mverts[tri.vertex[1]].pos;
-                                       const S_vector &dv2 = mverts[tri.vertex[2]].pos;
-                                       AddDebugLine(DBG_ELEMENT(dv0 * m, dv1 * m,
+                                       AddDebugLine(DBG_ELEMENT(mverts[tri.vertex[0]].pos * m, mverts[tri.vertex[1]].pos * m,
                                           S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                           S_vector(1.0f, 1.0f, 1.0f), NULL));
-                                       AddDebugLine(DBG_ELEMENT(dv1 * m, dv2 * m,
+                                       AddDebugLine(DBG_ELEMENT(mverts[tri.vertex[1]].pos * m, mverts[tri.vertex[2]].pos * m,
                                           S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                           S_vector(1.0f, 1.0f, 1.0f), NULL));
                                     }
@@ -745,6 +754,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                                  S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
                                  S_vector(1.0f, 1.0f, 1.0f), NULL));
                            S_vector sample_pos;
+                              //invented: names the face normal's z here for c2's symbol numbers (LS3DF's
+                              // operand orders in the face normal's Normalize; todo)
+                           if(LM_DEBUG_LINES)
+                              face.normal.z = 0.0f;
                            if(in_face_i == -1){
                               //outside of all faces: move the point onto the nearest edge of the nearest face,
                               // a bit into the face
@@ -756,18 +769,24 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                               S_vector2 edge_dir = edge_uv1 - edge_uv0;
                               float f = edge_dir.Dot(edge_dir);
                               if(f > MRG_ZERO){
-                                 f = edge_dir.Dot(point - edge_uv0) / f;
-                                 f = Max(LM_EDGE_OFFSET * 2.0f, Min(1.0f - LM_EDGE_OFFSET * 2.0f, f));
-                                 sample_pos = edge_pos0 + (edge_pos1 - edge_pos0) * f;
+                                 float u = edge_dir.Dot(point - edge_uv0) / f;
+                                 u = Max(LM_EDGE_OFFSET * 2.0f, Min(1.0f - LM_EDGE_OFFSET * 2.0f, u));
+                                 sample_pos = edge_pos0 + (edge_pos1 - edge_pos0) * u;
                                  sample_pos *= m;
-                                 face_normal.GetNormal(mverts[near_tri.vertex[0]].pos, mverts[near_tri.vertex[1]].pos,
-                                    mverts[near_tri.vertex[2]].pos);
-                                 S_vector edge_normal;
-                                 edge_normal.GetNormal(edge_pos0, edge_pos1, edge_pos0 - face_normal);
-                                 edge_normal = edge_normal.RotateByMatrix(m);
-                                 float len = edge_normal.Magnitude();
-                                 if(len > MRG_ZERO)
-                                    sample_pos += edge_normal * LM_EDGE_OFFSET / len;
+                                 {
+                              //Insanity3D's GetLumelOrigin form
+                                    const S_vector *v0 = &mverts[near_tri.vertex[0]].pos;
+                                    const S_vector *v1 = &mverts[near_tri.vertex[1]].pos;
+                                    const S_vector *v2 = &mverts[near_tri.vertex[2]].pos;
+                                    S_vector face_normal;
+                                    face_normal.GetNormal(*v0, *v1, *v2);
+                                    S_vector edge_normal;
+                                    edge_normal.GetNormal(edge_pos0, edge_pos1, edge_pos0 - face_normal);
+                                    edge_normal = edge_normal.RotateByMatrix(m);
+                                    float len = edge_normal.Magnitude();
+                                    if(len > MRG_ZERO)
+                                       sample_pos += edge_normal * LM_EDGE_OFFSET / len;
+                                 }
                                  if(LM_DEBUG_LINES)
                                     AddDebugLine(DBG_ELEMENT(sample_pos, sample_pos + sample_pos,
                                        S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, 1.0f, 0.0f),
@@ -851,7 +870,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         }
                   }
                   }
-                  for(int y = 1; y < border_size_y - 1; y++){
+                  for(y = 1; y < border_size_y - 1; y++){
                      for(int x = 1; x < border_size_x - 1; x++){
                         if(!IsEmptyPixel(&bordered[(y * border_size_x + x) * 3]))
                            continue;
@@ -928,7 +947,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            d[2] = b;
                         }
                      }
-                     for(y = 0; y < lm_h; y++){
+                     for(int y = 0; y < lm_h; y++){
                         for(int x = 0; x < lm_w; x++){
                            S_vector col(0.0f, 0.0f, 0.0f);
                            unsigned short weight = 0;

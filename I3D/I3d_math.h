@@ -77,13 +77,16 @@ struct S_vector2{
 // LS3DF 0x100268c0
    inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
    inline S_vector2 operator -(const S_vector2 &v) const{ return S_vector2(x - v.x, y - v.y); }
-                              //normalize; a too short vector stays as it is
+   inline S_vector2 &operator /=(float f){
+      x /= f, y /= f;
+      return *this;
+   }
+                              //normalize; a too short vector stays as it is (Insanity3D's operator /=; the
+                              // test is LS3DF's: m > MRG_ZERO)
    inline void Normalize(){
       float m = Magnitude();
-      if(m > MRG_ZERO){
-         float inv = 1.0f / m;
-         x *= inv, y *= inv;
-      }
+      if(m > MRG_ZERO)
+         operator /=(m);
    }
                               //signed distance to the line through p in direction dir (> 0: right side)
    inline float DistanceToLine(const S_vector2 &p, const S_vector2 &dir) const{
