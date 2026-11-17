@@ -34,7 +34,9 @@ static inline void *GetKeyValues(unsigned short *times, int num){
 //----------------------------
 
                               //not 100%: inline decisions in the pose part (LS3DF calls the S_vector operators of the
-                              // quaternion products out of line), register use and stack layout
+                              // quaternion products out of line; at one site LS3DF calls operator*(float), ours
+                              // inlines it and calls its constructor: ours has a bit more budget left there),
+                              // register use and stack layout
 // LS3DF 0x1001d320
 void I3D_interpolator::Update(){
    if(!frame)
@@ -199,8 +201,8 @@ void I3D_interpolator::Update(){
                ++num_rot;
                rot = pose->rot * rot;
             }else{
-               rot = pose->rot;
                num_rot = 1;
+               rot = pose->rot;
             }
          }else
          if(flags & POSEF_ABS_ROT){

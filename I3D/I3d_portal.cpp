@@ -1233,7 +1233,9 @@ near_plane3:
                               // the corners of the near plane without a portal), then add the frames of the
                               // sector that are in view
                               //not 100%: register use, stack layout and inline decisions differ; the logic is the
-                              // same
+                              // same. LS3DF inlines all S_vector operators of the corners and keeps the values on
+                              // the FPU; ours calls them out of line. ~500 '((void)0);' inline them too (1 call
+                              // difference left) but give no better code shape, so the corner code itself differs
 // LS3DF 0x100437f0
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
    ctp_portal = prt;
@@ -1274,7 +1276,16 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
                               //view plane and ranges of the mode; the backdrop is relative to the camera
    S_vector cam_pos;
    if(mode != CTP_MODE_BACKDROP){
-      if(mode == CTP_MODE_NEAR){
+      if(mode != CTP_MODE_NEAR){
+         cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
+         const S_frustum_planes &fp = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL];
+         ctp_view_n.x = fp.normals[0].x;
+         ctp_view_n.y = fp.normals[0].y;
+         ctp_view_n.z = fp.normals[0].z;
+         ctp_view_d = fp.d[0];
+         ctp_near_range = pCurrentCamera->range_n;
+         ctp_far_range = pCurrentCamera->range_f;
+      }else{
          cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
          ctp_view_n.x = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0].x;
          ctp_view_n.y = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0].y;
@@ -1282,15 +1293,6 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
          ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
          ctp_near_range = pCurrentCamera->near_range_n;
          ctp_far_range = pCurrentCamera->near_range_f;
-      }else{
-         cam_pos = *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
-         const S_frustum_planes &fp = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL];
-         ctp_view_n.x = fp.normals[0].x;
-         ctp_view_n.y = fp.normals[0].y;
-         ctp_near_range = pCurrentCamera->range_n;
-         ctp_view_d = fp.d[0];
-         ctp_far_range = pCurrentCamera->range_f;
-         ctp_view_n.z = fp.normals[0].z;
       }
    }else{
       cam_pos = S_vector(0.0f, 0.0f, 0.0f);

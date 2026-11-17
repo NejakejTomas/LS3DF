@@ -1621,7 +1621,9 @@ unsigned int I3D_lit_object::GetTotalLMMemory(){
 //not 100%: other register and stack slot choice (LS3DF has 'this' in edi and level in a stack slot, frame 4 bytes
 // bigger; `level.lods[curr_lod]` gives the level slot and LS3DF's size, but 'this' and lp in the wrong registers, not
 // applied); our build shares the ProcessVertices call of the two clip branches of the first part and the FogProcess
-// call of the lightmap part (LS3DF has two calls each); the calls and their order are the same
+// call of the lightmap part (LS3DF has two calls each); the calls and their order are the same.
+// LS3DF keeps first_index in its own slot, ours shares it with a value of the ProcessVertices calls:
+// 'unsigned int first_index = 0;' at the function start gives +59 instructions but an extra early store
 // LS3DF 0x10027880
 void I3D_lit_object::m_AddFGroups(){
    if(!mesh)

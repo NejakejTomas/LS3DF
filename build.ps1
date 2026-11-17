@@ -148,7 +148,9 @@ $sources = Get-Content (Join-Path $PSScriptRoot 'sources.txt') | Where-Object { 
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $output ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj')
-    & cl.exe @compileFlags "/Fo$object" (Join-Path $PSScriptRoot $source)
+    # /YX (automatic precompiled header, a VC6 project default): changes the order in which the functions of a unit
+    # are compiled, and with it the code of functions that pass addresses of locals to inline functions.
+    & cl.exe @compileFlags /YX "/Fp$output\LS3DF.pch" "/Fo$object" (Join-Path $PSScriptRoot $source)
     if ($LASTEXITCODE) { throw "compile failed: $source" }
     $objects += $object
 }

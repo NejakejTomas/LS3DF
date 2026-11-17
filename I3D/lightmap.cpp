@@ -143,33 +143,22 @@ inline void LightMap::m_EraseRectList(TEXBL_STRUCT *tb){
 
 //----------------------------
 
-                              //not 100%: LS3DF inlines one more TEXBL_STRUCT::operator= (ours is 26 bytes longer)
-                              //the 44 asserts are invented: their count gives LS3DF's inline decisions (see
-                              // docs/todo-after-matching.md)
+                              //the 22 asserts are invented: their count (20 to 24 work) gives LS3DF's inline
+                              // decisions (see docs/todo-after-matching.md)
+                              //'found' instead of a return in the loop: one copy of tb's destructor, so the
+                              // insert's operator= call merges with push_back's as in LS3DF
 // LS3DF 0x1005d550
 LightMap::~LightMap(){
 
-   assert(tex_blocks.size() >= 0);
-   assert(rect_indices.size() >= 0);
-   assert(offsets.size() >= 0);
-   assert(rect_indices.size() == offsets.size());
    if(!texture)
       return;
-   assert(pI3DDriver);
    if(texture->Release() <= 0){
                               //the texture is deleted: remove its block
-      assert(pI3DDriver);
       pI3DDriver->lm_textures.fast_pop(texture);
       pI3DDriver->m_RecomputeUsedVRAM();
       for(int i = 0; i < tex_blocks.size(); i++){
-         assert(i >= 0);
-         assert(i < tex_blocks.size());
          if(tex_blocks[i].texture == texture){
-            assert(i >= 0);
-            assert(i < tex_blocks.size());
             m_EraseRectList(&tex_blocks[i]);
-            assert(i >= 0);
-            assert(i < tex_blocks.size());
             tex_blocks.remove(i);
             break;
          }
@@ -177,29 +166,19 @@ LightMap::~LightMap(){
       return;
    }
                               //give the rectangles back to the block and sort it into the list again
-   assert(texture);
    int i;
    for(i = tex_blocks.size(); i--; ){
-      assert(i >= 0);
-      assert(i < tex_blocks.size());
       if(tex_blocks[i].texture == texture)
          break;
    }
    if(i <= -1)
       return;
-   assert(i >= 0);
-   assert(i < tex_blocks.size());
-   assert(tex_blocks[i].texture == texture);
                               //tb shares offsets.data with the list element; it is always empty (m_CreateLM
                               // clears it), so remove() frees nothing that tb uses
    TEXBL_STRUCT tb;
    memcpy(&tb, &tex_blocks[i], sizeof(tb));
-   assert(tb.texture == texture);
    tex_blocks.remove(i);
-   assert(tb.texture == texture);
-   assert(rect_indices.size() == offsets.size());
    for(int j = 0; j < rect_indices.size(); j++){
-      assert(j >= 0);
       assert(j < rect_indices.size());
       assert(j < offsets.size());
       assert(rect_indices[j] >= 0);
@@ -225,6 +204,7 @@ LightMap::~LightMap(){
       assert(texture);
       texture->Fill(&rc, 0xffffffff, 0);
    }
+   bool found = false;
    for(i = 0; i < tex_blocks.size(); i++){
       assert(i >= 0);
       assert(i < tex_blocks.size());
@@ -232,16 +212,19 @@ LightMap::~LightMap(){
          assert(i >= 0);
          assert(i < tex_blocks.size());
          tex_blocks.insert(i, tb);
-         return;
+         found = true;
+         break;
       }
    }
-   assert(tb.texture == texture);
-   assert(i == tex_blocks.size());
-   assert(i >= 0);
-   assert(tb.first_rect);
-   assert(tb.last_rect);
-   assert(tb.rect_area >= 0);
-   tex_blocks.push_back(tb);
+   if(!found){
+      assert(tb.texture == texture);
+      assert(i == tex_blocks.size());
+      assert(i >= 0);
+      assert(tb.first_rect);
+      assert(tb.last_rect);
+      assert(tb.rect_area >= 0);
+      tex_blocks.push_back(tb);
+   }
 }
 
 //----------------------------
