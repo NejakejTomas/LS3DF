@@ -176,12 +176,13 @@ static bool sector_stack_overflow;     //LS3DF 0x101b45e8
                               //first pass on the frames under 'root' in this frame: test them against the view
                               // ranges (and without a portal against the side planes); set the occluders'
                               // distances and FRMF_IN_VIEW of the occluders in view when 'root' is a sector
-                              //not 100%: tie order of some stack slots (planes, c2/c3, d1-d3/root) and a few
-                              // FPU orders (docs/codegen.md, "CTP_EnumProcFirst, 2026-11-16"); the logic is the same
 // LS3DF 0x10041df0
 void __fastcall CTP_EnumProcFirst(I3D_frame *root){
                               //invented: inline weight for LS3DF's inline decisions in the occluder planes
-                              // (320 to 343 work; the original probably has dead debug code here; todo)
+                              // (330 to 354 work; todo): the original has about 680 cost units more code that
+                              // compiles to nothing (maybe a dead C version of the __asm tests, which cost
+                              // almost nothing). LS3D has one statement more (a renderStats counter per tested
+                              // frame); LS3DF has no render stats
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
@@ -215,6 +216,8 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0);
    for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){
       frm->frm_flags &= ~(FRMF_IN_VIEW | FRMF_CLIP);
       if((frm->frm_flags & FRMF_08000000) || !(frm->frm_flags & FRMF_ON))
@@ -242,16 +245,16 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
                               // plane, mark it visible in this frame and add a visual to the visible list of
                               // ctp_sector (the same code in CTP_EnumProc, as in LS3D and LS3DF)
          float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
-         if(!(d0 > -radius))
+         if((d0 > -radius) == false)
             continue;
          float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
-         if(!(d1 > -radius))
+         if((d1 > -radius) == false)
             continue;
          float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
-         if(!(d2 > -radius))
+         if((d2 > -radius) == false)
             continue;
          float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
-         if(!(d3 > -radius))
+         if((d3 > -radius) == false)
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
                               // front of them too), then the frame's FRMF_CLIP; hand-written in the original
@@ -722,25 +725,29 @@ near_plane3:
       if(false)
          dbgPrintf("", &cam_pos);
       S_plane pl_left, pl_right, pl_top, pl_bottom;
-                              //the view plane (LS3DF's frame has a whole S_frustum_planes, only plane 0 used)
-      S_frustum_planes vf;
-      vf.normals[0] = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
-      vf.d[0] = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
-      pl_left.ComputePlane(cam_pos, c0, c1);
-      pl_right.ComputePlane(cam_pos, c3, c2);
-      pl_top.ComputePlane(cam_pos, c2, c0);
-      pl_bottom.ComputePlane(cam_pos, c1, c3);
+                              //the view plane; LS3DF's frame has two arrays of 5 (normals and distances, two
+                              // stack slots), only element 0 used
+      S_frustum_normal vf_normals[5];
+      float vf_d[5];
+      vf_normals[0] = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+      vf_d[0] = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
+      pl_left = S_plane(cam_pos, c0, c1);
+      pl_right = S_plane(cam_pos, c3, c2);
+      pl_top = S_plane(cam_pos, c2, c0);
+      pl_bottom = S_plane(cam_pos, c1, c3);
       for(I3D_occluder *occ = ((I3D_sector*)root)->first_occluder; occ; occ = occ->next_in_sector){
          S_vector pos = occ->sphere_pos;
-         float dist = vf.normals[0].x * pos.x + pos.y * vf.normals[0].y + pos.z * vf.normals[0].z + vf.d[0];
+         float dist = vf_normals[0].x * pos.x + vf_normals[0].y * pos.y + vf_normals[0].z * pos.z + vf_d[0];
          occ->distance = dist;
-         if(!(occ->sphere_radius + dist > pCurrentCamera->range_n && dist - occ->sphere_radius < pCurrentCamera->range_f))
+         float near_d = occ->sphere_radius + dist;
+         float far_d = dist - occ->sphere_radius;
+         if(!(near_d > pCurrentCamera->range_n && far_d < pCurrentCamera->range_f))
             continue;
          float neg_radius = -occ->sphere_radius;
          if(neg_radius < pl_left.normal.Dot(pos) + pl_left.d &&
             neg_radius < pl_right.normal.Dot(pos) + pl_right.d &&
             neg_radius < pl_top.normal.Dot(pos) + pl_top.d &&
-            neg_radius < pl_bottom.d + pl_bottom.normal.Dot(pos))
+            neg_radius < pl_bottom.normal.Dot(pos) + pl_bottom.d)
             occ->frm_flags |= FRMF_IN_VIEW;
       }
    }
@@ -761,16 +768,16 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
          float radius = frm->hr_bound_w.bsphere.radius;
                               //the side planes (the same code as in CTP_EnumProcFirst)
          float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
-         if(!(d0 > -radius))
+         if((d0 > -radius) == false)
             continue;
          float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
-         if(!(d1 > -radius))
+         if((d1 > -radius) == false)
             continue;
          float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
-         if(!(d2 > -radius))
+         if((d2 > -radius) == false)
             continue;
          float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
-         if(!(d3 > -radius))
+         if((d3 > -radius) == false)
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
                               // front of them too), then the frame's FRMF_CLIP

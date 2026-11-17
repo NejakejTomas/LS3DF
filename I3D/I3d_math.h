@@ -291,6 +291,8 @@ struct S_matrix{
 
    I3D_EXPORT void I3DAPI Identity();
    I3D_EXPORT bool I3DAPI Inverse(const S_matrix&);
+                              //Insanity3D's name; inline here: its copy takes one stack slot for all calls
+   inline bool Invert(){ return Inverse(S_matrix(*this)); }
                               //inverse matrix (Insanity3D's operator; LS3D has only Inverse, so the copy
                               // is inverted from a temporary)
    inline S_matrix operator ~() const{

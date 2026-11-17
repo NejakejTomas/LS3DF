@@ -68,7 +68,7 @@ void I3D_interpolator::Update(){
                }else{
                   int k = 1;
                   unsigned short *tp = times + 1;
-                  for(; k < last; k++, tp++){
+                  for(; k < last; tp++, k++){
                      if(t < *tp)
                         break;
                   }
@@ -116,7 +116,7 @@ void I3D_interpolator::Update(){
                }else{
                   int k = 1;
                   unsigned short *tp = times + 1;
-                  for(; k < last; k++, tp++){
+                  for(; k < last; tp++, k++){
                      if(t < *tp)
                         break;
                   }
@@ -164,7 +164,7 @@ void I3D_interpolator::Update(){
                }else{
                   int k = 1;
                   unsigned short *tp = times + 1;
-                  for(; k < last; k++, tp++){
+                  for(; k < last; tp++, k++){
                      if(t < *tp)
                         break;
                   }
@@ -174,8 +174,7 @@ void I3D_interpolator::Update(){
                   p0 = p1 - 1;
                }
                float f = ((float)time * .025f - (float)t0) / (float)(int)(t1 - t0);
-               key_val = (*p1 - *p0) * f;
-               key_val += *p0;
+               key_val = (*p1 - *p0) * f + *p0;
                val = &key_val;
             }
          }
@@ -206,8 +205,8 @@ void I3D_interpolator::Update(){
             }
          }else
          if(flags & POSEF_ABS_ROT){
-            num_rot = 1;
             rot = pose->rot;
+            num_rot = 1;
          }
       }else{
          unsigned int flags = pose->flags;

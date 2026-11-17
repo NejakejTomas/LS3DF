@@ -1494,9 +1494,11 @@ void I3DAPI S_quat::Make(const S_matrix &m){
             if(fabs(cos_angle) >= 1.0 - MRG_ZERO){
                side = m_right.Dot(S_vector(((norm_up.y * q1_right.z) - norm_up.z * q1_right.y),
                   norm_up.z * q1_right.x - norm_up.x * q1_right.z,
-                  norm_up.x * q1_right.y - norm_up.y * q1_right.x));
-               float angle = (cos_angle > 0.0f) ? 0.0f : PI;
-               q2.Make((0.0f < side) ? S_vector(-norm_up.x, -norm_up.y, -norm_up.z) : norm_up, angle);
+                  -norm_up.y * q1_right.x + norm_up.x * q1_right.y));
+               if(side > 0.0f)
+                  q2.Make(S_vector(-norm_up.x, -norm_up.y, -norm_up.z), (cos_angle > 0.0f) ? 0.0f : PI);
+               else
+                  q2.Make(norm_up, (cos_angle > 0.0f) ? 0.0f : PI);
             }else{
                S_vector axis;
                axis.SetNormalized(S_vector(q1_right.y * m_right.z - q1_right.z * m_right.y,
