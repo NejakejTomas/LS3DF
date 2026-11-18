@@ -1385,139 +1385,129 @@ void I3DAPI S_quat::Make(const S_vector &axis, float angle){
    float sq = Dot(*this);
    if(fabs(sq - 1.0f) < MRG_ZERO)
       return;
+                              //this form (else, named mag) puts it over VC6's size limit: called out of
+                              // line in S_quat::Make(const S_matrix&) as in LS3DF
    if(sq < MRG_ZERO){
       v.Zero();
       s = 1.0f;
-      return;
+   }else{
+      float mag = (float)sqrt(sq);
+      float inv_mag = 1.0f / mag;
+      v *= inv_mag;
+      s *= inv_mag;
    }
-   float inv_mag = 1.0f / (float)sqrt(sq);
-   v *= inv_mag;
-   s *= inv_mag;
 }
 
 //----------------------------
 
 
-                              //vector (1, 1, 0) rotated by q (sum of the right and up rows of q's matrix)
-static inline S_vector RotateRightUp(const S_quat &q){
-   if(fabs(q.s) >= 1.0f)
-      return S_vector(1.0f, 1.0f, 0.0f);
-   float x2 = q.v.x + q.v.x;
-   float y2 = q.v.y + q.v.y;
-   float z2 = q.v.z + q.v.z;
-   float xx = q.v.x * x2;
-   float xy = q.v.x * y2;
-   float xz = q.v.x * z2;
-   float yy = q.v.y * y2;
-   float yz = q.v.y * z2;
-   float zz = q.v.z * z2;
-   float wx = q.s * x2;
-   float wy = q.s * y2;
-   float wz = q.s * z2;
-   return S_vector(1.0f - (yy + zz) + (xy + wz), (xy - wz) + (1.0f - (xx + zz)), (xz + wy) + (yz - wx));
-}
-
-                              //not 100%: the main part is built differently: LS3DF inlines everything there
-                              // except the final q1 * q2, our build runs out of inline budget
-                              //the 3 asserts are invented; they, the split declarations of fixed_scale and
-                              // m_right, the extra { } block, the v.z store in both branches and the brackets
-                              // in 'side' give code closer to LS3DF's (see docs/todo-after-matching.md)
+                              //not 100%: operand order of one product in repair row 1 (m(0).z * dir.x)
 // LS3DF 0x1002eef0
 void I3DAPI S_quat::Make(const S_matrix &m){
-   float side;
-   S_quat q2;
+   S_vector scale = m.GetScale();
    const S_vector &up = m(1);
-   {
-      const S_vector &dir = m(2);
-      S_vector scale = m.GetScale();
-      if(!(scale.x + scale.y + scale.z < MRG_ZERO)){
-         if(scale.y * scale.x * scale.z < MRG_ZERO){
-                                 //a zero row: rebuild it from the other two, then try again
-            S_matrix fixed = m;
-            S_vector &fixed_dir = (S_vector&)fixed.m[2];
-            if(scale.x < MRG_ZERO){
-               fixed(0) = up.Cross(dir);
-               scale.x = fixed(0).Magnitude();
-               if(scale.x < MRG_ZERO){
-                  fixed(0) = S_vector(1.0f, 0.0f, 0.0f);
-                  scale.x = 1.0f;
-               }
-            }
-            if(scale.y < MRG_ZERO){
-               assert(scale.x >= MRG_ZERO);
-               assert(scale.y < MRG_ZERO);
-               assert(scale.z >= 0.0f);
-               fixed(1) = m(0).Cross(dir);
-               scale.y = fixed(1).Magnitude();
-               if(scale.y < MRG_ZERO){
-                  fixed(1) = S_vector(0.0f, 1.0f, 0.0f);
-                  scale.y = 1.0f;
-               }
-            }
-            if(scale.z < MRG_ZERO){
-               fixed_dir = m(0).Cross(up);
-               scale.z = fixed_dir.Magnitude();
-               if(scale.z < MRG_ZERO){
-                  fixed_dir = S_vector(0.0f, 0.0f, 1.0f);
-                  scale.z = 1.0f;
-               }
-            }
-            S_vector fixed_scale;
-            fixed_scale = fixed.GetScale();
-            if(!(fixed_scale.x * fixed_scale.y * fixed_scale.z < MRG_ZERO)){
-               S_quat q;
-               q.Make(fixed);
-               v = q.v;
-               s = q.s;
-               return;
-            }
-         }else{
-            float inv_scale_x = 1.0f / scale.x;
-            float inv_scale_y = 1.0f / scale.y;
-            S_vector norm_up = up * inv_scale_y;
-            S_vector norm_right_up = norm_up + m(0) * inv_scale_x;
-                                 //q1: rotate the y axis to up
-            S_quat q1;
-            if(fabs(norm_up.y) >= 1.0 - MRG_ZERO){
-               q1 = (norm_up.y > 0.0f) ? S_quat(1.0f, S_vector(0.0f, 0.0f, 0.0f)) :
-                  S_quat(0.0f, S_vector(0.0f, 0.0f, 1.0f));
-            }else{
-               S_vector axis;
-               axis.SetNormalized(S_vector(norm_up.z, 0.0f, -norm_up.x));
-               q1.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(norm_up.y));
-            }
-                                 //q2: rotate around up so that right matches
-            S_vector q1_right = RotateRightUp(q1) - norm_up;
-            S_vector m_right;
-            m_right = norm_right_up - norm_up;
-            float cos_angle = q1_right.Dot(m_right);
-            if(fabs(cos_angle) >= 1.0 - MRG_ZERO){
-               side = m_right.Dot(S_vector(((norm_up.y * q1_right.z) - norm_up.z * q1_right.y),
-                  norm_up.z * q1_right.x - norm_up.x * q1_right.z,
-                  -norm_up.y * q1_right.x + norm_up.x * q1_right.y));
-               if(side > 0.0f)
-                  q2.Make(S_vector(-norm_up.x, -norm_up.y, -norm_up.z), (cos_angle > 0.0f) ? 0.0f : PI);
-               else
-                  q2.Make(norm_up, (cos_angle > 0.0f) ? 0.0f : PI);
-            }else{
-               S_vector axis;
-               axis.SetNormalized(S_vector(q1_right.y * m_right.z - q1_right.z * m_right.y,
-                  q1_right.z * m_right.x - q1_right.x * m_right.z,
-                  q1_right.x * m_right.y - q1_right.y * m_right.x));
-               q2.Make(S_vector(-axis.x, -axis.y, -axis.z), (float)acos(cos_angle));
-            }
-            *this = q1 * q2;
-            return;
-         }
-         v.z = 0.0f;
-      }
-      else{
-         v.z = 0.0f;
-      }
-      s = 1.0f;
+   const S_vector &dir = m(2);
+   if(scale.x + scale.y + scale.z < MRG_ZERO){
+      Identity();
+      return;
    }
-   v.y = 0.0f;
-   v.x = 0.0f;
+   if(scale.x * scale.y * scale.z < MRG_ZERO){
+                              //a zero row: rebuild it from the other two, then try again
+      S_matrix fixed = m;
+      if(scale.x < MRG_ZERO){
+         fixed(0) = m(1).Cross(m(2));
+         scale.x = fixed(0).Magnitude();
+         if(scale.x < MRG_ZERO){
+            fixed(0) = S_vector(1.0f, 0.0f, 0.0f);
+            scale.x = 1.0f;
+         }
+      }
+      if(scale.y < MRG_ZERO){
+         fixed(1) = m(0).Cross(dir);
+         scale.y = fixed(1).Magnitude();
+         if(scale.y < MRG_ZERO){
+            fixed(1) = S_vector(0.0f, 1.0f, 0.0f);
+            scale.y = 1.0f;
+         }
+      }
+      if(scale.z < MRG_ZERO){
+         fixed(2) = m(0).Cross(up);
+         scale.z = fixed(2).Magnitude();
+         if(scale.z < MRG_ZERO){
+            fixed(2) = S_vector(0.0f, 0.0f, 1.0f);
+            scale.z = 1.0f;
+         }
+      }
+      S_vector fixed_scale = fixed.GetScale();
+      if(fixed_scale.x * fixed_scale.y * fixed_scale.z < MRG_ZERO){
+         Identity();
+         return;
+      }
+      S_quat q;
+      q.Make(fixed);
+      v = q.v;
+      s = q.s;
+      return;
+   }
+   float inv_scale_x = 1.0f / scale.x;
+   float inv_scale_y = 1.0f / scale.y;
+   S_vector norm_up;
+   norm_up = S_vector(m(1, 0) * inv_scale_y, m(1, 1) * inv_scale_y, m(1, 2) * inv_scale_y);
+   S_vector norm_right_up = norm_up;
+   norm_right_up += m(0) * inv_scale_x;
+                              //q1: rotate the y axis to up
+   S_quat q1;
+   if(fabs(norm_up.y) >= 1.0 - MRG_ZERO){
+      if(norm_up.y > 0.0f){
+         q1 = S_quat(1.0f, 0.0f, 0.0f, 0.0f);
+      }else{
+         q1 = S_quat(0.0f, 0.0f, 0.0f, 1.0f);
+      }
+   }else{
+      S_vector axis;
+      axis = S_vector(norm_up.z, 0.0f, -norm_up.x);
+      axis.Normalize();
+      q1.Make(-axis, (float)acos(norm_up.y));
+   }
+                              //q2: rotate around up so that right matches
+   S_quat q2;
+                              //(1, 1, 0) rotated by q1: sum of the right and up rows of q1's matrix
+   S_vector q1_right;
+   if(fabs(q1.s) >= 1.0f){
+      q1_right = S_vector(1.0f, 1.0f, 0.0f);
+   }else{
+      float x2 = q1.v.x + q1.v.x;
+      float y2 = q1.v.y + q1.v.y;
+      float z2 = q1.v.z + q1.v.z;
+      float xx = q1.v.x * x2;
+      float xy = q1.v.x * y2;
+      float xz = q1.v.x * z2;
+      float yy = q1.v.y * y2;
+      float yz = q1.v.y * z2;
+      float zz = q1.v.z * z2;
+      float wx = q1.s * x2;
+      float wy = q1.s * y2;
+      float wz = q1.s * z2;
+      q1_right = S_vector(1.0f - (yy + zz) + xy + wz, xy - wz + 1.0f - (xx + zz), xz + wy + yz - wx);
+   }
+   q1_right = q1_right - norm_up;
+   S_vector m_right = norm_right_up - norm_up;
+   float cos_angle = m_right.Dot(q1_right);
+   if(fabs(m_right.Dot(q1_right)) >= 1.0 - MRG_ZERO){
+      float side = norm_right_up.Dot(norm_up.Cross(q1_right));
+      if(side > 0.0f){
+         q2.Make(-norm_up, (cos_angle > 0.0f) ? 0.0f : PI);
+      }else{
+         q2.Make(norm_up, (cos_angle > 0.0f) ? 0.0f : PI);
+      }
+   }else{
+      S_vector axis;
+      axis = q1_right.Cross(m_right);
+      axis.Normalize();
+      float angle = (float)acos(cos_angle);
+      q2.Make(-axis, angle);
+   }
+   *this = q1 * q2;
 }
 
 //----------------------------

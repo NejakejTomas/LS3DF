@@ -1618,12 +1618,6 @@ unsigned int I3D_lit_object::GetTotalLMMemory(){
 
 //----------------------------
 
-//not 100%: other register and stack slot choice (LS3DF has 'this' in edi and level in a stack slot, frame 4 bytes
-// bigger; `level.lods[curr_lod]` gives the level slot and LS3DF's size, but 'this' and lp in the wrong registers, not
-// applied); our build shares the ProcessVertices call of the two clip branches of the first part and the FogProcess
-// call of the lightmap part (LS3DF has two calls each); the calls and their order are the same.
-// LS3DF keeps first_index in its own slot, ours shares it with a value of the ProcessVertices calls:
-// 'unsigned int first_index = 0;' at the function start gives +59 instructions but an extra early store
 // LS3DF 0x10027880
 void I3D_lit_object::m_AddFGroups(){
    if(!mesh)
@@ -1657,7 +1651,7 @@ void I3D_lit_object::m_AddFGroups(){
       return;
    if(!mlevel->fgroups)
       return;
-   unsigned int num_verts = mlevel->num_vertices;
+   int num_verts = mlevel->num_vertices;
    if(!num_verts)
       return;
                               //make the vertices of the level of detail
@@ -1687,6 +1681,8 @@ void I3D_lit_object::m_AddFGroups(){
       lp->frame_change_count = change_count;
    }else
       changed = false;
+                              //vertices of lp, locked when needed
+   unsigned char *dst = NULL;
    unsigned char *src = mlevel->vertices.vbuf->m_Lock(mlevel->vertices.base_index, 0);
    unsigned int base_index = lp->vertices.base_index;
    IDirect3DVertexBuffer8 *vb = lp->vertices.vb;
@@ -1722,7 +1718,7 @@ void I3D_lit_object::m_AddFGroups(){
          }
                               //vertex fog when the device has no table fog
          if(!(m_HardwareCaps & 4)){
-            unsigned char *dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+            dst = lp->vertices.vbuf->m_Lock(base_index, 0);
             FogProcess(dst + offsetof(TLVERTEX2, specular) + 3, (float*)(dst + offsetof(TLVERTEX2, z)),
                sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, 0);
          }
@@ -1757,7 +1753,8 @@ void I3D_lit_object::m_AddFGroups(){
       }
       return;
    }
-   int num_lverts = lp->num_lverts;
+                              //from here the number of lit vertices
+   num_verts = lp->num_lverts;
                               //uid of the lightmap texture, part of the sort key of opaque groups
    unsigned short lm_uid;
    if(level.mode & LITM_COLORS){
@@ -1774,7 +1771,7 @@ void I3D_lit_object::m_AddFGroups(){
             mlevel->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
             setNewClipState((CLIP_STATE)1);
-            m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_lverts, vb,
+            m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }else{
             m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
@@ -1782,26 +1779,24 @@ void I3D_lit_object::m_AddFGroups(){
             mlevel->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
             setNewClipState((CLIP_STATE)0);
-            m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_lverts, vb,
+            m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }
          if(!(m_HardwareCaps & 4)){
-            unsigned char *dst = lp->vertices.vbuf->m_Lock(base_index, 0);
+            dst = lp->vertices.vbuf->m_Lock(base_index, 0);
             FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-               sizeof(TLVERTEX), num_lverts, AddFGHlpStruct.sector->fog_light, 0);
+               sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, 0);
          }
       }
       lm_uid = 0;
    }else{
                               //lightmap: the lit vertices, lit by the vertex lights too
       if(!IsAbsMrgZero(mesh->u_offset - lp->u_offset) || !IsAbsMrgZero(mesh->v_offset - lp->v_offset))
-         lp->UpdateUV(LODC_UV2, num_lverts, (unsigned char*)lp->uvs, sizeof(S_vector2), mesh->u_offset,
+         lp->UpdateUV(LODC_UV2, num_verts, (unsigned char*)lp->uvs, sizeof(S_vector2), mesh->u_offset,
             mesh->v_offset);
                               //the lighting overwrote the fog in the diffuse alpha (vertex fog without
                               // m_HardwareCaps bit 0x80)
       BOOL fog_lost = FALSE;
-                              //locked when needed
-      unsigned char *dst = NULL;
       if(changed || lp->light_change_count != AddFGHlpStruct.sector->sct_change_count){
          lp->light_change_count = AddFGHlpStruct.sector->sct_change_count;
          LightingSetSector(AddFGHlpStruct.sector);
@@ -1812,19 +1807,19 @@ void I3D_lit_object::m_AddFGroups(){
          static C_list<unsigned int> light_colors(32);
          light_colors.reserve(mlevel->num_vertices);
                               //LightingProcess keeps its light hash in lods[curr_lod]
-         lods[curr_lod] = levels[active_level].lods[curr_lod];
+         lods[curr_lod] = level.lods[curr_lod];
          if(LightingProcess(&light_colors[0], sizeof(unsigned int), mlevel, src, sizeof(I3D_vertex_mesh), this,
             GetInvGeoMatrix(), 0x10, changed, NULL)){
             int i;
             if(m_HardwareCaps & 1){
                LVERTEX2 *v = (LVERTEX2*)dst;
-               for(i = 0; i < num_lverts; i++){
+               for(i = 0; i < num_verts; i++){
                   v->diffuse = light_colors[lp->lverts[i].vertex];
                   v++;
                }
             }else{
                TLVERTEX2 *v = (TLVERTEX2*)dst;
-               for(i = 0; i < num_lverts; i++){
+               for(i = 0; i < num_verts; i++){
                   v->diffuse = light_colors[lp->lverts[i].vertex];
                   v++;
                }
@@ -1840,7 +1835,7 @@ void I3D_lit_object::m_AddFGroups(){
             lp->lit_vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
             setNewClipState((CLIP_STATE)1);
-            m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_lverts, vb,
+            m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
             fog_lost = TRUE;
          }else{
@@ -1849,7 +1844,7 @@ void I3D_lit_object::m_AddFGroups(){
             lp->lit_vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
             setNewClipState((CLIP_STATE)0);
-            m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_lverts, vb,
+            m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
             fog_lost = TRUE;
          }
@@ -1859,10 +1854,10 @@ void I3D_lit_object::m_AddFGroups(){
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
          if(m_HardwareCaps & 0x80){
             FogProcess(dst + offsetof(TLVERTEX2, specular) + 3, (float*)(dst + offsetof(TLVERTEX2, z)),
-               sizeof(TLVERTEX2), num_lverts, AddFGHlpStruct.sector->fog_light, 0);
+               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, 0);
          }else{
             FogProcess(dst + offsetof(TLVERTEX2, diffuse) + 3, (float*)(dst + offsetof(TLVERTEX2, z)),
-               sizeof(TLVERTEX2), num_lverts, AddFGHlpStruct.sector->fog_light, 1);
+               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, 1);
          }
       }
                               //the lightmap is drawn as the env texture
@@ -1873,8 +1868,8 @@ void I3D_lit_object::m_AddFGroups(){
                               // texture
    unsigned int first_index = 0;
    for(I3D_face_group *fg = mlevel->fgroups; fg; fg = fg->next){
-      rfg.first_index = first_index;
       rfg.fgroup = fg;
+      rfg.first_index = first_index;
       I3D_material *mat = fg->GetMaterial();
       if(!mat){
          rfg.texture = NULL;

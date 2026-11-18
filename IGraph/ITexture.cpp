@@ -158,9 +158,10 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
-//not 100%: other register use and stack slot order (2271 of 2621 instructions), all in the mipmap loop
+//not 100%: other register use and stack slot order (2275 of 2621 instructions), all in the mipmap loop
 // besides alignment padding: it keeps 'level_sx - 1' for its trip count in a stack slot (LS3DF reads 'level_sx'
 // again) and reads 3 bytes as bytes, not words
+// (c2 shares the guard's 'level_sx - 1' with the count; LS3DF's source keeps them apart, form unknown)
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
@@ -755,7 +756,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          }else{
                               //the next level's row length
             unsigned int dst_pitch = pitch / 2;
-            for(int y = 0, dy = 0; y < (int)level_sy - 1; y += 2, dy++){
+            for(int y = 0, dy = 0; y < (int)level_sy - 1; dy++, y += 2){
                for(int x = 0; x < (int)level_sx - 1; x += 2){
                   int k = dy * dst_pitch + x * 2;
                               //the 2x2 pixels: top left, top right, bottom left, bottom right

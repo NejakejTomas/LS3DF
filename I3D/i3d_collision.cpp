@@ -165,7 +165,7 @@ inline float TestColRayBBox(const I3D_bbox &bbox, const S_vector &from, const S_
                               //test the ray against one visual: its bounding box, then (without TCF_BOX_ONLY) the
                               // faces of the mirror or of the mesh's level of detail; keeps the nearest hit in
                               // col_hit_...
-                              //not 100% (2233 of 2625 instructions; 2585 with stack offsets ignored, 2607 with
+                              //not 100% (2237 of 2625 instructions; 2585 with stack offsets ignored, 2607 with
                               // registers ignored too; these two count 6 calls/constants as different whose
                               // relocations try_function.py doesn't resolve). Solved, keep:
                               // - static, defined before TestColGeoFrame and TestColGeo, and /YX in the build: VC6
@@ -186,13 +186,20 @@ inline float TestColRayBBox(const I3D_bbox &bbox, const S_vector &from, const S_
                               //   for all face loops (LS3DF has their dets in one slot); num_faces declared in each
                               //   branch (LS3DF stores the two counters in two slots); counter i initialized from
                               //   num_faces (as TestColSphereFaces: LS3DF stores it after GetFaces()), with
-                              //   fg->GetMaterial() in the 2-sided test (keeps the inline decisions).
+                              //   fg->GetMaterial() in the 2-sided test (keeps the inline decisions);
+                              //   edge_sum = edge_dir.Sum() (Insanity3D's method).
                               // Open, in the order to solve:
-                              // 1. Slot order: about 350 instructions differ only by the stack offset (124 of
+                              // 1. Slot order: about 350 instructions differ only by the stack offset (128 of
                               //    168 slot groups; frame 0x3D0 as LS3DF). The box scalars are in other groups:
                               //    LS3DF has {face, t}, {side_t, level, ...}, {first_t, hit_fgroup, ...}, b_y with
-                              //    det, b_x/b_z with num_faces: side_t and first_t interfere with the face loops
-                              //    there (escaped?); weights alone don't give it (c2 model).
+                              //    det, b_x/b_z with num_faces. LS3DF's code counts per slot equal ours, so the
+                              //    weights are right and the liveness differs: a search for extra "live together"
+                              //    pairs needs about 50, most with side_t and first_t (escaped here through
+                              //    S_vector::operator *(const float &)). Likely cause: other locals escaped in
+                              //    LS3DF. Dead escape probes (if(0) dbgPrintf("", &x);) on the mirror verts, u,
+                              //    face_dist_2 and best_dist_2 together: 2300 exact, 135 slot groups; with
+                              //    hit_face instead of best_dist_2: 2326, 133. Find the natural source form
+                              //    that escapes these locals.
                               // 2. Mirror loop: LS3DF keeps verts in ecx for the whole iteration (reloaded only on
                               //    the two paths after a call, before the jump to the loop step); ours reloads it
                               //    at the loop top. LS3DF reloads vis (ebp) and hit_face (esi) once at the loop
@@ -201,11 +208,13 @@ inline float TestColRayBBox(const I3D_bbox &bbox, const S_vector &from, const S_
                               //    the debugger changes nothing): c2 cuts these live ranges into other pieces.
                               //    Not it: verts or num_faces read before the if, no verts local, mir instead of
                               //    vis in the loop or the tail, an own hit_face for the mirror, counter copies.
-                              //    Method that found the face++ form: make a local address-taken
-                              //    (if(false) dbgPrintf("", &x);) and see if LS3DF's shape appears; for the mirror
-                              //    verts and hit_face it did not.
-                                                            // 3. Small spots: texel UV read order (both texel blocks), FaceNormal written out
-                              //    in the 1-sided loop (its call gives 2 call differences).
+                              //    The mirror verts made escaped (dead probe) gives LS3DF's loop (2606 with stack
+                              //    offsets ignored, 2615 shape; c2 then doesn't put verts into the failed set of
+                              //    the v2 pick together with vis and hit_face). Still open then: hit_face = NULL in
+                              //    esi and the vis/hit_face reloads at the loop exit.
+                              // 3. Small spots (operand order = symbol numbers, solve last): the texel u2 sums
+                              //    (one fxch in each texel block) and the 2-sided dir_w sum; FaceNormal written
+                              //    out in the 1-sided loop (its call gives 2 call differences).
 // LS3DF 0x1000e780
 static void __fastcall TestColGeoVisual(I3D_visual *vis){
    S_vector loc_from, loc_dir;   //the ray in the space of the geometry
@@ -438,7 +447,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                         LineLineIntersect(v0, p_dir, v1, edge_dir, u1, u2);
                         if(!IsAbsMrgZero(u1)){
                            S_vector pp = v0 + p_dir * u1;
-                           float edge_sum = edge_dir.z + edge_dir.y + edge_dir.x;
+                           float edge_sum = edge_dir.Sum();
                            if(!IsAbsMrgZero(edge_sum)){
                               S_vector d = pp - v1;
                               u2 = (d.x + d.z + d.y) / edge_sum;
@@ -556,7 +565,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                         LineLineIntersect(v0, p_dir, v1, edge_dir, u1, u2);
                         if(!IsAbsMrgZero(u1)){
                            S_vector pp = v0 + p_dir * u1;
-                           float edge_sum = edge_dir.z + edge_dir.y + edge_dir.x;
+                           float edge_sum = edge_dir.Sum();
                            if(!IsAbsMrgZero(edge_sum)){
                               S_vector d = pp - v1;
                               u2 = (d.x + d.z + d.y) / edge_sum;

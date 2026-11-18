@@ -151,6 +151,7 @@ struct S_vector{
                               //signed distance to the plane (Insanity3D)
    inline float DistanceToPlane(const struct S_plane&) const;
    inline float Square() const{ return x*x + y*y + z*z; }
+   inline float Sum() const{ return x+y+z; }
                               //brightness of a color (name from Insanity3D)
    inline float GetBrightness() const{ return x*.3f + y*.6f + z*.1f; }
                               //the square written out, not Square() (Insanity3D's form): LS3D/LS3DF have no
@@ -285,6 +286,7 @@ struct S_matrix{
    S_matrix &Make(const S_matrix&, const S_matrix&);
    S_matrix &Make4X4(const S_matrix&, const S_matrix&);
    inline float &operator()(int y, int x){ return m[y][x]; }
+   inline const float &operator()(int y, int x) const{ return m[y][x]; }
                               //row as a vector (Insanity3D)
    inline const S_vector &operator()(int y) const{ return *(const S_vector*)m[y]; }
    inline S_vector &operator()(int y){ return *(S_vector*)m[y]; }
@@ -336,6 +338,10 @@ struct S_quat{
 #ifndef GHIDRA_TYPES
    S_quat(){}
    S_quat(float s1, const S_vector &v1): s(s1), v(v1){}
+                              //from Insanity3D
+   S_quat(float s1, float x1, float y1, float z1): s(s1){
+      v.x = x1, v.y = y1, v.z = z1;
+   }
                               //no rotation (Insanity3D name; its v.Zero() stores x first, LS3DF z first)
    inline void Identity(){ s = 1.0f; v.x = v.y = v.z = 0.0f; }
 
