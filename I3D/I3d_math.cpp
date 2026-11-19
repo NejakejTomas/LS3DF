@@ -1401,7 +1401,8 @@ void I3DAPI S_quat::Make(const S_vector &axis, float angle){
 //----------------------------
 
 
-                              //not 100%: operand order of one product in repair row 1 (m(0).z * dir.x)
+                              //not 100%: operand order of one product in repair row 1 (m(2).x * m(0).y);
+                              // up and dir are unused, but removing them changes the inline decisions
 // LS3DF 0x1002eef0
 void I3DAPI S_quat::Make(const S_matrix &m){
    S_vector scale = m.GetScale();
@@ -1423,17 +1424,17 @@ void I3DAPI S_quat::Make(const S_matrix &m){
          }
       }
       if(scale.y < MRG_ZERO){
-         fixed(1) = m(0).Cross(dir);
-         scale.y = fixed(1).Magnitude();
-         if(scale.y < MRG_ZERO){
+         fixed(1) = m(0).Cross(m(2));
+         float len = fixed(1).Magnitude();
+         scale.y = len;
+         if(len < MRG_ZERO){
             fixed(1) = S_vector(0.0f, 1.0f, 0.0f);
             scale.y = 1.0f;
          }
       }
       if(scale.z < MRG_ZERO){
-         fixed(2) = m(0).Cross(up);
-         scale.z = fixed(2).Magnitude();
-         if(scale.z < MRG_ZERO){
+         fixed(2) = m(0).Cross(m(1));
+         if((scale.z = fixed(2).Magnitude()) < MRG_ZERO){
             fixed(2) = S_vector(0.0f, 0.0f, 1.0f);
             scale.z = 1.0f;
          }
@@ -1504,8 +1505,7 @@ void I3DAPI S_quat::Make(const S_matrix &m){
       S_vector axis;
       axis = q1_right.Cross(m_right);
       axis.Normalize();
-      float angle = (float)acos(cos_angle);
-      q2.Make(-axis, angle);
+      q2.Make(-axis, (float)(acos(cos_angle)));
    }
    *this = q1 * q2;
 }
