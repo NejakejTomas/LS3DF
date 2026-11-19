@@ -763,7 +763,7 @@ ShadowVisual::ShadowVisual():
    unknown_1fc(0)
 {
    visual_type = 0x444853;    //'SHD'
-   unknown_258 = zero_vector;
+   unknown_258 = zero_vec;
    render_fg[0].vis = this;
    render_fg[0].clip = 1;
    render_fg[1].vis = this;
@@ -1135,7 +1135,7 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    pGlobalIGraph->SetWorldMatrix(GetMatrix());
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-   setNewZBias(shadow_rs55);
+   setNewZBias(RsShadowNum);
    m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
                               //part 0 is the entry with a texture (AddToRenderList sets only render_fg[0].texture)
    if(shadow->shadow_lock == 3){

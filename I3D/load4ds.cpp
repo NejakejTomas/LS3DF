@@ -46,11 +46,6 @@ int LoadAnimCount;
 void *LoadCbContext;
                               //explicitly initialized: LS3DF has them after the other globals, in this order
 LS3D_RESULT ImageErrFlg = I3D_OK;   //LS3DF 0x101c3be4
-int LoadImageHandle = 0;      //LS3DF 0x101c3bfc
-const char *ImageFileName = NULL;   //LS3DF 0x101c3c04
-// LS3DF 0x10060c60 `dynamic initializer for 'LoadTargetList''
-C_list<I3D_target*> LoadTargetList;
-
                               //counts in a .6ds file, after the header (names are guesses); static, not
                               // local: LoadShadowImage counts num_meshes down in it (as in LS3D)
 struct S_shadow_counts{
@@ -58,7 +53,12 @@ struct S_shadow_counts{
    unsigned short num_indices;
    unsigned short num_meshes;
 };
-static S_shadow_counts shadow_counts;
+static S_shadow_counts shadow_counts = {0};  //LS3DF 0x101c3be8
+int LoadImageHandle = 0;      //LS3DF 0x101c3bfc
+FILE *SaveImageFile = NULL;   //LS3DF 0x101c3c00, not used (LS3D name)
+const char *ImageFileName = NULL;   //LS3DF 0x101c3c04
+// LS3DF 0x10060c60 `dynamic initializer for 'LoadTargetList''
+C_list<I3D_target*> LoadTargetList;
 
 //----------------------------
 

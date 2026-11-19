@@ -112,6 +112,21 @@ void I3D_pose::SetScale(const S_vector *s){
 }
 
 //----------------------------
+                              //inlined in I3D_pose_set::AddPose (/Ob2); the linker drops this copy (LS3D has
+                              // it here)
+void I3D_pose::SetName(const char *new_name){
+   delete[] name;
+   if(!new_name)
+      return;
+   name = new char[strlen(new_name) + 1];
+   if(!name){
+      dbgPrintf("!! Out of memory  I3D_pose::SetName()");
+      return;
+   }
+   strcpy(name, new_name);
+}
+
+//----------------------------
 
 // LS3DF 0x10045b90
 I3D_pose_set::I3D_pose_set():

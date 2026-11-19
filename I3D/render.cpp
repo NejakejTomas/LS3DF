@@ -659,7 +659,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                if(!((*mir)->mirror_flags & MIRF_VISIBLE))
                   continue;
                if((*mir)->mirror_flags & MIRF_DRAW)
-                  (*mir)->DrawFaces(zero_vector, 0xfe);
+                  (*mir)->DrawFaces(zero_vec, 0xfe);
                else
                   (*mir)->DrawFaces((*mir)->color, 0);
             }

@@ -41,8 +41,7 @@ class I3D_pose{
 
 //----------------------------
 // Set the link name (a copy of new_name, NULL = none).
-// Not inline in LS3D (?SetName@I3D_pose@@QAEXPBD@Z); LS3DF inlines it into I3D_pose_set::AddPose.
-   inline void SetName(const char *new_name);
+   void SetName(const char *new_name);
 public:
                               //names as Insanity3D's I3D_anim_pose (GetScale1 ours); the inline weight of their
                               // calls gives LS3DF's inline decisions in I3D_interpolator::Update
@@ -82,20 +81,6 @@ public:
    virtual LS3D_RESULT I3DAPI DeletePose(I3D_pose*);
    virtual const char *I3DAPI GetPoseLink(int index) const;
 };
-
-//----------------------------
-
-inline void I3D_pose::SetName(const char *new_name){
-   delete[] name;
-   if(!new_name)
-      return;
-   name = new char[strlen(new_name) + 1];
-   if(!name){
-      dbgPrintf("!! Out of memory  I3D_pose::SetName()");
-      return;
-   }
-   strcpy(name, new_name);
-}
 
 //----------------------------
 

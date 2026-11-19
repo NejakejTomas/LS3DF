@@ -47,7 +47,7 @@ I3D_occluder::I3D_occluder(){
    scene = NULL;
    frm_flags |= 0x00100000;   //meaning not known
    type = FRAME_OCCLUDER;
-   sphere_pos = zero_vector;
+   sphere_pos = zero_vec;
    sphere_radius = 0;
    sphere_radius_2 = 0;
    distance = 0;

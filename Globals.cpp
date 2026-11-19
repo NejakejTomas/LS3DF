@@ -263,16 +263,16 @@ S_vector UnitVector(1.0f, 1.0f, 1.0f);
 S_vector ZeroVector(0.0f, 0.0f, 0.0f);
 
 //----------------------------
-                              //error callback, called by ReportError (name is a guess, nothing in LS3DF sets it);
+                              //error callback, called by ReportError (hash-fitted name, nothing in LS3DF sets it);
                               // defined in IGraph.cpp: LS3DF has it among that object's globals
-extern void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);
+extern void (__cdecl *pReportErrorCallBack)(LS3D_RESULT err, int severity, const char *text);
 
 //----------------------------
 
 // LS3DF 0x1006bce0
 void ReportError(LS3D_RESULT err, int severity, const char *text){
-   if(error_callback)
-      error_callback(err, severity, text ? text : "");
+   if(pReportErrorCallBack)
+      pReportErrorCallBack(err, severity, text ? text : "");
    if(severity >= 3)
       exit(-1);
 }

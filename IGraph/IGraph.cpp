@@ -97,7 +97,7 @@ unsigned long m_LVertexVS = 0;     //LS3DF 0x101c59b8
 unsigned long m_LVertex2VS = 0;    //LS3DF 0x101c59bc
 unsigned long m_RenderPropsStateBlock = 0;   //LS3DF 0x101c59c0
                               //FPS counter drawn by Present (names are guesses)
-unsigned int m_FPSFrameCount = 0;  //LS3DF 0x101c59c4, frames since m_FPSTime
+unsigned int m_FPSFrameCount = 0;  //LS3DF 0x101c59c4, frames since m_FPSTicksBegin
 unsigned int m_FPS = 0;            //LS3DF 0x101c59c8
 bool m_ShowFPS = false;            //LS3DF 0x101c59cc, switched by UpdateKeyboardData
 bool m_F11Switch = false;          //LS3DF 0x101c59cd, switched by UpdateKeyboardData; nothing reads it (name is a guess)
@@ -129,8 +129,10 @@ D3DPRESENT_PARAMETERS m_D3DPresentParams;  //LS3DF 0x101c52c0
 unsigned char m_OldKeyboardData[256];  //LS3DF 0x101c5488
 COMPLETE_VB_STRUCT m_GlobalComplVBStr;  //LS3DF 0x101c55b0
 COMPLETE_IB_STRUCT m_GlobalComplIBStr;  //LS3DF 0x101c5990
-unsigned int m_GlobalVBPos;        //LS3DF 0x101c5978, vertices used in m_GlobalComplVBStr (name is a guess)
-unsigned int m_GlobalIBPos;        //LS3DF 0x101c5410, indices used in m_GlobalComplIBStr (name is a guess)
+                              //names not known: chosen so that their .bss hash puts them at LS3DF's place
+                              // (tools/bss_hash.py), here and below where marked "hash-fitted name"
+unsigned int m_VBCurr;             //LS3DF 0x101c5978, vertices used in m_GlobalComplVBStr (hash-fitted name)
+unsigned int m_IBufferCurr;        //LS3DF 0x101c5410, indices used in m_GlobalComplIBStr (hash-fitted name)
                               //sizes of the global buffers (names are guesses)
 #define GLOBAL_VB_NUM_VERTICES 15000
 #define GLOBAL_IB_NUM_INDICES 45000
@@ -152,16 +154,16 @@ D3DFORMAT m_AlphaTexturePixelFormat;     //LS3DF 0x101c5464
 D3DFORMAT m_TrueColorTexturePixelFormat; //LS3DF 0x101c52f4, 0 = none
 D3DFORMAT m_DXTAlphaTexturePixelFormat;  //LS3DF 0x101c5700, 0 = none
 DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
-// LS3DF 0x1006bf70 `dynamic initializer for 'm_FPSTime''
-DWORD m_FPSTime = timeGetTime();   //LS3DF 0x101c596c, start of the current second
-                              //keyboard (names are guesses)
-unsigned int m_KeyboardFlags;      //LS3DF 0x101c52bc, IGKEYB_... of KeyboardInit
-unsigned int m_BufferedKey;        //LS3DF 0x101c5478, DIK_... from window messages, returned by ReadKey (IGKEYB_BUFFERED)
-unsigned int m_BufferedAscii;      //LS3DF 0x101c5940, character of m_BufferedKey
-unsigned int m_LastAscii;          //LS3DF 0x101c546c, character of the key ReadKey returned last (GetAscii)
-unsigned int m_BufferedKeys[32];   //LS3DF 0x101c5670, key queue of GetBufferedKey
-                              //called by ReportError (Globals.cpp)
-void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);   //LS3DF 0x101c55f0
+// LS3DF 0x1006bf70 `dynamic initializer for 'm_FPSTicksBegin''
+DWORD m_FPSTicksBegin = timeGetTime();   //LS3DF 0x101c596c, start of the current second (hash-fitted name)
+                              //keyboard (hash-fitted names)
+unsigned int m_KeyFlags;           //LS3DF 0x101c52bc, IGKEYB_... of KeyboardInit
+unsigned int m_BufDIKey;           //LS3DF 0x101c5478, DIK_... from window messages, returned by ReadKey (IGKEYB_BUFFERED)
+unsigned int m_WmCharacter;        //LS3DF 0x101c5940, character of m_BufDIKey
+unsigned int m_RetChar;            //LS3DF 0x101c546c, character of the key ReadKey returned last (GetAscii)
+unsigned int m_KeyBuffer[32];      //LS3DF 0x101c5670, key queue of GetBufferedKey
+                              //called by ReportError (Globals.cpp; hash-fitted name)
+void (__cdecl *pReportErrorCallBack)(LS3D_RESULT err, int severity, const char *text);   //LS3DF 0x101c55f0
 DIDEVCAPS m_MouseCaps;             //LS3DF 0x101c5640 (LS3D name)
 
 extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
@@ -209,8 +211,8 @@ IGraph::IGraph(){
    m_MousePos.x = 0;
    m_MouseMode = 0xffffffff;
    m_LeftHandedMouse = false;
-   m_GlobalVBPos = 0;
-   m_GlobalIBPos = 0;
+   m_VBCurr = 0;
+   m_IBufferCurr = 0;
    memset(&m_GlobalComplIBStr, 0, sizeof(m_GlobalComplIBStr));
    m_AlphaRefValue = 32;
    m_CachedTextureList.reserve(0x1000);
@@ -405,35 +407,35 @@ void IGraph::ProcessWinMessages(){
                               //characters for GetBufferedKey (lParam bit 31 set = key released)
       if(msg.message == WM_CHAR && !(msg.lParam&0x80000000)){
          for(int j = 1; j < 32; j++){
-            if(!m_BufferedKeys[j]){
-               m_BufferedKeys[j] = msg.wParam;
+            if(!m_KeyBuffer[j]){
+               m_KeyBuffer[j] = msg.wParam;
                break;
             }
          }
       }
-      if(m_KeyboardFlags&IGKEYB_BUFFERED){
+      if(m_KeyFlags&IGKEYB_BUFFERED){
          if(msg.message == WM_KEYDOWN){
             switch(msg.wParam){
-            case VK_LEFT: m_BufferedKey = DIK_LEFT; m_BufferedAscii = 0; break;
-            case VK_RIGHT: m_BufferedKey = DIK_RIGHT; m_BufferedAscii = 0; break;
-            case VK_UP: m_BufferedKey = DIK_UP; m_BufferedAscii = 0; break;
-            case VK_DOWN: m_BufferedKey = DIK_DOWN; m_BufferedAscii = 0; break;
+            case VK_LEFT: m_BufDIKey = DIK_LEFT; m_WmCharacter = 0; break;
+            case VK_RIGHT: m_BufDIKey = DIK_RIGHT; m_WmCharacter = 0; break;
+            case VK_UP: m_BufDIKey = DIK_UP; m_WmCharacter = 0; break;
+            case VK_DOWN: m_BufDIKey = DIK_DOWN; m_WmCharacter = 0; break;
             }
          }else
          if(msg.message == WM_CHAR && !(msg.lParam&0x80000000)){
             switch(msg.wParam){
-            case 8: m_BufferedKey = DIK_BACK; m_BufferedAscii = 8; break;
-            case 9: m_BufferedKey = DIK_TAB; m_BufferedAscii = 9; break;
-            case 0x1b: m_BufferedKey = DIK_ESCAPE; m_BufferedAscii = 0x1b; break;
+            case 8: m_BufDIKey = DIK_BACK; m_WmCharacter = 8; break;
+            case 9: m_BufDIKey = DIK_TAB; m_WmCharacter = 9; break;
+            case 0x1b: m_BufDIKey = DIK_ESCAPE; m_WmCharacter = 0x1b; break;
             default:
                {
                   int vk = VkKeyScan((char)msg.wParam);
                   if((vk&0xffff) == 0xffff){
-                     m_BufferedKey = 0;
-                     m_BufferedAscii = 0;
+                     m_BufDIKey = 0;
+                     m_WmCharacter = 0;
                   }else{
-                     m_BufferedKey = MapVirtualKey(vk&0xff, 0);
-                     m_BufferedAscii = msg.wParam;
+                     m_BufDIKey = MapVirtualKey(vk&0xff, 0);
+                     m_WmCharacter = msg.wParam;
                   }
                }
             }
@@ -646,8 +648,8 @@ void IGraph::Present(){
    UpdateSoundManagement();
    if(m_ShowFPS){
       ++m_FPSFrameCount;
-      if((int)(timeGetTime() - m_FPSTime) >= 1000){
-         m_FPSTime = timeGetTime();
+      if((int)(timeGetTime() - m_FPSTicksBegin) >= 1000){
+         m_FPSTicksBegin = timeGetTime();
          m_FPS = m_FPSFrameCount;
          m_FPSFrameCount = 0;
       }
@@ -748,38 +750,38 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int n
                               //bug of the original: the index count is always that of a triangle list
          BYTE *vb_data;
          BYTE *ib_data;
-         if(m_GlobalVBPos + num_vertices < GLOBAL_VB_NUM_VERTICES){
-            m_GlobalComplVBStr.vb->Lock((m_GlobalVBPos + m_GlobalComplVBStr.base_index) * sizeof(LVERTEX),
+         if(m_VBCurr + num_vertices < GLOBAL_VB_NUM_VERTICES){
+            m_GlobalComplVBStr.vb->Lock((m_VBCurr + m_GlobalComplVBStr.base_index) * sizeof(LVERTEX),
                num_vertices * sizeof(LVERTEX), &vb_data, D3DLOCK_NOOVERWRITE);
          }else{
             m_GlobalComplVBStr.vb->Lock(m_GlobalComplVBStr.base_index * sizeof(LVERTEX),
                num_vertices * sizeof(LVERTEX), &vb_data, D3DLOCK_DISCARD);
-            m_GlobalVBPos = 0;
+            m_VBCurr = 0;
          }
          memcpy(vb_data, verts, num_vertices * sizeof(LVERTEX));
          m_GlobalComplVBStr.vb->Unlock();
 
                               //a local for the index count gives other code
-         if(m_GlobalIBPos + num_primitives * 3 < GLOBAL_IB_NUM_INDICES){
-            m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base_index + m_GlobalIBPos) * sizeof(unsigned short),
+         if(m_IBufferCurr + num_primitives * 3 < GLOBAL_IB_NUM_INDICES){
+            m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base_index + m_IBufferCurr) * sizeof(unsigned short),
                num_primitives * 3 * sizeof(unsigned short), &ib_data, D3DLOCK_NOOVERWRITE);
          }else{
             m_GlobalComplIBStr.ib->Lock(m_GlobalComplIBStr.base_index * sizeof(unsigned short),
                num_primitives * 3 * sizeof(unsigned short), &ib_data, D3DLOCK_DISCARD);
-            m_GlobalIBPos = 0;
+            m_IBufferCurr = 0;
          }
          memcpy(ib_data, indices, num_primitives * 3 * sizeof(unsigned short));
          m_GlobalComplIBStr.ib->Unlock();
 
          SetVertexFormat(VF_LVERTEX);
          m_pD3DDevice8->SetStreamSource(0, m_GlobalComplVBStr.vb, sizeof(LVERTEX));
-         m_pD3DDevice8->SetIndices(m_GlobalComplIBStr.ib, m_GlobalComplVBStr.base_index + m_GlobalVBPos);
-         m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_vertices, m_GlobalComplIBStr.base_index + m_GlobalIBPos,
+         m_pD3DDevice8->SetIndices(m_GlobalComplIBStr.ib, m_GlobalComplVBStr.base_index + m_VBCurr);
+         m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_vertices, m_GlobalComplIBStr.base_index + m_IBufferCurr,
             num_primitives);
-         if(m_GlobalVBPos + num_vertices < GLOBAL_VB_NUM_VERTICES)
-            m_GlobalVBPos += num_vertices;
-         if(m_GlobalIBPos + num_primitives * 3 < GLOBAL_IB_NUM_INDICES)
-            m_GlobalIBPos += num_primitives * 3;
+         if(m_VBCurr + num_vertices < GLOBAL_VB_NUM_VERTICES)
+            m_VBCurr += num_vertices;
+         if(m_IBufferCurr + num_primitives * 3 < GLOBAL_IB_NUM_INDICES)
+            m_IBufferCurr += num_primitives * 3;
          return I3D_OK;
       }
       SetVertexFormat(VF_LVERTEX);
@@ -2235,7 +2237,7 @@ bool IGraph::SaveShot(const char *name, RECT *rc, unsigned int flags, void *z_bu
 // LS3DF 0x100716a0
 LS3D_RESULT IGraph::KeyboardInit(unsigned int flags){
    KeyboardClose();
-   m_KeyboardFlags = flags;
+   m_KeyFlags = flags;
    HRESULT hr = m_pDI8->CreateDevice(GUID_SysKeyboard, &m_pDIKeyboard8, NULL);
 #ifndef NO_LINE_DIRECTIVES
 #line 3785
@@ -2246,7 +2248,7 @@ LS3D_RESULT IGraph::KeyboardInit(unsigned int flags){
 #line 3788
 #endif
    CHECK_D3D(hr);
-   if(m_KeyboardFlags&IGKEYB_EXCLUSIVE)
+   if(m_KeyFlags&IGKEYB_EXCLUSIVE)
       hr = m_pDIKeyboard8->SetCooperativeLevel(m_MainHWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
    else
       hr = m_pDIKeyboard8->SetCooperativeLevel(m_MainHWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
@@ -2258,9 +2260,9 @@ LS3D_RESULT IGraph::KeyboardInit(unsigned int flags){
    m_KeyboardInitIsOK = true;
    UpdateKeyboardData();
    memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
-   m_BufferedKey = 0;
-   m_BufferedAscii = 0;
-   m_LastAscii = 0;
+   m_BufDIKey = 0;
+   m_WmCharacter = 0;
+   m_RetChar = 0;
    ClearBufferedKeys();
    return I3D_OK;
 }
@@ -2319,27 +2321,27 @@ LS3D_RESULT IGraph::UpdateKeyboardData(){
 // LS3DF 0x10071910
 unsigned int IGraph::GetBufferedKey(){
                               //remove the first key of the queue
-   memmove(m_BufferedKeys, m_BufferedKeys + 1, sizeof(m_BufferedKeys) - sizeof(m_BufferedKeys[0]));
-   m_BufferedKeys[31] = 0;
-   return m_BufferedKeys[0];
+   memmove(m_KeyBuffer, m_KeyBuffer + 1, sizeof(m_KeyBuffer) - sizeof(m_KeyBuffer[0]));
+   m_KeyBuffer[31] = 0;
+   return m_KeyBuffer[0];
 }
 
 //----------------------------
 
 // LS3DF 0x10071940
 void IGraph::ClearBufferedKeys(){
-   memset(m_BufferedKeys, 0, sizeof(m_BufferedKeys));
+   memset(m_KeyBuffer, 0, sizeof(m_KeyBuffer));
 }
 
 //----------------------------
 
 // LS3DF 0x10071960
 unsigned int IGraph::ReadKey(){
-   if(m_KeyboardFlags&IGKEYB_BUFFERED){
-      unsigned int key = m_BufferedKey;
-      m_BufferedKey = 0;
-      m_LastAscii = m_BufferedAscii;
-      m_BufferedAscii = 0;
+   if(m_KeyFlags&IGKEYB_BUFFERED){
+      unsigned int key = m_BufDIKey;
+      m_BufDIKey = 0;
+      m_RetChar = m_WmCharacter;
+      m_WmCharacter = 0;
       return key;
    }
    for(int i = 0; i < 256; i++){
@@ -2349,7 +2351,7 @@ unsigned int IGraph::ReadKey(){
          i == DIK_RMENU)
          continue;
                               //shift, ctrl and alt
-      m_LastAscii = TranslateKey(i, GetShiftKeys(false) & 0xd);
+      m_RetChar = TranslateKey(i, GetShiftKeys(false) & 0xd);
       return i;
    }
    return 0;
@@ -2359,8 +2361,8 @@ unsigned int IGraph::ReadKey(){
 
 // LS3DF 0x10071a10
 unsigned int IGraph::GetAscii(){
-   unsigned int ascii = m_LastAscii;
-   m_LastAscii = 0;
+   unsigned int ascii = m_RetChar;
+   m_RetChar = 0;
    return ascii;
 }
 

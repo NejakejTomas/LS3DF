@@ -45,7 +45,7 @@ I3D_projector::I3D_projector(){
                               //sphere around the box
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
    bound_volume.bsphere.radius = (float)sqrt(1.0 + 1.0 + .5 * .5);
-   sort_pos = zero_vector;
+   sort_pos = zero_vec;
    color = UnitVector;
    mode = (PROJECTOR_MODE)0;
    last_change_count = -1;
@@ -863,7 +863,7 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    else
       m_pD3DDevice8->SetTexture(0, material->GetTexture()->d3d_texture);
    pGlobalIGraph->SetWorldMatrix(GetMatrix());
-   setNewZBias(projector_rs54);
+   setNewZBias(RSProjValue);
    m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
                               //part 0 is the entry with a texture (AddToRenderList sets only render_fg[0].texture)
    if(prj_flags & PRJF_USE_BUFFERS){

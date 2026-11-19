@@ -1411,7 +1411,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
    if(!(vis->vis_flags & VISF_0040))
       col_contact = col_contact * *m_inv;
    float dist_2 = (col_contact - col_from).Magnitude2();
-   if(col_cb && (col_cb_result = (*col_cb)(zero_vector, (float)sqrt(dist_2), vis, col_cb_user)) >= COLL_IGNORE)
+   if(col_cb && (col_cb_result = (*col_cb)(zero_vec, (float)sqrt(dist_2), vis, col_cb_user)) >= COLL_IGNORE)
       return;
    if(col_hit_dist_2 > dist_2){
       col_hit_dist_2 = dist_2;

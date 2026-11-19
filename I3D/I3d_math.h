@@ -411,17 +411,17 @@ extern S_vector ZeroVector;
                               // its own copy, set by its own dynamic initializer (the first one of the file).
                               // LS3D and LS3DF have one in every C++ file except RADIX_S; most files don't use
                               // it. The initializers in link order (clipping, Filtr3ds, Filtr_ase, ..., IS_source):
-// LS3DF 0x100013c0 0x10004850 0x10004870 0x10005160 0x10005180 0x10008390 `dynamic initializer for 'zero_vector''
-// LS3DF 0x1000de50 0x1000dea0 0x10016fd0 0x1001a6c0 0x1001c280 0x1001e840 `dynamic initializer for 'zero_vector''
-// LS3DF 0x1001ef40 0x100201b0 0x10021550 0x10026900 0x1002c8a0 0x1002ea90 `dynamic initializer for 'zero_vector''
-// LS3DF 0x10031800 0x100333b0 0x10034330 0x10036520 0x10039260 0x1003c050 `dynamic initializer for 'zero_vector''
-// LS3DF 0x1003eaa0 0x100437d0 0x10045e10 0x10048040 0x1004a860 0x10050890 `dynamic initializer for 'zero_vector''
-// LS3DF 0x100529a0 0x10056840 0x10057630 0x10059230 0x1005a120 0x1005a1e0 `dynamic initializer for 'zero_vector''
-// LS3DF 0x1005a780 0x1005aab0 0x1005c740 0x1005e380 0x10060c00 0x10060c20 `dynamic initializer for 'zero_vector''
-// LS3DF 0x10060c40 0x10061970 0x10061990 0x100658d0 0x10067d00 0x10069de0 `dynamic initializer for 'zero_vector''
-// LS3DF 0x1006bd20 0x1006deb0 0x10075800 0x10075bf0 0x10078170 0x1007b350 `dynamic initializer for 'zero_vector''
-// LS3DF 0x1007b660 0x1007c280 0x1007d410 0x1007d9b0 `dynamic initializer for 'zero_vector''
-const S_vector zero_vector(0.0f, 0.0f, 0.0f);
+// LS3DF 0x100013c0 0x10004850 0x10004870 0x10005160 0x10005180 0x10008390 `dynamic initializer for 'zero_vec''
+// LS3DF 0x1000de50 0x1000dea0 0x10016fd0 0x1001a6c0 0x1001c280 0x1001e840 `dynamic initializer for 'zero_vec''
+// LS3DF 0x1001ef40 0x100201b0 0x10021550 0x10026900 0x1002c8a0 0x1002ea90 `dynamic initializer for 'zero_vec''
+// LS3DF 0x10031800 0x100333b0 0x10034330 0x10036520 0x10039260 0x1003c050 `dynamic initializer for 'zero_vec''
+// LS3DF 0x1003eaa0 0x100437d0 0x10045e10 0x10048040 0x1004a860 0x10050890 `dynamic initializer for 'zero_vec''
+// LS3DF 0x100529a0 0x10056840 0x10057630 0x10059230 0x1005a120 0x1005a1e0 `dynamic initializer for 'zero_vec''
+// LS3DF 0x1005a780 0x1005aab0 0x1005c740 0x1005e380 0x10060c00 0x10060c20 `dynamic initializer for 'zero_vec''
+// LS3DF 0x10060c40 0x10061970 0x10061990 0x100658d0 0x10067d00 0x10069de0 `dynamic initializer for 'zero_vec''
+// LS3DF 0x1006bd20 0x1006deb0 0x10075800 0x10075bf0 0x10078170 0x1007b350 `dynamic initializer for 'zero_vec''
+// LS3DF 0x1007b660 0x1007c280 0x1007d410 0x1007d9b0 `dynamic initializer for 'zero_vec''
+const S_vector zero_vec(0.0f, 0.0f, 0.0f);
 #endif
 
 #endif

@@ -93,7 +93,7 @@ public:
 
 //----------------------------
 // Index of the lit vertex of mesh vertex 'vertex' in rectangle 'rect'; 0 if there is none.
-   inline unsigned short m_GetLVertex(unsigned short &vertex, unsigned short &rect);
+   unsigned short m_GetLVertex(unsigned short &vertex, unsigned short &rect);
 
                               //inline (I3D_lit_object::Load inlines it); allocate the face rectangle lists of
                               // 'num' face groups; false = out of memory

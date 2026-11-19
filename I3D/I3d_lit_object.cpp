@@ -2325,8 +2325,8 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
 }
 
 //----------------------------
-
-inline unsigned short litLod::m_GetLVertex(unsigned short &vertex, unsigned short &rect){
+                              //inlined in postProcess (/Ob2); the linker drops this copy (LS3D has it here)
+unsigned short litLod::m_GetLVertex(unsigned short &vertex, unsigned short &rect){
 
    S_lit_vertex *lv = lverts;
    for(int i = 0; i < num_lverts; i++, lv++){

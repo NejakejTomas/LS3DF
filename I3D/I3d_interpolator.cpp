@@ -37,6 +37,7 @@ static inline void *GetKeyValues(unsigned short *times, int num){
                               // and the stage offset in edx in the key loops)
 // LS3DF 0x1001d320
 void I3D_interpolator::Update(){
+   S_quat q;
    if(!frame)
       return;
    int i;
@@ -232,7 +233,7 @@ void I3D_interpolator::Update(){
                rot = pose->rot;
             }else{
                ++num_rot;
-               S_quat q = pose->rot;
+               q = pose->rot;
                q.s *= pose_blend;
                rot = q * rot;
             }
@@ -268,7 +269,7 @@ void I3D_interpolator::Update(){
          continue;
       unsigned short t_curr = (unsigned short)(ipol_set->stages[i].curr_time / 40);
       unsigned short t_new = (unsigned short)(ipol_set->stages[i].new_time / 40);
-      if(t_new == t_curr)
+      if(t_curr == t_new)
          continue;
       if(tr.flags & IPTF_EVENTS){
          if(!(frame->GetFrameFlags() & IPOL_CB_EVENT))

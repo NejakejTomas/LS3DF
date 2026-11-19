@@ -84,8 +84,8 @@ enum I3D_RENDERSTATE{
    RS_ICON_SIZE = 50,         //in 1/100
    RS_UNKNOWN_51 = 51,        //projectors are rendered only when set
    RS_NONORTHO_TESSELLATION = 53,   //1 / value = RsNonOrthoTessellation
-   RS_PROJECTOR_54 = 54,      //see projector_rs54
-   RS_SHADOW_55 = 55,         //see shadow_rs55
+   RS_PROJECTOR_54 = 54,      //see RSProjValue
+   RS_SHADOW_55 = 55,         //see RsShadowNum
    RS_FREE_VRAM_VB = 62,      //value 666: free all vertex buffers in video memory
 };
 enum I3DSTATSINDEX{          //names from Insanity3D
@@ -260,8 +260,8 @@ extern bool I3DIsInit;        //I3d_driver.cpp
 extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
                               //I3d_driver.cpp; renderState[54] and [55] as used by the projectors and the
                               // shadows: divided by 4 (rounded up) with m_ProblemFlags 0x100 (names are guesses)
-extern int projector_rs54;
-extern int shadow_rs55;
+extern int RSProjValue;
+extern int RsShadowNum;
 extern bool RecomputeAllGeometry;   //render.cpp; set by SetState(RS_DRAWVISUALS), cleared by Render
 
 #endif   //!GHIDRA_TYPES

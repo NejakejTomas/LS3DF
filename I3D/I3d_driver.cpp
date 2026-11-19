@@ -64,8 +64,10 @@ float RsNonOrthoTessellation; //LS3DF 0x100af928
 unsigned int RenderNumber;    //LS3DF 0x100afc24
 unsigned int RenderNumberMinus1; //LS3DF 0x100bfda0, RenderNumber - 1
 
-int projector_rs54;           //LS3DF 0x100bfc70
-int shadow_rs55;              //LS3DF 0x100afba8
+                              //RS_PROJECTOR_54 and RS_SHADOW_55 values; names not known: chosen so that their
+                              // .bss hash puts them at LS3DF's place (tools/bss_hash.py)
+int RSProjValue;              //LS3DF 0x100bfc70
+int RsShadowNum;                 //LS3DF 0x100afba8
 
                               //D3DRS_ZENABLE value with RS_USEZB on (LS3D public)
 unsigned int ZBufferEnable = D3DZB_TRUE;  //LS3DF 0x100a69d8
@@ -140,7 +142,7 @@ LS3D_RESULT I3D_driver::Init(unsigned int flags){
                               //with this flag SetState divides renderState[54] and [55] by 4 (rounded up)
    unsigned int div_by_4 = m_ProblemFlags&0x100;
    renderState[62] = FloatAsInt(1.0f);
-   projector_rs54 = div_by_4 ? 2 : 8;
+   RSProjValue = div_by_4 ? 2 : 8;
    renderState[60] = FloatAsInt(.001f);
    renderState[25] = 1;
    renderState[43] = 1;
@@ -156,7 +158,7 @@ LS3D_RESULT I3D_driver::Init(unsigned int flags){
    renderState[59] = 1;
    renderState[55] = 3;
    renderState[61] = FloatAsInt(.001f);
-   shadow_rs55 = div_by_4 ? 1 : 3;
+   RsShadowNum = div_by_4 ? 1 : 3;
 
    Close();
    I3DIsInit = true;
@@ -292,10 +294,10 @@ LS3D_RESULT I3D_driver::SetState(I3D_RENDERSTATE state, int value){
       RsNonOrthoTessellation = 1.0f / (float)value;
       break;
    case RS_SHADOW_55:
-      shadow_rs55 = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
+      RsShadowNum = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
       break;
    case RS_PROJECTOR_54:
-      projector_rs54 = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
+      RSProjValue = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
       break;
    case RS_FREE_VRAM_VB:
       if(value == 666){
