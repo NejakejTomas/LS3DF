@@ -32,17 +32,15 @@ C_list<I3D_area*> CurrentActiveAreaList(32);   //LS3DF 0x101c4ce4
                               //sounds of the areas the camera left (LS3D name)
 // LS3DF 0x10061d20 `dynamic initializer for 'SoundsForDeactivation''
 C_list<I3D_sound*> SoundsForDeactivation(32);  //LS3DF 0x101c4c40
-I3D_camera *pCurrentCamera;   //LS3DF 0x101c4cf8
-                              //sectors of the camera (LS3D names)
-I3D_sector *pPrevLastCameraSector;  //LS3DF 0x101c4cfc
-I3D_sector *pLastCameraSector;      //LS3DF 0x101c4d00
+                              //explicitly initialized: LS3DF has them after the other globals of the object,
+                              // in this order (docs/codegen.md, "Order of globals in .bss"); LS3D names
+I3D_scene *pCurrentScene = NULL;    //LS3DF 0x101c4cf4
+I3D_camera *pCurrentCamera = NULL;  //LS3DF 0x101c4cf8
+                              //sectors of the camera
+I3D_sector *pPrevLastCameraSector = NULL; //LS3DF 0x101c4cfc
+I3D_sector *pLastCameraSector = NULL;     //LS3DF 0x101c4d00
 
-                              //render frame counter (written by the render code at LS3DF 0x10062030; place in
-                              // the data section not checked)
-unsigned int RenderNumber;    //LS3DF 0x100afc24
-unsigned int RenderNumberMinus1; //LS3DF 0x100bfda0, RenderNumber - 1
-                              //LS3D names (place in the data section not checked)
-I3D_scene *pCurrentScene;     //LS3DF 0x101c4cf4
+                              //LS3D names
 float FOVDistCorrection;      //LS3DF 0x101c4ca0
 CONVERT_UNION RSLodQuality;   //LS3DF 0x101c4ca4
 const S_matrix *pViewProjMatrix; //LS3DF 0x101c4cd0 (LS3D: const S_matrix *const, written by a cast)
@@ -58,8 +56,6 @@ bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in th
 
 // LS3DF 0x10061d70 `dynamic initializer for 'AddFGHlpStruct''
 _MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;   //LS3DF 0x101c4c60
-// LS3DF 0x10061dd0 `dynamic initializer for 'AddPrtEHlpStruct''
-ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0
 
 //----------------------------
 
@@ -68,6 +64,9 @@ ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT(){
    sort_list.Free();
    fgroups.Free();
 }
+
+// LS3DF 0x10061dd0 `dynamic initializer for 'AddPrtEHlpStruct''
+ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0
 
 //----------------------------
 

@@ -72,10 +72,10 @@ struct S_vector2{
                               // S_vector2[n]'; they change I3D_lit_object::Construct's inline weight)
    inline S_vector2(){}
    inline S_vector2(float x1, float y1): x(x1), y(y1){}
-// LS3DF 0x100268e0
-   inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
 // LS3DF 0x100268c0
    inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
+// LS3DF 0x100268e0
+   inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
    inline S_vector2 operator -(const S_vector2 &v) const{ return S_vector2(x - v.x, y - v.y); }
    inline S_vector2 &operator /=(float f){
       x /= f, y /= f;

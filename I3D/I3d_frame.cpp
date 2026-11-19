@@ -23,14 +23,12 @@ extern LS3D_RESULT ImageErrFlg;
 
                               //fast-find tree helpers (names from LS3D publics)
 int OFFD_NumFrames;           //LS3DF 0x100c002c
-I3D_frame **OFFD_pFrameList;  //LS3DF 0x100bfc6c
-int OFFD_ListUsed;            //LS3DF 0x100bfd9c
 
-I3D_frame *pFFRoot;           //LS3DF 0x100bfc68
-int ff_tree_changes;          //LS3DF 0x100c0044
 I3D_frame *enum_deleted_frame;   //LS3DF 0x100c0028
+                              //explicitly initialized: LS3DF has them after the other globals, in this order
+int ff_tree_changes = 0;      //LS3DF 0x100c0044
                               //true while Update runs the targets of UpdateTargetList (name is a guess)
-bool updating_targets;        //LS3DF 0x100c0048
+bool updating_targets = false;   //LS3DF 0x100c0048
 
 //----------------------------
 

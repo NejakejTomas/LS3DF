@@ -496,7 +496,7 @@ void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
                               // from LS3DF)
 #define RS_USE_OCCLUSION      39
 
-extern unsigned int RenderNumber;   //render.cpp
+extern unsigned int RenderNumber;   //I3d_driver.cpp
                               //sector whose occluders HideFrames uses (name is a guess)
 static I3D_sector *occl_sector;  //LS3DF 0x101b43c0
 

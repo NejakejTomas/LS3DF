@@ -16,7 +16,9 @@
 template<class T> const T &Max(const T &t1, const T &t2){ return t1>t2 ? t1 : t2; }
 template<class T> const T &Min(const T &t1, const T &t2){ return t1<t2 ? t1 : t2; }
 
-int sectorVersion;            //LS3DF 0x101b4f2c (the file it belongs to is not checked)
+                              //here, not in I3d_portal.cpp: LS3D and LS3DF have both after I3d_projector's globals
+int portalVersion;            //LS3DF 0x101b4f28
+int sectorVersion;            //LS3DF 0x101b4f2c
 
 //----------------------------
 

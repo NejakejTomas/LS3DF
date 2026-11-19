@@ -30,6 +30,16 @@ void CloseParticle(){
 }
 
 //----------------------------
+                              //inlined in InitParticle (/Ob2), the linker drops this copy; its place puts the
+                              // scalar deleting destructor (vtable) before the destructor as in LS3DF
+I3D_particle_element_render::I3D_particle_element_render(){
+   mesh_vertices.Clear();
+   mesh_indices.Clear();
+   quad_vertices.Clear();
+   quad_indices.Clear();
+}
+
+//----------------------------
 
 // LS3DF 0x1003cca0
 I3D_particle_element_render::~I3D_particle_element_render(){

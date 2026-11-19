@@ -765,6 +765,15 @@ out_of_memory:
 }
 
 //----------------------------
+                              //inlined in LS3DF (/Ob2), the linker drops this copy; its place puts the scalar
+                              // deleting destructor (vtable) before ~SMeshLod as in LS3DF
+SMeshLod::SMeshLod(){
+   joint_data = NULL;
+   vertices.Clear();
+   vertex_change_count = -2000;
+}
+
+//----------------------------
 
 // LS3DF 0x10056af0
 SMeshLod::~SMeshLod(){

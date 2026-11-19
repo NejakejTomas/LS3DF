@@ -136,15 +136,8 @@ public:
    virtual LS3D_RESULT I3DAPI SetEnvAlpha(float alpha);
 protected:
 // LS3DF 0x1002ae80 I3D_material::`scalar deleting destructor'
-                              //last vtable entry (LS3D: ??_GI3D_material@@MAEPAXI@Z, protected); inline:
-                              //~I3D_anim_material inlines it
-// LS3DF 0x1002aec0
-   virtual ~I3D_material(){
-      if(texture)
-         texture->Release();
-      if(env_texture)
-         env_texture->Release();
-   }
+                              //last vtable entry (LS3D: ??_GI3D_material@@MAEPAXI@Z, protected)
+   virtual ~I3D_material();
 };
 
 //----------------------------

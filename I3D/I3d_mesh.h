@@ -108,15 +108,9 @@ protected:
 
 private:
    I3D_face_group();
-                              //also deletes the following groups; inline in LS3DF (in the scalar deleting
-                              // destructor and in the callers)
+                              //also deletes the following groups
 // LS3DF 0x10030960 I3D_face_group::`scalar deleting destructor'
-   ~I3D_face_group(){
-      if(material)
-         material->Release();
-      cIBMan.m_Free(faces);
-      delete next;
-   }
+   ~I3D_face_group();
 public:
 //----------------------------
 // Material of the faces.
@@ -183,15 +177,7 @@ protected:
 
 private:
    I3D_mesh_level();
-                              //inline in LS3DF (only in Release)
-   ~I3D_mesh_level(){
-      delete fgroups;
-                              //LS3DF frees only the memory of the buffer here (no destructor), as LS3D does
-      if(!num_vertices && vertices.vbuf)
-         operator delete(vertices.vbuf);
-      else
-         cVBMan.m_Free(vertices);
-   }
+   ~I3D_mesh_level();
 public:
    virtual int I3DAPI Release();
    virtual I3D_vertex_mesh *I3DAPI LockVertices(unsigned int flags);

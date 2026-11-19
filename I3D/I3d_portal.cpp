@@ -12,7 +12,7 @@ extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
                               //LoadImage state (LS3D name; defined with the image code)
 extern int LoadImageHandle;
 
-int portalVersion;            //LS3DF 0x101b4f28, incremented for each new portal (LS3D name)
+extern int portalVersion;     //I3d_sector.cpp; incremented for each new portal (LS3D name)
 extern int sectorVersion;     //I3d_sector.cpp
 
 //----------------------------
@@ -151,7 +151,7 @@ void I3D_portal::UpdatePortal(){
 
 #define SECTOR_STACK_SIZE     100   //sectors ParsePortalsInSector can be in at once
 
-extern unsigned int RenderNumber;   //render.cpp
+extern unsigned int RenderNumber;   //I3d_driver.cpp
 extern float FOVDistCorrection2;    //render.cpp (LS3D name)
 extern const S_matrix *pViewProjMatrix;   //render.cpp (LS3D name)
 

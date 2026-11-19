@@ -144,7 +144,8 @@ public:
    void m_Render();
 
 //----------------------------
-   virtual unsigned char I3DAPI GetHeight(int x, int y);
+// LS3DF 0x100201d0
+   virtual unsigned char I3DAPI GetHeight(int x, int y){ return height_map[y * LAND_MAP_SIZE + x]; }
 };
 
 #endif   //!GHIDRA_TYPES

@@ -230,8 +230,8 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 extern bool m_DisableSleeping;   //IGraph.cpp
 
                               //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy); the
-                              // empty statements here and in GetTime are invented inline weight for Construct
-                              // (todo, docs/codegen.md "tenth session")
+                              // empty statements are invented inline weight for Construct (todo, docs/codegen.md
+                              // "tenth session")
 // LS3DF 0x100268b0
 inline unsigned int FloatBits(const float &f){
    ((void)0);
@@ -241,14 +241,8 @@ inline unsigned int FloatBits(const float &f){
    return u.i;
 }
 
-                              //system time in milliseconds (name is ours; LS3DF has an out-of-line copy)
-// LS3DF 0x10026920
-inline DWORD GetTime(){
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   return timeGetTime();
-}
+                              //system time in milliseconds (name is ours); defined before Destruct, LS3DF's place
+DWORD GetTime();
 
                               //debug lines of the lightmap builder, switched off. Guess (docs/todo-after-matching.md):
                               // neither LS3D nor LS3DF shows this code; the lines stand at the places where
@@ -1177,6 +1171,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
 }
 
 //----------------------------
+
+// LS3DF 0x10026920
+DWORD GetTime(){
+   return timeGetTime();
+}
 
 // LS3DF 0x10026930
 LS3D_RESULT I3D_lit_object::Destruct(unsigned int){

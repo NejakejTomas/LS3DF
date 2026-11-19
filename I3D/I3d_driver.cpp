@@ -36,9 +36,13 @@ void AtExitClipper();         //clipping.cpp
                               //names from LS3D publics
 int driverTickTime;           //LS3DF 0x100bffc4
 I3D_frame *pFFLastUp_;        //LS3DF 0x100afba4
-bool I3DIsInit;               //LS3DF 0x100c0009
+bool I3DIsInit = false;       //LS3DF 0x100c0009; explicitly initialized: LS3DF has it after the other globals
 I3D_stats_volume volumeStats; //LS3DF 0x100afb84
 int OFFD_ListSize;            //LS3DF 0x100bfc9c
+                              //here, not in I3d_frame.cpp: LS3D and LS3DF have them among this object's globals
+I3D_frame **OFFD_pFrameList;  //LS3DF 0x100bfc6c
+int OFFD_ListUsed;            //LS3DF 0x100bfd9c
+I3D_frame *pFFRoot;           //LS3DF 0x100bfc68
                               //materials of the debug icons (LS3D publics); LS3DF creates none, Close
                               // releases them
 // LS3DF 0x10015530 `dynamic initializer for 'IconMaterialList''
@@ -54,6 +58,11 @@ int renderState[NUM_RENDERSTATES];   //LS3DF 0x100bfca0
                               //LS3D publics; set by Init and SetState (place in the data section not checked)
 float RSIconSize;             //LS3DF 0x100afb70
 float RsNonOrthoTessellation; //LS3DF 0x100af928
+
+                              //render frame counter (written by the render code at LS3DF 0x10062030); here, not
+                              // in render.cpp: LS3D and LS3DF have them among this object's globals
+unsigned int RenderNumber;    //LS3DF 0x100afc24
+unsigned int RenderNumberMinus1; //LS3DF 0x100bfda0, RenderNumber - 1
 
 int projector_rs54;           //LS3DF 0x100bfc70
 int shadow_rs55;              //LS3DF 0x100afba8

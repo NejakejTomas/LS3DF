@@ -22,11 +22,11 @@ float Float2 = 2.0f;          //LS3DF 0x100a9474
 float Float05 = .5f;          //LS3DF 0x100a9478
 float Float1 = 1.0f;          //LS3DF 0x100a947c
 
-I3D_sector *pCurrentSector;   //LS3DF 0x101c5004, set by LightingSetSector (LS3D name)
-
 S_vector *pCurrentVert;       //LS3DF 0x101c4d40, mesh vertex being lit (position, normal; LS3D name)
 unsigned int AlphaDWord;      //LS3DF 0x101c4d70, alpha of the lit object in the top byte (LS3D name)
-unsigned int GlobalLightCount;   //LS3DF 0x101c5000, used entries of the vertex lights (LS3D name)
+                              //explicitly initialized: LS3DF has them after the other globals, in this order
+unsigned int GlobalLightCount = 0;  //LS3DF 0x101c5000, used entries of the vertex lights (LS3D name)
+I3D_sector *pCurrentSector = NULL;  //LS3DF 0x101c5004, set by LightingSetSector (LS3D name)
 
                               //LightingProcess state (LS3D has them static; names are guesses)
 static int light_index;       //LS3DF 0x101c4d20, entry of the vertex lights for current_light

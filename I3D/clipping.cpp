@@ -110,7 +110,7 @@ bool ReserveClipArrays(int vert_num, int face_num){
          clip_verts_buf = new S_clip_vertex[size];
          if(!clip_verts_buf){
             clip_verts_size = 0;
-            dbgPrintf("!! Out of memory  ReserveClipArrays()  vertNum:%d  faceNum:%d  ", vert_num, face_num);
+            dbgPrintf("!! Out of memory  ReserveClipArrays()  vertNum:%d  faceNum:%d  clipper.cpp", vert_num, face_num);
             return false;
          }
          if(!clip_orthogonal && RsNonOrthoTessellation < 1.0f)
@@ -131,7 +131,7 @@ bool ReserveClipArrays(int vert_num, int face_num){
             size = CLIP_MIN_FACES;
          I3D_triface *faces = new I3D_triface[size * 2];
          if(!faces){
-            dbgPrintf("!! Out of memory  ReserveClipArrays()  vertNum:%d  faceNum:%d  ", vert_num, face_num);
+            dbgPrintf("!! Out of memory  ReserveClipArrays()  vertNum:%d  faceNum:%d  clipper.cpp", vert_num, face_num);
             return false;
          }
          if(ClippedFaceNum)
@@ -335,12 +335,11 @@ static int clip_poly_num;     //LS3DF 0x100af390, vertices of the polygon
 
 //----------------------------
                               //clip faces to the orthogonal view volume (-1 .. 1, -1 .. 1, 0 .. 1) (name is ours;
-                              // LS3D has it static after ClipThisMesh, which LS3DF does not have; not static here
-                              // so VC6 emits it at its LS3DF place)
+                              // static as in LS3D)
                               //each pass has its 4 vertex blocks once; 'add' leads the other cases into them
                               // (VC6 turns its tests into jumps, see docs/codegen.md)
 // LS3DF 0x100013e0
-void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
+static void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
 
    const int first_new_vert = clip_verts_num;
    I3D_triface *dst = clip_to_a ? clip_face_next_a : clip_face_next;
@@ -554,7 +553,7 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces){
                               // polygons are tessellated by RsNonOrthoTessellation in z (name is ours)
                               //vertex blocks with 'add', as ClipFacesOrtho
 // LS3DF 0x10002530
-bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
+static bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
 
    const int first_new_vert = clip_verts_num;
    I3D_triface *dst = clip_to_a ? clip_face_next_a : clip_face_next;
@@ -833,6 +832,164 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces){
    }else{
       clip_faces_added += dst - clip_face_next;
       clip_face_next = dst;
+   }
+   return true;
+}
+
+//----------------------------
+                              //clip the faces of a mesh whose vertices are in projection space (verts, stride bytes
+                              // apart), add the results to the result lists (LS3D's code); to_a: the faces go to
+                              // pClippedFacesA
+                              //LS3DF has no caller, so the linker drops it; it is kept because VC6 emits the
+                              // static ClipFacesOrtho and ClipFacesPersp after their first caller and the header's
+                              // initializer (zero_vector) at their definitions (docs/codegen.md, "A precompiled
+                              // header ...")
+bool ClipThisMesh(const char *verts, int num_verts, int stride, I3D_triface *faces, int num_faces, bool to_a){
+
+   if(!ReserveClipArrays(num_verts, num_faces))
+      return false;
+   clip_two_sided = clip_all_faces;
+   clip_to_a = to_a;
+   clip_vert_next = clip_verts_buf;
+   for(int i = num_verts; i; i--, verts += stride){
+      clip_vert_next->pos = *(const S_vector*)verts;
+      if(!clip_orthogonal){
+         float z;
+         if(clip_vert_next->pos.z < 0.0f){
+            z = -clip_vert_next->pos.z;
+            clip_vert_next->flags = CLIPF_NEAR;
+         }else{
+            z = clip_vert_next->pos.z;
+            if(z > 1.0f)
+               clip_vert_next->flags = CLIPF_FAR;
+            else
+               clip_vert_next->flags = 0;
+         }
+         if(fabs(clip_vert_next->pos.x) > z){
+            if(clip_vert_next->pos.x < 0.0f)
+               clip_vert_next->flags |= CLIPF_LEFT;
+            else
+               clip_vert_next->flags |= CLIPF_RIGHT;
+         }
+         if(fabs(clip_vert_next->pos.y) > z){
+            if(clip_vert_next->pos.y < 0.0f)
+               clip_vert_next->flags |= CLIPF_BOTTOM;
+            else
+               clip_vert_next->flags |= CLIPF_TOP;
+         }
+      }else{
+         if(clip_vert_next->pos.x < -1.0f)
+            clip_vert_next->flags = CLIPF_LEFT;
+         else
+         if(clip_vert_next->pos.x > 1.0f)
+            clip_vert_next->flags = CLIPF_RIGHT;
+         else
+            clip_vert_next->flags = 0;
+         if(clip_vert_next->pos.y < -1.0f)
+            clip_vert_next->flags |= CLIPF_BOTTOM;
+         else
+         if(clip_vert_next->pos.y > 1.0f)
+            clip_vert_next->flags |= CLIPF_TOP;
+         if(clip_vert_next->pos.z < 0.0f)
+            clip_vert_next->flags |= CLIPF_NEAR;
+         else
+         if(clip_vert_next->pos.z > 1.0f)
+            clip_vert_next->flags |= CLIPF_FAR;
+      }
+      clip_vert_next->index = -1;
+      ++clip_vert_next;
+   }
+   clip_vert_next = clip_verts_buf + num_verts;
+   clip_face_next = pClippedFaces + ClippedFaceNum;
+   clip_face_next_a = pClippedFacesA + ClippedFaceNumA;
+   clip_faces_added = 0;
+   clip_faces_added_a = 0;
+   clip_verts_num = num_verts;
+   if(!clip_orthogonal){
+      if(!ClipFacesPersp(faces, num_faces))
+         return false;
+   }else
+      ClipFacesOrtho(faces, num_faces);
+   if(!clip_faces_added && !clip_faces_added_a)
+      return false;
+                              //LS3D tests both counts against one limit
+   if(ClippedFaceNum > clip_verts_limit){
+      dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
+      return false;
+   }
+   if(clip_verts_num > clip_verts_limit){
+      dbgPrintf("!! Too many vertices of projector/shadow (clipping.cpp)");
+      return false;
+   }
+   short vert_index = (short)ClippedVertNum;
+   if(clip_faces_added){
+      unsigned short *vi = pClippedFaces[ClippedFaceNum].vertex;
+      ClippedFaceNum += clip_faces_added;
+      if(ClippedFaceNum > clip_faces_size){
+         dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
+         return false;
+      }
+      for(int i = clip_faces_added * 3; i; i--, vi++){
+         S_clip_vertex &cv = clip_verts_buf[*vi];
+         if(cv.index < 0){
+            cv.index = vert_index;
+            *vi = vert_index++;
+         }else
+            *vi = (unsigned short)cv.index;
+      }
+   }
+   if(clip_faces_added_a){
+      unsigned short *vi = pClippedFacesA[ClippedFaceNumA].vertex;
+                              //LS3D tests ClippedFaceNum here
+      if(ClippedFaceNum > clip_faces_size){
+         ClippedFaceNumA += clip_faces_added_a;
+         dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
+         return false;
+      }
+      ClippedFaceNumA += clip_faces_added_a;
+      for(int i = clip_faces_added_a * 3; i; i--, vi++){
+         S_clip_vertex &cv = clip_verts_buf[*vi];
+         if(cv.index < 0){
+            cv.index = vert_index;
+            *vi = vert_index++;
+            ClippedVertAPos += cv.pos;
+         }else
+            *vi = (unsigned short)cv.index;
+      }
+   }
+   int num_out = vert_index;
+   if(num_out > CLIP_MAX_VERTS){
+      dbgPrintf("!! Too many result vertices:%d  ClipThisMesh()  clipper.cpp", num_out);
+      ClippedFaceNum -= clip_faces_added;
+      ClippedFaceNumA -= clip_faces_added_a;
+      return false;
+   }
+   if(clipped_verts_size < num_out){
+      if(num_out < CLIP_MIN_VERTS)
+         num_out = CLIP_MIN_VERTS;
+      S_vector *out_verts = new S_vector[num_out];
+      if(!out_verts){
+         dbgPrintf("!! Out of memory  ClipThisMesh()  result vertices:%d  clipper.cpp", num_out);
+         return false;
+      }
+      if(ClippedVertNum)
+         memcpy(out_verts, pClippedVerts, ClippedVertNum * sizeof(S_vector));
+      delete[] pClippedVerts;
+      pClippedVerts = out_verts;
+      clipped_verts_size = num_out;
+   }
+   int num_used = 0;
+   const S_clip_vertex *cv = clip_verts_buf;
+   for(int j = clip_verts_num; j; j--, cv++){
+      if(cv->index >= 0){
+         pClippedVerts[cv->index] = cv->pos;
+         ++num_used;
+      }
+   }
+   ClippedVertNum += num_used;
+   if(ClippedVertNum > clipped_verts_size){
+      dbgPrintf("!! Too many vertices of projector/shadow (clipping.cpp)");
+      return false;
    }
    return true;
 }

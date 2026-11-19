@@ -20,7 +20,6 @@ extern bool m_DisableSleeping;   //IGraph.cpp; IGraph doesn't sleep while a file
 
 LS3D_CALLBACK_PROC *pLoadCallback;
 unsigned int LoadCBflags;
-void *LoadCbContext;
 
 static float progress_reported;  //last progress sent to the callback (name is a guess)
 static float progress_current;   //copy of the last reported progress (name is a guess)

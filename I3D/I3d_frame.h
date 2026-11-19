@@ -400,7 +400,8 @@ public:
    virtual void I3DAPI SetWorldPosDir(const S_vector &pos, const S_vector &dir, float roll);
    virtual void I3DAPI SetDir(const S_vector &dir, float roll);
    virtual void I3DAPI SetWorldDir(const S_vector &dir, float roll);
-   virtual void I3DAPI Tick(int time);
+// LS3DF 0x10005240
+   virtual void I3DAPI Tick(int time){}
    virtual void I3DAPI Update();
    virtual void I3DAPI SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask);
    virtual LS3D_RESULT I3DAPI SetProperty(const char *prop);

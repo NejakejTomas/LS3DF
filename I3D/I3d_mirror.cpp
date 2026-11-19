@@ -9,7 +9,7 @@
 #include "I3D\I3d_object.h"
 #include <string.h>
 
-extern unsigned int RenderNumber;   //render.cpp
+extern unsigned int RenderNumber;   //I3d_driver.cpp
 extern float FOVDistCorrection;  //LS3D name; set by the render code
 extern int renderState[];        //I3d_driver.cpp (public in LS3D: ?renderState@@3PAHA)
                               //from rw_data.dll and the loader (not decompiled yet)

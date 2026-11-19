@@ -12,14 +12,14 @@
 
 #define ENGINE_VERSION 395    //name is a guess; GetEngineVersion, TEV
 
-                              //engine singletons (LS3DF 0x101c5294, 0x101c5298, 0x101c529c)
-IGraph *pGlobalIGraph;
-I3D_driver *pI3DDriver;
-ISND_driver *pISndDriver;
-
+                              //explicitly initialized: LS3DF has them after the other globals, in this order
                               //true = dbgPrintf writes nothing (LS3DF 0x101c5293; set by the driver init
                               // at 0x1001591c; name is a guess, not in LS3D)
-bool dbg_log_disabled;
+bool dbg_log_disabled = false;
+                              //engine singletons (LS3DF 0x101c5294, 0x101c5298, 0x101c529c)
+IGraph *pGlobalIGraph = NULL;
+I3D_driver *pI3DDriver = NULL;
+ISND_driver *pISndDriver = NULL;
 
                               //full name of the log file, made on the first dbgPrintf (LS3DF 0x101c5048;
                               // size: I3DGetResultMessage's buffer follows at 0x101c5148)
@@ -151,7 +151,7 @@ const char *__cdecl I3DGetResultMessage(LS3D_RESULT r){
    case I3DERR_LIMITEXCEEDED: return "Some limit of engine is exceeded";
    }
    static char buf[64];       //LS3DF 0x101c5148; size not known
-   sprintf(buf, "Unknown result 0x%x", r);
+   sprintf(buf, "Unknown result:0x%x", r);
    return buf;
 }
 
@@ -263,9 +263,9 @@ S_vector UnitVector(1.0f, 1.0f, 1.0f);
 S_vector ZeroVector(0.0f, 0.0f, 0.0f);
 
 //----------------------------
-                              //error callback, called by ReportError (LS3DF 0x101c55f0; name is a guess,
-                              // nothing in LS3DF sets it)
-void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);
+                              //error callback, called by ReportError (name is a guess, nothing in LS3DF sets it);
+                              // defined in IGraph.cpp: LS3DF has it among that object's globals
+extern void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);
 
 //----------------------------
 

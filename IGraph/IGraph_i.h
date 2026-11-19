@@ -130,26 +130,6 @@ inline int FloatAsInt(float f){
 }
 
 //----------------------------
-                              //set the color operation of texture stage 0 if it changed
-// LS3DF 0x1000ac30
-inline void setNewColorOp(D3DTEXTUREOP op){
-   if(m_CurrColorOp != op){
-      m_CurrColorOp = op;
-      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, op);
-   }
-}
-
-//----------------------------
-                              //set the alpha operation of texture stage 0 if it changed
-// LS3DF 0x1000ac60
-inline void setNewAlphaOp(D3DTEXTUREOP op){
-   if(m_CurrAlphaOp != op){
-      m_CurrAlphaOp = op;
-      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, op);
-   }
-}
-
-//----------------------------
                               //set D3DRS_CLIPPING if the clip state changed; clipping is on for state 1
 // LS3DF 0x100333d0
 inline void setNewClipState(CLIP_STATE state){
@@ -225,6 +205,27 @@ inline void setNewBlendState(BLEND_STATE state){
       }
    }
 }
+
+//----------------------------
+                              //set the color operation of texture stage 0 if it changed
+// LS3DF 0x1000ac30
+inline void setNewColorOp(D3DTEXTUREOP op){
+   if(m_CurrColorOp != op){
+      m_CurrColorOp = op;
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, op);
+   }
+}
+
+//----------------------------
+                              //set the alpha operation of texture stage 0 if it changed
+// LS3DF 0x1000ac60
+inline void setNewAlphaOp(D3DTEXTUREOP op){
+   if(m_CurrAlphaOp != op){
+      m_CurrAlphaOp = op;
+      m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, op);
+   }
+}
+
 
 //----------------------------
                               //set the D3D cull mode if it changed; D3DCULL_CCW uses m_CullMode

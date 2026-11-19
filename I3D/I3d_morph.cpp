@@ -708,6 +708,24 @@ int MorphDef::Release(){
 
 //----------------------------
 
+// LS3DF 0x10036710
+morph_region::morph_region():
+   num_vertices(0),
+   indices(NULL),
+   vertices(NULL)
+{}
+
+//----------------------------
+
+// LS3DF 0x10036720
+morph_region::~morph_region(){
+   delete[] indices;
+   if(vertices)
+      _aligned_free(vertices);
+}
+
+//----------------------------
+
 // LS3DF 0x10036750
 void I3D_morph::LoadImage(){
    flags &= ~MORPHF_0004;

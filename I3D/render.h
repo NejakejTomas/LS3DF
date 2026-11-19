@@ -95,10 +95,6 @@ struct ADD_FG_HELP_STRUCT{
    }
 };
 
-                              //render.cpp; render list of the frame; 16-byte aligned (LS3DF: functions with
-                              // stack parameters that use it get an ebp frame and no ebx, e.g. PrecacheScene)
-extern _MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;
-
 //----------------------------
                               //element of ADD_PRTE_HELP_STRUCT::elements (LS3D name; member names are guesses)
 struct RENDER_PRTE_HELP_STRUCT{
@@ -139,6 +135,10 @@ extern unsigned int RenderNumber;  //incremented by each I3D_driver::Render (the
 extern unsigned int RenderNumberMinus1;
 extern float FOVDistCorrection;    //(PI / 2) / camera FOV
 extern float FOVDistCorrection2;   //FOVDistCorrection squared
+                              //render.cpp; render list of the frame; 16-byte aligned (LS3DF: functions with
+                              // stack parameters that use it get an ebp frame and no ebx, e.g. PrecacheScene);
+                              // declared after FOVDistCorrection: LS3DF's .bss order (docs/codegen.md)
+extern _MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;
                               //a value read as float or as int (LS3D name, from the mangled name of
                               // RSLodQuality; members are ours: the float is read through an inline function,
                               // I3D_singlemesh::m_AddFGroups needs its inline weight)

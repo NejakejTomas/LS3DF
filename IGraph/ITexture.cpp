@@ -23,17 +23,16 @@ static const unsigned short TEX_FILE_VERSION = 1;  //LS3DF 0x1009d8d2
 
                               //texture manager; names from LS3D publics
 ITexture *m_RequestRingArray[256];  //LS3DF 0x101c5dc8
-// LS3DF 0x1007a5c0 `dynamic initializer for 'm_CreatedTextureList''
-C_list<CREATED_TEXTURE> m_CreatedTextureList[3];  //LS3DF 0x101c61c8
+extern C_list<CREATED_TEXTURE> m_CreatedTextureList[];  //defined before ReleaseAllManagedTextures
                               //system memory copy of each size class (LS3DF 0x101c6208; not in LS3D, name is
                               // a guess)
 CREATED_TEXTURE m_SysMemTexture[3];
-// LS3DF 0x1007a570 `dynamic initializer for 'm_ManagedTextureList''
-C_list<MANAGED_TEXTURE*> m_ManagedTextureList(0x400);  //LS3DF 0x101c628c
-int m_CurrentRingStart;            //LS3DF 0x101c629c
-int m_CurrentRingEnd;              //LS3DF 0x101c62a0
-int m_CurrentRingCnt;              //LS3DF 0x101c62a4
-int m_CurrentAllocatedVRAM[3];     //LS3DF 0x101c62a8, bytes in m_CreatedTextureList[i]
+extern C_list<MANAGED_TEXTURE*> m_ManagedTextureList;  //defined before ReleaseAllManagedTextures
+                              //explicitly initialized: LS3DF has them after the other globals, in this order
+int m_CurrentRingStart = 0;        //LS3DF 0x101c629c
+int m_CurrentRingEnd = 0;          //LS3DF 0x101c62a0
+int m_CurrentRingCnt = 0;          //LS3DF 0x101c62a4
+int m_CurrentAllocatedVRAM[3] = {0, 0, 0};   //LS3DF 0x101c62a8, bytes in m_CreatedTextureList[i]
                               //per size class: bytes to allocate, texture size
 int m_MaxAllocatedVRAM[3] = { 0x100000, 0x100000, 0x100000 };  //LS3DF 0x100aae58
 int m_TextureLevelSize[3] = { 256, 128, 64 };  //LS3DF 0x100aae64
@@ -2049,6 +2048,12 @@ bool CompressTexture(const char *name, int format, IDirect3DSurface8 *src, IDire
    dst->UnlockRect();
    return true;
 }
+
+                              //defined here: LS3DF has their initializers before ReleaseAllManagedTextures
+// LS3DF 0x1007a570 `dynamic initializer for 'm_ManagedTextureList''
+C_list<MANAGED_TEXTURE*> m_ManagedTextureList(0x400);  //LS3DF 0x101c628c
+// LS3DF 0x1007a5c0 `dynamic initializer for 'm_CreatedTextureList''
+C_list<CREATED_TEXTURE> m_CreatedTextureList[3];  //LS3DF 0x101c61c8
 
 //----------------------------
 

@@ -146,11 +146,18 @@ if ($LASTEXITCODE) { throw 'vorbisfile.lib failed' }
 
 $sources = Get-Content (Join-Path $PSScriptRoot 'sources.txt') | Where-Object { $_.Trim() -and -not $_.StartsWith('#') }
 $objects = @()
+$noPchSources = @('I3D\I3d_area.cpp', 'I3D\load4ds.cpp')
+# A pch left from the last build would be used by the first files: mmgr.cpp (no #include) writes an empty one, which
+# every later /YX compile uses and never replaces (= no pch). Start each build without one, as a full rebuild.
+Remove-Item -LiteralPath "$output\LS3DF.pch" -ErrorAction SilentlyContinue
 foreach ($source in $sources) {
     $object = Join-Path $output ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj')
     # /YX (automatic precompiled header, a VC6 project default): changes the order in which the functions of a unit
     # are compiled, and with it the code of functions that pass addresses of locals to inline functions.
-    & cl.exe @compileFlags /YX "/Fp$output\LS3DF.pch" "/Fo$object" (Join-Path $PSScriptRoot $source)
+    # Files without a pch (a per-file project setting): LS3DF has their header initializers first, and the next
+    # files still in the pch (any form in the source that keeps a file out of the pch empties it for the next ones).
+    $pch = if ($noPchSources -contains $source) { @() } else { @('/YX', "/Fp$output\LS3DF.pch") }
+    & cl.exe @compileFlags @pch "/Fo$object" (Join-Path $PSScriptRoot $source)
     if ($LASTEXITCODE) { throw "compile failed: $source" }
     $objects += $object
 }

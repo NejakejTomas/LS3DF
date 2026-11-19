@@ -72,10 +72,12 @@ public:
    virtual bool I3DAPI CheckPoint(const S_vector &pos);
 
 //----------------------------
-   virtual void I3DAPI SetSwitchFadeTime(unsigned int time);
+// LS3DF 0x10005250
+   virtual void I3DAPI SetSwitchFadeTime(unsigned int time){ switch_fade_time = (time > 1) ? time : 1; }
 
 //----------------------------
-   virtual unsigned int I3DAPI GetSwitchFadeTime();
+// LS3DF 0x10005280
+   virtual unsigned int I3DAPI GetSwitchFadeTime(){ return switch_fade_time; }
 };
 
 #endif   //!GHIDRA_TYPES

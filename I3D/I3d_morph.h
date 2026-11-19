@@ -32,14 +32,8 @@ struct morph_region{
    unsigned short *indices;   //[num_vertices], vertex indices in the mesh level; freed with delete
                               //[num_vertices][morphBase::m_numLevels]; freed with _aligned_free
    S_morph_vertex *vertices;
-// LS3DF 0x10036710
-   morph_region(): num_vertices(0), indices(NULL), vertices(NULL){}
-// LS3DF 0x10036720
-   ~morph_region(){
-      delete[] indices;
-      if(vertices)
-         _aligned_free(vertices);
-   }
+   morph_region();
+   ~morph_region();
 };
 
 //----------------------------

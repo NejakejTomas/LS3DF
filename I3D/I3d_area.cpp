@@ -26,23 +26,6 @@ I3D_area::I3D_area():
    switch_fade_time = 500;
 }
 
-// LS3DF 0x10005240
-void I3D_frame::Tick(int time){
-}
-
-//----------------------------
-
-// LS3DF 0x10005250
-void I3D_area::SetSwitchFadeTime(unsigned int time){
-   switch_fade_time = (time > 1) ? time : 1;
-}
-
-//----------------------------
-
-// LS3DF 0x10005280
-unsigned int I3D_area::GetSwitchFadeTime(){
-   return switch_fade_time;
-}
 
 //----------------------------
 

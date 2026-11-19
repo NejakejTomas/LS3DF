@@ -11,6 +11,10 @@
 #define RGB_TO_1555(r, g, b)  (unsigned short)(0x8000 | ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3))
 #define RGB_TO_565(r, g, b)   (unsigned short)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))
 
+                              //all lightmap textures, sorted by the free area (rect_area; name is a guess)
+// LS3DF 0x1005d010 `dynamic initializer for 'tex_blocks''
+static C_list<TEXBL_STRUCT> tex_blocks(3);
+
 //----------------------------
 
                               //inlined in LS3DF (no copy left after linking)
@@ -115,12 +119,6 @@ LightMap::LightMap():
    texture = NULL;
    rect_infos = NULL;
 }
-
-//----------------------------
-
-                              //all lightmap textures, sorted by the free area (rect_area; name is a guess)
-// LS3DF 0x1005d010 `dynamic initializer for 'tex_blocks''
-static C_list<TEXBL_STRUCT> tex_blocks(3);
 
 //----------------------------
 

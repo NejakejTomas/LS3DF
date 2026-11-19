@@ -1,6 +1,3 @@
-#ifndef NO_LINE_DIRECTIVES
-#line 3 "C:\\MyProjects\\engine8\\I3D\\VBManager.cpp"
-#endif
 // Vertex buffer manager (LS3DF.dll, game 1.2). See VBManager.h.
 
 #include "I3D\VBManager.h"
@@ -9,6 +6,9 @@
 #include <dxerr8.h>
 #include <string.h>
 #include <assert.h>
+#ifndef NO_LINE_DIRECTIVES
+#line 11 "C:\\MyProjects\\engine8\\I3D\\VBManager.cpp"
+#endif
 
 // LS3DF 0x10068880 `dynamic initializer for 'cVBMan''
 // LS3DF 0x100688a0 `dynamic atexit destructor for 'cVBMan''

@@ -49,12 +49,7 @@ class I3D_particle_element_render: public I3D_visual{
                               //vertex color of a particle element: its color and alpha (name is ours)
    static inline unsigned int GetElementColor(I3D_part_element_base *pe);
 public:
-   I3D_particle_element_render(){
-      mesh_vertices.Clear();
-      mesh_indices.Clear();
-      quad_vertices.Clear();
-      quad_indices.Clear();
-   }
+   I3D_particle_element_render();
 // LS3DF 0x1003cc80 I3D_particle_element_render::`scalar deleting destructor'
    virtual ~I3D_particle_element_render();
    virtual void m_AddFGroups();

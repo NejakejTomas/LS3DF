@@ -1,6 +1,3 @@
-#ifndef NO_LINE_DIRECTIVES
-#line 3 "C:\\MyProjects\\engine8\\I3D\\IBManager.cpp"
-#endif
 // Index buffer manager (LS3DF.dll, game 1.2). See IBManager.h.
 
 #include <windows.h>
@@ -12,6 +9,9 @@
 #include "I3D\I3d_driver.h"
 #include "IGraph\IGraph_i.h"
 #include "I3D\IBManager.h"
+#ifndef NO_LINE_DIRECTIVES
+#line 14 "C:\\MyProjects\\engine8\\I3D\\IBManager.cpp"
+#endif
 
 // LS3DF 0x1005aad0 `dynamic initializer for 'cIBMan''
 // LS3DF 0x1005aaf0 `dynamic atexit destructor for 'cIBMan''

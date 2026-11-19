@@ -23,7 +23,8 @@ struct S_land_vertex{
 };
 
 int I3D_landscape::m_NextTriNode;
-TRI_TREE_NODE I3D_landscape::m_TriPool[LAND_POOL_SIZE];
+                              //explicitly initialized: LS3DF has it after the other globals of the object
+TRI_TREE_NODE I3D_landscape::m_TriPool[LAND_POOL_SIZE] = {0};
 
 static ITexture *land_tex[4], *land_detail_tex;
 static IDirect3DVertexBuffer8 *land_vb;
@@ -442,11 +443,5 @@ void I3D_landscape::m_Render(){
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
 }
 
-//----------------------------
-
-// LS3DF 0x100201d0
-unsigned char I3D_landscape::GetHeight(int x, int y){
-   return height_map[y * LAND_MAP_SIZE + x];
-}
 
 //----------------------------

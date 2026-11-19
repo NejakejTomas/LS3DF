@@ -28,6 +28,16 @@ I3D_material::I3D_material(){
 }
 
 //----------------------------
+                              //~I3D_anim_material inlines it (/Ob2)
+// LS3DF 0x1002aec0
+I3D_material::~I3D_material(){
+   if(texture)
+      texture->Release();
+   if(env_texture)
+      env_texture->Release();
+}
+
+//----------------------------
 
 // LS3DF 0x1002aef0
 int I3D_material::Release(){

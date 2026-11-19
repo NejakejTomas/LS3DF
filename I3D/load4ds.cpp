@@ -42,9 +42,12 @@ int LoadFramu;
 I3D_material *LoadMaterialy[LOAD_MAX_MATERIALS];
 int LoadMaterialu;
 int LoadAnimCount;
-LS3D_RESULT ImageErrFlg;
-int LoadImageHandle = -1;
-const char *ImageFileName;
+                              //defined here, not in Load.cpp: LS3D and LS3DF have it among this object's globals
+void *LoadCbContext;
+                              //explicitly initialized: LS3DF has them after the other globals, in this order
+LS3D_RESULT ImageErrFlg = I3D_OK;   //LS3DF 0x101c3be4
+int LoadImageHandle = 0;      //LS3DF 0x101c3bfc
+const char *ImageFileName = NULL;   //LS3DF 0x101c3c04
 // LS3DF 0x10060c60 `dynamic initializer for 'LoadTargetList''
 C_list<I3D_target*> LoadTargetList;
 

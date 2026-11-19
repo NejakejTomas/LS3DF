@@ -78,12 +78,7 @@ public:
                               // -2000 by the constructor; name is a guess)
    int vertex_change_count;
 
-                              //out of line in LS3D (??0SMeshLod@@QAE@XZ), inlined in LS3DF
-   SMeshLod(){
-      joint_data = NULL;
-      vertices.Clear();
-      vertex_change_count = -2000;
-   }
+   SMeshLod();
 // LS3DF 0x10056ad0 SMeshLod::`scalar deleting destructor'
    virtual ~SMeshLod();
 };

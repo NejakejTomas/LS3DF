@@ -1,6 +1,3 @@
-#ifndef NO_LINE_DIRECTIVES
-#line 3 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
-#endif
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdio.h>
@@ -22,6 +19,9 @@
 #include <dxerr8.h>
 #include <string.h>
 #include <time.h>
+#ifndef NO_LINE_DIRECTIVES
+#line 24 "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp"
+#endif
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaSeek@12, _dtaClose@4)
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
@@ -83,22 +83,33 @@ unsigned int m_HardwareCaps;       //LS3DF 0x101c563c
 D3DFORMAT m_TexturePixelFormat;    //LS3DF 0x101c5638
 D3DFORMAT m_DXTTexturePixelFormat; //LS3DF 0x101c540c, 0 = no DXT format
 IDirectInputDevice8 *m_pDIMouse8;  //LS3DF 0x101c595c
-bool m_MouseInitIsOK;              //LS3DF 0x101c59b2
+                              //explicitly initialized: LS3DF has them after the other globals of the
+                              // object, in this order (docs/codegen.md, "Order of globals in .bss")
+bool m_Sleeping = false;           //LS3DF 0x101c59ac, window inactive (IGINIT_SUSPEND_INACTIVE)
+bool m_DisableSleeping = false;    //LS3DF 0x101c59ad
+unsigned short m_TextureUID = 0;   //LS3DF 0x101c59ae
+bool m_InitIsOK = false;           //LS3DF 0x101c59b0
+bool m_KeyboardInitIsOK = false;   //LS3DF 0x101c59b1
+bool m_MouseInitIsOK = false;      //LS3DF 0x101c59b2
+bool m_SceneBegun = false;         //LS3DF 0x101c59b3
+unsigned long m_TransVS = 0;       //LS3DF 0x101c59b4
+unsigned long m_LVertexVS = 0;     //LS3DF 0x101c59b8
+unsigned long m_LVertex2VS = 0;    //LS3DF 0x101c59bc
+unsigned long m_RenderPropsStateBlock = 0;   //LS3DF 0x101c59c0
+                              //FPS counter drawn by Present (names are guesses)
+unsigned int m_FPSFrameCount = 0;  //LS3DF 0x101c59c4, frames since m_FPSTime
+unsigned int m_FPS = 0;            //LS3DF 0x101c59c8
+bool m_ShowFPS = false;            //LS3DF 0x101c59cc, switched by UpdateKeyboardData
+bool m_F11Switch = false;          //LS3DF 0x101c59cd, switched by UpdateKeyboardData; nothing reads it (name is a guess)
+bool m_TextureManagerThreadCanRun = false;   //LS3DF 0x101c59ce
+HANDLE m_hTextureManager = NULL;   //LS3DF 0x101c59d0
 unsigned int m_InternalTimer;      //LS3DF 0x101c52b8
 CRITICAL_SECTION m_TextureManagerCriticalSection;  //LS3DF 0x101c52a0
 VERTEX_FORMAT m_CurrVertexFormat;  //LS3DF 0x101c5480
-unsigned long m_TransVS;           //LS3DF 0x101c59b4
-unsigned long m_LVertexVS;         //LS3DF 0x101c59b8
-unsigned long m_LVertex2VS;        //LS3DF 0x101c59bc
 unsigned char m_KeyboardData[256]; //LS3DF 0x101c5300, DirectInput keyboard state
 IDirectInputDevice8 *m_pDIKeyboard8;  //LS3DF 0x101c5434
 DIMOUSESTATE m_MouseData;          //LS3DF 0x101c56f0
 IDirect3DDevice8 *m_pD3DDevice8;   //LS3DF 0x101c597c
-bool m_KeyboardInitIsOK;           //LS3DF 0x101c59b1
-bool m_SceneBegun;                 //LS3DF 0x101c59b3
-bool m_InitIsOK;                   //LS3DF 0x101c59b0
-unsigned short m_TextureUID;       //LS3DF 0x101c59ae
-unsigned long m_RenderPropsStateBlock;   //LS3DF 0x101c59c0
 D3DCULL m_CurrCullState;           //LS3DF 0x101c558c
 D3DCULL m_CullMode;                //LS3DF 0x101c5944
 FOG_STATE m_CurrFogState;          //LS3DF 0x101c5930
@@ -140,16 +151,7 @@ D3DFORMAT m_Alpha1TexturePixelFormat;    //LS3DF 0x101c5460
 D3DFORMAT m_AlphaTexturePixelFormat;     //LS3DF 0x101c5464
 D3DFORMAT m_TrueColorTexturePixelFormat; //LS3DF 0x101c52f4, 0 = none
 D3DFORMAT m_DXTAlphaTexturePixelFormat;  //LS3DF 0x101c5700, 0 = none
-bool m_TextureManagerThreadCanRun; //LS3DF 0x101c59ce
-HANDLE m_hTextureManager;          //LS3DF 0x101c59d0
 DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
-bool m_Sleeping;                   //LS3DF 0x101c59ac, window inactive (IGINIT_SUSPEND_INACTIVE)
-bool m_DisableSleeping;            //LS3DF 0x101c59ad
-                              //FPS counter drawn by Present (names are guesses)
-bool m_ShowFPS;                    //LS3DF 0x101c59cc, switched by UpdateKeyboardData
-bool m_F11Switch;                  //LS3DF 0x101c59cd, switched by UpdateKeyboardData; nothing reads it (name is a guess)
-unsigned int m_FPSFrameCount;      //LS3DF 0x101c59c4, frames since m_FPSTime
-unsigned int m_FPS;                //LS3DF 0x101c59c8
 // LS3DF 0x1006bf70 `dynamic initializer for 'm_FPSTime''
 DWORD m_FPSTime = timeGetTime();   //LS3DF 0x101c596c, start of the current second
                               //keyboard (names are guesses)
@@ -158,6 +160,8 @@ unsigned int m_BufferedKey;        //LS3DF 0x101c5478, DIK_... from window messa
 unsigned int m_BufferedAscii;      //LS3DF 0x101c5940, character of m_BufferedKey
 unsigned int m_LastAscii;          //LS3DF 0x101c546c, character of the key ReadKey returned last (GetAscii)
 unsigned int m_BufferedKeys[32];   //LS3DF 0x101c5670, key queue of GetBufferedKey
+                              //called by ReportError (Globals.cpp)
+void (__cdecl *error_callback)(LS3D_RESULT err, int severity, const char *text);   //LS3DF 0x101c55f0
 DIDEVCAPS m_MouseCaps;             //LS3DF 0x101c5640 (LS3D name)
 
 extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
@@ -1111,8 +1115,24 @@ static inline BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_for
 }
 
 //----------------------------
-                              //qsort order of display modes: width, height, then format (higher first)
-static int __cdecl CompareDisplayModes(const void *p1, const void *p2);
+                              //qsort order of display modes: width, height, then format (higher first); defined
+                              // before Init: VC6 emits it right after Init, before the copies, as in LS3DF
+// LS3DF 0x1006fdc0
+static int __cdecl CompareDisplayModes(const void *p1, const void *p2){
+   const D3DDISPLAYMODE &m1 = *(const D3DDISPLAYMODE*)p1;
+   const D3DDISPLAYMODE &m2 = *(const D3DDISPLAYMODE*)p2;
+   if(m1.Width < m2.Width)
+      return -1;
+   if(m1.Width > m2.Width)
+      return 1;
+   if(m1.Height < m2.Height)
+      return -1;
+   if(m1.Height > m2.Height)
+      return 1;
+   if(m1.Format > m2.Format)
+      return -1;
+   return (m1.Format < m2.Format);
+}
 
 //----------------------------
 
@@ -1621,34 +1641,6 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
 
 //----------------------------
 
-// LS3DF 0x1006fdc0
-static int __cdecl CompareDisplayModes(const void *p1, const void *p2){
-   const D3DDISPLAYMODE &m1 = *(const D3DDISPLAYMODE*)p1;
-   const D3DDISPLAYMODE &m2 = *(const D3DDISPLAYMODE*)p2;
-   if(m1.Width < m2.Width)
-      return -1;
-   if(m1.Width > m2.Width)
-      return 1;
-   if(m1.Height < m2.Height)
-      return -1;
-   if(m1.Height > m2.Height)
-      return 1;
-   if(m1.Format > m2.Format)
-      return -1;
-   return (m1.Format < m2.Format);
-}
-
-//----------------------------
-
-// LS3DF 0x1006ff80
-C_string C_string::operator +(const char *s) const{
-   if(!base)
-      return s;
-   int l1 = Size(), l2 = strlen(s);
-   C_string ret;
-   ret.base = new(l1 + l2) C_str_base(base->str, s, l1, l2);
-   return ret;
-}
 
 //----------------------------
 

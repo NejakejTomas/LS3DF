@@ -1,8 +1,8 @@
 // Reference-counted string (LS3DF.dll, game 1.2). Names from LS3D's mangled names (C_string, C_string::C_str_base);
 // the file name is a guess. The small methods are inline (LS3DF's ~ITexture inlines ~C_string); VC6 emits their
 // not-inlined copies in the object that uses them first (LS3D/LS3DF: inside IGraph's code). operator= (const char*)
-// and operator[] are inlined in IGraph::CreateITexture and called elsewhere. operator+ is never inlined, so it is
-// defined in IGraph.cpp, where its code is.
+// and operator[] are inlined in IGraph::CreateITexture and called elsewhere. operator+ is never inlined; it is
+// defined before operator[] (LS3DF's copy order).
 
 #ifndef __C_STRING_H
 #define __C_STRING_H
@@ -19,9 +19,6 @@ class C_string{
       char str[1];
 
       static void *operator new(size_t, size_t len){ return ::operator new(sizeof(int) * 2 + len + 1); }
-                              //out-of-line copy: called by the unwind funclets of IGraph::CreateITexture
-// LS3DF 0x1006fed0
-      static void operator delete(void *p, size_t){ ::operator delete(p); }
 //----------------------------
 // LS3DF 0x1006fe20
       C_str_base(const void *src, int len){
@@ -46,6 +43,10 @@ class C_string{
          if(!--ref)
             delete this;
       }
+//----------------------------
+                              //out-of-line copy: called by the unwind funclets of IGraph::CreateITexture
+// LS3DF 0x1006fed0
+      static void operator delete(void *p, size_t){ ::operator delete(p); }
    } *base;
 
 public:
@@ -104,8 +105,16 @@ public:
                               //empty string: the address of the NULL base pointer (a zero dword)
    operator const char*() const{ return base ? base->str : (const char*)&base; }
    unsigned int Size() const{ return base ? base->size : 0; }
-                              //not inline: called from other files; defined in IGraph.cpp
-   C_string operator +(const char *s) const;
+                              //inline, but never inlined (too big); its copy is in IGraph's code
+// LS3DF 0x1006ff80
+   C_string operator +(const char *s) const{
+      if(!base)
+         return s;
+      int l1 = Size(), l2 = strlen(s);
+      C_string ret;
+      ret.base = new(l1 + l2) C_str_base(base->str, s, l1, l2);
+      return ret;
+   }
 //----------------------------
 // LS3DF 0x10070100
    char &operator [](int i){

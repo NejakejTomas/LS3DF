@@ -134,9 +134,10 @@ AM_MEDIA_TYPE *pMedTypes[20];
 ULONG MedTypeCnt;
 ULONG PinCnt;
 IPin *pPinArray[20];
-IBaseFilter *pAVISplitter;    //bug of the original: released, but never set back to NULL
-IEnumMediaTypes *pEnumMTypes;
-IEnumPins *pEnumPins;
+                              //explicitly initialized: LS3DF has them after the other globals, in this order
+IBaseFilter *pAVISplitter = NULL;   //bug of the original: released, but never set back to NULL
+IEnumMediaTypes *pEnumMTypes = NULL;
+IEnumPins *pEnumPins = NULL;
 
 //----------------------------
 
