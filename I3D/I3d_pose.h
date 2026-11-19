@@ -44,6 +44,12 @@ class I3D_pose{
 // Not inline in LS3D (?SetName@I3D_pose@@QAEXPBD@Z); LS3DF inlines it into I3D_pose_set::AddPose.
    inline void SetName(const char *new_name);
 public:
+                              //names as Insanity3D's I3D_anim_pose (GetScale1 ours); the inline weight of their
+                              // calls gives LS3DF's inline decisions in I3D_interpolator::Update
+   inline unsigned int GetFlags() const{ return flags; }
+   inline const S_vector &GetPos1() const{ return pos; }
+   inline const S_vector &GetScale1() const{ return scale; }
+
    virtual int I3DAPI Release();
    virtual void I3DAPI Clear();
    virtual void I3DAPI SetPos(const S_vector*);

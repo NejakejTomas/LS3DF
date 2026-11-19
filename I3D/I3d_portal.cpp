@@ -1240,8 +1240,9 @@ near_plane3:
                               // the corners of the near plane without a portal), then add the frames of the
                               // sector that are in view
                               //not 100%: register use, stack layout and inline decisions differ; the logic is the
-                              // same. Ours shares 'center +- dy' between corners, LS3DF doesn't (it computes
-                              // center, then dx, dy on the FPU). The calls match only with the backdrop's view
+                              // same. LS3DF computes center first (fld; fmul; fadd per member), then dx, dy on
+                              // the FPU; center by members moves inline decisions. c2 is written with dx first:
+                              // otherwise VC6 shares 'center - dy' with c0 (LS3DF doesn't). The calls match only with the backdrop's view
                               // normal by components (inline weight; LS3DF copies it through a pointer as in the
                               // other modes, guess, todo). Corner operators (c0 = center - dy - dx) run out of
                               // inline budget
@@ -1267,9 +1268,9 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
       c1.x = center.x + dy.x + dx.x;
       c1.y = center.y + dy.y + dx.y;
       c1.z = center.z + dy.z + dx.z;
-      c2.x = center.x - dy.x + dx.x;
-      c2.y = center.y - dy.y + dx.y;
-      c2.z = center.z - dy.z + dx.z;
+      c2.x = center.x + dx.x - dy.x;
+      c2.y = center.y + dx.y - dy.y;
+      c2.z = center.z + dx.z - dy.z;
       c3.x = center.x + dy.x - dx.x;
       c3.y = center.y + dy.y - dx.y;
       c3.z = center.z + dy.z - dx.z;
