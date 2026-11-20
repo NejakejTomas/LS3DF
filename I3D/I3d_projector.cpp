@@ -41,13 +41,13 @@ I3D_projector::I3D_projector(){
    num_faces[0] = 0;
    num_faces[1] = 0;
    render_fg = NULL;
-   projector_lock = (I3D_LOCK)0;
+   projector_lock = LOCKLEVEL_NONE;
                               //sphere around the box
    bound_volume.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
    bound_volume.bsphere.radius = (float)sqrt(1.0 + 1.0 + .5 * .5);
    sort_pos = zero_vec;
    color = UnitVector;
-   mode = (PROJECTOR_MODE)0;
+   mode = PRJMODE_ADD;
    last_change_count = -1;
    last_num_receivers = 0;
    last_receivers_sum = 0;
@@ -388,9 +388,9 @@ I3D_object *recList[MAX_PROJECTOR_RECEIVERS];  //LS3D type; also used by ShadowV
 void I3D_projector::ProcessRecList(){
 
    BeginClipping();
-                              //renderState[60]: offset of the projection off the faces (a float)
-   int offset = renderState[60];
-   if(mode == 0 || mode == 4 || mode == 8)
+                              //renderState[RS_PROJECTOR_OFFSET]: offset of the projection off the faces (a float)
+   int offset = renderState[RS_PROJECTOR_OFFSET];
+   if(mode == PRJMODE_ADD || mode == PRJMODE_ADD_FADE_DEPTH || mode == PRJMODE_ADD_FADE_MIDDLE)
       SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, I3DIntAsFloat(offset), 0.0f, reverse_factor);
    else
       SetClipParams(GetInvGeoMatrix(), GetGeoMatrix(), orthogonal, I3DIntAsFloat(offset), I3DIntAsFloat(offset),
@@ -503,28 +503,28 @@ void I3D_projector::ProcessRecList(){
    int i;
    if(orthogonal){
       switch(mode){
-      case 4:
+      case PRJMODE_ADD_FADE_DEPTH:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_ORTHO();
             PRJ_FADE_DEPTH();
             PRJ_COLOR_FADE();
          }
          break;
-      case 8:
+      case PRJMODE_ADD_FADE_MIDDLE:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_ORTHO();
             PRJ_FADE_MIDDLE();
             PRJ_COLOR_FADE();
          }
          break;
-      case 5:
+      case PRJMODE_ALPHA_FADE_DEPTH:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_ORTHO();
             PRJ_FADE_DEPTH();
             PRJ_ALPHA_FADE();
          }
          break;
-      case 9:
+      case PRJMODE_ALPHA_FADE_MIDDLE:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_ORTHO();
             PRJ_FADE_MIDDLE();
@@ -545,28 +545,28 @@ void I3D_projector::ProcessRecList(){
       }
    }else{
       switch(mode){
-      case 4:
+      case PRJMODE_ADD_FADE_DEPTH:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_PERSP();
             PRJ_FADE_DEPTH();
             PRJ_COLOR_FADE();
          }
          break;
-      case 8:
+      case PRJMODE_ADD_FADE_MIDDLE:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_PERSP();
             PRJ_FADE_MIDDLE();
             PRJ_COLOR_FADE();
          }
          break;
-      case 5:
+      case PRJMODE_ALPHA_FADE_DEPTH:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_PERSP();
             PRJ_FADE_DEPTH();
             PRJ_ALPHA_FADE();
          }
          break;
-      case 9:
+      case PRJMODE_ALPHA_FADE_MIDDLE:
          for(i = num_vertices; i; i--, vtx++, src++){
             PRJ_VERTEX_PERSP();
             PRJ_FADE_MIDDLE();
@@ -749,7 +749,7 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
       sector = (I3D_sector*)frm;
    }
    mp_sector = sector;
-   projector_lock = (I3D_LOCK)3;
+   projector_lock = LOCKLEVEL_FULL;
    prj_flags |= PRJF_USE_BUFFERS;
    num_receivers = 0;
    mp_receiver = recList;
@@ -785,15 +785,14 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
 // Add the visuals in frm's subtree that the projector shines on to recList (name is ours).
 // LS3DF 0x100483e0
 void FindReceiversR(I3D_frame *frm){
-                              //byte read as in LS3DF
-   if(!(*(unsigned char*)&frm->frm_flags & FRMF_ON))
+   if(!frm->IsOn())
       return;
    const I3D_bbox &bbox = frm->GetHRBoundVolW().bbox;
                               //the world boxes must overlap
    if(bbox.min.x > mp_bbox->max.x || bbox.min.y > mp_bbox->max.y || bbox.min.z > mp_bbox->max.z ||
       bbox.max.x < mp_bbox->min.x || bbox.max.y < mp_bbox->min.y || bbox.max.z < mp_bbox->min.z)
       return;
-   switch(frm->type){
+   switch(frm->GetType()){
    case FRAME_VISUAL:
       {
          I3D_visual *vis = (I3D_visual*)frm;
@@ -836,7 +835,7 @@ void FindReceiversR(I3D_frame *frm){
       break;
    }
    if(!(mp_flags & MPF_NO_CHILDREN)){
-      for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
+      for(I3D_frame *child = frm->GetFirstChild(); child; child = child->GetNextSibling())
          FindReceiversR(child);
    }
 }
@@ -849,15 +848,15 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       return;
    setNewColorOp(D3DTOP_MODULATE);
    setNewColorOp1(D3DTOP_DISABLE);
-   setNewAlphaState((ALPHA_STATE)1);
-   if(mode == 0 || mode == 4 || mode == 8)
-      setNewBlendState((BLEND_STATE)2);
+   setNewAlphaState(ALPHASTATE_BLEND);
+   if(mode == PRJMODE_ADD || mode == PRJMODE_ADD_FADE_DEPTH || mode == PRJMODE_ADD_FADE_MIDDLE)
+      setNewBlendState(BLENDSTATE_ADD);
    else{
-      setNewBlendState((BLEND_STATE)0);
+      setNewBlendState(BLENDSTATE_ALPHA);
       setNewAlphaOp(D3DTOP_MODULATE);
    }
    setNewCullState(D3DCULL_CCW);
-   setNewClipState((CLIP_STATE)1);
+   setNewClipState(CLIPSTATE_ON);
    if(texture)
       m_pD3DDevice8->SetTexture(0, texture->d3d_texture);
    else

@@ -212,8 +212,7 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 
 //----------------------------
 
-                              //Construct: callback message and its stages (3rd parameter; names are guesses)
-#define LIT_CB_MESSAGE        ((LS3D_CALLBACK_MESSAGE)8)
+                              //Construct: callback stages (3rd parameter of LS3DCB_PROGRESS; names are guesses)
 #define LITCB_START           0     //2nd parameter: 0 (float)
 #define LITCB_PROGRESS        1     //2nd parameter: percent done (float)
 #define LITCB_FILL            3     //filling the empty pixels
@@ -317,7 +316,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
    }
    m_DisableSleeping = true;
    if(cb)
-      (*cb)(LIT_CB_MESSAGE, FloatBits(0.0f), LITCB_START, context);
+      (*cb)(LS3DCB_PROGRESS, FloatBits(0.0f), LITCB_START, context);
    S_lit_level *level = &levels[active_level];
    level->resolution = resolution;
                               //the lights of the object's sector
@@ -414,7 +413,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   group.push_back((unsigned short)i);
                   faces[i].is_free = false;
                   if(cb)
-                     (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, 1), LITCB_GROUP, context);
+                     (*cb)(LS3DCB_PROGRESS, MAKELONG(--faces_left, 1), LITCB_GROUP, context);
                }
             }else{
                group.reset();
@@ -426,7 +425,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      group_normal = faces[i].normal;
                      faces[i].is_free = false;
                      if(cb)
-                        (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, 1), LITCB_GROUP, context);
+                        (*cb)(LS3DCB_PROGRESS, MAKELONG(--faces_left, 1), LITCB_GROUP, context);
                      continue;
                   }
                   for(int k = 0; k < group.size(); k++){
@@ -446,7 +445,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         group.push_back((unsigned short)i);
                         group_normal += faces[i].normal;
                         if(cb){
-                           (*cb)(LIT_CB_MESSAGE, MAKELONG(--faces_left, group.size()), LITCB_GROUP,
+                           (*cb)(LS3DCB_PROGRESS, MAKELONG(--faces_left, group.size()), LITCB_GROUP,
                               context);
                         }
                         faces[i].is_free = false;
@@ -486,7 +485,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                if(cb){
                   int done = group_verts.size();
                   done -= j;
-                  (*cb)(LIT_CB_MESSAGE, MAKELONG(group_verts.size(), done), LITCB_PLANE, context);
+                  (*cb)(LS3DCB_PROGRESS, MAKELONG(group_verts.size(), done), LITCB_PLANE, context);
                }
                const S_vector &pos_j = verts[group_verts[j]].pos;
                S_vector proj_j = pos_j - lm_plane.normal * pos_j.DistanceToPlane(lm_plane);
@@ -586,7 +585,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             ri.data = pixels;
             memset(pixels, 0xff, num_pixels * 3);
                               //sample points of a pixel: num_samples x num_samples
-            float num_samples = (float)renderState[40];
+            float num_samples = (float)renderState[RS_LM_AA_RATIO];
             float sample_start = .5 * (1.0 / num_samples) - .5;
             float sample_step = 1.0 / num_samples;
                               //invented: a local flag instead of LM_DEBUG_LINES; c2 removes its code only
@@ -610,7 +609,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
             ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
             ((void)0); ((void)0); ((void)0); ((void)0);
             if(cb)
-               (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
+               (*cb)(LS3DCB_PROGRESS, FloatBits(progress), LITCB_PROGRESS, context);
             float face_percent = 100.0f / total_faces;
             float group_percent = group.size() * face_percent;
 
@@ -851,7 +850,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                         if((int)(time - last_time) >= 250){
                            progress = ((float)row_start / num_pixels * group_percent + face_percent * done_faces) *
                               .01;
-                           (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
+                           (*cb)(LS3DCB_PROGRESS, FloatBits(progress), LITCB_PROGRESS, context);
                            last_time = time;
                         }
                      }
@@ -871,7 +870,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                   return I3DERR_OUTOFMEM;
                }
                if(cb)
-                  (*cb)(LIT_CB_MESSAGE, 0, LITCB_FILL, context);
+                  (*cb)(LS3DCB_PROGRESS, 0, LITCB_FILL, context);
                unsigned int num_empty;
                do{
                   num_empty = 0;
@@ -952,7 +951,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                }else{
                   if(flags & LITCF_BLUR){
                      if(cb)
-                        (*cb)(LIT_CB_MESSAGE, 0, LITCB_BLUR, context);
+                        (*cb)(LS3DCB_PROGRESS, 0, LITCB_BLUR, context);
                               //copy with a border of empty pixels; this one uses the function's y (LS3DF: one
                               // stack slot with the pixel loop's y), the first copy has its own
                      for(y = 0; y < border_size_y; y++){
@@ -1154,7 +1153,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                      DWORD time = GetTime();
                      if((int)(time - last_time) >= 250){
                         progress = 100.0f / total_faces * num_done * .01f;
-                        (*cb)(LIT_CB_MESSAGE, FloatBits(progress), LITCB_PROGRESS, context);
+                        (*cb)(LS3DCB_PROGRESS, FloatBits(progress), LITCB_PROGRESS, context);
                         last_time = time;
                      }
                   }
@@ -1697,13 +1696,13 @@ void I3D_lit_object::m_AddFGroups(){
             mesh->u_offset, mesh->v_offset);
       }
                               //software T&L: transform the vertices
-      if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+      if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & HWCAPS_HW_TRANSFORM)){
          if(frm_flags & FRMF_CLIP){
             m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mlevel->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)1);
+            setNewClipState(CLIPSTATE_ON);
             m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }else{
@@ -1711,12 +1710,12 @@ void I3D_lit_object::m_AddFGroups(){
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mlevel->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)0);
+            setNewClipState(CLIPSTATE_OFF);
             m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }
                               //vertex fog when the device has no table fog
-         if(!(m_HardwareCaps & 4)){
+         if(!(m_HardwareCaps & HWCAPS_TABLE_FOG)){
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
             FogProcess(dst + offsetof(TLVERTEX2, specular) + 3, (float*)(dst + offsetof(TLVERTEX2, z)),
                sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, 0);
@@ -1763,13 +1762,13 @@ void I3D_lit_object::m_AddFGroups(){
          lp->UpdateUV(LODC_UV1, mlevel->num_vertices, src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh),
             mesh->u_offset, mesh->v_offset);
       }
-      if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+      if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & HWCAPS_HW_TRANSFORM)){
          if(frm_flags & FRMF_CLIP){
             m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mlevel->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)1);
+            setNewClipState(CLIPSTATE_ON);
             m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }else{
@@ -1777,11 +1776,11 @@ void I3D_lit_object::m_AddFGroups(){
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mlevel->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)0);
+            setNewClipState(CLIPSTATE_OFF);
             m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }
-         if(!(m_HardwareCaps & 4)){
+         if(!(m_HardwareCaps & HWCAPS_TABLE_FOG)){
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
             FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
                sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, 0);
@@ -1799,7 +1798,7 @@ void I3D_lit_object::m_AddFGroups(){
       if(changed || lp->light_change_count != AddFGHlpStruct.sector->sct_change_count){
          lp->light_change_count = AddFGHlpStruct.sector->sct_change_count;
          LightingSetSector(AddFGHlpStruct.sector);
-         if(!(m_HardwareCaps & 0x81))
+         if(!(m_HardwareCaps & (HWCAPS_HW_TRANSFORM | HWCAPS_SINGLEPASS)))
             fog_lost = TRUE;
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
                               //light the mesh vertices, then copy the color of each lit vertex
@@ -1810,7 +1809,7 @@ void I3D_lit_object::m_AddFGroups(){
          if(LightingProcess(&light_colors[0], sizeof(unsigned int), mlevel, src, sizeof(I3D_vertex_mesh), this,
             GetInvGeoMatrix(), 0x10, changed, NULL)){
             int i;
-            if(m_HardwareCaps & 1){
+            if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
                LVERTEX2 *v = (LVERTEX2*)dst;
                for(i = 0; i < num_verts; i++){
                   v->diffuse = light_colors[lp->lverts[i].vertex];
@@ -1827,13 +1826,13 @@ void I3D_lit_object::m_AddFGroups(){
          lods[curr_lod] = NULL;
       }
                               //software T&L: transform the positions of the lit vertices
-      if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+      if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & HWCAPS_HW_TRANSFORM)){
          if(frm_flags & FRMF_CLIP){
             m_pD3DDevice8->SetStreamSource(0, lp->lit_vertices.vb, lp->lit_vertices.vbuf->m_Stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             lp->lit_vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)1);
+            setNewClipState(CLIPSTATE_ON);
             m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
             fog_lost = TRUE;
@@ -1842,16 +1841,16 @@ void I3D_lit_object::m_AddFGroups(){
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             lp->lit_vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)0);
+            setNewClipState(CLIPSTATE_OFF);
             m_pD3DDevice8->ProcessVertices(lp->lit_vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
             fog_lost = TRUE;
          }
       }
-      if(fog_lost && !(m_HardwareCaps & 4)){
+      if(fog_lost && !(m_HardwareCaps & HWCAPS_TABLE_FOG)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-         if(m_HardwareCaps & 0x80){
+         if(m_HardwareCaps & HWCAPS_SINGLEPASS){
             FogProcess(dst + offsetof(TLVERTEX2, specular) + 3, (float*)(dst + offsetof(TLVERTEX2, z)),
                sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, 0);
          }else{
@@ -1945,7 +1944,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       if(!mat){
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
          setNewColorOp(D3DTOP_SELECTARG1);
-         setNewAlphaState((ALPHA_STATE)0);
+         setNewAlphaState(ALPHASTATE_OFF);
          m_pD3DDevice8->SetTexture(0, NULL);
          reset = LRFG_RESET_COLORARG1;
       }else{
@@ -1958,22 +1957,22 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             reset |= LRFG_RESET_ADDRESSV;
          }
          if(mat->mat_flags & MATF_80000000){
-            setNewAlphaState((ALPHA_STATE)1);
-            setNewBlendState((BLEND_STATE)1);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ADD_ALPHA);
          }else
          if(mat->mat_flags & MATF_TXT_ALPHA){
-            setNewAlphaState((ALPHA_STATE)1);
+            setNewAlphaState(ALPHASTATE_BLEND);
                               //additive with an emissive color (tested by its bits)
             if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
-               setNewBlendState((BLEND_STATE)0);
+               setNewBlendState(BLENDSTATE_ALPHA);
             else
-               setNewBlendState((BLEND_STATE)1);
+               setNewBlendState(BLENDSTATE_ADD_ALPHA);
          }else
          if(mat->mat_flags & MATF_CKEY){
-            setNewAlphaState((ALPHA_STATE)3);
-            setNewBlendState((BLEND_STATE)0);
+            setNewAlphaState(ALPHASTATE_TEST);
+            setNewBlendState(BLENDSTATE_ALPHA);
          }else
-            setNewAlphaState((ALPHA_STATE)0);
+            setNewAlphaState(ALPHASTATE_OFF);
          setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
          if(fg->texture){
@@ -1983,12 +1982,12 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          }else{
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
             setNewColorOp(D3DTOP_SELECTARG1);
-            setNewAlphaState((ALPHA_STATE)0);
+            setNewAlphaState(ALPHASTATE_OFF);
             m_pD3DDevice8->SetTexture(0, NULL);
             reset |= LRFG_RESET_COLORARG1;
          }
       }
-      if(m_HardwareCaps & 1)
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM)
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
@@ -2012,7 +2011,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       int num_lverts = lp->num_lverts;
       assert(num_lverts);
       if(!mat){
-         setNewAlphaState((ALPHA_STATE)0);
+         setNewAlphaState(ALPHASTATE_OFF);
          m_pD3DDevice8->SetTexture(0, NULL);
       }else{
          if(mat->mat_flags & MATF_CLAMP_U){
@@ -2024,21 +2023,21 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             reset |= LRFG_RESET_ADDRESSV;
          }
          if(mat->mat_flags & MATF_80000000){
-            setNewAlphaState((ALPHA_STATE)1);
-            setNewBlendState((BLEND_STATE)1);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ADD_ALPHA);
          }else
          if(mat->mat_flags & MATF_TXT_ALPHA){
-            setNewAlphaState((ALPHA_STATE)1);
+            setNewAlphaState(ALPHASTATE_BLEND);
             if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
-               setNewBlendState((BLEND_STATE)0);
+               setNewBlendState(BLENDSTATE_ALPHA);
             else
-               setNewBlendState((BLEND_STATE)1);
+               setNewBlendState(BLENDSTATE_ADD_ALPHA);
          }else
          if(mat->mat_flags & MATF_CKEY){
-            setNewAlphaState((ALPHA_STATE)3);
-            setNewBlendState((BLEND_STATE)0);
+            setNewAlphaState(ALPHASTATE_TEST);
+            setNewBlendState(BLENDSTATE_ALPHA);
          }else
-            setNewAlphaState((ALPHA_STATE)0);
+            setNewAlphaState(ALPHASTATE_OFF);
          setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
          if(fg->texture){
@@ -2046,7 +2045,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          }else
             m_pD3DDevice8->SetTexture(0, NULL);
       }
-      if(m_HardwareCaps & 1)
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM)
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
       SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
       m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
@@ -2065,13 +2064,13 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       assert(lp->index_buffer.ib);
       assert(fg->env_texture);
       assert(fg->env_texture->d3d_texture);
-      if(m_HardwareCaps & 0x80){
+      if(m_HardwareCaps & HWCAPS_SINGLEPASS){
                               //single pass: lightmap + vertex light on stage 0, the texture on stage 1
          setNewColorOp(D3DTOP_ADD);
          m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
          if(!mat){
             setNewColorOp1(D3DTOP_DISABLE);
-            setNewAlphaState((ALPHA_STATE)0);
+            setNewAlphaState(ALPHASTATE_OFF);
          }else{
             if(mat->mat_flags & MATF_CLAMP_U){
                m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
@@ -2082,21 +2081,21 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                reset |= LRFG_RESET_ADDRESSV;
             }
             if(mat->mat_flags & MATF_80000000){
-               setNewAlphaState((ALPHA_STATE)1);
-               setNewBlendState((BLEND_STATE)1);
+               setNewAlphaState(ALPHASTATE_BLEND);
+               setNewBlendState(BLENDSTATE_ADD_ALPHA);
             }else
             if(mat->mat_flags & MATF_TXT_ALPHA){
-               setNewAlphaState((ALPHA_STATE)1);
+               setNewAlphaState(ALPHASTATE_BLEND);
                if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
-                  setNewBlendState((BLEND_STATE)0);
+                  setNewBlendState(BLENDSTATE_ALPHA);
                else
-                  setNewBlendState((BLEND_STATE)1);
+                  setNewBlendState(BLENDSTATE_ADD_ALPHA);
             }else
             if(mat->mat_flags & MATF_CKEY){
-               setNewAlphaState((ALPHA_STATE)3);
-               setNewBlendState((BLEND_STATE)0);
+               setNewAlphaState(ALPHASTATE_TEST);
+               setNewBlendState(BLENDSTATE_ALPHA);
             }else
-               setNewAlphaState((ALPHA_STATE)0);
+               setNewAlphaState(ALPHASTATE_OFF);
             setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
             if(fg->texture){
@@ -2105,7 +2104,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
             }else
                setNewColorOp1(D3DTOP_DISABLE);
          }
-         if(m_HardwareCaps & 1)
+         if(m_HardwareCaps & HWCAPS_HW_TRANSFORM)
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          SetVertexFormat(lp->vertices.vbuf->m_VertexFormat);
          m_pD3DDevice8->SetStreamSource(0, vb, lp->vertices.vbuf->m_Stride);
@@ -2119,11 +2118,11 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //multipass: the texture, the lightmap + vertex light blended over it (2x), then
                               // the fog
          setNewColorOp1(D3DTOP_DISABLE);
-         if(m_CurrFogState == 1)
+         if(m_CurrFogState == FOGSTATE_ON)
             m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
          if(!mat){
             m_pD3DDevice8->SetTexture(0, NULL);
-            setNewAlphaState((ALPHA_STATE)0);
+            setNewAlphaState(ALPHASTATE_OFF);
          }else{
                               //bug of the original: the clamp is set on stage 1, but the texture is drawn on
                               // stage 0 here (docs/original-bugs.md)
@@ -2136,21 +2135,21 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                reset |= LRFG_RESET_ADDRESSV;
             }
             if(mat->mat_flags & MATF_80000000){
-               setNewAlphaState((ALPHA_STATE)1);
-               setNewBlendState((BLEND_STATE)1);
+               setNewAlphaState(ALPHASTATE_BLEND);
+               setNewBlendState(BLENDSTATE_ADD_ALPHA);
             }else
             if(mat->mat_flags & MATF_TXT_ALPHA){
-               setNewAlphaState((ALPHA_STATE)1);
+               setNewAlphaState(ALPHASTATE_BLEND);
                if(!*(int*)&mat->emissive.x && !*(int*)&mat->emissive.y && !*(int*)&mat->emissive.z)
-                  setNewBlendState((BLEND_STATE)0);
+                  setNewBlendState(BLENDSTATE_ALPHA);
                else
-                  setNewBlendState((BLEND_STATE)1);
+                  setNewBlendState(BLENDSTATE_ADD_ALPHA);
             }else
             if(mat->mat_flags & MATF_CKEY){
-               setNewAlphaState((ALPHA_STATE)3);
-               setNewBlendState((BLEND_STATE)0);
+               setNewAlphaState(ALPHASTATE_TEST);
+               setNewBlendState(BLENDSTATE_ALPHA);
             }else
-               setNewAlphaState((ALPHA_STATE)0);
+               setNewAlphaState(ALPHASTATE_OFF);
             setNewCullState((mat->mat_flags & MATF_2SIDED) ? D3DCULL_NONE : D3DCULL_CCW);
 
             if(fg->texture){
@@ -2169,33 +2168,33 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
             fg->first_index + lp->index_buffer.base_index, fgroup->num_faces);
          m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-                              //lightmap pass; m_ProblemFlags 0x40: the device has no D3DTOP_ADD
-         if(m_ProblemFlags & 0x40)
+                              //lightmap pass; IGPROB_NO_ADD: the device has no D3DTOP_ADD
+         if(m_ProblemFlags & IGPROB_NO_ADD)
             setNewColorOp(D3DTOP_SELECTARG1);
          else
             setNewColorOp(D3DTOP_ADD);
          if(reset & LRFG_RESET_TEXCOORDINDEX){
                               //over the texture: dest * src * 2
-            setNewAlphaState((ALPHA_STATE)1);
-            setNewBlendState((BLEND_STATE)4);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_MODULATE2X);
             setNewAlphaOp(D3DTOP_SELECTARG1);
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
          }else
-            setNewAlphaState((ALPHA_STATE)0);
+            setNewAlphaState(ALPHASTATE_OFF);
          m_pD3DDevice8->SetTexture(0, fg->env_texture->d3d_texture);
          m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
             fg->first_index + lp->index_buffer.base_index, fgroup->num_faces);
          m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
                               //fog pass: the fog color blended by the vertex fog (in the diffuse alpha, see
                               // m_AddFGroups)
-         if(m_CurrFogState == 1){
+         if(m_CurrFogState == FOGSTATE_ON){
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
             setNewAlphaOp(D3DTOP_SELECTARG2);
             setNewColorOp(D3DTOP_SELECTARG2);
             m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, m_CurrFogColor);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-            setNewAlphaState((ALPHA_STATE)1);
-            setNewBlendState((BLEND_STATE)0);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
             m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_lverts,
                fg->first_index + lp->index_buffer.base_index, fgroup->num_faces);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
@@ -2267,7 +2266,7 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
       if(!lod::Create(LODC_UV1 | LODC_COPY_POS | LODC_STATIC, mesh_level->num_vertices, src, sizeof(I3D_vertex_mesh),
          src + offsetof(I3D_vertex_mesh, u), sizeof(I3D_vertex_mesh), NULL, 0, mesh->u_offset, mesh->v_offset))
          return false;
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          LVERTEX *dst = (LVERTEX*)vertices.vbuf->m_Lock(vertices.base_index, 0);
          unsigned int *color = colors;
          for(int i = num_lverts; i; i--, color++, dst++)
@@ -2275,7 +2274,7 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
       }else{
          TLVERTEX *dst = (TLVERTEX*)vertices.vbuf->m_Lock(vertices.base_index, 0);
          unsigned int *color = colors;
-         if(m_ProblemFlags & 4){
+         if(m_ProblemFlags & IGPROB_NO_MODULATE2X){
                               //no D3DTOP_MODULATE2X: the colors doubled here
             for(int i = num_lverts; i; i--, color++, dst++){
                unsigned int c = *color;
@@ -2299,7 +2298,7 @@ bool litLod::Create(I3D_mesh_level *mesh_level, I3D_mesh_object *mesh, unsigned 
       return true;
    }
                               //lightmap: the lit vertices with the mesh UVs and the lightmap UVs
-   if(m_HardwareCaps & 1){
+   if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
       if(!lod::Create(LODC_UV2_B | LODC_STATIC, num_lverts, NULL, 0, (unsigned char*)lit_uvs, sizeof(S_vector2),
          (unsigned char*)uvs, sizeof(S_vector2), mesh->u_offset, mesh->v_offset))
          return false;

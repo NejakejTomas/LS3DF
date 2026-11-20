@@ -35,7 +35,7 @@ void LoadProgress(float progress){
    if(LoadCBflags & LOADCBF_PROGRESS){
       progress_reported = progress;
       progress_current = progress;
-      pLoadCallback(LOAD_CBM_PROGRESS, *(unsigned int*)&progress, 1, LoadCbContext);
+      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&progress, 1, LoadCbContext);
    }
 }
 
@@ -45,7 +45,7 @@ void LoadProgress(float progress){
 static inline void EndLoad(){
    if(LoadCBflags & LOADCBF_PROGRESS){
       progress_current = 1.0f;
-      pLoadCallback(LOAD_CBM_PROGRESS, *(unsigned int*)&progress_current, 2, LoadCbContext);
+      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&progress_current, 2, LoadCbContext);
    }
    loading = false;
 }
@@ -78,7 +78,7 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    progress_reported = 0.0f;
    if(LoadCBflags & LOADCBF_PROGRESS){
       progress_current = 0.0f;
-      pLoadCallback(LOAD_CBM_PROGRESS, *(unsigned int*)&progress_current, 0, LoadCbContext);
+      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&progress_current, 0, LoadCbContext);
    }
    LoadAnimCount = 0;
    LoadFramu = 0;
@@ -105,9 +105,9 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    m_DisableSleeping = false;
                               //give the loaded frames to the root's owner
    I3D_frame **frm = LoadFramy;
-   if(root->type == FRAME_MODEL){
+   if(root->GetType() == FRAME_MODEL){
       while(LoadFramu--){
-         if(!(*frm)->parent)
+         if(!(*frm)->GetParent())
             (*frm)->LinkTo(root, 0);
          ((I3D_model*)root)->AddFrame(*frm);
          (*frm)->Release();
@@ -116,7 +116,7 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    }else{
       I3D_scene *scene = ((I3D_sector*)root)->scene;
       while(LoadFramu--){
-         if(!(*frm)->parent)
+         if(!(*frm)->GetParent())
             (*frm)->LinkTo(root, 0);
          scene->AddFrame(*frm);
          (*frm)->Release();
@@ -152,14 +152,14 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
       ret = as->Open(fname, flags, NULL, NULL);
       if(ret == I3D_OK){
          as->default_options = I3DANIMOP_LOOP;
-         if(root->type == FRAME_MODEL)
-            ((I3D_model*)root)->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
+         if(root->GetType() == FRAME_MODEL)
+            ((I3D_model*)root)->SetAnimation(as, 0, 1.0f, I3DANIMOP_SET);
          else
-            ((I3D_sector*)root)->scene->SetAnimation(as, 0, 1.0f, (I3D_ANIMOPTIONS)0);
+            ((I3D_sector*)root)->scene->SetAnimation(as, 0, 1.0f, I3DANIMOP_SET);
       }
       as->Release();
    }
-   root->frm_flags = (root->frm_flags & ~FRMF_HR_BOUND_VALID_W) | FRMF_CHANGED_2;
+   root->SetFrameFlags((root->GetFrameFlags() & ~FRMF_HR_BOUND_VALID_W) | FRMF_CHANGED_2);
    root->Update();
    EndLoad();
    return ret;

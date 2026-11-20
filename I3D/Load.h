@@ -24,8 +24,6 @@ class ShadowDef;
 //----------------------------
 // Load.cpp
 
-                              //loader callback message for progress (value from LS3DF; name is a guess)
-#define LOAD_CBM_PROGRESS     ((LS3D_CALLBACK_MESSAGE)8)
                               //LoadCBflags: report progress (as Insanity3D's I3DLOAD_PROGRESS)
 #define LOADCBF_PROGRESS      2
 

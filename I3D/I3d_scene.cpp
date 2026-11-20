@@ -660,16 +660,16 @@ static bool space_world;      //LS3DF 0x101b4e5c, parameter of SetSpace for SetS
 // FRMF_INTERPOLATED, models and volumes are skipped with their children. Name is a guess.
 // LS3DF 0x1004a950
 inline void __fastcall SetSpaceR(I3D_frame *frm){
-   if(frm->frm_flags & (FRMF_TARGET | FRMF_INTERPOLATED))
+   if(frm->GetFrameFlags() & (FRMF_TARGET | FRMF_INTERPOLATED))
       return;
-   if(frm->type == FRAME_VOLUME || frm->type == FRAME_MODEL)
+   if(frm->GetType() == FRAME_VOLUME || frm->GetType() == FRAME_MODEL)
       return;
                               //original bug: the lit object test doesn't check that frm is a visual
    I3D_visual *vis = (I3D_visual*)frm;
-   if((frm->type == FRAME_VISUAL && vis->visual_type == I3D_VISUAL_OBJECT) ||
+   if((frm->GetType() == FRAME_VISUAL && vis->visual_type == I3D_VISUAL_OBJECT) ||
       vis->visual_type == I3D_VISUAL_LIT_OBJECT)
       vis->SetSpace(space_world);
-   for(I3D_frame *child = frm->first_child; child; child = child->next_sibling)
+   for(I3D_frame *child = frm->GetFirstChild(); child; child = child->GetNextSibling())
       SetSpaceR(child);
 }
 
@@ -755,28 +755,28 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, f
          CLAMP(props.flReverbDelay, 0.0f, .1f);
          props.flEnvironmentDiffusion = ssp.env_diffusion;
          CLAMP(props.flEnvironmentDiffusion, 0.0f, 1.0f);
-         props.flDecayLFRatio = ssp.unknown_28 * 1.9f + .1f;
+         props.flDecayLFRatio = ssp.decay_lf_ratio * 1.9f + .1f;
          CLAMP(props.flDecayLFRatio, .1f, 2.0f);
-         props.lRoom = (long)(ssp.unknown_2c * 10000.0f - 10000.0f);
+         props.lRoom = (long)(ssp.room_level * 10000.0f - 10000.0f);
          CLAMP(props.lRoom, -10000, 0);
-         props.flEchoTime = ssp.unknown_30 * .001f;
+         props.flEchoTime = ssp.echo_time * .001f;
          CLAMP(props.flEchoTime, .075f, .25f);
-         props.flEchoDepth = ssp.unknown_34;
+         props.flEchoDepth = ssp.echo_depth;
          CLAMP(props.flEchoDepth, 0.0f, 1.0f);
-         props.flModulationTime = ssp.unknown_38 * .001f;
+         props.flModulationTime = ssp.modulation_time * .001f;
          CLAMP(props.flModulationTime, .04f, 4.0f);
-         props.flModulationDepth = ssp.unknown_3c;
+         props.flModulationDepth = ssp.modulation_depth;
          CLAMP(props.flModulationDepth, 0.0f, 1.0f);
-         props.flRoomRolloffFactor = ssp.unknown_40 * 10.0f;
+         props.flRoomRolloffFactor = ssp.room_rolloff_factor * 10.0f;
          CLAMP(props.flRoomRolloffFactor, 0.0f, 10.0f);
-         props.flAirAbsorptionHF = ssp.unknown_44 * 100.0f - 100.0f;
+         props.flAirAbsorptionHF = ssp.air_absorption_hf * 100.0f - 100.0f;
          CLAMP(props.flAirAbsorptionHF, -100.0f, 0.0f);
-         props.flHFReference = ssp.unknown_48 * 19000.0f + 1000.0f;
+         props.flHFReference = ssp.hf_reference * 19000.0f + 1000.0f;
          CLAMP(props.flHFReference, 1000.0f, 20000.0f);
-         props.flLFReference = ssp.unknown_4c * 980.0f + 20.0f;
+         props.flLFReference = ssp.lf_reference * 980.0f + 20.0f;
          CLAMP(props.flLFReference, 20.0f, 1000.0f);
-         props.vReflectionsPan = ssp.unknown_50;
-         props.vReverbPan = ssp.unknown_5c;
+         props.vReflectionsPan = ssp.reflections_pan;
+         props.vReverbPan = ssp.reverb_pan;
          listener->SetEAX3Property(DSPROPERTY_EAXLISTENER_ALLPARAMETERS, &props, sizeof(props));
          last_time = time;
       }
@@ -1014,7 +1014,7 @@ DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies(){
 //----------------------------
 
                               //the color doubled per channel (up to 0xff), alpha kept: for devices without
-                              // D3DTOP_MODULATE2X (m_ProblemFlags 4); name is ours
+                              // D3DTOP_MODULATE2X (IGPROB_NO_MODULATE2X); name is ours
 static inline unsigned int DoubleColor(unsigned int c){
    unsigned int a = c & 0xff000000;
    unsigned int r = (c >> 15) & 0x1fe;
@@ -1135,7 +1135,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       if(!ws_vertices.vb)
          return;
       unsigned int color_1, color_2;
-      if(m_ProblemFlags & 4){
+      if(m_ProblemFlags & IGPROB_NO_MODULATE2X){
          color_1 = DoubleColor(ws_color_1);
          color_2 = DoubleColor(ws_color_2);
       }else{
@@ -1313,7 +1313,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
                               //colors and UVs: color_1 and UV (.5, .5) in the middle of each triangle, color_2
                               // and the UV of the quad corner on the corners
       unsigned int color_1, color_2;
-      if(m_ProblemFlags & 4){
+      if(m_ProblemFlags & IGPROB_NO_MODULATE2X){
          color_1 = DoubleColor(ws_color_1);
          color_2 = DoubleColor(ws_color_2);
       }else{
@@ -1489,22 +1489,22 @@ void I3D_scene::m_RenderWeatherSystem(){
       case I3DLIGHT_FOG:{
          float end = pCurrentCamera->range_f * lp->range_f_scaled;
          float start = end * lp->range_n_scaled;
-         setNewFogState((FOG_STATE)1, (FOG_TYPE)0, start, end, D3D_COLOR(lp->color));
+         setNewFogState(FOGSTATE_ON, FOGTYPE_LINEAR, start, end, D3D_COLOR(lp->color));
       }break;
       case I3DLIGHT_FOG_EXP:
-         setNewFogState((FOG_STATE)1, (FOG_TYPE)1, lp->range_n, 0.0f, D3D_COLOR(lp->color));
+         setNewFogState(FOGSTATE_ON, FOGTYPE_EXP, lp->range_n, 0.0f, D3D_COLOR(lp->color));
          break;
       case I3DLIGHT_FOG_EXP2:
-         setNewFogState((FOG_STATE)1, (FOG_TYPE)2, lp->range_n, 0.0f, D3D_COLOR(lp->color));
+         setNewFogState(FOGSTATE_ON, FOGTYPE_EXP2, lp->range_n, 0.0f, D3D_COLOR(lp->color));
          break;
       }
    }
    setNewColorOp(m_Modulate2X);
    setNewAlphaOp(D3DTOP_MODULATE);
    setNewColorOp1(D3DTOP_DISABLE);
-   setNewClipState((CLIP_STATE)1);
-   setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+   setNewClipState(CLIPSTATE_ON);
+   setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    if((ws_flags & WSF_SNOW) && snow_texture)
       m_pD3DDevice8->SetTexture(0, snow_texture->d3d_texture);
    else

@@ -10,6 +10,7 @@
 #include "LS3D.h"
 #include "C_list.h"
 #include "I3D\I3d_frame.h"
+#include "I3D\I3d_renderstate.h"
 
                               //visual types (four-character codes); names from VisualType2String
 enum I3D_VISUAL_TYPE{
@@ -60,34 +61,6 @@ struct S_vectorw{
 #define I3DDRAW_NOCULL        0x200
 #define I3DDRAW_CULL_CW       0x400
 
-                              //only the values used so far; names from Insanity3D where the meaning is the
-                              // same, others are guesses
-enum I3D_RENDERSTATE{
-   RS_LINEARFILTER = 0,
-   RS_MIPMAP = 2,             //mip filter: 0 = none, 1 = point, 2 = linear
-   RS_USEZB = 3,
-   RS_USEWB = 4,              //w-buffer instead of z-buffer
-   RS_CLEAR = 5,              //clear the screen before rendering
-   RS_CLEAR_ZB = 6,           //clear the z-buffer (and stencil) before rendering (name is a guess)
-   RS_DITHER = 7,
-   RS_MIPMAP_LODBIAS = 8,
-   RS_WIREFRAME = 9,
-   RS_DRAWVISUALS = 18,       //setting it makes the renderer recompute all geometry
-   RS_FOG = 19,               //can't be set with m_ProblemFlags 0x80
-   RS_LOD_SCALE = 20,         //float
-   RS_LOD_LOWER = 21,         //material-only LOD: use one level lower (name is a guess)
-   RS_LMTRUECOLOR = 34,       //true color lightmaps
-   RS_LMDITHER = 35,          //dither 16-bit lightmaps
-   RS_UNKNOWN_38 = 38,        //copied by Render (meaning not known)
-   RS_USESHADOWS = 43,
-   RS_FF_TREE = 49,           //put named frames into the fast-find tree (name is a guess)
-   RS_ICON_SIZE = 50,         //in 1/100
-   RS_UNKNOWN_51 = 51,        //projectors are rendered only when set
-   RS_NONORTHO_TESSELLATION = 53,   //1 / value = RsNonOrthoTessellation
-   RS_PROJECTOR_54 = 54,      //see RSProjValue
-   RS_SHADOW_55 = 55,         //see RsShadowNum
-   RS_FREE_VRAM_VB = 62,      //value 666: free all vertex buffers in video memory
-};
 enum I3DSTATSINDEX{          //names from Insanity3D
    I3DSTATS_VOLUME,
    I3DSTATS_RENDER,
@@ -258,8 +231,8 @@ extern I3D_stats_volume volumeStats;  //I3d_driver.cpp; cleared by IGraph::Init
 extern int renderState[NUM_RENDERSTATES];  //I3d_driver.cpp; value of each I3D_RENDERSTATE
 extern bool I3DIsInit;        //I3d_driver.cpp
 extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
-                              //I3d_driver.cpp; renderState[54] and [55] as used by the projectors and the
-                              // shadows: divided by 4 (rounded up) with m_ProblemFlags 0x100 (names are guesses)
+                              //I3d_driver.cpp; RS_PROJECTOR_54 and RS_SHADOW_55 as used by the projectors and the
+                              // shadows: divided by 4 (rounded up) with IGPROB_DIV_BY_4 (names are guesses)
 extern int RSProjValue;
 extern int RsShadowNum;
 extern bool RecomputeAllGeometry;   //render.cpp; set by SetState(RS_DRAWVISUALS), cleared by Render

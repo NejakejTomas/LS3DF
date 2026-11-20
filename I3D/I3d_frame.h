@@ -152,6 +152,8 @@ typedef I3DENUMRET I3DAPI I3D_ENUMPROC(I3D_frame*, unsigned int user);
 typedef unsigned int I3DAPI I3D_FRAME_CALLBACK_PROC(I3D_frame*, LS3D_CALLBACK_MESSAGE, unsigned int, unsigned int);
 
 class I3D_frame{
+                              //member reads, not getters: with IsOn, GetFirstChild or GetNextSibling in these two
+                              // the inline decisions change and the code no longer matches
    friend void __fastcall TestColGeoFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
    friend void __fastcall TestColSphereFrame(I3D_frame*);   //collision test (i3d_collision.cpp)
    friend void __fastcall TestColGeoVisual(class I3D_visual*);   //collision test (i3d_collision.cpp)
@@ -159,11 +161,13 @@ class I3D_frame{
    friend class I3D_shadow;   //DeleteFromAnyShadow changes other frames' flags
    friend class I3D_scene;    //uses other frames' parent, type and flags
    friend class I3D_driver;   //fast-find tree (FindFrameFast, OFFD_RebuildBranchOfFFTree_)
-   friend void __fastcall UOL_EnumProc(I3D_frame*);
-   friend void __fastcall OCCL_UpdateOcclLists(class I3D_scene*);
-   friend void __fastcall m_PrepareDummyStruct(struct DUMMY_STRUCT*, class I3D_dummy*);
    friend class I3D_visual;   //GetGeoMatrix calls UpdateWMatrixProc
    friend class I3D_projector;   //ProcessProjector reads change_count of the receivers
+                              //these three stay friends: AddChild and UpdateHRBoundVolW are private in LS3D,
+                              // and making them public would change their mangled names
+   friend void __fastcall FindVisualsR(I3D_frame*);   //calls UpdateHRBoundVolW
+   friend void __fastcall HideFrames(I3D_frame*);   //calls UpdateHRBoundVolW, marks hidden frames as not rendered
+   friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);   //calls AddChild
    friend class ShadowVisual;    //ProcessShadow: the same as I3D_projector
    friend class I3D_portal;   //UpdatePortal: world matrix of the portal's sector
    friend bool __fastcall LightingProcess(void*, unsigned int, class I3D_mesh_level*, void*, unsigned int,
@@ -171,28 +175,20 @@ class I3D_frame{
    friend class I3D_area;     //LinkTo, Duplicate: owner, parent and type of other frames
    friend class I3D_target;   //UpdateFrames changes the frames in the target
    friend class I3D_mirror;   //Tick: ref and parent of the copied visuals
-   friend void __fastcall FindVisualsR(I3D_frame*);
-   friend void __fastcall FindReceiversR(I3D_frame*);   //I3D_projector::MakeProjection
    friend class I3D_interpolator;   //Update: flags and callback of the animated frame
    friend class I3D_IPolSet;  //Tick: flags and callback of the animated frames
    friend class I3D_model;    //AddFrame, DeleteFrame: owner and ref of the frame
    friend class I3D_sector;   //CheckPoint calls UpdateHRBoundVolW; MakeReady sets the occluder's matrix
    friend class I3D_occluder; //UpdateShadow, LinkTo: owner, parent, type and flags of other frames
-   friend void __fastcall HideFrames(I3D_frame*);   //marks hidden frames as not rendered
                               //portal culling: flags, bounding volumes, visible frame lists
    friend void __fastcall ProcessPortals(class I3D_scene*);
    friend void __fastcall ParsePortalsInSector(class I3D_sector*, class I3D_portal*);
    friend void __fastcall CTP_EnumProcFirst(I3D_frame*);
    friend void __fastcall CTP_EnumProc(I3D_frame*);
    friend void __fastcall objEnumProc(I3D_frame*);
-   friend bool AddIfInFrustum(I3D_frame*, const S_vector&, float);
                               //links the loaded frames to the root, sets the root's flags
-   friend LS3D_RESULT LoadHierarchy(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_frame*);
-   friend LS3D_RESULT LoadImage(const char*, const _FILETIME*);   //marks the frames of loaded targets
    friend class I3D_joint;    //GetMeshMatrix: parent, type and local matrix of the parents
                               //copies the children of a model (I3D_model::DuplicateHierarchy)
-   friend LS3D_RESULT __fastcall duplicateChildren(I3D_frame*, I3D_frame*);
-   friend void __fastcall SetSpaceR(I3D_frame*);   //I3D_scene::SetSpace
    friend class I3D_object;   //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_singlemesh;  //m_AddFGroups: sector of the source of a mirrored copy
@@ -277,6 +273,7 @@ private:
 // Update hr_bound_w: hr_bound in world space.
    I3D_EXPORT void I3DAPI UpdateHRBoundVolW();
 
+public:
 //----------------------------
 // hr_bound_w, updated first if needed (name is ours).
    const I3D_bvolume &GetHRBoundVolW(){
@@ -337,6 +334,11 @@ public:
    I3D_FRAME_TYPE GetType() const{ return type; }
    bool IsOn() const{ return (frm_flags & FRMF_ON); }   //name from Insanity3D's IsOn1
    unsigned int GetFrameFlags() const{ return frm_flags; }   //Insanity3D name
+   void SetFrameFlags(unsigned int f){ frm_flags = f; }   //Insanity3D name
+                              //visible frame list of a sector, last rendered frame (names are ours)
+   I3D_frame *GetNextVisible() const{ return next_visible; }
+   int GetLastRender() const{ return last_render; }
+   void SetLastRender(int r){ last_render = r; }
    const S_vector &GetScale() const{ return scale; }   //name from Insanity3D
                               //set the local position (nothing for FRMF_POS_LOCKED), rotation, scale (names
                               // from LS3D's SetPos, SetRot, SetScale; inline in LS3DF)

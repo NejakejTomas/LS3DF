@@ -44,7 +44,7 @@ I3D_shadow::I3D_shadow(){
    light_matrix.Identity();
    intensity = 1.0f;
    max_texture_distance = 1.0f;
-   shadow_lock = (I3D_LOCK)0;
+   shadow_lock = LOCKLEVEL_NONE;
    unknown_200 = 100.0f;
    color.Zero();
    shadow_flags = 0;
@@ -478,7 +478,7 @@ bool I3D_shadow::UpdateShadowMesh(){
 
 // LS3DF 0x10051c00
 bool I3D_shadow::UpdateShadowBox(){
-   if(shadow_lock >= 2 && (shadow_flags & SHDF_DIR_VALID))
+   if(shadow_lock >= LOCKLEVEL_2 && (shadow_flags & SHDF_DIR_VALID))
       return true;
                               //find the sector the shadow is in
    I3D_frame *frm = parent;
@@ -680,7 +680,7 @@ bool I3D_shadow::UpdateShadowBox(){
 
 // LS3DF 0x100529c0
 bool I3D_shadow::UpdateShadowTexture(){
-   if((shadow_flags & SHDF_TEXTURE_VALID) && (!(shadow_flags & (SHDF_0002 | SHDF_0004)) || shadow_lock > 1))
+   if((shadow_flags & SHDF_TEXTURE_VALID) && (!(shadow_flags & (SHDF_0002 | SHDF_0004)) || shadow_lock > LOCKLEVEL_1))
       return true;
    if(shadow_flags & SHDF_NO_SHADOW)
       return false;
@@ -724,7 +724,7 @@ void I3D_shadow::UpdateVisual(){
    S_vector dir = pos - cam_pos;
                               //this order of the sum gives LS3DF's operand order (Square() does not)
    if(!((dir.x * dir.x + dir.z * dir.z) + dir.y * dir.y > max_dist * max_dist)){
-      if(shadow_lock == 3 && (shadow_flags & SHDF_2000))
+      if(shadow_lock == LOCKLEVEL_FULL && (shadow_flags & SHDF_2000))
          return;
       if(!scene){
          UpdateV();
@@ -804,7 +804,7 @@ static C_list<ShadowVisual*> shadow_visual_list(32);
 // LS3DF 0x10052f80
 void ShadowVisual::m_AddFGroups(){
    I3D_shadow *shd = shadow;
-   if(shd->shadow_lock == 3 && (shd->shadow_flags & SHDF_2000)){
+   if(shd->shadow_lock == LOCKLEVEL_FULL && (shd->shadow_flags & SHDF_2000)){
       if(!num_vertices)
          return;
       if(vb.vb){
@@ -954,7 +954,7 @@ void ShadowVisual::ProcessShadow(){
                               //clip the receivers whose bounding box reaches into the view volume
    const S_matrix &m_inv = GetInvGeoMatrix();
    BeginClipping();
-   int offset = renderState[61];      //offset of the shadow off the faces (a float)
+   int offset = renderState[RS_SHADOW_OFFSET];      //offset of the shadow off the faces (a float)
    SetClipParams(m_inv, GetGeoMatrix(), shadow->orthogonal, I3DIntAsFloat(offset), I3DIntAsFloat(offset),
       shadow->reverse_factor);
    rec = recList;
@@ -1018,7 +1018,7 @@ void ShadowVisual::ProcessShadow(){
    }
                               //the vertices: in vb when locked, else in system memory
    LVERTEX *vtx;
-   if(shadow->shadow_lock == 3){
+   if(shadow->shadow_lock == LOCKLEVEL_FULL){
       if(vertices){
          delete[] vertices;
          vertices = NULL;
@@ -1077,7 +1077,7 @@ void ShadowVisual::ProcessShadow(){
    }
                               //the faces: part 0 (opaque materials), then part 1 (transparent ones)
    unsigned short *face_vi;
-   if(shadow->shadow_lock == 3){
+   if(shadow->shadow_lock == LOCKLEVEL_FULL){
       if(max_faces < ClippedFaceNum + ClippedFaceNumA){
          max_faces = ClippedFaceNum + ClippedFaceNumA + 4;
          if(!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, max_faces * 3, ib)){
@@ -1127,10 +1127,10 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    setNewColorOp(D3DTOP_MODULATE);
    setNewColorOp1(D3DTOP_DISABLE);
    setNewAlphaOp(D3DTOP_MODULATE);
-   setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+   setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    setNewCullState(D3DCULL_CCW);
-   setNewClipState((CLIP_STATE)1);
+   setNewClipState(CLIPSTATE_ON);
    m_pD3DDevice8->SetTexture(0, shadow->shadow_texture->d3d_texture);
    pGlobalIGraph->SetWorldMatrix(GetMatrix());
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
@@ -1138,7 +1138,7 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
    setNewZBias(RsShadowNum);
    m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
                               //part 0 is the entry with a texture (AddToRenderList sets only render_fg[0].texture)
-   if(shadow->shadow_lock == 3){
+   if(shadow->shadow_lock == LOCKLEVEL_FULL){
       SetVertexFormat(VF_LVERTEX);
       if(fg->texture){
          m_pD3DDevice8->SetStreamSource(0, vb.vb, sizeof(LVERTEX));

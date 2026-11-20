@@ -214,9 +214,9 @@ LS3D_RESULT I3D_model::SetAnimOptions(unsigned int stage, I3D_ANIMOPTIONS option
 // LS3DF 0x10033a60
 I3D_ANIMOPTIONS I3D_model::GetAnimOptions(unsigned int stage) const{
    if(stage >= IPOL_NUM_STAGES)
-      return (I3D_ANIMOPTIONS)0;
+      return I3DANIMOP_SET;
    if(!ipol_set)
-      return (I3D_ANIMOPTIONS)0;
+      return I3DANIMOP_SET;
    return ipol_set->stages[stage].options;
 }
 
@@ -290,32 +290,32 @@ static I3D_model *dupl_model; //the model which gets the copied frames
                               // are added to dupl_model, targets and shadows are kept for DuplicateHierarchy
 // LS3DF 0x10033bf0
 LS3D_RESULT __fastcall duplicateChildren(I3D_frame *dst, I3D_frame *src){
-   for(I3D_frame *child = src->first_child; child; child = child->next_sibling){
+   for(I3D_frame *child = src->GetFirstChild(); child; child = child->GetNextSibling()){
       I3D_frame *dup;
-      if(child->type == FRAME_VISUAL)
+      if(child->GetType() == FRAME_VISUAL)
          dup = pI3DDriver->CreateVisual((I3D_VISUAL_TYPE)((I3D_visual*)child)->visual_type);
       else
-      if(child->type == FRAME_MODEL)
+      if(child->GetType() == FRAME_MODEL)
          continue;
       else
-         dup = pI3DDriver->CreateFrame(child->type);
+         dup = pI3DDriver->CreateFrame(child->GetType());
       if(!dup)
          return I3DERR_OUTOFMEM;
       LS3D_RESULT ir = dup->Duplicate(child);
       if(I3D_FAIL(ir))
          return ir;
-      if(child->frm_flags & FRMF_TARGET){
+      if(child->GetFrameFlags() & FRMF_TARGET){
          dupl_target.target = I3D_target::GetTarget(child);
          dupl_target.frm = dup;
          dupl_targets.push_back(dupl_target);
       }
-      if(dup->type == FRAME_SHADOW)
+      if(dup->GetType() == FRAME_SHADOW)
          dupl_shadows.push_back((I3D_shadow*)dup);
       dst->AddChild(dup);
       dupl_model->AddFrame(dup);
       dup->Release();
       ir = duplicateChildren(dup, child);
-      if(child->type == FRAME_VISUAL){
+      if(child->GetType() == FRAME_VISUAL){
          I3D_VISUAL_TYPE vis_type = (I3D_VISUAL_TYPE)((I3D_visual*)child)->visual_type;
          if(vis_type == I3D_VISUAL_SINGLEMESH || vis_type == I3D_VISUAL_SINGLEMORPH){
                               //the joints are copied now
@@ -376,7 +376,7 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const src){
    }
    Update();
    if(src->ipol_set)
-      SetAnimation(src->ipol_set->stages[0].anim_set, 0, 1.0f, (I3D_ANIMOPTIONS)0);
+      SetAnimation(src->ipol_set->stages[0].anim_set, 0, 1.0f, I3DANIMOP_SET);
    return ir;
 }
 

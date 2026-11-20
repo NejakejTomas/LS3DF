@@ -118,46 +118,46 @@ LS3D_RESULT I3D_driver::Init(unsigned int flags){
    unknown_04 = flags;
    driverTickTime = 0;
    memset(renderState, 0, sizeof(renderState));
-                              //default render states (names of the indices not known)
-   renderState[5] = 1;
-   renderState[6] = 1;
-   renderState[3] = 1;
-   renderState[13] = 1;
-   renderState[18] = 1;
-   renderState[32] = 1;
-   renderState[26] = 1;
-   renderState[2] = 2;
-   renderState[0] = 1;
-   renderState[1] = 1;
-   renderState[7] = 1;
-   renderState[34] = 1;
-   renderState[35] = 1;
-   renderState[40] = 1;
-   renderState[16] = 1;
-   renderState[38] = -1;
-   renderState[20] = FloatAsInt(1.0f);
-   renderState[39] = 1;
-   if(!(m_ProblemFlags&0x80))
-      renderState[19] = 1;
-                              //with this flag SetState divides renderState[54] and [55] by 4 (rounded up)
-   unsigned int div_by_4 = m_ProblemFlags&0x100;
-   renderState[62] = FloatAsInt(1.0f);
+                              //default render states
+   renderState[RS_CLEAR] = 1;
+   renderState[RS_CLEAR_ZB] = 1;
+   renderState[RS_USEZB] = 1;
+   renderState[RS_LOADMIPMAP] = 1;
+   renderState[RS_DRAWVISUALS] = 1;
+   renderState[RS_UNKNOWN_32] = 1;
+   renderState[RS_UNKNOWN_26] = 1;
+   renderState[RS_MIPMAP] = 2;
+   renderState[RS_LINEARFILTER] = 1;
+   renderState[RS_UNKNOWN_1] = 1;
+   renderState[RS_DITHER] = 1;
+   renderState[RS_LMTRUECOLOR] = 1;
+   renderState[RS_LMDITHER] = 1;
+   renderState[RS_LM_AA_RATIO] = 1;
+   renderState[RS_TEXTUREDITHER] = 1;
+   renderState[RS_UNKNOWN_38] = -1;
+   renderState[RS_LOD_SCALE] = FloatAsInt(1.0f);
+   renderState[RS_UNKNOWN_39] = 1;
+   if(!(m_ProblemFlags&IGPROB_NO_FOG))
+      renderState[RS_FOG] = 1;
+                              //with this flag SetState divides RS_PROJECTOR_54 and RS_SHADOW_55 by 4 (rounded up)
+   unsigned int div_by_4 = m_ProblemFlags&IGPROB_DIV_BY_4;
+   renderState[RS_FREE_VRAM_VB] = FloatAsInt(1.0f);
    RSProjValue = div_by_4 ? 2 : 8;
-   renderState[60] = FloatAsInt(.001f);
-   renderState[25] = 1;
-   renderState[43] = 1;
-   renderState[45] = 1;
-   renderState[48] = 1;
-   renderState[49] = 1;
-   renderState[50] = 100;
+   renderState[RS_PROJECTOR_OFFSET] = FloatAsInt(.001f);
+   renderState[RS_TEXTURECOMPRESS] = 1;
+   renderState[RS_USESHADOWS] = 1;
+   renderState[RS_UNKNOWN_45] = 1;
+   renderState[RS_UNKNOWN_48] = 1;
+   renderState[RS_FF_TREE] = 1;
+   renderState[RS_ICON_SIZE] = 100;
    RSIconSize = 1.0f;
-   renderState[51] = 1;
-   renderState[53] = 50;
+   renderState[RS_UNKNOWN_51] = 1;
+   renderState[RS_NONORTHO_TESSELLATION] = 50;
    RsNonOrthoTessellation = .02f;
-   renderState[54] = 8;
-   renderState[59] = 1;
-   renderState[55] = 3;
-   renderState[61] = FloatAsInt(.001f);
+   renderState[RS_PROJECTOR_54] = 8;
+   renderState[RS_UNKNOWN_59] = 1;
+   renderState[RS_SHADOW_55] = 3;
+   renderState[RS_SHADOW_OFFSET] = FloatAsInt(.001f);
    RsShadowNum = div_by_4 ? 1 : 3;
 
    Close();
@@ -278,7 +278,7 @@ LS3D_RESULT I3D_driver::SetState(I3D_RENDERSTATE state, int value){
          RecomputeAllGeometry = true;
       break;
    case RS_FOG:
-      if(value && (m_ProblemFlags&0x80))
+      if(value && (m_ProblemFlags&IGPROB_NO_FOG))
          return I3D_OK;
       break;
    case RS_LOD_SCALE:
@@ -294,10 +294,10 @@ LS3D_RESULT I3D_driver::SetState(I3D_RENDERSTATE state, int value){
       RsNonOrthoTessellation = 1.0f / (float)value;
       break;
    case RS_SHADOW_55:
-      RsShadowNum = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
+      RsShadowNum = (m_ProblemFlags&IGPROB_DIV_BY_4) ? (value + 3) / 4 : value;
       break;
    case RS_PROJECTOR_54:
-      RSProjValue = (m_ProblemFlags&0x100) ? (value + 3) / 4 : value;
+      RSProjValue = (m_ProblemFlags&IGPROB_DIV_BY_4) ? (value + 3) / 4 : value;
       break;
    case RS_FREE_VRAM_VB:
       if(value == 666){
@@ -656,8 +656,8 @@ I3D_material *I3D_driver::m_GetSysIconFromRes(int id){
 
 // LS3DF 0x100166c0
 void I3D_driver::DrawPoint(const S_vector &pos, const S_vector &color, unsigned int flags){
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    LVERTEX v;
    float alpha = FLAGS_ALPHA(flags);
    unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
@@ -669,10 +669,10 @@ void I3D_driver::DrawPoint(const S_vector &pos, const S_vector &color, unsigned 
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    m_pD3DDevice8->SetTexture(0, NULL);
    SetVertexFormat(VF_LVERTEX);
    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_POINTLIST, 1, &v, sizeof(v));
@@ -682,8 +682,8 @@ void I3D_driver::DrawPoint(const S_vector &pos, const S_vector &color, unsigned 
 
 // LS3DF 0x100168f0
 void I3D_driver::DrawPoint2D(int x, int y, const S_vector &color, unsigned int flags){
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    TLVERTEX v;
    float alpha = FLAGS_ALPHA(flags);
    unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
@@ -697,10 +697,10 @@ void I3D_driver::DrawPoint2D(int x, int y, const S_vector &color, unsigned int f
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    m_pD3DDevice8->SetTexture(0, NULL);
    SetVertexFormat(VF_TLVERTEX);
    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_POINTLIST, 1, &v, sizeof(v));
@@ -710,8 +710,8 @@ void I3D_driver::DrawPoint2D(int x, int y, const S_vector &color, unsigned int f
 
 // LS3DF 0x10016b20
 void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vector &color, unsigned int flags){
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    LVERTEX v[2];
    float alpha = FLAGS_ALPHA(flags);
    v[0].diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
@@ -726,10 +726,10 @@ void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vect
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    m_pD3DDevice8->SetTexture(0, NULL);
    SetVertexFormat(VF_LVERTEX);
    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_LINELIST, 1, v, sizeof(LVERTEX));
@@ -741,18 +741,18 @@ void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vect
 void I3D_driver::DrawLines(const S_vector *verts, unsigned int num_verts, const unsigned short *indices,
    unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags){
 
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    float alpha = FLAGS_ALPHA(flags);
    unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
       FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    m_pD3DDevice8->SetTexture(0, NULL);
    SetVertexFormat(VF_LVERTEX);
 
@@ -784,17 +784,17 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
    unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags,
    I3D_text_coor *tc){
 
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    float alpha = FLAGS_ALPHA(flags);
    unsigned int diffuse = MakeDiffuse(alpha, color);
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    if(flags & I3DDRAW_NOCULL)
       setNewCullState(D3DCULL_NONE);
    else
@@ -885,18 +885,18 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, unsigned int num_verts,
 void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vector &color, int num_segments,
    unsigned int flags){
 
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    float alpha = FLAGS_ALPHA(flags);
    unsigned int diffuse = (((FloatToInt(alpha * 255.0f) << 8 | FloatToInt(color.x * 255.0f)) << 8 |
       FloatToInt(color.y * 255.0f)) << 8) | FloatToInt(color.z * 255.0f);
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
 
    S_matrix m_step = RotateZMatrix(PI * 2.0f / (float)num_segments);
                               //one more vertex: the last closes the circle
@@ -928,8 +928,8 @@ void I3D_driver::DrawCircle2D(const S_vector2 &center, float radius, const S_vec
 // LS3DF 0x10017890
 void I3D_driver::DrawText(const S_vector &pos, const char *text, unsigned char transparency, float size){
 
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    setNewCullState(D3DCULL_NONE);
    if(!pCurrentCamera)
       return;
@@ -946,10 +946,10 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, unsigned char t
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    if(mat->texture)
       m_pD3DDevice8->SetTexture(0, mat->texture->d3d_texture);
    else
@@ -1009,8 +1009,8 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, unsigned char t
 // LS3DF 0x10017d40
 void I3D_driver::DrawText2D(int x, int y, const char *text, unsigned char transparency, float size){
 
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    setNewCullState(D3DCULL_NONE);
    I3D_material *mat = font_material;
    if(!mat)
@@ -1022,10 +1022,10 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, unsigned char transp
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else
-      setNewAlphaState((ALPHA_STATE)1);
-   setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+   setNewBlendState(BLENDSTATE_ALPHA);
    if(mat->texture)
       m_pD3DDevice8->SetTexture(0, mat->texture->d3d_texture);
    else
@@ -1106,8 +1106,8 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, unsigned char transp
 void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsigned char transparency,
    float size){
 
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    if(!pCurrentCamera)
       return;
                               //the camera's matrix moved to pos: the sprite faces the camera
@@ -1131,23 +1131,23 @@ void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, unsign
       {size * .5f, size * .5f, 0.0f, diffuse, .999f, .001f},
    };
    if(mat->GetMatFlags() & MATF_ADDITIVE){
-      setNewAlphaState((ALPHA_STATE)1);
-      setNewBlendState((BLEND_STATE)1);
+      setNewAlphaState(ALPHASTATE_BLEND);
+      setNewBlendState(BLENDSTATE_ADD_ALPHA);
    }else
    if(mat->GetMatFlags() & MATF_TXT_ALPHA){
-      setNewAlphaState((ALPHA_STATE)1);
+      setNewAlphaState(ALPHASTATE_BLEND);
                               //emissive compared as integer bits
       if(!*(int*)&mat->GetEmissive().x && !*(int*)&mat->GetEmissive().y &&
          !*(int*)&mat->GetEmissive().z)
-         setNewBlendState((BLEND_STATE)0);
+         setNewBlendState(BLENDSTATE_ALPHA);
       else
-         setNewBlendState((BLEND_STATE)1);
+         setNewBlendState(BLENDSTATE_ADD_ALPHA);
    }else
    if(mat->GetMatFlags() & MATF_CKEY){
-      setNewAlphaState((ALPHA_STATE)3);
-      setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_TEST);
+      setNewBlendState(BLENDSTATE_ALPHA);
    }else
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    ITexture *tex = mat->texture;
    if(tex)
       m_pD3DDevice8->SetTexture(0, tex->d3d_texture);

@@ -47,7 +47,7 @@ struct IGRAPH_INIT_DESC{
 #define IGINIT_FSAA_2         0x1000      //2 samples full scene antialiasing
 #define IGINIT_FSAA_4         0x2000      //4 samples full scene antialiasing
 #define IGINIT_MULTIPASS      0x4000      //multipass rendering (set by Init for weak devices)
-#define IGINIT_UNKNOWN_8000   0x8000      //Init sets m_ProblemFlags 2
+#define IGINIT_UNKNOWN_8000   0x8000      //Init sets IGPROB_ALWAYS_CLIP
 #define IGINIT_NO_DEBUG_KEYS  0x10000     //no Ctrl+Alt+left Shift+F11/F12 switches (UpdateKeyboardData)
 #define IGINIT_DXT_TEXTURES   0x80000     //managed textures use the DXT format, if there is one
 #define IGINIT_TEXTURE_MANAGER   0x100000 //textures are loaded by the texture manager

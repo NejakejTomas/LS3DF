@@ -106,7 +106,7 @@ void I3D_particle_element_render::m_AddFGroups(){
          return;
    }
                               //the last element alone; only this one can be drawn as opaque
-   if((pe->pe_flags & 1) && pe->lod_fade * pe->transparency >= 1.0f){
+   if((pe->pe_flags & PEF_0001) && pe->lod_fade * pe->transparency >= 1.0f){
       rfg.sort_key = 0;
       if(rfg.texture)
          rfg.sort_key = rfg.texture->uid & 0x7fff;
@@ -277,19 +277,19 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
                               //an int compared with '> 0' in LS3DF
    int zwrite_off = 0;
    if(!fg->fgroup->material){
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
       m_pD3DDevice8->SetTexture(0, NULL);
    }else{
       if(pe_flags & PEF_ALPHA_MASK){
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
          zwrite_off = 1;
-         setNewAlphaState((ALPHA_STATE)1);
-         setNewBlendState((BLEND_STATE)0);
+         setNewAlphaState(ALPHASTATE_BLEND);
+         setNewBlendState(BLENDSTATE_ALPHA);
       }else{
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
          zwrite_off = 1;
-         setNewAlphaState((ALPHA_STATE)1);
-         setNewBlendState((BLEND_STATE)1);
+         setNewAlphaState(ALPHASTATE_BLEND);
+         setNewBlendState(BLENDSTATE_ADD_ALPHA);
       }
       if(fg->texture)
          m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
@@ -579,13 +579,13 @@ void I3D_emitor::Tick(int time){
       elem->rot_axis = elem_rot_axis;
       elem->bbrd_mode = elem_bbrd_mode;
       elem->SetSector(sector);
-      if(elem_flags & 0x600){
-         elem->pe_flags &= ~0x600;
-         elem->pe_flags |= elem_flags & 0x600;
+      if(elem_flags & PEF_SORT_MASK){
+         elem->pe_flags &= ~PEF_SORT_MASK;
+         elem->pe_flags |= elem_flags & PEF_SORT_MASK;
          elem->sort_id = emitor_id;
       }
-      elem->pe_flags &= ~7;
-      elem->pe_flags |= elem_flags & 7;
+      elem->pe_flags &= ~(PEF_ALPHA_MASK | PEF_0004);
+      elem->pe_flags |= elem_flags & (PEF_ALPHA_MASK | PEF_0004);
                               //the local copies give LS3DF's code (factor stays on the FPU stack)
       float factor = element_scale;
       S_vector elem_scale = scale;
@@ -934,7 +934,7 @@ I3D_part_element_base::I3D_part_element_base(){
    bbrd_mode = 3;
    sector = NULL;
    sort_id = -1;
-   pe_flags = 0x101;
+   pe_flags = PEF_0001 | PEF_0100;
 }
 
 //----------------------------
@@ -1071,7 +1071,7 @@ void I3D_part_element_base::m_AddFGroups(){
       dst = lp->vertices.vbuf->m_Lock(base_index, 0);
       unsigned int color = I3D_particle_element_render::GetElementColor(this);
       unsigned int i;
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          LVERTEX *v = (LVERTEX*)dst;
          for(i = num_verts; i; i--, v++)
             v->diffuse = color;
@@ -1082,7 +1082,7 @@ void I3D_part_element_base::m_AddFGroups(){
       }
    }
                               //software T&L: transform the vertices
-   if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+   if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & HWCAPS_HW_TRANSFORM)){
       HRESULT hr;
       if(frm_flags & FRMF_CLIP){
          hr = m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
@@ -1091,7 +1091,7 @@ void I3D_part_element_base::m_AddFGroups(){
          CHECK_D3D_RESULT("SetTransform", hr);
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
-         setNewClipState((CLIP_STATE)1);
+         setNewClipState(CLIPSTATE_ON);
          hr = m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
          CHECK_D3D_RESULT("ProcessVertices", hr);
       }else{
@@ -1101,12 +1101,12 @@ void I3D_part_element_base::m_AddFGroups(){
          CHECK_D3D_RESULT("SetTransform", hr);
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
-         setNewClipState((CLIP_STATE)0);
+         setNewClipState(CLIPSTATE_OFF);
          hr = m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
          CHECK_D3D_RESULT("ProcessVertices", hr);
       }
                               //vertex fog when the device has no table fog
-      if(!(m_HardwareCaps & 4)){
+      if(!(m_HardwareCaps & HWCAPS_TABLE_FOG)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
          FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)), sizeof(TLVERTEX),
@@ -1123,7 +1123,7 @@ void I3D_part_element_base::m_AddFGroups(){
       I3D_material *mat = fg->GetMaterial();
       rfg.texture = (mat && (mat->GetMatFlags() & MATF_TEXTURE)) ? mat->GetTexture() : NULL;
                               //opaque elements are sorted by texture, the others by depth
-      if(!((pe_flags & 1) && lod_fade * transparency >= 1.0f)){
+      if(!((pe_flags & PEF_0001) && lod_fade * transparency >= 1.0f)){
          rfg.sort_key = (FloatToInt(view_depth) & 0x3fffffff) | 0x80000000;
          ++AddFGHlpStruct.num_alpha;
       }else{
@@ -1165,33 +1165,33 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       if(lod_fade * transparency < 1.0f){
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
          zwrite_off = 1;
-         setNewAlphaState((ALPHA_STATE)1);
-         setNewBlendState((BLEND_STATE)0);
+         setNewAlphaState(ALPHASTATE_BLEND);
+         setNewBlendState(BLENDSTATE_ALPHA);
       }else
-         setNewAlphaState((ALPHA_STATE)0);
+         setNewAlphaState(ALPHASTATE_OFF);
       m_pD3DDevice8->SetTexture(0, NULL);
    }else{
                               //opaque as in m_AddFGroups
-      if((pe_flags & 1) && lod_fade * transparency >= 1.0f)
-         setNewAlphaState((ALPHA_STATE)0);
+      if((pe_flags & PEF_0001) && lod_fade * transparency >= 1.0f)
+         setNewAlphaState(ALPHASTATE_OFF);
       else
       if(pe_flags & PEF_ALPHA_MASK){
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
          zwrite_off = 1;
-         setNewAlphaState((ALPHA_STATE)1);
-         setNewBlendState((BLEND_STATE)0);
+         setNewAlphaState(ALPHASTATE_BLEND);
+         setNewBlendState(BLENDSTATE_ALPHA);
       }else{
          m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
          zwrite_off = 1;
-         setNewAlphaState((ALPHA_STATE)1);
-         setNewBlendState((BLEND_STATE)1);
+         setNewAlphaState(ALPHASTATE_BLEND);
+         setNewBlendState(BLENDSTATE_ADD_ALPHA);
       }
       if(fg->texture)
          m_pD3DDevice8->SetTexture(0, fg->texture->d3d_texture);
       else
          m_pD3DDevice8->SetTexture(0, NULL);
    }
-   if(m_HardwareCaps & 1){
+   if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
                               //with face_camera the matrix turned to the camera (made by m_AddFGroups)
       const S_matrix *m = face_camera ? &bill_matrix : &GetGeoMatrix();
       m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)m);

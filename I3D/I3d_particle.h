@@ -29,8 +29,13 @@ class I3D_emitor;
 class I3D_part_element_base;
 
                               //I3D_part_element_base::pe_flags bits (names are ours)
+#define PEF_0001              0x0001   //meaning not known; with lod_fade * transparency >= 1 the element is opaque
 #define PEF_ALPHA_MASK        0x0003   //not 0: alpha blending, 0: additive blending
+#define PEF_0004              0x0004   //meaning not known
+#define PEF_0100              0x0100   //meaning not known; set by the constructor
 #define PEF_MESH              0x0200   //drawn with the element's mesh, not as a quad
+#define PEF_0400              0x0400   //meaning not known
+#define PEF_SORT_MASK         (PEF_MESH | PEF_0400)   //elements with these bits are sorted by sort_id
 
                               //size of the render buffers (names are ours)
 #define PE_MAX_VERTICES       0x2000

@@ -222,12 +222,12 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       width = (unsigned short)(width * scale);
       height = (unsigned short)(height * scale);
       unsigned short pow2_x;
-      if(m_HardwareCaps&8)
+      if(m_HardwareCaps&HWCAPS_DXT_TEXTURES)
          pow2_x = 4;
       else
          pow2_x = 1;
       unsigned short pow2_y;
-      if(m_HardwareCaps&8)
+      if(m_HardwareCaps&HWCAPS_DXT_TEXTURES)
          pow2_y = 4;
       else
          pow2_y = 1;
@@ -275,12 +275,12 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          width = (unsigned short)(width * scale);
          height = (unsigned short)(height * scale);
          unsigned short pow2_x;
-         if(m_HardwareCaps&8)
+         if(m_HardwareCaps&HWCAPS_DXT_TEXTURES)
             pow2_x = 4;
          else
             pow2_x = 1;
          unsigned short pow2_y;
-         if(m_HardwareCaps&8)
+         if(m_HardwareCaps&HWCAPS_DXT_TEXTURES)
             pow2_y = 4;
          else
             pow2_y = 1;
@@ -319,12 +319,12 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          scaled_x = (unsigned short)(scaled_x * scale);
          scaled_y = (unsigned short)(scaled_y * scale);
          unsigned short pow2_x;
-         if(m_HardwareCaps&8)
+         if(m_HardwareCaps&HWCAPS_DXT_TEXTURES)
             pow2_x = 4;
          else
             pow2_x = 1;
          unsigned short pow2_y;
-         if(m_HardwareCaps&8)
+         if(m_HardwareCaps&HWCAPS_DXT_TEXTURES)
             pow2_y = 4;
          else
             pow2_y = 1;

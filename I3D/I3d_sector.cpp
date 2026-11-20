@@ -34,19 +34,19 @@ void S_sector_sound_properties::SetupDefaults(){
    reverb = .85f;
    reverb_delay = 10;
    env_diffusion = 1.0f;
-   unknown_28 = .47368422f;
-   unknown_2c = 0.0f;
-   unknown_50.Zero();
-   unknown_5c.Zero();
-   unknown_30 = 250;
-   unknown_34 = 0.0f;
-   unknown_38 = 250;
-   unknown_3c = 0.0f;
-   unknown_40 = 0.0f;
-   unknown_44 = .95f;
-   unknown_48 = .21052632f;
-   unknown_4c = .23469388f;
-   unknown_24 = 500;
+   decay_lf_ratio = .47368422f;
+   room_level = 0.0f;
+   reflections_pan.Zero();
+   reverb_pan.Zero();
+   echo_time = 250;
+   echo_depth = 0.0f;
+   modulation_time = 250;
+   modulation_depth = 0.0f;
+   room_rolloff_factor = 0.0f;
+   air_absorption_hf = .95f;
+   hf_reference = .21052632f;
+   lf_reference = .23469388f;
+   switch_fade_time = 500;
 }
 
 //----------------------------
@@ -71,20 +71,20 @@ void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &ssp1,
       reverb = b1 * ssp1.reverb + b2 * ssp2.reverb;
       reverb_delay = (int)(b1 * ssp1.reverb_delay + b2 * ssp2.reverb_delay);
       env_diffusion = b1 * ssp1.env_diffusion + b2 * ssp2.env_diffusion;
-      unknown_28 = b1 * ssp1.unknown_28 + b2 * ssp2.unknown_28;
-      unknown_2c = b1 * ssp1.unknown_2c + b2 * ssp2.unknown_2c;
-      unknown_50 = Scale(ssp1.unknown_50, b1) + Scale(ssp2.unknown_50, b2);
-      unknown_5c = Scale(ssp1.unknown_5c, b1) + Scale(ssp2.unknown_5c, b2);
-      unknown_30 = (int)(b1 * ssp1.unknown_30 + b2 * ssp2.unknown_30);
-      unknown_34 = b1 * ssp1.unknown_34 + b2 * ssp2.unknown_34;
-      unknown_38 = (int)(b1 * ssp1.unknown_38 + b2 * ssp2.unknown_38);
-      unknown_3c = b1 * ssp1.unknown_3c + b2 * ssp2.unknown_3c;
-      unknown_40 = b1 * ssp1.unknown_40 + b2 * ssp2.unknown_40;
-      unknown_44 = b1 * ssp1.unknown_44 + b2 * ssp2.unknown_44;
-      unknown_48 = b1 * ssp1.unknown_48 + b2 * ssp2.unknown_48;
-      unknown_4c = b1 * ssp1.unknown_4c + b2 * ssp2.unknown_4c;
+      decay_lf_ratio = b1 * ssp1.decay_lf_ratio + b2 * ssp2.decay_lf_ratio;
+      room_level = b1 * ssp1.room_level + b2 * ssp2.room_level;
+      reflections_pan = Scale(ssp1.reflections_pan, b1) + Scale(ssp2.reflections_pan, b2);
+      reverb_pan = Scale(ssp1.reverb_pan, b1) + Scale(ssp2.reverb_pan, b2);
+      echo_time = (int)(b1 * ssp1.echo_time + b2 * ssp2.echo_time);
+      echo_depth = b1 * ssp1.echo_depth + b2 * ssp2.echo_depth;
+      modulation_time = (int)(b1 * ssp1.modulation_time + b2 * ssp2.modulation_time);
+      modulation_depth = b1 * ssp1.modulation_depth + b2 * ssp2.modulation_depth;
+      room_rolloff_factor = b1 * ssp1.room_rolloff_factor + b2 * ssp2.room_rolloff_factor;
+      air_absorption_hf = b1 * ssp1.air_absorption_hf + b2 * ssp2.air_absorption_hf;
+      hf_reference = b1 * ssp1.hf_reference + b2 * ssp2.hf_reference;
+      lf_reference = b1 * ssp1.lf_reference + b2 * ssp2.lf_reference;
    }
-   unknown_24 = (int)(b1 * ssp1.unknown_24 + b2 * ssp2.unknown_24);
+   switch_fade_time = (int)(b1 * ssp1.switch_fade_time + b2 * ssp2.switch_fade_time);
 }
 
 //----------------------------
@@ -388,37 +388,63 @@ inline void ClampUnitVector(S_vector &v){
       v *= 1.0f / mag;
 }
 
+                              //index of the member in S_sector_sound_properties (names are ours)
+static const int SSD_ROOM_LEVEL_LF = 0;
+static const int SSD_ROOM_LEVEL_HF = 1;
+static const int SSD_DECAY_TIME = 2;
+static const int SSD_DECAY_HF_RATIO = 3;
+static const int SSD_REFLECTIONS = 4;
+static const int SSD_REFLECTIONS_DELAY = 5;
+static const int SSD_REVERB = 6;
+static const int SSD_REVERB_DELAY = 7;
+static const int SSD_ENV_DIFFUSION = 8;
+static const int SSD_SWITCH_FADE_TIME = 9;
+static const int SSD_DECAY_LF_RATIO = 10;
+static const int SSD_ROOM_LEVEL = 11;
+static const int SSD_ECHO_TIME = 12;
+static const int SSD_ECHO_DEPTH = 13;
+static const int SSD_MODULATION_TIME = 14;
+static const int SSD_MODULATION_DEPTH = 15;
+static const int SSD_ROOM_ROLLOFF_FACTOR = 16;
+static const int SSD_AIR_ABSORPTION_HF = 17;
+static const int SSD_HF_REFERENCE = 18;
+static const int SSD_LF_REFERENCE = 19;
+static const int SSD_REFLECTIONS_PAN = 20;
+static const int SSD_REVERB_PAN = 21;
+static const int SSD_NUM = 22;
+
 //----------------------------
 
 // LS3DF 0x1004fdb0
 LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, unsigned int data){
-   if(index >= 22)
+   if(index >= SSD_NUM)
       return I3DERR_INVALIDPARAMS;
    switch(index){
-   case 0: case 1: case 3: case 4: case 6: case 8: case 10: case 11: case 13: case 15: case 16: case 17:
-   case 18: case 19:
+   case SSD_ROOM_LEVEL_LF: case SSD_ROOM_LEVEL_HF: case SSD_DECAY_HF_RATIO: case SSD_REFLECTIONS: case SSD_REVERB:
+   case SSD_ENV_DIFFUSION: case SSD_DECAY_LF_RATIO: case SSD_ROOM_LEVEL: case SSD_ECHO_DEPTH: case SSD_MODULATION_DEPTH:
+   case SSD_ROOM_ROLLOFF_FACTOR: case SSD_AIR_ABSORPTION_HF: case SSD_HF_REFERENCE: case SSD_LF_REFERENCE:
                               //float values 0 - 1
       data = ClampUnitFloat(data);
       break;
-   case 2: data = Max(100, Min(20000, (int)data)); break;
-   case 5: data = Max(0, Min(300, (int)data)); break;
-   case 7: data = Max(0, Min(100, (int)data)); break;
-   case 12: data = Max(75, Min(250, (int)data)); break;
-   case 14: data = Max(39, Min(4000, (int)data)); break;
-   case 20:
+   case SSD_DECAY_TIME: data = Max(100, Min(20000, (int)data)); break;
+   case SSD_REFLECTIONS_DELAY: data = Max(0, Min(300, (int)data)); break;
+   case SSD_REVERB_DELAY: data = Max(0, Min(100, (int)data)); break;
+   case SSD_ECHO_TIME: data = Max(75, Min(250, (int)data)); break;
+   case SSD_MODULATION_TIME: data = Max(39, Min(4000, (int)data)); break;
+   case SSD_REFLECTIONS_PAN:
       {
                               //vectors, at most 1 long
          S_vector v = *(const S_vector*)data;
          ClampUnitVector(v);
-         sound_props.unknown_50 = v;
+         sound_props.reflections_pan = v;
          sct_flags |= SCTF_SOUND_CHANGED;
          return I3D_OK;
       }
-   case 21:
+   case SSD_REVERB_PAN:
       {
          S_vector v = *(const S_vector*)data;
          ClampUnitVector(v);
-         sound_props.unknown_5c = v;
+         sound_props.reverb_pan = v;
          sct_flags |= SCTF_SOUND_CHANGED;
          return I3D_OK;
       }
@@ -432,8 +458,8 @@ LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, unsigned
 // LS3DF 0x10050140
 unsigned int I3D_sector::GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const{
    switch(index){
-   case 20: return (unsigned int)&sound_props.unknown_50;
-   case 21: return (unsigned int)&sound_props.unknown_5c;
+   case SSD_REFLECTIONS_PAN: return (unsigned int)&sound_props.reflections_pan;
+   case SSD_REVERB_PAN: return (unsigned int)&sound_props.reverb_pan;
    }
    return ((const unsigned int*)&sound_props)[index];
 }
@@ -515,7 +541,7 @@ LS3D_RESULT I3D_sector::Duplicate(I3D_frame *const src){
          }
       }
    }
-   sct_flags = (sct->sct_flags & 0x140) | SCTF_SOUND_CHANGED;
+   sct_flags = (sct->sct_flags & (SCTF_OCCLUDER | SCTF_0100)) | SCTF_SOUND_CHANGED;
    group_bits = sct->group_bits;
    return I3D_OK;
 }

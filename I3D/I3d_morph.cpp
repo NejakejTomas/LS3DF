@@ -517,7 +517,7 @@ void I3D_morph::m_AddFGroups(){
    if(changed){
                               //morph the mesh vertices; the positions also go into the vertices of the level
       dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          if(mlevel->level_flags & MLF_ENV_TEXTURE)
             UpdateMorphLod(dst, sizeof(LVERTEX2), lod_index, mesh);
          else
@@ -535,7 +535,7 @@ void I3D_morph::m_AddFGroups(){
       LightingSetSector(AddFGHlpStruct.sector);
       if(!dst)
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          if(mlevel->level_flags & MLF_ENV_TEXTURE)
             LightingProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, src, sizeof(I3D_vertex_mesh),
                this, GetInvGeoMatrix(), 1, changed, lp);
@@ -554,7 +554,7 @@ void I3D_morph::m_AddFGroups(){
    if(lp->alpha_dirty){
       if(!dst)
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          if(MLF_ENV_TEXTURE & mlevel->level_flags)
             TransparencyProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, this, lp);
          else
@@ -574,7 +574,7 @@ void I3D_morph::m_AddFGroups(){
       lp->env_v_offset = mesh->env_v_offset;
       if(!dst)
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          EnvProcess(dst + offsetof(LVERTEX2, u2), sizeof(LVERTEX2), src, sizeof(I3D_vertex_mesh), num_verts,
             AddFGHlpStruct.cam_pos, GetMatrix(), mlevel->env_scale, lp->env_u_offset, lp->env_v_offset,
             mlevel->level_flags & MLF_ENV_MODE_MASK, NULL);
@@ -585,32 +585,32 @@ void I3D_morph::m_AddFGroups(){
       }
    }
                               //software T&L: transform the vertices
-   if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & 1)){
+   if((renderCameraChanged || last_render != RenderNumberMinus1 || changed) && !(m_HardwareCaps & HWCAPS_HW_TRANSFORM)){
       if(frm_flags & FRMF_CLIP){
          m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
-         setNewClipState((CLIP_STATE)1);
+         setNewClipState(CLIPSTATE_ON);
          m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }else{
          m_pD3DDevice8->SetStreamSource(0, mlevel->vertices.vb, mlevel->vertices.vbuf->m_Stride);
          m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
          mlevel->vertices.vbuf->m_Unlock();
          SetVertexFormat(VF_TRANS);
-         setNewClipState((CLIP_STATE)0);
+         setNewClipState(CLIPSTATE_OFF);
          m_pD3DDevice8->ProcessVertices(mlevel->vertices.base_index, base_index, num_verts, vb, D3DPV_DONOTCOPYDATA);
       }
                               //vertex fog when the device has no table fog
-      if(!(m_HardwareCaps & 4)){
+      if(!(m_HardwareCaps & HWCAPS_TABLE_FOG)){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
          if(mlevel->level_flags & MLF_ENV_TEXTURE)
             FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+               sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
          else
             FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-               sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+               sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
       }
    }
                               //add the face groups to the render list

@@ -41,6 +41,7 @@ struct S_ipol_track{
 class I3D_animation_set;
 
 enum I3D_ANIMOPTIONS{
+   I3DANIMOP_SET = 0,         //name from Insanity3D (value 0)
    I3DANIMOP_LOOP = 2,        //name from Insanity3D; value from I3D_IPolSet::Tick
 };
 

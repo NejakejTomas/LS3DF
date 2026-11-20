@@ -97,9 +97,9 @@ unsigned long m_LVertexVS = 0;     //LS3DF 0x101c59b8
 unsigned long m_LVertex2VS = 0;    //LS3DF 0x101c59bc
 unsigned long m_RenderPropsStateBlock = 0;   //LS3DF 0x101c59c0
                               //FPS counter drawn by Present (names are guesses)
-unsigned int m_FPSFrameCount = 0;  //LS3DF 0x101c59c4, frames since m_FPSTicksBegin
-unsigned int m_FPS = 0;            //LS3DF 0x101c59c8
-bool m_ShowFPS = false;            //LS3DF 0x101c59cc, switched by UpdateKeyboardData
+static unsigned int m_FPSFrameCount = 0; //LS3DF 0x101c59c4, frames since m_FPSTicksBegin
+static unsigned int m_FPS = 0; //LS3DF 0x101c59c8
+static bool m_ShowFPS = false; //LS3DF 0x101c59cc, switched by UpdateKeyboardData
 bool m_F11Switch = false;          //LS3DF 0x101c59cd, switched by UpdateKeyboardData; nothing reads it (name is a guess)
 bool m_TextureManagerThreadCanRun = false;   //LS3DF 0x101c59ce
 HANDLE m_hTextureManager = NULL;   //LS3DF 0x101c59d0
@@ -147,7 +147,7 @@ D3DTEXTUREOP m_CurrColorOp2;       //LS3DF 0x101c5964
 int m_CurrZBias;                   //LS3DF 0x101c52fc
 D3DTEXTUREADDRESS m_CurrAddressU;  //LS3DF 0x101c5980
 D3DTEXTUREADDRESS m_CurrAddressV;  //LS3DF 0x101c5984
-unsigned int m_ProblemFlags;       //LS3DF 0x101c5970, known problems of the device (bits not known)
+unsigned int m_ProblemFlags;       //LS3DF 0x101c5970, known problems of the device (IGPROB_...)
 D3DTEXTUREOP m_Modulate2X;         //LS3DF 0x101c5400, D3DTOP_MODULATE if the device has no MODULATE2X
 D3DFORMAT m_Alpha1TexturePixelFormat;    //LS3DF 0x101c5460
 D3DFORMAT m_AlphaTexturePixelFormat;     //LS3DF 0x101c5464
@@ -155,7 +155,7 @@ D3DFORMAT m_TrueColorTexturePixelFormat; //LS3DF 0x101c52f4, 0 = none
 D3DFORMAT m_DXTAlphaTexturePixelFormat;  //LS3DF 0x101c5700, 0 = none
 DWORD m_TextureManagerThreadID;    //LS3DF 0x101c5938
 // LS3DF 0x1006bf70 `dynamic initializer for 'm_FPSTicksBegin''
-DWORD m_FPSTicksBegin = timeGetTime();   //LS3DF 0x101c596c, start of the current second (hash-fitted name)
+static DWORD m_FPSTicksBegin = timeGetTime(); //LS3DF 0x101c596c, start of the current second (hash-fitted name)
                               //keyboard (hash-fitted names)
 unsigned int m_KeyFlags;           //LS3DF 0x101c52bc, IGKEYB_... of KeyboardInit
 unsigned int m_BufDIKey;           //LS3DF 0x101c5478, DIK_... from window messages, returned by ReadKey (IGKEYB_BUFFERED)
@@ -457,7 +457,7 @@ void IGraph::Clear(unsigned int color, float z, unsigned int flags){
       d3d_flags = D3DCLEAR_TARGET;
    if(flags&2)
       d3d_flags |= D3DCLEAR_ZBUFFER;
-   if(m_HardwareCaps&0x10)
+   if(m_HardwareCaps&HWCAPS_STENCIL)
       d3d_flags |= D3DCLEAR_STENCIL;
    m_pD3DDevice8->Clear(0, NULL, d3d_flags, color, z, 0);
 }
@@ -470,14 +470,14 @@ void IGraph::ResetRenderProps(){
    m_pD3DDevice8->ApplyStateBlock(m_RenderPropsStateBlock);
    m_CurrCullState = D3DCULL_CCW;
    m_CullMode = D3DCULL_CCW;
-   m_CurrFogState = (FOG_STATE)0;
-   m_CurrFogType = (FOG_TYPE)0;
+   m_CurrFogState = FOGSTATE_OFF;
+   m_CurrFogType = FOGTYPE_LINEAR;
    m_CurrFogEnd = 300.0f;
    m_CurrFogStart = 0.0f;
    m_CurrFogColor = 0xffffffff;
-   m_CurrClipState = (CLIP_STATE)1;
-   m_CurrAlphaState = (ALPHA_STATE)0;
-   m_CurrBlendState = (BLEND_STATE)0;
+   m_CurrClipState = CLIPSTATE_ON;
+   m_CurrAlphaState = ALPHASTATE_OFF;
+   m_CurrBlendState = BLENDSTATE_ALPHA;
    m_CurrColorOp = D3DTOP_MODULATE;
    m_CurrAlphaOp = D3DTOP_MODULATE;
    m_CurrColorOp1 = D3DTOP_DISABLE;
@@ -571,10 +571,10 @@ void IGraph::SetState(DX_STATE state, unsigned int value){
    case DXS_FOG:
       if(!value){
          m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
-         m_CurrFogState = (FOG_STATE)0;
+         m_CurrFogState = FOGSTATE_OFF;
       }else{
          m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
-         m_CurrFogState = (FOG_STATE)1;
+         m_CurrFogState = FOGSTATE_ON;
       }
       break;
    }
@@ -744,7 +744,7 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int n
    unsigned int stride;
    switch(stream_type){
    case ST_LVERTEX:
-      if(m_HardwareCaps&1){
+      if(m_HardwareCaps&HWCAPS_HW_TRANSFORM){
                               //hardware vertex processing: copy the data into the global buffers and draw from
                               // there; a full buffer starts again at its beginning
                               //bug of the original: the index count is always that of a triangle list
@@ -986,7 +986,7 @@ LS3D_RESULT ResetDevice(bool reset){
 #line 1643
 #endif
       CHECK_D3D(hr);
-      if((m_HardwareCaps&1) && !m_GlobalComplVBStr.vb){
+      if((m_HardwareCaps&HWCAPS_HW_TRANSFORM) && !m_GlobalComplVBStr.vb){
          if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18,
             GLOBAL_VB_NUM_VERTICES, m_GlobalComplVBStr, VF_LVERTEX, false))
             dbgPrintf("Error creating Global Vertex Buffer !");
@@ -1020,7 +1020,7 @@ LS3D_RESULT ResetDevice(bool reset){
       D3DVSD_REG(D3DVSDE_TEXCOORD0, D3DVSDT_FLOAT2),
       D3DVSD_END()
    };
-   hr = m_pD3DDevice8->CreateVertexShader(lvertex_decl, NULL, &m_LVertexVS, (m_HardwareCaps&1) ? 0 :
+   hr = m_pD3DDevice8->CreateVertexShader(lvertex_decl, NULL, &m_LVertexVS, (m_HardwareCaps&HWCAPS_HW_TRANSFORM) ? 0 :
       D3DUSAGE_SOFTWAREPROCESSING);
 #ifndef NO_LINE_DIRECTIVES
 #line 1696
@@ -1034,7 +1034,7 @@ LS3D_RESULT ResetDevice(bool reset){
       D3DVSD_REG(D3DVSDE_TEXCOORD1, D3DVSDT_FLOAT2),
       D3DVSD_END()
    };
-   hr = m_pD3DDevice8->CreateVertexShader(lvertex2_decl, NULL, &m_LVertex2VS, (m_HardwareCaps&1) ? 0 :
+   hr = m_pD3DDevice8->CreateVertexShader(lvertex2_decl, NULL, &m_LVertex2VS, (m_HardwareCaps&HWCAPS_HW_TRANSFORM) ? 0 :
       D3DUSAGE_SOFTWAREPROCESSING);
 #ifndef NO_LINE_DIRECTIVES
 #line 1706
@@ -1329,63 +1329,63 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    CHECK_D3D(hr);
                               //known problems of some devices
    if(m_InitDesc.flags&IGINIT_UNKNOWN_8000)
-      m_ProblemFlags |= 2;
+      m_ProblemFlags |= IGPROB_ALWAYS_CLIP;
    if(caps.MaxSimultaneousTextures < 2){
-      m_ProblemFlags |= 0xe;
+      m_ProblemFlags |= IGPROB_ALWAYS_CLIP | IGPROB_NO_MODULATE2X | IGPROB_NO_DXT;
       m_InitDesc.flags |= IGINIT_MULTIPASS;
    }
    if(caps.MaxTextureWidth == 256){
-      m_ProblemFlags |= 0xc;
+      m_ProblemFlags |= IGPROB_NO_MODULATE2X | IGPROB_NO_DXT;
       m_InitDesc.flags |= IGINIT_MULTIPASS;
    }
    if(id.VendorId == 0x121a){ //3dfx
       if(id.DeviceId == 9)
-         m_ProblemFlags |= 8;
+         m_ProblemFlags |= IGPROB_NO_DXT;
    }else
    if(id.VendorId == 0x5333){ //S3
       if(id.DeviceId == 0x8a22 || id.DeviceId == 0x8c10){
-         m_ProblemFlags |= 0x3c;
+         m_ProblemFlags |= IGPROB_NO_MODULATE2X | IGPROB_NO_DXT | IGPROB_NO_BLEND_FACTOR | IGPROB_NO_BLEND_CURRENT;
          m_InitDesc.flags |= IGINIT_MULTIPASS;
       }
    }else
    if(id.VendorId == 0x102b){ //Matrox
       if(id.DeviceId == 0x521 || id.DeviceId == 0x520 || id.DeviceId == 0x1000 || id.DeviceId == 0x1001 ||
          id.DeviceId == 0x51f || id.DeviceId == 0x51b || id.DeviceId == 0x51a || id.DeviceId == 0x519){
-         m_ProblemFlags |= 0x8e;
+         m_ProblemFlags |= IGPROB_ALWAYS_CLIP | IGPROB_NO_MODULATE2X | IGPROB_NO_DXT | IGPROB_NO_FOG;
          m_InitDesc.flags |= IGINIT_MULTIPASS;
       }
       if(id.DeviceId == 0x2527)
-         m_ProblemFlags |= 2;
+         m_ProblemFlags |= IGPROB_ALWAYS_CLIP;
    }else
    if(id.VendorId == 0x1002)  //ATI
-      m_ProblemFlags |= 0x102;
+      m_ProblemFlags |= IGPROB_ALWAYS_CLIP | IGPROB_DIV_BY_4;
    if((m_InitDesc.flags&IGINIT_HW_TRANSFORM) && (caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT)){
-      m_HardwareCaps |= 1;
+      m_HardwareCaps |= HWCAPS_HW_TRANSFORM;
       dbgPrintf("Using HARDWARE T&L.");
    }
    if(m_InitDesc.flags&IGINIT_MULTIPASS)
       dbgPrintf("Using MULTIPASS rendering.");
    else{
-      m_HardwareCaps |= 0x80;
+      m_HardwareCaps |= HWCAPS_SINGLEPASS;
       dbgPrintf("Using SINGLEPASS rendering.");
    }
-   if(!(m_HardwareCaps&0x80) && (m_HardwareCaps&1)){
+   if(!(m_HardwareCaps&HWCAPS_SINGLEPASS) && (m_HardwareCaps&HWCAPS_HW_TRANSFORM)){
       dbgPrintf("\nWARNING ! HARDWARE TRANSFORMATIONS and MULTIPASS cannot be set simultaneously !!! "
          "Forcing software transformations !\n");
-      m_HardwareCaps &= ~1;
+      m_HardwareCaps &= ~HWCAPS_HW_TRANSFORM;
    }
-   if((caps.TextureOpCaps&D3DTEXOPCAPS_MODULATE2X) && !(m_ProblemFlags&4))
+   if((caps.TextureOpCaps&D3DTEXOPCAPS_MODULATE2X) && !(m_ProblemFlags&IGPROB_NO_MODULATE2X))
       m_Modulate2X = D3DTOP_MODULATE2X;
    else{
       m_Modulate2X = D3DTOP_MODULATE;
       Float128 = 255.0f;
    }
    if(!(caps.TextureOpCaps&D3DTEXOPCAPS_BLENDCURRENTALPHA))
-      m_ProblemFlags |= 0x20;
+      m_ProblemFlags |= IGPROB_NO_BLEND_CURRENT;
    if(!(caps.TextureOpCaps&D3DTEXOPCAPS_BLENDFACTORALPHA))
-      m_ProblemFlags |= 0x10;
+      m_ProblemFlags |= IGPROB_NO_BLEND_FACTOR;
    if(!(caps.TextureOpCaps&D3DTEXOPCAPS_ADD))
-      m_ProblemFlags |= 0x40;
+      m_ProblemFlags |= IGPROB_NO_ADD;
    m_MaxTextureWidth = caps.MaxTextureWidth;
    m_MaxTextureHeight = caps.MaxTextureHeight;
 
@@ -1448,7 +1448,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
       if(m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D15S1 ||
          m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D24X4S4 ||
          m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D24S8)
-         m_HardwareCaps |= 0x10;
+         m_HardwareCaps |= HWCAPS_STENCIL;
    }
                               //full scene antialiasing
    D3DMULTISAMPLE_TYPE multisample = D3DMULTISAMPLE_NONE;
@@ -1493,7 +1493,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
       dbgPrintf("\nIGraph::Init() - Warning. SLOW REFERENCE RASTERIZER used !!\n");
       m_D3DDevType = D3DDEVTYPE_REF;
    }
-   hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_D3DDevType, m_MainHWnd, ((m_HardwareCaps&1) ?
+   hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_D3DDevType, m_MainHWnd, ((m_HardwareCaps&HWCAPS_HW_TRANSFORM) ?
       D3DCREATE_MIXED_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING) | D3DCREATE_MULTITHREADED,
       &m_D3DPresentParams, &m_pD3DDevice8);
 #ifndef NO_LINE_DIRECTIVES
@@ -1510,7 +1510,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
    if(m_InitDesc.flags&(IGINIT_FSAA_2 | IGINIT_FSAA_4))
       m_pD3DDevice8->SetRenderState(D3DRS_MULTISAMPLEANTIALIAS, TRUE);
-   if(!(m_HardwareCaps&1))
+   if(!(m_HardwareCaps&HWCAPS_HW_TRANSFORM))
       m_pD3DDevice8->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, TRUE);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPMAPLODBIAS, FloatAsInt(0.0f));
    m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
@@ -1576,15 +1576,15 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
       D3DFMT_A8R8G8B8)))
       m_TrueColorTexturePixelFormat = D3DFMT_A8R8G8B8;
-   if(!(m_ProblemFlags&8)){
+   if(!(m_ProblemFlags&IGPROB_NO_DXT)){
       if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
          D3DFMT_DXT1))){
-         m_HardwareCaps |= 8;
+         m_HardwareCaps |= HWCAPS_DXT_TEXTURES;
          m_DXTTexturePixelFormat = D3DFMT_DXT1;
       }
       if(SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, mode.Format, 0, D3DRTYPE_TEXTURE,
          D3DFMT_DXT3))){
-         m_HardwareCaps |= 8;
+         m_HardwareCaps |= HWCAPS_DXT_TEXTURES;
          m_DXTAlphaTexturePixelFormat = D3DFMT_DXT3;
       }
    }
@@ -1609,7 +1609,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
    CHECK_D3D(hr);
    m_LeftHandedMouse = (GetSystemMetrics(SM_SWAPBUTTON) != 0);
    ResetRenderProps();
-   if(m_HardwareCaps&1){
+   if(m_HardwareCaps&HWCAPS_HW_TRANSFORM){
       if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0x18,
          GLOBAL_VB_NUM_VERTICES, m_GlobalComplVBStr, VF_LVERTEX, false))
          dbgPrintf("Error creating Global Vertex Buffer !");
@@ -1617,14 +1617,14 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
          dbgPrintf("Error creating Global Index Buffer !");
    }
    if(caps.Caps2&D3DCAPS2_FULLSCREENGAMMA){
-      m_HardwareCaps |= 0x20;
+      m_HardwareCaps |= HWCAPS_GAMMA;
       LS3DGAMMARAMP ramp;
       GetGammaRamp(&ramp);
                               //8-bit ramp only if no value is above 0xff
-      m_HardwareCaps |= 0x40;
+      m_HardwareCaps |= HWCAPS_GAMMA_8BIT;
       for(i = 256; i--; ){
          if(ramp.red[i] > 0xff || ramp.green[i] > 0xff || ramp.blue[i] > 0xff)
-            m_HardwareCaps &= ~0x40;
+            m_HardwareCaps &= ~HWCAPS_GAMMA_8BIT;
       }
    }
    if(m_InitDesc.flags&IGINIT_TEXTURE_MANAGER){
@@ -2850,7 +2850,7 @@ unsigned int IGraph::GetUncachedTextureCnt(){
 
 // LS3DF 0x10072710
 bool IGraph::SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int flags){
-   if(!(m_HardwareCaps&0x20))
+   if(!(m_HardwareCaps&HWCAPS_GAMMA))
       return false;
    m_pD3DDevice8->SetGammaRamp(flags ? D3DSGR_CALIBRATE : D3DSGR_NO_CALIBRATION, (D3DGAMMARAMP*)ramp);
    return true;
@@ -2860,10 +2860,10 @@ bool IGraph::SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int flags){
 
 // LS3DF 0x10072750
 bool IGraph::GetGammaRamp(LS3DGAMMARAMP *ramp){
-   if(!(m_HardwareCaps&0x20))
+   if(!(m_HardwareCaps&HWCAPS_GAMMA))
       return false;
    m_pD3DDevice8->GetGammaRamp((D3DGAMMARAMP*)ramp);
-   if(m_HardwareCaps&0x40){
+   if(m_HardwareCaps&HWCAPS_GAMMA_8BIT){
       for(int i = 256; i--; ){
          ramp->red[i] |= ramp->red[i] << 8;
          ramp->green[i] |= ramp->green[i] << 8;

@@ -15,8 +15,15 @@
 
 struct LVERTEX;
 
-                              //values unknown; empty enums are not valid C (Ghidra parser)
+                              //bit 0: alpha blended instead of additive; bit 2: fade by depth; bit 3: fade by
+                              // the distance from the middle (names are ours)
 enum PROJECTOR_MODE{
+   PRJMODE_ADD = 0,
+   PRJMODE_ALPHA = 1,
+   PRJMODE_ADD_FADE_DEPTH = 4,
+   PRJMODE_ALPHA_FADE_DEPTH = 5,
+   PRJMODE_ADD_FADE_MIDDLE = 8,
+   PRJMODE_ALPHA_FADE_MIDDLE = 9,
 };
 
                               //MakeProjection flags (names are guesses)
@@ -41,7 +48,7 @@ protected:
    I3D_LOCK projector_lock;   //+0x1f8
    ITexture *texture;         //+0x1fc
    I3D_material *material;    //+0x200
-   PROJECTOR_MODE mode;       //+0x204; 0, 4, 8: drawn additive
+   PROJECTOR_MODE mode;       //+0x204; PRJMODE_ADD, ..._ADD_...: drawn additive
                               //the projection: triangle lists of 2 parts (render_fg[0] and [1]); the faces
                               // of part 1 follow those of part 0 (names are guesses)
    LVERTEX *vertices;         //+0x208, freed by the destructor
@@ -90,7 +97,7 @@ public:
 
 //----------------------------
 // Find the visuals in root (NULL = the projector's scene, see MPF_...) that the projector shines on, and project
-// the texture onto them. Locks the projector (projector_lock 3).
+// the texture onto them. Locks the projector (LOCKLEVEL_FULL).
    virtual void I3DAPI MakeProjection(unsigned int flags, I3D_frame *root);
    virtual void UpdateV();
 private:

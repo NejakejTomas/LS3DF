@@ -898,9 +898,9 @@ LS3D_RESULT IShow::RenderCurrentFrame(){
       m_CurrColorOp1 = D3DTOP_DISABLE;
       m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
    }
-   setNewAlphaState((ALPHA_STATE)0);
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-   setNewClipState((CLIP_STATE)1);
+   setNewAlphaState(ALPHASTATE_OFF);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+   setNewClipState(CLIPSTATE_ON);
    m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
@@ -927,8 +927,8 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd(){
       m_CurrColorOp1 = D3DTOP_DISABLE;
       m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
    }
-   setNewAlphaState((ALPHA_STATE)0);
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewAlphaState(ALPHASTATE_OFF);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
    int last_frame = decoded_frame_num - 1;
    while(GetEvent() != SHOW_EVENT_END){
       pGlobalIGraph->ProcessWinMessages();

@@ -430,7 +430,7 @@ void I3D_landscape::m_Render(){
    SetVertexFormat(VF_LVERTEX2);
    m_pD3DDevice8->SetStreamSource(0, land_vb, sizeof(S_land_vertex));
    m_pD3DDevice8->SetTexture(1, land_tex[0] ? land_tex[0]->d3d_texture : NULL);
-   setNewAlphaState((ALPHA_STATE)0);
+   setNewAlphaState(ALPHASTATE_OFF);
    setNewColorOp1(D3DTOP_MODULATE);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);

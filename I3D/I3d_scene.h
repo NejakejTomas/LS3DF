@@ -97,7 +97,11 @@ struct DUMMY_STRUCT{
 void __fastcall m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dmy);
 #endif
 
+                              //names are ours; sent when scn_callback_user has bit 1, 2 and 4
 enum SCN_CALLBACK_MESSAGE{
+   SCNCB_BEFORE_RENDER,       //before rendering (the callback may render other scenes)
+   SCNCB_BEFORE_NEAR_SECTOR,  //after the scene, before the near sector
+   SCNCB_END,                 //at the end
 };
                               //return value of the collision callbacks (values from the collision code; names
                               // are guesses)

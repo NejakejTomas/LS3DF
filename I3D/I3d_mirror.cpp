@@ -133,10 +133,10 @@ void I3D_mirror::DrawFaces(const S_vector &color, unsigned int flags){
    setNewColorOp(D3DTOP_MODULATE);
    setNewAlphaOp(D3DTOP_MODULATE);
    if(IsAbsMrgZero(alpha - 1.0))
-      setNewAlphaState((ALPHA_STATE)0);
+      setNewAlphaState(ALPHASTATE_OFF);
    else{
-      setNewAlphaState((ALPHA_STATE)1);
-      setNewBlendState((BLEND_STATE)0);
+      setNewAlphaState(ALPHASTATE_BLEND);
+      setNewBlendState(BLENDSTATE_ALPHA);
    }
    if(flags & I3DDRAW_NOCULL)
       setNewCullState(D3DCULL_NONE);
@@ -145,7 +145,7 @@ void I3D_mirror::DrawFaces(const S_vector &color, unsigned int flags){
       setNewCullState(D3DCULL_CW);
    else
       setNewCullState(D3DCULL_CCW);
-   setNewClipState((CLIP_STATE)1);
+   setNewClipState(CLIPSTATE_ON);
    pGlobalIGraph->SetWorldMatrix(GetMatrix());
    m_pD3DDevice8->SetTexture(0, NULL);
    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, faces, num_faces, LVertList.begin(),
@@ -241,7 +241,7 @@ void I3D_mirror::TestVisibility(){
    I3D_camera *cam = pCurrentCamera;
    S_vector cam_to_mirror = (const S_vector&)GetMatrix().m[3] - (const S_vector&)cam->GetMatrix().m[3];
                               //"!(a > b)": "a <= b" gives another compare
-   if(!(cam_to_mirror.Square() > dist * dist) && (m_HardwareCaps & 1) && renderState[RS_DRAWMIRRORS])
+   if(!(cam_to_mirror.Square() > dist * dist) && (m_HardwareCaps & HWCAPS_HW_TRANSFORM) && renderState[RS_DRAWMIRRORS])
       mirror_flags |= MIRF_DRAW;
    else
       mirror_flags &= ~MIRF_DRAW;
@@ -337,7 +337,7 @@ int I3D_mirror::ProcessMirror(){
       return 0;
    }
                               //clear the z-buffer, and the stencil buffer if there is one (m_HardwareCaps 0x10)
-   m_pD3DDevice8->Clear(0, NULL, ((m_HardwareCaps & 0x10) | 8) >> 2, 0, 0.0f, 0);
+   m_pD3DDevice8->Clear(0, NULL, ((m_HardwareCaps & HWCAPS_STENCIL) | 8) >> 2, 0, 0.0f, 0);
                               //draw the mirror in its color just before the far clipping plane, over everything
    LVertList.reserve(num_vertices);
    LVertList.set_count(num_vertices);
@@ -359,14 +359,14 @@ int I3D_mirror::ProcessMirror(){
       lvert->diffuse = diffuse;
    }
    setNewZCompare(0);
-   setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+   setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
    setNewColorOp(D3DTOP_MODULATE);
-   setNewAlphaState((ALPHA_STATE)0);
+   setNewAlphaState(ALPHASTATE_OFF);
                               //set the cull mode again even if it was not changed
    m_CullMode = D3DCULL_CCW;
    setNewCullState(D3DCULL_NONE);
    setNewCullState(D3DCULL_CCW);
-   setNewClipState((CLIP_STATE)1);
+   setNewClipState(CLIPSTATE_ON);
    pGlobalIGraph->SetWorldMatrix(*(S_matrix*)I3D_identity_matrix);
    m_pD3DDevice8->SetTexture(0, NULL);
    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_vertices, faces, num_faces, LVertList.begin(),

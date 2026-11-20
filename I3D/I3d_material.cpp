@@ -5,13 +5,14 @@
 #include "I3d_material.h"
 #include "IGraph\ITexture.h"
 #include "IGraph\IGraph.h"
+#include "I3d_renderstate.h"
 
                               //rw_data.dll (LS3D: _dtaRead@12); return value not used here
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
                               //LoadImage state (LS3D names; defined with the image code)
 extern int LoadImageHandle;
 extern const char *ImageFileName;
-extern int renderState[];     //I3d_driver.cpp; indices used here have no known names
+extern int renderState[];     //I3d_driver.cpp
 
 //----------------------------
 
@@ -91,7 +92,7 @@ LS3D_RESULT I3D_material::SetTexture(ITexture *tex){
    if(tex != texture){
       if(texture)
          texture->Release();
-      mat_flags &= ~(0x80000000 | MATF_TXT_ALPHA | MATF_CKEY | MATF_ANIM | MATF_TEXTURE);
+      mat_flags &= ~(MATF_80000000 | MATF_TXT_ALPHA | MATF_CKEY | MATF_ANIM | MATF_TEXTURE);
       texture = tex;
       if(tex){
          tex->AddRef();
@@ -428,35 +429,40 @@ bool I3D_anim_material::SetEnvCurrentFrame(int frame){
 }
 
 //----------------------------
+                              //creation flags of the base texture that the env texture doesn't take (name is ours)
+static const unsigned int ENV_TEXTURE_CLEARED_FLAGS = ITC_KEEP_PIXELS | ITC_DITHER | ITC_UNKNOWN_40 | ITC_COLORKEY |
+   ITC_USE_ALPHA | ITC_IMAGE_ALPHA;
+
+//----------------------------
 // ITexture creation flags from the material flags and the render states (meaning of most bits not
 // known). Name ours; the flags by reference: by value, VC6 keeps mat_flags in a register for the
 // callers' 'mat_flags |=' (LS3DF does 'or [mem]').
 static inline unsigned int GetCreateFlags(const unsigned int &mat_flags){
    unsigned int ct_flags = (mat_flags >> 5) & 0x40;
-   if(renderState[16])
-      ct_flags |= 0x80;
-   if(renderState[17] || (mat_flags & 0x100000))
-      ct_flags |= 0x400;
+   if(renderState[RS_TEXTUREDITHER])
+      ct_flags |= ITC_DITHER;
+   if(renderState[RS_TEXTURETRUECOLOR] || (mat_flags & MATF_TRUECOLOR))
+      ct_flags |= ITC_TRUECOLOR;
    else
-   if(renderState[25] && !(mat_flags & 0x200000))
-      ct_flags |= 0x200;
-   if((mat_flags & 0x800000) && renderState[13])
-      ct_flags |= 0x100;
-   if(renderState[21] && !(mat_flags & 0x400000))
-      ct_flags |= 0x2000;
-   if(mat_flags & 0x8000)
-      ct_flags |= 0x1000;
+   if(renderState[RS_TEXTURECOMPRESS] && !(mat_flags & MATF_NO_DXT))
+      ct_flags |= ITC_DXT;
+   if((mat_flags & MATF_MIPMAP) && renderState[RS_LOADMIPMAP])
+      ct_flags |= ITC_MIPMAP;
+   if(renderState[RS_TEXTURELOWDETAIL] && !(mat_flags & MATF_NO_HALF_SIZE))
+      ct_flags |= ITC_HALF_SIZE;
+   if(mat_flags & MATF_KEEP_PIXELS)
+      ct_flags |= ITC_KEEP_PIXELS;
    if(mat_flags & MATF_CKEY){
-      if(mat_flags & 0x1000000)
-         ct_flags |= 0xa;
+      if(mat_flags & MATF_IMAGE_ALPHA)
+         ct_flags |= ITC_COLORKEY | ITC_IMAGE_ALPHA;
       else
-         ct_flags |= 8;
+         ct_flags |= ITC_COLORKEY;
    }else
    if(mat_flags & MATF_TXT_ALPHA){
-      if(mat_flags & 0x1000000)
-         ct_flags |= 2;
+      if(mat_flags & MATF_IMAGE_ALPHA)
+         ct_flags |= ITC_IMAGE_ALPHA;
       else
-         ct_flags |= 4;
+         ct_flags |= ITC_USE_ALPHA;
    }
    return ct_flags;
 }
@@ -467,7 +473,7 @@ static inline unsigned int GetCreateFlags(const unsigned int &mat_flags){
 void I3D_material::LoadImage(){
    unsigned int ct_flags = GetCreateFlags(mat_flags);
    unsigned int tex_flags = ct_flags;
-   if((ct_flags & 0x108) == 0x108)
+   if((ct_flags & (ITC_MIPMAP | ITC_COLORKEY)) == (ITC_MIPMAP | ITC_COLORKEY))
       mat_flags |= MATF_TXT_ALPHA;
 
    char name[256];
@@ -480,7 +486,8 @@ void I3D_material::LoadImage(){
          dtaRead(LoadImageHandle, name, len);
          name[len] = 0;
          LS3D_RESULT ret = pGlobalIGraph->CreateITexture(name, NULL,
-            (renderState[13] ? 0x100 : 0) | (ct_flags & ~0x10ce) | 0x80000, &env_texture);
+            (renderState[RS_LOADMIPMAP] ? ITC_MIPMAP : 0) | (ct_flags & ~ENV_TEXTURE_CLEARED_FLAGS) | ITC_UNKNOWN_80000,
+            &env_texture);
          if(I3D_FAIL(ret))
             dbgPrintf(" !! ERROR creating env. texture %s  result:%s   ?::Open()  %s", name,
                I3DGetResultMessage(ret), ImageFileName);
@@ -495,7 +502,7 @@ void I3D_material::LoadImage(){
       dtaRead(LoadImageHandle, name, name_len);
       name[name_len] = 0;
       char alpha_name[256];
-      if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & 0xa1000000)){
+      if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & (MATF_80000000 | MATF_CKEY | MATF_IMAGE_ALPHA))){
          int alpha_len = 0;
          dtaRead(LoadImageHandle, &alpha_len, 1);
          if(alpha_len)
@@ -540,7 +547,7 @@ void I3D_anim_material::LoadImage(){
    if(name_len){
       dtaRead(LoadImageHandle, name, name_len);
       name[name_len] = 0;
-      if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & 0xa1000000)){
+      if((mat_flags & MATF_TXT_ALPHA) && !(mat_flags & (MATF_80000000 | MATF_CKEY | MATF_IMAGE_ALPHA))){
          int alpha_len = 0;
          dtaRead(LoadImageHandle, &alpha_len, 1);
          if(alpha_len)
@@ -560,7 +567,7 @@ void I3D_anim_material::LoadImage(){
    dtaRead(LoadImageHandle, &loop_start, 0x10);
 
    unsigned int ct_flags = GetCreateFlags(mat_flags);
-   if((ct_flags & 0x108) == 0x108)
+   if((ct_flags & (ITC_MIPMAP | ITC_COLORKEY)) == (ITC_MIPMAP | ITC_COLORKEY))
       mat_flags |= MATF_TXT_ALPHA;
 
                               //frame file names end with "NN.ext"; NN (frame number) is replaced for each frame
@@ -568,7 +575,8 @@ void I3D_anim_material::LoadImage(){
       env_textures.pop_back();//the NULL frame added by the constructor
       if(env_num_frames < 2){
          LS3D_RESULT ret = pGlobalIGraph->CreateITexture(env_name, NULL,
-            (renderState[13] ? 0x100 : 0) | (ct_flags & ~0x10ce) | 0x80000, &env_texture);
+            (renderState[RS_LOADMIPMAP] ? ITC_MIPMAP : 0) | (ct_flags & ~ENV_TEXTURE_CLEARED_FLAGS) | ITC_UNKNOWN_80000,
+            &env_texture);
          if(I3D_FAIL(ret))
             dbgPrintf(" !! ERROR creating env. texture %s  result:%s   ?::Open()  %s", env_name,
                I3DGetResultMessage(ret), ImageFileName);
@@ -609,8 +617,8 @@ void I3D_anim_material::LoadImage(){
          }else{
             char *num = name + num_pos;
             char *alpha_num = NULL;
-            if(mat_flags & 0x2000000){
-               if(!(mat_flags & 0xa1000000)){
+            if(mat_flags & MATF_ALPHA_FILE){
+               if(!(mat_flags & (MATF_80000000 | MATF_CKEY | MATF_IMAGE_ALPHA))){
                   int alpha_num_pos = strlen(alpha_name) - 6;
                   if(alpha_num_pos < 0){
                      dbgPrintf("!! ERROR Anim. texture - invalid alpha name: %s  (name:%s) %s", alpha_name, name,

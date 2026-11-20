@@ -563,14 +563,14 @@ void I3D_singlemesh::m_AddFGroups(){
    }
    if(changed){
       dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          UpdateVBPos0(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) :
             sizeof(LVERTEX), lod_index);
       }else{
          UpdateVBPos0(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(TLVERTEX2) :
             sizeof(TLVERTEX), lod_index);
       }
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          UpdateVBPos(dst, (mlevel->level_flags & MLF_ENV_TEXTURE) ? sizeof(LVERTEX2) :
             sizeof(LVERTEX), lod_index);
       }else{
@@ -588,7 +588,7 @@ void I3D_singlemesh::m_AddFGroups(){
       LightingSetSector(AddFGHlpStruct.sector);
       if(!dst)
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          if(mlevel->level_flags & MLF_ENV_TEXTURE)
             LightingProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, skinned, sizeof(POS_NORM),
                this, GetInvGeoMatrix(), 1, changed, lp);
@@ -607,7 +607,7 @@ void I3D_singlemesh::m_AddFGroups(){
    if(lp->alpha_dirty){
       if(!dst)
          dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          if(mlevel->level_flags & MLF_ENV_TEXTURE)
             TransparencyProcess(dst + offsetof(LVERTEX2, diffuse), sizeof(LVERTEX2), mlevel, this, lp);
          else
@@ -624,7 +624,7 @@ void I3D_singlemesh::m_AddFGroups(){
       if(mlevel->level_flags & MLF_ENV_TEXTURE){
          if(!dst)
             dst = lp->vertices.vbuf->m_Lock(base_index, 0);
-         if(m_HardwareCaps & 1){
+         if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
             EnvProcess(dst + offsetof(LVERTEX2, u2), sizeof(LVERTEX2), skinned, sizeof(POS_NORM), num_verts,
                AddFGHlpStruct.cam_pos, GetMatrix(), mlevel->env_scale, lp->env_u_offset, lp->env_v_offset,
                mlevel->level_flags & MLF_ENV_MODE_MASK, NULL);
@@ -635,13 +635,13 @@ void I3D_singlemesh::m_AddFGroups(){
          }
       }
                               //software T&L: transform the skinned vertices
-      if(!(m_HardwareCaps & 1)){
+      if(!(m_HardwareCaps & HWCAPS_HW_TRANSFORM)){
          if(frm_flags & FRMF_CLIP){
             m_pD3DDevice8->SetStreamSource(0, mesh_lod->vertices.vb, mesh_lod->vertices.vbuf->m_Stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mesh_lod->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)1);
+            setNewClipState(CLIPSTATE_ON);
             m_pD3DDevice8->ProcessVertices(mesh_lod->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }else{
@@ -649,20 +649,20 @@ void I3D_singlemesh::m_AddFGroups(){
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, (const D3DMATRIX*)&GetGeoMatrix());
             mesh_lod->vertices.vbuf->m_Unlock();
             SetVertexFormat(VF_TRANS);
-            setNewClipState((CLIP_STATE)0);
+            setNewClipState(CLIPSTATE_OFF);
             m_pD3DDevice8->ProcessVertices(mesh_lod->vertices.base_index, base_index, num_verts, vb,
                D3DPV_DONOTCOPYDATA);
          }
                               //vertex fog when the device has no table fog
-         if(!(m_HardwareCaps & 4)){
+         if(!(m_HardwareCaps & HWCAPS_TABLE_FOG)){
             if(!dst)
                dst = lp->vertices.vbuf->m_Lock(base_index, 0);
             if(mlevel->level_flags & MLF_ENV_TEXTURE)
                FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-                  sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+                  sizeof(TLVERTEX2), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
             else
                FogProcess(dst + offsetof(TLVERTEX, specular) + 3, (float*)(dst + offsetof(TLVERTEX, z)),
-                  sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & 0x80));
+                  sizeof(TLVERTEX), num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
          }
       }
    }

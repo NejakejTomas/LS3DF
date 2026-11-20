@@ -27,13 +27,17 @@ class I3D_sound;
 class I3D_occluder;
 class I3D_portal;
 
-                              //empty enums are not valid C (Ghidra parser)
+                              //empty enums are not valid C (Ghidra parser); index of the member in
+                              // S_sector_sound_properties (the names SSD_... are in I3d_sector.cpp: this many enumerators
+                              // in a header change the code of I3D_lit_object::Construct)
 enum I3D_SECTOR_SOUND_DATA_INDEX{
 };
 #endif
 
                               //sound environment of a sector (size 0x68, SetupDefaults); the first members are
-                              // Insanity3D's S_sound_env_properties, the names of the others are not known
+                              // Insanity3D's S_sound_env_properties, the others are EAX 3 listener properties
+                              // (I3D_scene::m_UpdateSoundProperties) and switch_fade_time (a commented-out member of
+                              // Insanity3D's struct)
 struct S_sector_sound_properties{
                               //EAX properties:
    float room_level_lf;       //room effect level - low frequencies, ratio (0.0 ... 1.0)
@@ -45,25 +49,26 @@ struct S_sector_sound_properties{
    float reverb;              //late reverberation level - relative to room effect, (0.0 ... 1.0)
    int reverb_delay;          //late reverberation delay time relative to initial reflection, in msec
    float env_diffusion;       //environment diffusion, ratio (0.0 ... 1.0)
-   int unknown_24;
-   float unknown_28;
-   float unknown_2c;
-   int unknown_30;
-   float unknown_34;
-   int unknown_38;
-   float unknown_3c;
-   float unknown_40;
-   float unknown_44;
-   float unknown_48;
-   float unknown_4c;
-   S_vector unknown_50;       //GetSoundData index 20 returns its address
-   S_vector unknown_5c;       //GetSoundData index 21 returns its address
+                              //EAX 3 properties (ratios 0.0 ... 1.0, scaled in m_UpdateSoundProperties):
+   int switch_fade_time;      //time of the volume fade between sectors, in msec
+   float decay_lf_ratio;      //LF to MF decay time
+   float room_level;          //room effect level
+   int echo_time;             //in msec
+   float echo_depth;
+   int modulation_time;       //in msec
+   float modulation_depth;
+   float room_rolloff_factor;
+   float air_absorption_hf;
+   float hf_reference;
+   float lf_reference;
+   S_vector reflections_pan;  //GetSoundData index 20 returns its address
+   S_vector reverb_pan;       //GetSoundData index 21 returns its address
 #ifndef GHIDRA_TYPES
    void SetupDefaults();
 
 //----------------------------
 // Compute blend between 2 input data. Parameter 'blend' is in range 0.0f (full ssp1) to 1.0f (full ssp2). If
-// use_eax is false, only unknown_24 is blended.
+// use_eax is false, only switch_fade_time is blended.
    void MakeBlend(const S_sector_sound_properties &ssp1, const S_sector_sound_properties &ssp2, float blend,
       bool use_eax);
 #endif

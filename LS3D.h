@@ -36,7 +36,9 @@ enum LS3D_RESULT{
    I3DERR_LIMITEXCEEDED,            //* "Some limit of engine is exceeded"
 };
 
+                              //name and value from LS3DF; other messages are not known
 enum LS3D_CALLBACK_MESSAGE{
+   LS3DCB_PROGRESS = 8,       //loading and lightmap construction progress
 };
 
                               //from Insanity3D (I3D2.h)

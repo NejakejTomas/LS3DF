@@ -24,8 +24,13 @@ struct S_shadow_follow{
 
 #ifndef GHIDRA_TYPES
 
-                              //empty enums are not valid C (Ghidra parser)
+                              //lock level of a shadow or projector (names are ours; what levels 1 and 2 lock is
+                              // not known)
 enum I3D_LOCK{
+   LOCKLEVEL_NONE,
+   LOCKLEVEL_1,
+   LOCKLEVEL_2,
+   LOCKLEVEL_FULL,
 };
 
                               //mesh in a ShadowDef (names are guesses)

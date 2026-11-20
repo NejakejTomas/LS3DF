@@ -14,16 +14,16 @@ int ClippedFaceNumA;          //LS3DF 0x100af3b4
 S_vector ClippedVertAPos;     //LS3DF 0x100aef58
 int ClippedVertACnt;          //LS3DF 0x100af3c4
                               //set by SetClipParams
-const S_matrix *pClipTm;      //LS3DF 0x100af3a4, world -> projection space
-const S_matrix *ClipProjTm;   //LS3DF 0x100aef80, matrix of the projector
-bool ClipProjOrtho;           //LS3DF 0x100aef3c
-float ClippedNormalOffset;    //LS3DF 0x100af394
-float ClipCentreShift;        //LS3DF 0x100aef50
-float ClipReverseFactor;      //LS3DF 0x100aef7c
-float ClippedScaleZX;         //LS3DF 0x100af3a0, scale.z / scale.x of ClipProjTm
-float ClippedScaleZy;         //LS3DF 0x100af39c, scale.z / scale.y of ClipProjTm
-float ClipInverseReverseCoef; //LS3DF 0x100aef78, 1 / ClipReverseFactor (1e8 for about 0)
-bool ClipperAnyFace;          //LS3DF 0x100aef30, ClipReverseFactor > .999: back faces too
+static const S_matrix *pClipTm; //LS3DF 0x100af3a4, world -> projection space
+static const S_matrix *ClipProjTm; //LS3DF 0x100aef80, matrix of the projector
+static bool ClipProjOrtho;    //LS3DF 0x100aef3c
+static float ClippedNormalOffset; //LS3DF 0x100af394
+static float ClipCentreShift; //LS3DF 0x100aef50
+static float ClipReverseFactor; //LS3DF 0x100aef7c
+static float ClippedScaleZX;  //LS3DF 0x100af3a0, scale.z / scale.x of ClipProjTm
+static float ClippedScaleZy;  //LS3DF 0x100af39c, scale.z / scale.y of ClipProjTm
+static float ClipInverseReverseCoef; //LS3DF 0x100aef78, 1 / ClipReverseFactor (1e8 for about 0)
+static bool ClipperAnyFace;   //LS3DF 0x100aef30, ClipReverseFactor > .999: back faces too
 
                               //S_clip_vertex::flags: outside of this plane of the view volume (names are ours);
                               // the perspective volume has x and y in -z .. z

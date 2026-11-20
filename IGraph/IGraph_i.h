@@ -43,17 +43,32 @@ struct TLVERTEX2{
 };
 
 #ifndef GHIDRA_TYPES
-                              //render state caches; type names from LS3D publics, values not known
-                              //empty enums are not valid C (Ghidra parser)
+                              //render state caches; type names from LS3D publics, value names are ours
 enum FOG_STATE{
+   FOGSTATE_OFF,
+   FOGSTATE_ON,
 };
 enum FOG_TYPE{
+   FOGTYPE_LINEAR,            //D3DFOG_LINEAR
+   FOGTYPE_EXP,               //D3DFOG_EXP
+   FOGTYPE_EXP2,              //D3DFOG_EXP2
 };
 enum CLIP_STATE{
+   CLIPSTATE_OFF,
+   CLIPSTATE_ON,
 };
 enum ALPHA_STATE{
+   ALPHASTATE_OFF,            //no blending, no alpha test
+   ALPHASTATE_BLEND,          //blending, alpha test with reference 1
+   ALPHASTATE_BLEND_ALL,      //blending, alpha test with reference 0
+   ALPHASTATE_TEST,           //no blending, alpha test with m_AlphaRefValue
 };
 enum BLEND_STATE{
+   BLENDSTATE_ALPHA,          //source alpha, inverse source alpha
+   BLENDSTATE_ADD_ALPHA,      //source alpha, one
+   BLENDSTATE_ADD,            //one, one
+   BLENDSTATE_MODULATE,       //destination color, zero
+   BLENDSTATE_MODULATE2X,     //destination color, source color
 };
 
                               //IGraph.cpp; current render states, reset by IGraph::ResetRenderProps
@@ -86,7 +101,17 @@ extern unsigned int m_TotalFrameCounter;
 extern CRITICAL_SECTION m_TextureManagerCriticalSection;
 extern bool m_TextureManagerThreadCanRun; //false = TextureManagerProc ends
 extern C_list<ITexture*> m_UncachedTextureList, m_CachedTextureList;
-extern unsigned int m_ProblemFlags;
+extern unsigned int m_ProblemFlags;     //IGPROB_...
+                              //bits of m_ProblemFlags, set by IGraph::Init for devices with known problems (names
+                              // are ours)
+#define IGPROB_ALWAYS_CLIP    0x002       //every visual is clipped (FRMF_CLIP)
+#define IGPROB_NO_MODULATE2X  0x004       //no D3DTOP_MODULATE2X (m_Modulate2X)
+#define IGPROB_NO_DXT         0x008       //don't use DXT textures
+#define IGPROB_NO_BLEND_FACTOR 0x010      //no D3DTOP_BLENDFACTORALPHA
+#define IGPROB_NO_BLEND_CURRENT 0x020     //no D3DTOP_BLENDCURRENTALPHA
+#define IGPROB_NO_ADD         0x040       //no D3DTOP_ADD
+#define IGPROB_NO_FOG         0x080       //renderState[RS_FOG] stays off
+#define IGPROB_DIV_BY_4       0x100       //SetState divides RS_PROJECTOR_54 and RS_SHADOW_55 by 4 (rounded up)
 extern D3DTEXTUREOP m_Modulate2X;   //D3DTOP_MODULATE if the device has no MODULATE2X
 
 //----------------------------
@@ -114,15 +139,23 @@ inline void SetVertexFormat(VERTEX_FORMAT vf){
 // Render state helpers: inline, so the callers inline them up to VC6's inline budget; the out-of-line copies
 // are at the LS3DF addresses below.
 
-extern unsigned int m_AlphaRefValue;   //IGraph.cpp; alpha reference for ALPHA_STATE 3 (LS3D name)
-extern unsigned int m_HardwareCaps;    //IGraph.cpp
+extern unsigned int m_AlphaRefValue;   //IGraph.cpp; alpha reference for ALPHASTATE_TEST (LS3D name)
+extern unsigned int m_HardwareCaps;    //IGraph.cpp, HWCAPS_...
+                              //bits of m_HardwareCaps, set by IGraph::Init (names are ours)
+#define HWCAPS_HW_TRANSFORM   0x01        //hardware T&L is used
+#define HWCAPS_TABLE_FOG      0x04        //table fog (FOG_MODE_STATE); LS3DF's Init never sets it
+#define HWCAPS_DXT_TEXTURES   0x08        //DXT1 or DXT3 textures are available
+#define HWCAPS_STENCIL        0x10        //the z-buffer has stencil bits
+#define HWCAPS_GAMMA          0x20        //D3DCAPS2_FULLSCREENGAMMA
+#define HWCAPS_GAMMA_8BIT     0x40        //the gamma ramp has only values up to 0xff
+#define HWCAPS_SINGLEPASS     0x80        //single pass rendering (else IGINIT_MULTIPASS)
 extern float Float128;        //T&l.cpp
 
                               //IGraph.cpp; free the video memory buffers, reset the device (reset = true) and
                               // create the vertex shaders and the default render state block again
 LS3D_RESULT ResetDevice(bool reset);
-                              //fog mode render state: table fog if the hardware has it (m_HardwareCaps bit 4)
-#define FOG_MODE_STATE ((m_HardwareCaps&4) ? D3DRS_FOGTABLEMODE : D3DRS_FOGVERTEXMODE)
+                              //fog mode render state: table fog if the hardware has it (HWCAPS_TABLE_FOG)
+#define FOG_MODE_STATE ((m_HardwareCaps&HWCAPS_TABLE_FOG) ? D3DRS_FOGTABLEMODE : D3DRS_FOGVERTEXMODE)
 
                               //bits of a float (Insanity3D: IGraph2\Igraph_i.h)
 inline int FloatAsInt(float f){
@@ -136,7 +169,7 @@ inline void setNewClipState(CLIP_STATE state){
 
    if(m_CurrClipState != state){
       m_CurrClipState = state;
-      if(state == (CLIP_STATE)1)
+      if(state == CLIPSTATE_ON)
          m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
       else
          m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, FALSE);
@@ -151,21 +184,21 @@ inline void setNewAlphaState(ALPHA_STATE state){
    if(m_CurrAlphaState != state){
       m_CurrAlphaState = state;
       switch(state){
-      case 0:
+      case ALPHASTATE_OFF:
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
          break;
-      case 1:
+      case ALPHASTATE_BLEND:
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 1);
          break;
-      case 3:
+      case ALPHASTATE_TEST:
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
          break;
-      case 2:
+      case ALPHASTATE_BLEND_ALL:
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
          m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 0);
@@ -182,23 +215,23 @@ inline void setNewBlendState(BLEND_STATE state){
    if(m_CurrBlendState != state){
       m_CurrBlendState = state;
       switch(state){
-      case 0:
+      case BLENDSTATE_ALPHA:
          m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
          m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
          break;
-      case 1:
+      case BLENDSTATE_ADD_ALPHA:
          m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
          m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
          break;
-      case 2:
+      case BLENDSTATE_ADD:
          m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
          m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
          break;
-      case 3:
+      case BLENDSTATE_MODULATE:
          m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
          m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
          break;
-      case 4:
+      case BLENDSTATE_MODULATE2X:
          m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
          m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
          break;
@@ -274,38 +307,37 @@ inline void setNewZBias(int bias){
 
 //----------------------------
 
-                              //FOG_STATE: 0 = off, 1 = on; FOG_TYPE: 0 = linear, 1 = exp, 2 = exp2 (D3D values
-                              // 3, 1, 2; enum value names not known)
+                              //for FOGTYPE_EXP and FOGTYPE_EXP2 start is the density
 // LS3DF 0x1004e390
 inline void setNewFogState(FOG_STATE state, FOG_TYPE type, float start, float end, unsigned int color){
    if(m_CurrFogState != state){
       m_CurrFogState = state;
-      if(state == 1)
+      if(state == FOGSTATE_ON)
          m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
       else{
          m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
          return;
       }
    }else
-   if(!state)
+   if(state == FOGSTATE_OFF)
       return;
 
    if(m_CurrFogType != type){
       m_CurrFogType = type;
       switch(type){
-      case 0:
+      case FOGTYPE_LINEAR:
          m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_LINEAR);
          break;
-      case 1:
+      case FOGTYPE_EXP:
          m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP);
          break;
-      case 2:
+      case FOGTYPE_EXP2:
          m_pD3DDevice8->SetRenderState(FOG_MODE_STATE, D3DFOG_EXP2);
          break;
       }
    }
    switch(m_CurrFogType){
-   case 0:
+   case FOGTYPE_LINEAR:
       if(!IsAbsMrgZero(m_CurrFogEnd - end)){
          m_CurrFogEnd = end;
          m_pD3DDevice8->SetRenderState(D3DRS_FOGEND, FloatAsInt(end));
@@ -315,9 +347,8 @@ inline void setNewFogState(FOG_STATE state, FOG_TYPE type, float start, float en
          m_pD3DDevice8->SetRenderState(D3DRS_FOGSTART, FloatAsInt(start));
       }
       break;
-   case 1:
-   case 2:
-                              //exp fog: start is the density
+   case FOGTYPE_EXP:
+   case FOGTYPE_EXP2:
       if(!IsAbsMrgZero(m_CurrFogStart - start)){
          m_CurrFogStart = start;
          m_pD3DDevice8->SetRenderState(D3DRS_FOGDENSITY, FloatAsInt(start));

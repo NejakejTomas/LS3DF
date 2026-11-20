@@ -29,6 +29,7 @@
 #define ITC_COLORKEY          8
                               //16-bit textures: Floyd-Steinberg dithering when converting from ARGB
                               // (m_Convert)
+#define ITC_UNKNOWN_40        0x40        //meaning not known; set from MATF_00000800 (GetCreateFlags)
 #define ITC_DITHER            0x80
 #define ITC_MIPMAP            0x100       //create 'levels' mipmap levels
 #define ITC_DXT               0x200       //use the DXT format (m_DXTTexturePixelFormat) if there is one

@@ -452,8 +452,8 @@ void I3D_occluder::UpdateShadow(){
 
 // LS3DF 0x1003bec0
 void __fastcall UOL_EnumProc(I3D_frame *frm){
-   for(I3D_frame *child = frm->first_child; child; child = child->next_sibling){
-      I3D_FRAME_TYPE type = child->type;
+   for(I3D_frame *child = frm->GetFirstChild(); child; child = child->GetNextSibling()){
+      I3D_FRAME_TYPE type = child->GetType();
                               //cameras and sectors are skipped with their children
       if(type == FRAME_CAMERA || type == FRAME_SECTOR)
          continue;
@@ -555,9 +555,9 @@ next:;
 inline void __fastcall HideFrames(I3D_frame *frm_list){
    if(!occl_sector->first_occluder)
       return;
-   for(I3D_frame *frm = frm_list; frm; frm = frm->next_visible){
+   for(I3D_frame *frm = frm_list; frm; frm = frm->GetNextVisible()){
       unsigned int prev_render_number = RenderNumber - 1;
-      if(frm->last_render != RenderNumber)
+      if(frm->GetLastRender() != RenderNumber)
          continue;
       bool visible = true;
       for(I3D_occluder *occ = occl_sector->first_occluder; occ && visible; occ = occ->next_in_sector){
@@ -565,7 +565,7 @@ inline void __fastcall HideFrames(I3D_frame *frm_list){
             continue;
                               //hidden if the bounding sphere is behind all edge planes and, near the view
                               // plane, behind all front planes
-         if(!(frm->frm_flags & FRMF_HR_BOUND_VALID_W))
+         if(!(frm->GetFrameFlags() & FRMF_HR_BOUND_VALID_W))
             frm->UpdateHRBoundVolW();
          S_vector pos = frm->hr_bound_w.bsphere.pos;
          float radius = frm->hr_bound_w.bsphere.radius;
@@ -592,7 +592,7 @@ next:
          visible = true;
       }
       if(!visible)
-         frm->last_render = prev_render_number;
+         frm->SetLastRender(prev_render_number);
    }
 }
 

@@ -1096,7 +1096,7 @@ void EnvProcess(void *dst, unsigned int dst_stride, void *src, unsigned int src_
       }
       break;
    case 2:
-                              //planar mappings: 2 coordinates of the world position; renderState[62] is a float
+                              //planar mappings: 2 coordinates of the world position; renderState[RS_FREE_VRAM_VB] is a float
                               // scale here (1.0 after I3D_driver::Init)
       {
          float size = *(float*)&renderState[RS_FREE_VRAM_VB];

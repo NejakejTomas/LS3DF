@@ -195,7 +195,7 @@ LS3D_RESULT LoadImage(const char *fname, const _FILETIME*){
                (*tgt)->DeleteFromTarget(NULL);
             }else{
                *ids = LoadFramy[id - 1];
-               LoadFramy[id - 1]->frm_flags |= FRMF_TARGET;
+               LoadFramy[id - 1]->SetFrameFlags(LoadFramy[id - 1]->GetFrameFlags() | FRMF_TARGET);
                ids++;
             }
          }

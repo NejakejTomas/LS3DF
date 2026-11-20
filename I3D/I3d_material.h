@@ -24,6 +24,14 @@
 #define MATF_TEXTURE       0x00040000
 #define MATF_ENV_TEXTURE   0x00080000
 #define MATF_ANIM          0x04000000
+                              //texture creation (GetCreateFlags; names are ours, from the ITC_ flag each one sets)
+#define MATF_KEEP_PIXELS   0x00008000  //ITC_KEEP_PIXELS
+#define MATF_TRUECOLOR     0x00100000  //ITC_TRUECOLOR
+#define MATF_NO_DXT        0x00200000  //no ITC_DXT
+#define MATF_NO_HALF_SIZE  0x00400000  //no ITC_HALF_SIZE
+#define MATF_MIPMAP        0x00800000  //ITC_MIPMAP (if RS 13 is set)
+#define MATF_IMAGE_ALPHA   0x01000000  //ITC_IMAGE_ALPHA: the alpha comes from the image
+#define MATF_ALPHA_FILE    0x02000000  //animated: the alpha images have a file name of their own
 #define MATF_2SIDED        0x10000000
 #define MATF_CKEY          0x20000000
 #define MATF_TXT_ALPHA     0x40000000

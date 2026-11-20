@@ -119,7 +119,7 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2){
                               //the level of detail chooses only the material (drawn is level 0)
       int last = mesh->num_lods - 1;
       if(lod_index <= last){
-         if(renderState[RS_LOD_LOWER] && lod_index < last)
+         if(renderState[RS_TEXTURELOWDETAIL] && lod_index < last)
             ++lod_index;
                               //texture not loaded yet: use the first other level whose texture is ready
          ITexture *tex = mesh->lods[lod_index]->fgroups->material->GetTexture();
@@ -184,13 +184,13 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
    case I3DLIGHT_FOG:{ \
          float end = (lp)->range_f_scaled * pCurrentCamera->range_f; \
          float start = end * (lp)->range_n_scaled; \
-         setNewFogState((FOG_STATE)1, (FOG_TYPE)0, start, end, D3D_COLOR((lp)->color)); \
+         setNewFogState(FOGSTATE_ON, FOGTYPE_LINEAR, start, end, D3D_COLOR((lp)->color)); \
       }break; \
    case I3DLIGHT_FOG_EXP: \
-      setNewFogState((FOG_STATE)1, (FOG_TYPE)1, (lp)->range_n, 0.0f, D3D_COLOR((lp)->color)); \
+      setNewFogState(FOGSTATE_ON, FOGTYPE_EXP, (lp)->range_n, 0.0f, D3D_COLOR((lp)->color)); \
       break; \
    case I3DLIGHT_FOG_EXP2: \
-      setNewFogState((FOG_STATE)1, (FOG_TYPE)2, (lp)->range_n, 0.0f, D3D_COLOR((lp)->color)); \
+      setNewFogState(FOGSTATE_ON, FOGTYPE_EXP2, (lp)->range_n, 0.0f, D3D_COLOR((lp)->color)); \
       break; \
    }
 
@@ -198,7 +198,7 @@ inline void I3D_driver::m_AddSectorFrames(I3D_sector *sct){
                               // RS_FOG off or for visuals with VISF_NO_FOG
 #define SET_FGROUP_FOG(lp, vis) \
    if(!(lp) || !renderState[RS_FOG] || ((vis)->GetVisFlags() & VISF_NO_FOG)) \
-      setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0); \
+      setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0); \
    else{ \
       SET_FOG_LIGHT(lp) \
    }
@@ -233,11 +233,11 @@ inline void I3D_driver::m_DrawRenderList(){
          assert(pCurrentCamera);
          SET_FGROUP_FOG(lp, fg->vis);
       }else
-         setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+         setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
       if(fg->clip)
-         setNewClipState((CLIP_STATE)1);
+         setNewClipState(CLIPSTATE_ON);
       else
-         setNewClipState((CLIP_STATE)0);
+         setNewClipState(CLIPSTATE_OFF);
                               //VISF_ZBIAS -> z-bias 2
       setNewZBias((fg->vis->GetVisFlags() >> 7) & 2);
       fg->vis->m_RenderFGroup(fg);
@@ -258,9 +258,9 @@ inline void I3D_driver::m_DrawRenderList(){
          assert(m_pD3DDevice8);
          SET_FGROUP_FOG(lp, fg->vis);
          if(fg->clip)
-            setNewClipState((CLIP_STATE)1);
+            setNewClipState(CLIPSTATE_ON);
          else
-            setNewClipState((CLIP_STATE)0);
+            setNewClipState(CLIPSTATE_OFF);
          setNewZBias((fg->vis->GetVisFlags() >> 7) & 2);
          fg->vis->m_RenderFGroup(fg);
       }
@@ -271,7 +271,7 @@ inline void I3D_driver::m_DrawRenderList(){
 
 //----------------------------
                               //D3D clear flags for the z-buffer, with stencil if the hardware has it
-#define CLEAR_ZB_FLAGS (((m_HardwareCaps & 0x10) | 8) >> 2)
+#define CLEAR_ZB_FLAGS (((m_HardwareCaps & HWCAPS_STENCIL) | 8) >> 2)
 
 //----------------------------
 
@@ -372,7 +372,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                               //callback before rendering (it may render other scenes)
          I3D_camera *cam = pCurrentCamera;
          in_scene_callback = true;
-         scene->scn_callback((SCN_CALLBACK_MESSAGE)0, 0, 0);
+         scene->scn_callback(SCNCB_BEFORE_RENDER, 0, 0);
          pCurrentCamera = cam;
          in_scene_callback = false;
          pGlobalIGraph->ResetRenderProps();
@@ -520,7 +520,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          if(snd->change_count != snd->unknown_14c){
                               //(meaning of unknown_14c and of the flags not known)
             snd->change_count = snd->unknown_14c;
-            snd->snd_flags |= 0x83;
+            snd->snd_flags |= SNDF_UPDATEPOS | SNDF_UPDATEDIR | SNDF_UPDATESCALE;
             snd->m_UpdateSound();
          }else{
             if(!renderCameraChanged && !snd->fade_sector && snd->snd_flags <= 0)
@@ -534,7 +534,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          int delta = time - sct->sound_blend_time;
          if(delta <= 0)
             continue;
-         float step = (1.0 / sct->sound_props.unknown_24) * delta;
+         float step = (1.0 / sct->sound_props.switch_fade_time) * delta;
          sct->sound_blend_time = time;
          if(sct->sct_flags & SCTF_SOUND_FADE_OUT){
             if(IsMrgZeroLess(sct->sound_blend)){
@@ -557,7 +557,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       if(pCurrentCamera->curr_sector->sct_flags & SCTF_SOUND_CHANGED)
          scene->m_UpdateSoundProperties(pCurrentCamera->curr_sector, NULL, 1.0f);
                               //with hardware T&L (meaning not checked)
-      if(m_HardwareCaps & 1){
+      if(m_HardwareCaps & HWCAPS_HW_TRANSFORM){
          I3D_mirror **mir = scene->mirrors.begin();
          i = scene->mirrors.size();
          while(i--){
@@ -664,7 +664,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                   (*mir)->DrawFaces((*mir)->color, 0);
             }
             m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 1);
-            setNewAlphaState((ALPHA_STATE)1);
+            setNewAlphaState(ALPHASTATE_BLEND);
          }
       }
    }
@@ -724,15 +724,15 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
       setNewAlphaOp(D3DTOP_MODULATE);
       setNewColorOp(D3DTOP_MODULATE);
       setNewColorOp1(D3DTOP_DISABLE);
-      setNewAlphaState((ALPHA_STATE)1);
-      setNewBlendState((BLEND_STATE)0);
-      setNewClipState((CLIP_STATE)1);
+      setNewAlphaState(ALPHASTATE_BLEND);
+      setNewBlendState(BLENDSTATE_ALPHA);
+      setNewClipState(CLIPSTATE_ON);
       if(scene->scn_callback_user & 2){
                               //callback after the scene, before the near sector
          I3D_camera *cam = pCurrentCamera;
          in_scene_callback = true;
          setNewZBias(0);
-         scene->scn_callback((SCN_CALLBACK_MESSAGE)1, 0, 0);
+         scene->scn_callback(SCNCB_BEFORE_NEAR_SECTOR, 0, 0);
          pCurrentCamera = cam;
          pCurrentScene = scene;
          in_scene_callback = false;
@@ -767,10 +767,10 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          setNewColorOp(D3DTOP_MODULATE);
          setNewAlphaOp(D3DTOP_MODULATE);
          setNewColorOp1(D3DTOP_DISABLE);
-         setNewAlphaState((ALPHA_STATE)1);
-         setNewBlendState((BLEND_STATE)1);
-         setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
-         setNewClipState((CLIP_STATE)1);
+         setNewAlphaState(ALPHASTATE_BLEND);
+         setNewBlendState(BLENDSTATE_ADD_ALPHA);
+         setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
+         setNewClipState(CLIPSTATE_ON);
          for(int i = 0; i < scene->lensflares.size(); i++){
             I3D_lensflare *lf = scene->lensflares[i];
             if(lf->lf_flags & LFF_SEEN){
@@ -792,13 +792,13 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
             setNewAlphaOp(D3DTOP_MODULATE);
             setNewColorOp(D3DTOP_MODULATE);
             setNewColorOp1(D3DTOP_DISABLE);
-            setNewAlphaState((ALPHA_STATE)1);
-            setNewBlendState((BLEND_STATE)0);
-            setNewClipState((CLIP_STATE)1);
-            setNewFogState((FOG_STATE)0, (FOG_TYPE)0, 0.0f, 0.0f, 0);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
+            setNewClipState(CLIPSTATE_ON);
+            setNewFogState(FOGSTATE_OFF, FOGTYPE_LINEAR, 0.0f, 0.0f, 0);
             in_scene_callback = true;
             setNewZBias(0);
-            scene->scn_callback((SCN_CALLBACK_MESSAGE)2, 0, 0);
+            scene->scn_callback(SCNCB_END, 0, 0);
             in_scene_callback = false;
          }
          m_pD3DDevice8->EndScene();
@@ -818,7 +818,7 @@ void __fastcall objEnumProc(I3D_frame *frm){
    I3D_visual *vis = (I3D_visual*)frm;
    if(vis->owner)
       vis->owner->last_render = RenderNumber;
-   if(m_ProblemFlags & 2)
+   if(m_ProblemFlags & IGPROB_ALWAYS_CLIP)
       vis->frm_flags |= FRMF_CLIP;
    switch(vis->visual_type){
    case I3D_VISUAL_PROJECTOR:
@@ -829,9 +829,9 @@ void __fastcall objEnumProc(I3D_frame *frm){
    case I3D_VISUAL_PART_ELEMENT:
       {
          I3D_part_element_base *pe = (I3D_part_element_base*)vis;
-         if(pe->pe_flags & 0x600){
+         if(pe->pe_flags & PEF_SORT_MASK){
             unsigned int sort_key = (unsigned short)pe->sort_id << 16;
-            if(pe->pe_flags & 3)
+            if(pe->pe_flags & PEF_ALPHA_MASK)
                sort_key |= FloatToInt(pe->view_depth);
             RENDER_PRTE_HELP_STRUCT hs;
             hs.vis = vis;
