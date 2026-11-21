@@ -1405,109 +1405,477 @@ void I3DAPI S_quat::Make(const S_vector &axis, float angle){
                               // up and dir are unused, but removing them changes the inline decisions
 // LS3DF 0x1002eef0
 void I3DAPI S_quat::Make(const S_matrix &m){
-   S_vector scale = m.GetScale();
-   const S_vector &up = m(1);
-   const S_vector &dir = m(2);
+                              //m is a rotation matrix with rows as axes: row 0 = right (X axis),
+                              // row 1 = up (Y axis), row 2 = dir (Z axis). It may be scaled or damaged.
+                              //MRG_ZERO = 1e-8, "almost parallel" limit = 1.0 - MRG_ZERO (double).
+
+                              //--- 1. row lengths ---
+                              //len0, len1, len2 = S_vector::Magnitude of row 0, 1, 2 (called in the order
+                              // row 2, row 1, row 0; each returns 0 if its square sum < MRG_ZERO, 1 if the
+                              // square sum is within MRG_ZERO of 1, else sqrt of the square sum).
+                              //The three lengths are put into an S_vector (S_vector constructor).
+
+                              //--- 2. empty matrix ---
+                              //if len0 + len1 + len2 < MRG_ZERO: *this = identity (s = 1, v = 0,0,0). Done.
+
+                              //--- 3. damaged matrix: some row is almost zero ---
+                              //if len0 * len1 * len2 < MRG_ZERO:
+                              //   copy = whole matrix m (16 floats). Rows of copy are rebuilt like this:
+                              //   if len0 < MRG_ZERO:
+                              //      copy row 0 = row 1 x row 2 (cross product, rows of m, not normalized)
+                              //      len0 = length of that row (same rule as S_vector::Magnitude)
+                              //      if len0 < MRG_ZERO: copy row 0 = (1, 0, 0), len0 = 1
+                              //   if len1 < MRG_ZERO:
+                              //      copy row 1 = row 0 x row 2 (rows of m, not the rebuilt ones; this is the
+                              //      opposite sign of row 2 x row 0, as in LS3DF)
+                              //      len1 = length of that row, if len1 < MRG_ZERO: copy row 1 = (0, 1, 0), len1 = 1
+                              //   if len2 < MRG_ZERO:
+                              //      copy row 2 = row 0 x row 1 (rows of m)
+                              //      len2 = length of that row, if len2 < MRG_ZERO: copy row 2 = (0, 0, 1), len2 = 1
+                              //   Then S_vector::Magnitude of the rows of copy is taken again (row 2, row 1,
+                              //   row 0).
+                              //   If the product of the three lengths >= MRG_ZERO: *this = S_quat::Make(copy)
+                              //   (this same function, called for copy). Done.
+                              //   Else: *this = identity. Done.
+
+                              //--- 4. normal matrix: two rotations, q1 * q2 ---
+                              //inv_x = 1 / len0, inv_y = 1 / len1 (the length of row 2 is not used)
+                              //right = row 0 * inv_x, up = row 1 * inv_y (unit vectors)
+                              //sum = right + up. right is not kept; it is later taken again as sum - up.
+                              //
+                              //q1 = rotation that turns the Y axis into up (row 1 of its matrix is up):
+                              //   if |up.y| >= 1.0 - MRG_ZERO (up is parallel to the Y axis):
+                              //      if up.y > 0: q1 = identity (s = 1, v = 0,0,0)
+                              //      else: q1 = half turn around the Z axis (s = 0, v = 0,0,1)
+                              //   else:
+                              //      axis = (up.z, 0, -up.x) (= Y x up), sq = up.z * up.z + up.x * up.x
+                              //      if |sq - 1| >= MRG_ZERO:
+                              //         if sq >= MRG_ZERO: axis = axis * (1 / sqrt(sq))
+                              //         else (others stay as they are): if axis.x != 0: axis.x = 1 or -1 (its
+                              //            sign); else if axis.z != 0: axis.z = 1 or -1; else axis.y = 1
+                              //      axis = -axis
+                              //      angle = acos(up.y) (__CIacos)
+                              //      q1 = S_quat::Make(axis, angle) (axis and angle version)
+                              //
+                              //sum1 = row 0 + row 1 of the matrix of q1, made with the formulas of
+                              // S_quat::RotationMatrix (only these two rows are computed, and only their sum):
+                              //   if |q1.s| >= 1: sum1 = (1, 1, 0)
+                              //   else, with x2 = 2 * q1.v.x, y2 = 2 * q1.v.y, z2 = 2 * q1.v.z:
+                              //      sum1.x = (1 - (q1.v.y * y2 + q1.v.z * z2)) + (q1.v.x * y2 + q1.s * z2)
+                              //      sum1.y = (q1.v.x * y2 - q1.s * z2) + (1 - (q1.v.x * x2 + q1.v.z * z2))
+                              //      sum1.z = (q1.v.x * z2 + q1.s * y2) + (q1.v.y * z2 - q1.s * x2)
+                              //x1 = sum1 - up (the X axis after q1, row 0 of the matrix of q1)
+                              //right = sum - up
+                              //d = right . x1 (dot product, cosine of the angle between them)
+                              //
+                              //q2 = rotation around up that turns x1 into right:
+                              //   if |d| >= 1.0 - MRG_ZERO (x1 and right are parallel or opposite):
+                              //      t = sum . (up x x1) (dot product with cross product)
+                              //      angle = (d <= 0) ? PI : 0
+                              //      if t <= 0: q2 = S_quat::Make(up, angle)
+                              //      else: q2 = S_quat::Make(-up, angle)
+                              //   else:
+                              //      axis = x1 x right (cross product), sq = square sum of axis
+                              //      if |sq - 1| >= MRG_ZERO:
+                              //         if sq >= MRG_ZERO: axis = axis * (1 / sqrt(sq))
+                              //         else (others stay as they are): if axis.x != 0: axis.x = 1 or -1 (its
+                              //            sign); else if axis.z != 0: axis.z = 1 or -1; else axis.y = 1 if
+                              //            axis.y >= 0, else -1
+                              //      axis = -axis
+                              //      angle = acos(d) (__CIacos)
+                              //      q2 = S_quat::Make(axis, angle)
+                              //
+                              //*this = q1 * q2 (S_quat::operator*), copied as s, v.x, v.y, v.z
+
+   S_vector scale;
+                              //<inline S_matrix::GetScale> (m)
+   {
+      float len0, len1, len2;
+                              //<inline S_vector::Magnitude> (m row 2)
+      {
+         float sq = m.m[2][0] * m.m[2][0] + m.m[2][1] * m.m[2][1] + m.m[2][2] * m.m[2][2];
+                              //<inline IsMrgZeroLess>
+         bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+         if(is_zero)
+            len2 = 0.0f;
+         else if(fabs(sq - 1.0f) < MRG_ZERO)
+            len2 = 1.0f;
+         else
+            len2 = (float)sqrt(sq);
+      }
+                              //</inline S_vector::Magnitude>
+                              //<inline S_vector::Magnitude> (m row 1)
+      {
+         float sq = m.m[1][0] * m.m[1][0] + m.m[1][1] * m.m[1][1] + m.m[1][2] * m.m[1][2];
+                              //<inline IsMrgZeroLess>
+         bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+         if(is_zero)
+            len1 = 0.0f;
+         else if(fabs(sq - 1.0f) < MRG_ZERO)
+            len1 = 1.0f;
+         else
+            len1 = (float)sqrt(sq);
+      }
+                              //</inline S_vector::Magnitude>
+                              //<inline S_vector::Magnitude> (m row 0)
+      {
+         float sq = m.m[0][0] * m.m[0][0] + m.m[0][1] * m.m[0][1] + m.m[0][2] * m.m[0][2];
+                              //<inline IsMrgZeroLess>
+         bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+         if(is_zero)
+            len0 = 0.0f;
+         else if(fabs(sq - 1.0f) < MRG_ZERO)
+            len0 = 1.0f;
+         else
+            len0 = (float)sqrt(sq);
+      }
+                              //</inline S_vector::Magnitude>
+                              //<inline S_vector::S_vector(float, float, float)>
+      scale.x = len0;
+      scale.y = len1;
+      scale.z = len2;
+                              //</inline S_vector::S_vector(float, float, float)>
+   }
+                              //</inline S_matrix::GetScale>
    if(scale.x + scale.y + scale.z < MRG_ZERO){
-      Identity();
+                              //<inline S_quat::Identity>
+      s = 1.0f;
+      v.x = v.y = v.z = 0.0f;
+                              //</inline S_quat::Identity>
       return;
    }
    if(scale.x * scale.y * scale.z < MRG_ZERO){
-                              //a zero row: rebuild it from the other two, then try again
-      S_matrix fixed = m;
+      S_matrix copy = m;
       if(scale.x < MRG_ZERO){
-         fixed(0) = m(1).Cross(m(2));
-         scale.x = fixed(0).Magnitude();
+                              //<inline S_vector::Cross> (m row 1 x m row 2)
+         copy.m[0][0] = m.m[1][1] * m.m[2][2] - m.m[1][2] * m.m[2][1];
+         copy.m[0][1] = m.m[1][2] * m.m[2][0] - m.m[1][0] * m.m[2][2];
+         copy.m[0][2] = m.m[1][0] * m.m[2][1] - m.m[1][1] * m.m[2][0];
+                              //</inline S_vector::Cross>
+                              //<inline S_vector::Magnitude> (copy row 0)
+         {
+            float sq = copy.m[0][0] * copy.m[0][0] + copy.m[0][1] * copy.m[0][1] + copy.m[0][2] * copy.m[0][2];
+                              //<inline IsMrgZeroLess>
+            bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+            if(is_zero)
+               scale.x = 0.0f;
+            else if(fabs(sq - 1.0f) < MRG_ZERO)
+               scale.x = 1.0f;
+            else
+               scale.x = (float)sqrt(sq);
+         }
+                              //</inline S_vector::Magnitude>
          if(scale.x < MRG_ZERO){
-            fixed(0) = S_vector(1.0f, 0.0f, 0.0f);
+                              //<inline S_vector::S_vector(float, float, float)>
+            copy.m[0][0] = 1.0f;
+            copy.m[0][1] = 0.0f;
+            copy.m[0][2] = 0.0f;
+                              //</inline S_vector::S_vector(float, float, float)>
             scale.x = 1.0f;
          }
       }
       if(scale.y < MRG_ZERO){
-         fixed(1) = m(0).Cross(m(2));
-         float len = fixed(1).Magnitude();
-         scale.y = len;
-         if(len < MRG_ZERO){
-            fixed(1) = S_vector(0.0f, 1.0f, 0.0f);
+                              //<inline S_vector::Cross> (m row 0 x m row 2)
+         copy.m[1][0] = m.m[0][1] * m.m[2][2] - m.m[0][2] * m.m[2][1];
+         copy.m[1][1] = m.m[0][2] * m.m[2][0] - m.m[0][0] * m.m[2][2];
+         copy.m[1][2] = m.m[0][0] * m.m[2][1] - m.m[0][1] * m.m[2][0];
+                              //</inline S_vector::Cross>
+                              //<inline S_vector::Magnitude> (copy row 1)
+         {
+            float sq = copy.m[1][0] * copy.m[1][0] + copy.m[1][1] * copy.m[1][1] + copy.m[1][2] * copy.m[1][2];
+                              //<inline IsMrgZeroLess>
+            bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+            if(is_zero)
+               scale.y = 0.0f;
+            else if(fabs(sq - 1.0f) < MRG_ZERO)
+               scale.y = 1.0f;
+            else
+               scale.y = (float)sqrt(sq);
+         }
+                              //</inline S_vector::Magnitude>
+         if(scale.y < MRG_ZERO){
+                              //<inline S_vector::S_vector(float, float, float)>
+            copy.m[1][0] = 0.0f;
+            copy.m[1][1] = 1.0f;
+            copy.m[1][2] = 0.0f;
+                              //</inline S_vector::S_vector(float, float, float)>
             scale.y = 1.0f;
          }
       }
       if(scale.z < MRG_ZERO){
-         fixed(2) = m(0).Cross(m(1));
-         if((scale.z = fixed(2).Magnitude()) < MRG_ZERO){
-            fixed(2) = S_vector(0.0f, 0.0f, 1.0f);
+                              //<inline S_vector::Cross> (m row 0 x m row 1)
+         copy.m[2][0] = m.m[0][1] * m.m[1][2] - m.m[0][2] * m.m[1][1];
+         copy.m[2][1] = m.m[0][2] * m.m[1][0] - m.m[0][0] * m.m[1][2];
+         copy.m[2][2] = m.m[0][0] * m.m[1][1] - m.m[0][1] * m.m[1][0];
+                              //</inline S_vector::Cross>
+                              //<inline S_vector::Magnitude> (copy row 2)
+         {
+            float sq = copy.m[2][0] * copy.m[2][0] + copy.m[2][1] * copy.m[2][1] + copy.m[2][2] * copy.m[2][2];
+                              //<inline IsMrgZeroLess>
+            bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+            if(is_zero)
+               scale.z = 0.0f;
+            else if(fabs(sq - 1.0f) < MRG_ZERO)
+               scale.z = 1.0f;
+            else
+               scale.z = (float)sqrt(sq);
+         }
+                              //</inline S_vector::Magnitude>
+         if(scale.z < MRG_ZERO){
+                              //<inline S_vector::S_vector(float, float, float)>
+            copy.m[2][0] = 0.0f;
+            copy.m[2][1] = 0.0f;
+            copy.m[2][2] = 1.0f;
+                              //</inline S_vector::S_vector(float, float, float)>
             scale.z = 1.0f;
          }
       }
-      S_vector fixed_scale = fixed.GetScale();
-      if(fixed_scale.x * fixed_scale.y * fixed_scale.z < MRG_ZERO){
-         Identity();
-         return;
+      S_vector copy_scale;
+                              //<inline S_matrix::GetScale> (copy)
+      {
+         float len0, len1, len2;
+                              //<inline S_vector::Magnitude> (copy row 2)
+         {
+            float sq = copy.m[2][0] * copy.m[2][0] + copy.m[2][1] * copy.m[2][1] + copy.m[2][2] * copy.m[2][2];
+                              //<inline IsMrgZeroLess>
+            bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+            if(is_zero)
+               len2 = 0.0f;
+            else if(fabs(sq - 1.0f) < MRG_ZERO)
+               len2 = 1.0f;
+            else
+               len2 = (float)sqrt(sq);
+         }
+                              //</inline S_vector::Magnitude>
+                              //<inline S_vector::Magnitude> (copy row 1)
+         {
+            float sq = copy.m[1][0] * copy.m[1][0] + copy.m[1][1] * copy.m[1][1] + copy.m[1][2] * copy.m[1][2];
+                              //<inline IsMrgZeroLess>
+            bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+            if(is_zero)
+               len1 = 0.0f;
+            else if(fabs(sq - 1.0f) < MRG_ZERO)
+               len1 = 1.0f;
+            else
+               len1 = (float)sqrt(sq);
+         }
+                              //</inline S_vector::Magnitude>
+                              //<inline S_vector::Magnitude> (copy row 0)
+         {
+            float sq = copy.m[0][0] * copy.m[0][0] + copy.m[0][1] * copy.m[0][1] + copy.m[0][2] * copy.m[0][2];
+                              //<inline IsMrgZeroLess>
+            bool is_zero = (*(int*)&sq < MRG_ZERO_BITMASK);
+                              //</inline IsMrgZeroLess>
+            if(is_zero)
+               len0 = 0.0f;
+            else if(fabs(sq - 1.0f) < MRG_ZERO)
+               len0 = 1.0f;
+            else
+               len0 = (float)sqrt(sq);
+         }
+                              //</inline S_vector::Magnitude>
+                              //<inline S_vector::S_vector(float, float, float)>
+         copy_scale.x = len0;
+         copy_scale.y = len1;
+         copy_scale.z = len2;
+                              //</inline S_vector::S_vector(float, float, float)>
       }
-      S_quat q;
-      q.Make(fixed);
-      v = q.v;
-      s = q.s;
+                              //</inline S_matrix::GetScale>
+      if(copy_scale.x * copy_scale.y * copy_scale.z >= MRG_ZERO){
+         Make(copy);
+      }else{
+                              //<inline S_quat::Identity>
+         s = 1.0f;
+         v.x = v.y = v.z = 0.0f;
+                              //</inline S_quat::Identity>
+      }
       return;
    }
-   float inv_scale_x = 1.0f / scale.x;
-   float inv_scale_y = 1.0f / scale.y;
-   S_vector norm_up;
-   norm_up = S_vector(m(1, 0) * inv_scale_y, m(1, 1) * inv_scale_y, m(1, 2) * inv_scale_y);
-   S_vector norm_right_up = norm_up;
-   norm_right_up += m(0) * inv_scale_x;
-                              //q1: rotate the y axis to up
+
+   float inv_x = 1.0f / scale.x;
+   float inv_y = 1.0f / scale.y;
+   S_vector right, up, sum;
+                              //<inline S_vector::operator *(const float&)> (m row 0)
+   right.x = m.m[0][0] * inv_x;
+   right.y = m.m[0][1] * inv_x;
+   right.z = m.m[0][2] * inv_x;
+                              //</inline S_vector::operator *(const float&)>
+                              //<inline S_vector::operator *(const float&)> (m row 1)
+   up.x = m.m[1][0] * inv_y;
+   up.y = m.m[1][1] * inv_y;
+   up.z = m.m[1][2] * inv_y;
+                              //</inline S_vector::operator *(const float&)>
+                              //<inline S_vector::operator +(const S_vector&)>
+   sum.x = right.x + up.x;
+   sum.y = right.y + up.y;
+   sum.z = right.z + up.z;
+                              //</inline S_vector::operator +(const S_vector&)>
+
    S_quat q1;
-   if(fabs(norm_up.y) >= 1.0 - MRG_ZERO){
-      if(norm_up.y > 0.0f){
-         q1 = S_quat(1.0f, 0.0f, 0.0f, 0.0f);
+   if(fabs(up.y) >= 1.0 - MRG_ZERO){
+      if(up.y > 0.0f){
+                              //<inline S_quat::Identity>
+         q1.s = 1.0f;
+         q1.v.x = q1.v.y = q1.v.z = 0.0f;
+                              //</inline S_quat::Identity>
       }else{
-         q1 = S_quat(0.0f, 0.0f, 0.0f, 1.0f);
+                              //<inline S_quat::S_quat(float, float, float, float)>
+         q1.s = 0.0f;
+         q1.v.x = 0.0f;
+         q1.v.y = 0.0f;
+         q1.v.z = 1.0f;
+                              //</inline S_quat::S_quat(float, float, float, float)>
       }
    }else{
       S_vector axis;
-      axis = S_vector(norm_up.z, 0.0f, -norm_up.x);
-      axis.Normalize();
-      q1.Make(-axis, (float)acos(norm_up.y));
+                              //<inline S_vector::S_vector(float, float, float)>
+      axis.x = up.z;
+      axis.y = 0.0f;
+      axis.z = -up.x;
+                              //</inline S_vector::S_vector(float, float, float)>
+                              //<inline S_vector::Normalize> (axis.y = 0 folded in)
+      float sq = up.z * up.z + up.x * up.x;
+      if(fabs(sq - 1.0f) >= MRG_ZERO){
+         if(sq >= MRG_ZERO){
+                              //<inline S_vector::operator *=(const float&)>
+            float f = 1.0f / (float)sqrt(sq);
+            axis.x *= f;
+            axis.y *= f;
+            axis.z *= f;
+                              //</inline S_vector::operator *=(const float&)>
+         }else{
+            if(axis.x != 0.0f)
+               axis.x = (axis.x < 0.0f) ? -1.0f : 1.0f;
+            else if(axis.z != 0.0f)
+               axis.z = (axis.z < 0.0f) ? -1.0f : 1.0f;
+            else
+               axis.y = 1.0f;
+         }
+      }
+                              //</inline S_vector::Normalize>
+                              //<inline S_vector::operator -()>
+      axis.x = -axis.x;
+      axis.y = -axis.y;
+      axis.z = -axis.z;
+                              //</inline S_vector::operator -()>
+      float angle = (float)acos(up.y);
+      q1.Make(axis, angle);
    }
-                              //q2: rotate around up so that right matches
-   S_quat q2;
-                              //(1, 1, 0) rotated by q1: sum of the right and up rows of q1's matrix
-   S_vector q1_right;
+
+   S_vector sum1;
    if(fabs(q1.s) >= 1.0f){
-      q1_right = S_vector(1.0f, 1.0f, 0.0f);
+                              //<inline S_vector::S_vector(float, float, float)>
+      sum1.x = 1.0f;
+      sum1.y = 1.0f;
+      sum1.z = 0.0f;
+                              //</inline S_vector::S_vector(float, float, float)>
    }else{
+                              //<inline S_quat::RotationMatrix> (only rows 0 + 1, summed)
       float x2 = q1.v.x + q1.v.x;
       float y2 = q1.v.y + q1.v.y;
       float z2 = q1.v.z + q1.v.z;
-      float xx = q1.v.x * x2;
-      float xy = q1.v.x * y2;
-      float xz = q1.v.x * z2;
-      float yy = q1.v.y * y2;
-      float yz = q1.v.y * z2;
-      float zz = q1.v.z * z2;
-      float wx = q1.s * x2;
-      float wy = q1.s * y2;
-      float wz = q1.s * z2;
-      q1_right = S_vector(1.0f - (yy + zz) + xy + wz, xy - wz + 1.0f - (xx + zz), xz + wy + yz - wx);
+      sum1.x = (1.0f - (q1.v.y * y2 + q1.v.z * z2)) + (q1.v.x * y2 + q1.s * z2);
+      sum1.y = (q1.v.x * y2 - q1.s * z2) + (1.0f - (q1.v.x * x2 + q1.v.z * z2));
+      sum1.z = (q1.v.x * z2 + q1.s * y2) + (q1.v.y * z2 - q1.s * x2);
+                              //</inline S_quat::RotationMatrix>
    }
-   q1_right = q1_right - norm_up;
-   S_vector m_right = norm_right_up - norm_up;
-   float cos_angle = m_right.Dot(q1_right);
-   if(fabs(m_right.Dot(q1_right)) >= 1.0 - MRG_ZERO){
-      float side = norm_right_up.Dot(norm_up.Cross(q1_right));
-      if(side > 0.0f){
-         q2.Make(-norm_up, (cos_angle > 0.0f) ? 0.0f : PI);
+   S_vector x1;
+                              //<inline S_vector::operator -(const S_vector&)>
+   x1.x = sum1.x - up.x;
+   x1.y = sum1.y - up.y;
+   x1.z = sum1.z - up.z;
+                              //</inline S_vector::operator -(const S_vector&)>
+                              //<inline S_vector::operator -(const S_vector&)>
+   right.x = sum.x - up.x;
+   right.y = sum.y - up.y;
+   right.z = sum.z - up.z;
+                              //</inline S_vector::operator -(const S_vector&)>
+                              //<inline S_vector::Dot>
+   float d = right.x * x1.x + right.y * x1.y + right.z * x1.z;
+                              //</inline S_vector::Dot>
+
+   S_quat q2;
+   if(fabs(d) >= 1.0 - MRG_ZERO){
+      S_vector cross;
+                              //<inline S_vector::Cross> (up x x1)
+      cross.x = up.y * x1.z - up.z * x1.y;
+      cross.y = up.z * x1.x - up.x * x1.z;
+      cross.z = up.x * x1.y - up.y * x1.x;
+                              //</inline S_vector::Cross>
+                              //<inline S_vector::Dot>
+      float t = sum.x * cross.x + sum.y * cross.y + sum.z * cross.z;
+                              //</inline S_vector::Dot>
+      float angle = (d <= 0.0f) ? PI : 0.0f;
+      if(t <= 0.0f){
+         q2.Make(up, angle);
       }else{
-         q2.Make(norm_up, (cos_angle > 0.0f) ? 0.0f : PI);
+         S_vector neg_up;
+                              //<inline S_vector::operator -()>
+         neg_up.x = -up.x;
+         neg_up.y = -up.y;
+         neg_up.z = -up.z;
+                              //</inline S_vector::operator -()>
+         q2.Make(neg_up, angle);
       }
    }else{
       S_vector axis;
-      axis = q1_right.Cross(m_right);
-      axis.Normalize();
-      q2.Make(-axis, (float)(acos(cos_angle)));
+                              //<inline S_vector::Cross> (x1 x right)
+      axis.x = x1.y * right.z - x1.z * right.y;
+      axis.y = x1.z * right.x - x1.x * right.z;
+      axis.z = x1.x * right.y - x1.y * right.x;
+                              //</inline S_vector::Cross>
+                              //<inline S_vector::Normalize>
+      float sq = axis.x * axis.x + axis.y * axis.y + axis.z * axis.z;
+      if(fabs(sq - 1.0f) >= MRG_ZERO){
+         if(sq >= MRG_ZERO){
+                              //<inline S_vector::operator *=(const float&)>
+            float f = 1.0f / (float)sqrt(sq);
+            axis.x *= f;
+            axis.y *= f;
+            axis.z *= f;
+                              //</inline S_vector::operator *=(const float&)>
+         }else{
+            if(axis.x != 0.0f)
+               axis.x = (axis.x < 0.0f) ? -1.0f : 1.0f;
+            else if(axis.z != 0.0f)
+               axis.z = (axis.z < 0.0f) ? -1.0f : 1.0f;
+            else
+               axis.y = (axis.y >= 0.0f) ? 1.0f : -1.0f;
+         }
+      }
+                              //</inline S_vector::Normalize>
+                              //<inline S_vector::operator -()>
+      axis.x = -axis.x;
+      axis.y = -axis.y;
+      axis.z = -axis.z;
+                              //</inline S_vector::operator -()>
+      float angle = (float)acos(d);
+      q2.Make(axis, angle);
    }
-   *this = q1 * q2;
+
+   S_quat q;
+                              //<inline S_quat::operator *(const S_quat&)> (q1 * q2; with S_vector::Dot,
+                              // S_vector::operator *(const float&), S_vector::operator +, S_vector::Cross,
+                              // S_quat::S_quat(float, const S_vector&))
+   q.s = q1.s * q2.s - (q1.v.x * q2.v.x + q1.v.y * q2.v.y + q1.v.z * q2.v.z);
+   q.v.x = (q2.v.x * q1.s + q1.v.x * q2.s) + (q1.v.y * q2.v.z - q1.v.z * q2.v.y);
+   q.v.y = (q2.v.y * q1.s + q1.v.y * q2.s) + (q1.v.z * q2.v.x - q1.v.x * q2.v.z);
+   q.v.z = (q2.v.z * q1.s + q1.v.z * q2.s) + (q1.v.x * q2.v.y - q1.v.y * q2.v.x);
+                              //</inline S_quat::operator *(const S_quat&)>
+                              //<inline S_quat::operator=> (implicit)
+   s = q.s;
+   v.x = q.v.x;
+   v.y = q.v.y;
+   v.z = q.v.z;
+                              //</inline S_quat::operator=>
 }
 
 //----------------------------
