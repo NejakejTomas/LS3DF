@@ -46,24 +46,26 @@ void I3D_interpolator::Update(){
                               //positions of all stages
    int num_pos = 0;
    S_vector pos;
-   S_ipol_track *tr = tracks;
-   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if((tr->flags & IPTF_POS) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
+   for(i = 0; i < IPOL_NUM_STAGES; i++){
+      if((tracks[i].flags & IPTF_POS) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
          S_vector key_val;
          int time = ipol_set->stages[i].curr_time;
          t = (unsigned short)(time / 40);
-         unsigned short *times = tr->pos_keys;
-         int num = tr->num_pos_keys;
-         const S_vector *val = (const S_vector*)GetKeyValues(times, num);
-         if(times[0] <= t){
+         unsigned short *times = tracks[i].pos_keys;
+         int num = tracks[i].num_pos_keys;
+         const S_vector *vals = (const S_vector*)GetKeyValues(times, num);
+         const S_vector *val;
+         if(times[0] > t)
+            val = vals;
+         else{
             --num;
             if(times[num] <= t)
-               val += num;
+               val = vals + num;
             else{
                const S_vector *p0;
                if(num == 1){
                   t1 = times[1];
-                  p0 = val++;
+                  p0 = vals++;
                   t0 = times[0];
                }else{
                   int k = 1;
@@ -74,11 +76,11 @@ void I3D_interpolator::Update(){
                   }
                   t0 = tp[-1];
                   t1 = *tp;
-                  val += k;
-                  p0 = val - 1;
+                  vals += k;
+                  p0 = vals - 1;
                }
                float f = ((float)time * .025f - t0) / (t1 - t0);
-               key_val = (*val - *p0) * f + *p0;
+               key_val = (*vals - *p0) * f + *p0;
                val = &key_val;
             }
          }
@@ -94,24 +96,26 @@ void I3D_interpolator::Update(){
                               //rotations
    int num_rot = 0;
    S_quat rot;
-   tr = tracks;
-   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if(ipol_set->stages[i].is_on && (tr->flags & IPTF_ROT) && !(ipol_set->stages[i].blend <= 0.0f)){
+   for(i = 0; i < IPOL_NUM_STAGES; i++){
+      if(ipol_set->stages[i].is_on && (tracks[i].flags & IPTF_ROT) && !(ipol_set->stages[i].blend <= 0.0f)){
          S_quat rot_key;
          int time = ipol_set->stages[i].curr_time;
          t = (unsigned short)(time / 40);
-         unsigned short *times = tr->rot_keys;
-         int num = tr->num_rot_keys;
-         const S_quat *val = (const S_quat*)GetKeyValues(times, num);
-         if(times[0] <= t){
+         unsigned short *times = tracks[i].rot_keys;
+         int num = tracks[i].num_rot_keys;
+         const S_quat *vals = (const S_quat*)GetKeyValues(times, num);
+         const S_quat *val;
+         if(times[0] > t)
+            val = vals;
+         else{
             --num;
             if(times[num] <= t)
-               val += num;
+               val = vals + num;
             else{
                const S_quat *q0;
                if(num == 1){
                   t1 = times[1];
-                  q0 = val++;
+                  q0 = vals++;
                   t0 = times[0];
                }else{
                   int k = 1;
@@ -122,11 +126,11 @@ void I3D_interpolator::Update(){
                   }
                   t0 = tp[-1];
                   t1 = *tp;
-                  val += k;
-                  q0 = val - 1;
+                  vals += k;
+                  q0 = vals - 1;
                }
                float f = ((float)time * .025f - t0) / (t1 - t0);
-               rot_key = q0->Slerp(*val, f, false);
+               rot_key = q0->Slerp(*vals, f, false);
                val = &rot_key;
             }
          }
@@ -142,24 +146,26 @@ void I3D_interpolator::Update(){
                               //scales
    int num_scale = 0;
    S_vector scale;
-   tr = tracks;
-   for(i = 0; i < IPOL_NUM_STAGES; i++, tr++){
-      if((tr->flags & IPTF_SCALE) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
+   for(i = 0; i < IPOL_NUM_STAGES; i++){
+      if((tracks[i].flags & IPTF_SCALE) && !(ipol_set->stages[i].blend <= 0.0f) && ipol_set->stages[i].is_on){
          S_vector key_val;
          int time = ipol_set->stages[i].curr_time;
          t = (unsigned short)(time / 40);
-         int num = tr->num_scale_keys;
-         unsigned short *times = tr->scale_keys;
-         const S_vector *val = (const S_vector*)GetKeyValues(times, num);
-         if(times[0] <= t){
+         int num = tracks[i].num_scale_keys;
+         unsigned short *times = tracks[i].scale_keys;
+         const S_vector *vals = (const S_vector*)GetKeyValues(times, num);
+         const S_vector *val;
+         if(times[0] > t)
+            val = vals;
+         else{
             --num;
             if(times[num] <= t)
-               val += num;
+               val = vals + num;
             else{
                const S_vector *p0;
                if(num == 1){
                   t1 = times[1];
-                  p0 = val++;
+                  p0 = vals++;
                   t0 = times[0];
                }else{
                   int k = 1;
@@ -170,11 +176,11 @@ void I3D_interpolator::Update(){
                   }
                   t0 = tp[-1];
                   t1 = *tp;
-                  val += k;
-                  p0 = val - 1;
+                  vals += k;
+                  p0 = vals - 1;
                }
                float f = ((float)time * .025f - t0) / (t1 - t0);
-               key_val = (*val - *p0) * f + *p0;
+               key_val = (*vals - *p0) * f + *p0;
                val = &key_val;
             }
          }

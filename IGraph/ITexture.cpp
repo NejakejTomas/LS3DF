@@ -148,7 +148,7 @@ static inline const char *GetTitle(C_string &name){
    int len = name.Size();
    const char *cp = &name[0];
    const char *last_bslash = (const char*)-1;
-   for(; len--; cp++){
+   for(int i = len; i--; cp++){
       if(*cp == '\\')
          last_bslash = cp;
    }
@@ -157,10 +157,6 @@ static inline const char *GetTitle(C_string &name){
 
 //----------------------------
 
-//not 100%: other register use and stack slot order (2275 of 2621 instructions), all in the mipmap loop
-// besides alignment padding: it keeps 'level_sx - 1' for its trip count in a stack slot (LS3DF reads 'level_sx'
-// again) and reads 3 bytes as bytes, not words
-// (c2 shares the guard's 'level_sx - 1' with the count; LS3DF's source keeps them apart, form unknown)
 // LS3DF 0x10075f50
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned int flags, unsigned short sx,
    unsigned short sy, unsigned short levels){
@@ -168,12 +164,12 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                               //bytes from the end of a row back to the start of the row above it
    unsigned int line_step = 0;
    unsigned char *alpha_image = NULL, *alpha_palette = NULL;
+   unsigned int alpha_line_step = 0;
    FILETIME alpha_time;
-                              //8-bit alpha made from the alpha image
-   unsigned char *alpha = NULL;
    alpha_time.dwHighDateTime = 0;
    alpha_time.dwLowDateTime = 0;
-   unsigned int alpha_line_step = 0;
+                              //8-bit alpha made from the alpha image
+   unsigned char *alpha = NULL;
    unsigned char bpp = 0;
    BITMAPINFOHEADER bmi, alpha_bmi;
    FILETIME time;
@@ -185,11 +181,12 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
    if(flags&TEXTF_MANAGED){
       file_name = name;
       title = GetTitle(file_name);
-      if(!AddTextureToTextureManager(this, name, this->flags))
-         return I3DERR_GENERIC;
-      init = true;
-      m_CachedTextureList.push_back(this);
-      return I3D_OK;
+      if(AddTextureToTextureManager(this, name, this->flags)){
+         init = true;
+         m_CachedTextureList.push_back(this);
+         return I3D_OK;
+      }
+      return I3DERR_GENERIC;
    }
 
                               //the size is rounded up to a power of two (at least 4 with DXT hardware), after
@@ -218,7 +215,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       float scale_y = 1.0f;
       if(height > m_MaxTextureHeight)
          scale_y = (float)m_MaxTextureHeight / height;
-      float scale = scale_x < scale_y ? scale_x : scale_y;
+      double scale = scale_x < scale_y ? scale_x : scale_y;
       width = (unsigned short)(width * scale);
       height = (unsigned short)(height * scale);
       unsigned short pow2_x;
@@ -423,7 +420,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
    else{
       this->flags &= ~ITC_TRUECOLOR;
       if((this->flags&(ITC_IMAGE_ALPHA|ITC_USE_ALPHA)) && !(this->flags&ITC_COLORKEY)){
-         if((this->flags&ITC_DXT) && m_DXTAlphaTexturePixelFormat){
+                              //the reference is not in the original (unknown form; it gives LS3DF's reload order
+                              // after the mipmap x loop)
+         const unsigned int &flags_ref = this->flags;
+         if((flags_ref&ITC_DXT) && m_DXTAlphaTexturePixelFormat){
             format = m_DXTAlphaTexturePixelFormat;
             compress_type = CT_FORMAT_A4R4G4B4;
             compress_format = m_AlphaTexturePixelFormat;
@@ -507,6 +507,8 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                break;
             case D3DFMT_A8R8G8B8: color_key = (palette[2] << 16) | (palette[1] << 8) | palette[0]; break;
             case D3DFMT_A4R4G4B4:
+               color_key = ((palette[2] >> 4) << 8) | ((palette[1] >> 4) << 4) | (palette[0] >> 4);
+               break;
             case D3DFMT_DXT3:
                color_key = ((palette[2] >> 4) << 8) | ((palette[1] >> 4) << 4) | (palette[0] >> 4);
                break;
@@ -539,6 +541,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                         color = (palette[index * 4 + 2] << 16) | (palette[index * 4 + 1] << 8) | palette[index * 4];
                         break;
                      case D3DFMT_A4R4G4B4:
+                        color = ((palette[index * 4 + 2] >> 4) << 8) | ((palette[index * 4 + 1] >> 4) << 4) |
+                           (palette[index * 4] >> 4);
+                        break;
                      case D3DFMT_DXT3:
                         color = ((palette[index * 4 + 2] >> 4) << 8) | ((palette[index * 4 + 1] >> 4) << 4) |
                            (palette[index * 4] >> 4);
@@ -756,25 +761,22 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                               //the next level's row length
             unsigned int dst_pitch = pitch / 2;
             for(int y = 0, dy = 0; y < (int)level_sy - 1; dy++, y += 2){
-               for(int x = 0; x < (int)level_sx - 1; x += 2){
-                  int k = dy * dst_pitch + x * 2;
-                              //the 2x2 pixels: top left, top right, bottom left, bottom right
-                  int i0 = y * pitch + x * 4;
-                  int i1 = y * pitch + (x + 1) * 4;
-                  int i2 = (y + 1) * pitch + x * 4;
-                  int i3 = (y + 1) * pitch + (x + 1) * 4;
-                  unsigned short g0 = mip_src[i0 + 1], b0 = mip_src[i0 + 0], a0 = mip_src[i0 + 3],
-                     r0 = mip_src[i0 + 2];
-                  unsigned short g1 = mip_src[i1 + 1], b1 = mip_src[i1 + 0], a1 = mip_src[i1 + 3],
-                     r1 = mip_src[i1 + 2];
-                  unsigned short g2 = mip_src[i2 + 1], b2 = mip_src[i2 + 0], a2 = mip_src[i2 + 3],
-                     r2 = mip_src[i2 + 2];
-                  unsigned short g3 = mip_src[i3 + 1], b3 = mip_src[i3 + 0], a3 = mip_src[i3 + 3],
-                     r3 = mip_src[i3 + 2];
-                  mip_dst[k + 0] = ((b1 * 3) >> 3) + ((b2 * 3) >> 3) + (b3 >> 3) + (b0 >> 3);
-                  mip_dst[k + 1] = ((g1 * 3) >> 3) + ((g2 * 3) >> 3) + (g3 >> 3) + (g0 >> 3);
-                  mip_dst[k + 2] = ((r1 * 3) >> 3) + ((r2 * 3) >> 3) + (r3 >> 3) + (r0 >> 3);
-                  mip_dst[k + 3] = ((a1 * 3) >> 3) + ((a2 * 3) >> 3) + (a3 >> 3) + (a0 >> 3);
+               for(int x = 0, dx = 0; x < (int)level_sx - 1; dx++, x += 2){
+                              //one index for the 2x2 pixels (top left, bottom left, top right, bottom right)
+                              // and the destination pixel (as in LS3DF)
+                  int i = y * pitch + x * 4;
+                  unsigned short b0 = mip_src[i + 0], g0 = mip_src[i + 1], r0 = mip_src[i + 2], a0 = mip_src[i + 3];
+                  i = (y + 1) * pitch + x * 4;
+                  unsigned short b2 = mip_src[i + 0], g2 = mip_src[i + 1], r2 = mip_src[i + 2], a2 = mip_src[i + 3];
+                  i = y * pitch + (x + 1) * 4;
+                  unsigned short b1 = mip_src[i + 0], g1 = mip_src[i + 1], r1 = mip_src[i + 2], a1 = mip_src[i + 3];
+                  i = (y + 1) * pitch + (x + 1) * 4;
+                  unsigned short b3 = mip_src[i + 0], g3 = mip_src[i + 1], r3 = mip_src[i + 2], a3 = mip_src[i + 3];
+                  i = dy * dst_pitch + dx * 4;
+                  mip_dst[i + 0] = ((b1 * 3) >> 3) + ((b2 * 3) >> 3) + (b3 >> 3) + (b0 >> 3);
+                  mip_dst[i + 1] = ((g1 * 3) >> 3) + ((g2 * 3) >> 3) + (g3 >> 3) + (g0 >> 3);
+                  mip_dst[i + 2] = ((r1 * 3) >> 3) + ((r2 * 3) >> 3) + (r3 >> 3) + (r0 >> 3);
+                  mip_dst[i + 3] = ((a1 * 3) >> 3) + ((a2 * 3) >> 3) + (a3 >> 3) + (a0 >> 3);
                }
             }
             level_sx >>= 1;
@@ -841,7 +843,6 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
                               // "_<levels>", "L" with ITC_HALF_SIZE, ".DX<compress_type>" or ".565"/".555"
    if(!(this->flags&ITC_MEM_IMAGE) && compress_type > 0){
       char cache_name[256];
-      D3DLOCKED_RECT lr;
       memset(cache_name, 0, sizeof(cache_name) - 1);
       int len = strlen(name) - 4;
       strncpy(cache_name, name, len);
@@ -878,6 +879,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       for(int i = 0; i < num_levels; i++){
          IDirect3DSurface8 *surface;
          D3DSURFACE_DESC desc;
+         D3DLOCKED_RECT lr;
                               //bug of the original: 'surface' is not released when GetDesc or LockRect fails
          if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface))){
             dtaClose(h);
@@ -903,7 +905,6 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
    if(!(this->flags&ITC_MEM_IMAGE) &&
       (this->format == D3DFMT_R5G6B5 || this->format == D3DFMT_X1R5G5B5 || this->format == D3DFMT_A1R5G5B5)){
       char cache_name[256];
-      D3DLOCKED_RECT lr;
       memset(cache_name, 0, sizeof(cache_name) - 1);
       int len = strlen(name) - 4;
       strncpy(cache_name, name, len);
@@ -935,6 +936,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
       for(int i = 0; i < num_levels; i++){
          IDirect3DSurface8 *surface;
          D3DSURFACE_DESC desc;
+         D3DLOCKED_RECT lr;
                               //bug of the original: 'surface' is not released when GetDesc or LockRect fails
          if(FAILED(d3d_texture->GetSurfaceLevel(i, &surface))){
             dtaClose(h);

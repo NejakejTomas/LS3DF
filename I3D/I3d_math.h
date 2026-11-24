@@ -118,6 +118,9 @@ struct S_vector{
       return *this;
    }
    inline S_vector operator -() const{ return S_vector(-x, -y, -z); }
+                              //from Insanity3D (there: f[i], our struct has no array member)
+   inline float &operator [](int i){ return (&x)[i]; }
+   inline const float &operator [](int i) const{ return (&x)[i]; }
                               //from Insanity3D
    inline S_vector operator /(float f) const{
       f = 1.0f / f;
