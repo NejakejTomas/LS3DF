@@ -1245,7 +1245,11 @@ near_plane3:
                               // otherwise VC6 shares 'center - dy' with c0 (LS3DF doesn't). The calls match only with the backdrop's view
                               // normal by components (inline weight; LS3DF copies it through a pointer as in the
                               // other modes, guess, todo). Corner operators (c0 = center - dy - dx) run out of
-                              // inline budget
+                              // inline budget. LS3DF keeps all 6 dx/dy values on the FPU, stores center at once
+                              // and rereads it per corner (nothing shared), c3 in center's slot computed z, y, x;
+                              // VC6 keeps 6 values only if they die in stack order, so its source must use dx after
+                              // the corners in some way not found yet. The backdrop block after the no-portal
+                              // corners looks like a tail-merge leftover (mode setup written in both branches?)
 // LS3DF 0x100437f0
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
    ctp_portal = prt;

@@ -243,7 +243,8 @@ static inline void SetHitFace(const I3D_triface *face){
                               //    1.0f / det (det weight 4 as LS3DF): 2449 exact, 2608 stack, 2617 shape; with
                               //    u > e1.Dot(pvec), the written-out dot and (verts = mir->vertices) in the test:
                               //    2466 / 2609 / 2618, its slot errors are then only the ones of open 1 (best start
-                              //    once a natural form for the verts pieces is found; the probe adds loop pads).
+                              //    once a natural form for the escaped verts is found: with the probe the natural det
+                              //    and bbox_max.z forms give LS3DF's size, docs/history.md 2026-11-24).
                               // 3. Small spots (operand order = symbol numbers, solve last): the texel u2 sums
                               //    (one fxch in each texel block) and the 2-sided dir_w sum; FaceNormal written
                               //    out in the 1-sided loop (its call gives 2 call differences).
