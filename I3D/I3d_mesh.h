@@ -38,6 +38,10 @@
                               //triangle: 3 vertex indices
 struct I3D_triface{
    unsigned short vertex[3];
+#ifndef GHIDRA_TYPES
+   inline unsigned short &operator [](int i){ return vertex[i]; }
+   inline const unsigned short &operator [](int i) const{ return vertex[i]; }
+#endif
 };
 
 //----------------------------

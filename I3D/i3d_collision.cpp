@@ -112,144 +112,107 @@ inline float TestColRayBBox(const S_vector &bbox_min, const S_vector &bbox_max, 
    b_y = bbox_min.y;
    b_z = bbox_min.z;
    float t = 1e17f;
-   float first_t, side_t;     //t of the first side (own variable in LS3DF), of the others
-   if(dir.z != 0.0f && (first_t = (bbox_min.z - from.z) / dir.z) >= 0.0f){
-      S_vector p = from + dir * first_t;
-      if(p.x >= bbox_min.x && p.x <= bbox_max.x && p.y >= bbox_min.y && p.y <= bbox_max.y){
-         t = first_t;
-         normal = S_vector(0.0f, 0.0f, 1.0f);
+                              //each side has its own t (LS3DF: initialized at the declaration, own c2 symbols)
+   if(dir.z != 0.0f){
+      float first_t = (bbox_min.z - from.z) / dir.z;
+      if(first_t >= 0.0f){
+         S_vector p = from + dir * first_t;
+         if(p.x >= bbox_min.x && p.x <= bbox_max.x && p.y >= bbox_min.y && p.y <= bbox_max.y){
+            t = first_t;
+            normal = S_vector(0.0f, 0.0f, 1.0f);
+         }
       }
    }
-   if(dir.y != 0.0f && (side_t = (b_y - from.y) / dir.y) >= 0.0f){
-      S_vector p = from + dir * side_t;
-      if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.x >= bbox_min.x && p.x <= bbox_max.x && t > side_t){
-         t = side_t;
-         normal = S_vector(0.0f, 1.0f, 0.0f);
+   if(dir.y != 0.0f){
+      float side_t = (b_y - from.y) / dir.y;
+      if(side_t >= 0.0f){
+         S_vector p = from + dir * side_t;
+         if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.x >= bbox_min.x && p.x <= bbox_max.x && t > side_t){
+            t = side_t;
+            normal = S_vector(0.0f, 1.0f, 0.0f);
+         }
       }
    }
-   if(dir.x != 0.0f && (side_t = (b_x - from.x) / dir.x) >= 0.0f){
-      S_vector p = from + dir * side_t;
-      if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.y >= bbox_min.y && p.y <= bbox_max.y && t > side_t){
-         t = side_t;
-         normal = S_vector(1.0f, 0.0f, 0.0f);
+   if(dir.x != 0.0f){
+      float side_t = (b_x - from.x) / dir.x;
+      if(side_t >= 0.0f){
+         S_vector p = from + dir * side_t;
+         if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.y >= bbox_min.y && p.y <= bbox_max.y && t > side_t){
+            t = side_t;
+            normal = S_vector(1.0f, 0.0f, 0.0f);
+         }
       }
    }
    b_x = bbox_max.x;
    b_y = bbox_max.y;
    b_z = bbox_max.z;
-   if(dir.x != 0.0f && (side_t = (bbox_max.x - from.x) / dir.x) >= 0.0f){
-      S_vector p = from + dir * side_t;
-      if(p.z >= bbox_min.z && p.z <= b_z && p.y >= bbox_min.y && p.y <= bbox_max.y && t > side_t){
-         t = side_t;
-         normal = S_vector(1.0f, 0.0f, 0.0f);
+   if(dir.x != 0.0f){
+      float side_t = (bbox_max.x - from.x) / dir.x;
+      if(side_t >= 0.0f){
+         S_vector p = from + dir * side_t;
+         if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.y >= bbox_min.y && p.y <= bbox_max.y && t > side_t){
+            t = side_t;
+            normal = S_vector(1.0f, 0.0f, 0.0f);
+         }
       }
    }
-   if(dir.y != 0.0f && (side_t = (b_y - from.y) / dir.y) >= 0.0f){
-      S_vector p = from + dir * side_t;
-      if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.x >= bbox_min.x && p.x <= bbox_max.x && t > side_t){
-         t = side_t;
-         normal = S_vector(0.0f, 1.0f, 0.0f);
+   if(dir.y != 0.0f){
+      float side_t = (b_y - from.y) / dir.y;
+      if(side_t >= 0.0f){
+         S_vector p = from + dir * side_t;
+         if(p.z >= bbox_min.z && p.z <= bbox_max.z && p.x >= bbox_min.x && p.x <= bbox_max.x && t > side_t){
+            t = side_t;
+            normal = S_vector(0.0f, 1.0f, 0.0f);
+         }
       }
    }
-   if(dir.z != 0.0f && (side_t = (b_z - from.z) / dir.z) >= 0.0f){
-      S_vector p = from + dir * side_t;
-      if(p.x >= bbox_min.x && p.x <= bbox_max.x && p.y >= bbox_min.y && p.y <= bbox_max.y && t > side_t){
-         t = side_t;
-         normal = S_vector(0.0f, 0.0f, 1.0f);
+                              //a return on every path of the last side: c2 counts each and merges them into
+                              // one load (LS3DF's weight of t)
+   if(dir.z != 0.0f){
+      float side_t = (b_z - from.z) / dir.z;
+      if(side_t >= 0.0f){
+         S_vector p = from + dir * side_t;
+         if(p.x >= bbox_min.x && p.x <= bbox_max.x){
+            if(p.y >= bbox_min.y && p.y <= bbox_max.y){
+               if(t > side_t){
+                  t = side_t;
+                  normal = S_vector(0.0f, 0.0f, 1.0f);
+                  return t;
+               }
+               return t;
+            }
+            return t;
+         }
+         return t;
       }
+      return t;
    }
    return t;
-}
-
-//----------------------------
-                              //vertex indices of the face of the nearest hit (name ours; a helper in place of three
-                              // stores: its own cost and call site decide the inlining of the rest)
-static inline void SetHitFace(const I3D_triface *face){
-   col_hit_face[0] = face->vertex[0];
-   col_hit_face[1] = face->vertex[1];
-   col_hit_face[2] = face->vertex[2];
 }
 
 //----------------------------
                               //test the ray against one visual: its bounding box, then (without TCF_BOX_ONLY) the
                               // faces of the mirror or of the mesh's level of detail; keeps the nearest hit in
                               // col_hit_...
-                              //not 100% (2515 of 2625 instructions; 2599 with stack offsets ignored, 2613 with
-                              // registers ignored too; these two count 6 calls/constants as different whose
-                              // relocations try_function.py doesn't resolve; 150 of 168 slot groups; size 11088
-                              // of 11039 bytes). Solved, keep:
-                              // - from a fuzz result (2237 -> 2463), each kept form lost 8 to 502 instructions when
-                              //   put back (docs/history.md, 2026-11-22): TestColRayBBox takes bbox_min and
-                              //   bbox_max as two references and uses b_z in the max-x side test; t is reused as
-                              //   the squared distance; det is a local of each loop body (all three share one slot
-                              //   with inv_det, b_y, face_dist_2 in LS3DF); the mirror recomputes the dot
-                              //   (e1.Dot(pvec) in the u test, written out in 1 / det) and compares det twice (a
-                              //   weight point LS3DF's det has more, found with a model of c2's slot sort; see
-                              //   docs/history.md, 2026-11-22: weight solver); the 1-sided loop has face++ in an
-                              //   else part, not a continue;
-                              //   SetHitFace() helper; named sqrt float and ray_back vector; cast row `up`; the
-                              //   mirror's pvec and the 1-sided loop's e1 declared and assigned apart (a counted
-                              //   reference more on the local: found with a slot weight model);
-                              //   hit_face is stored in both parts of the mirror's if/else. Odd (todo): the second
-                              //   det compare of the mirror, the 2 pads in the 1-sided transparent case, the
-                              //   written-out dot and operator- (S_vector(pp.x - v1.x, ...)), the separate stores
-                              //   of the else part.
+                              //100%; keep (each changes the code):
+                              // - TestColRayBBox: each side's t declared and initialized in its test's block, and
+                              //   a return on every path of the last side (LS3DF's stack slots).
+                              // - the mirror loop tests for the first hit with a direct return (a bool helper gives
+                              //   another loop exit; docs/history.md, 2026-11-28).
+                              // - box corner as 3 floats, uv0/uv1/uv2 as S_vector, one hit_pos per material block,
+                              //   m declared in the else block, texel at the top of the textured block, num_faces
+                              //   declared in each branch, i initialized from it, t reused as the squared distance.
+                              // - SolidHit/FirstHit written out or called per site, the vectors of the mirror and the
+                              //   2-sided loop declared together, operator [] of I3D_triface, u2 as a sum in the
+                              //   1-sided loop, dir and dist named: c2 symbol numbers (operand orders).
+                              // - face++ before every continue and at the end of the body (a guess; LS3DF steps face
+                              //   at each continue site of the mesh loops).
                               // - static, defined before TestColGeoFrame and TestColGeo, and /YX in the build: VC6
                               //   emits TestColGeo, TestColGeoFrame, this function and then the out-of-line
-                              //   S_vector copies, as LS3DF; compiled before those copies, loc_dir and loc_from
-                              //   count as escaped (docs/codegen.md, "A precompiled header").
-                              // - face++ before every continue and at the end of the body, no step in the for
-                              //   header (a guess; LS3DF steps face at each continue site and shares only the
-                              //   counter step). It gives the block order and the mirror loop's registers.
-                              // - S_matrix::Invert() (inline): one slot for the 3 matrix copies, as LS3DF's
-                              //   [esp+3A0h] (m.Inverse(S_matrix(m)) here: one slot each).
-                              // - Slots seen in LS3DF: the box corner as 3 floats, the first side test with its
-                              //   own variable, uv0/uv1/uv2 as S_vector (12-byte slots, z unused), one hit_pos
-                              //   per material block (an escaped local gets references at every call of its
-                              //   block; at the loop top it is too heavy, per callback block 4 slots); m declared
-                              //   in the else block where it is used (at function scope the calls of the mesh
-                              //   loops make it too heavy); the textured texel at the top of its block; num_faces declared in each
-                              //   branch (LS3DF stores the two counters in two slots); counter i initialized from
-                              //   num_faces (as TestColSphereFaces: LS3DF stores it after GetFaces()), with
-                              //   fg->GetMaterial() in the 2-sided test (keeps the inline decisions);
-                              //   edge_sum = edge_dir.Sum() (Insanity3D's method).
-                              // Open, in the order to solve:
-                              // 1. Slot order: about 160 instructions differ only by the stack offset (142 of
-                              //    168 slot groups; frame 0x3D0 as LS3DF). The box scalars are in other groups:
-                              //    LS3DF has {face, t}, {side_t, level, ...}, {first_t, hit_fgroup, ...}, b_y with
-                              //    det, b_x/b_z with num_faces. LS3DF's code counts per slot equal ours, so the
-                              //    weights are right and the liveness differs: a search for extra "live together"
-                              //    pairs needs about 50, most with side_t and first_t (escaped here through
-                              //    S_vector::operator *(const float &)). Likely cause: other locals escaped in
-                              //    LS3DF. Dead escape probes (if(0) dbgPrintf("", &x);) on the mirror verts, u,
-                              //    face_dist_2 and best_dist_2 together: 2300 exact, 135 slot groups; with
-                              //    hit_face instead of best_dist_2: 2326, 133. Find the natural source form
-                              //    that escapes these locals.
-                              // 2. Mirror loop: LS3DF keeps verts in ecx for the whole iteration (reloaded only on
-                              //    the two paths after a call, before the jump to the loop step); ours reloads it
-                              //    at the loop top. LS3DF reloads vis (ebp) and hit_face (esi) once at the loop
-                              //    exit and uses the registers in the tail (hit_face = NULL is its own
-                              //    "xor esi,esi"); ours reads the stack. Not a key problem (raising the keys under
-                              //    the debugger changes nothing): c2 cuts these live ranges into other pieces.
-                              //    Not it: verts or num_faces read before the if, no verts local, mir instead of
-                              //    vis in the loop or the tail, an own hit_face for the mirror, counter copies.
-                              //    The mirror verts made escaped (dead probe) gives LS3DF's loop (2606 with stack
-                              //    offsets ignored, 2615 shape; c2 then doesn't put verts into the failed set of
-                              //    the v2 pick together with vis and hit_face). Still open then: hit_face = NULL in
-                              //    esi and the vis/hit_face reloads at the loop exit: c2's first integer split cuts
-                              //    hit_face at the col_cb call (its piece starts after it, eax), LS3DF's piece
-                              //    starts at the loop exit and crosses the call (esi). Natural det with the probe:
-                              //    float det = e1.Dot(pvec); if(e1.Dot(pvec) < 1e-6), u > det, u + v > det,
-                              //    1.0f / det (det weight 4 as LS3DF): 2449 exact, 2608 stack, 2617 shape; with
-                              //    u > e1.Dot(pvec), the written-out dot and (verts = mir->vertices) in the test:
-                              //    2466 / 2609 / 2618, its slot errors are then only the ones of open 1 (best start
-                              //    once a natural form for the escaped verts is found: with the probe the natural det
-                              //    and bbox_max.z forms give LS3DF's size, docs/history.md 2026-11-24).
-                              // 3. Small spots (operand order = symbol numbers, solve last): the texel u2 sums
-                              //    (one fxch in each texel block) and the 2-sided dir_w sum; FaceNormal written
-                              //    out in the 1-sided loop (its call gives 2 call differences).
+                              //   S_vector copies (docs/codegen.md, "A precompiled header").
 // LS3DF 0x1000e780
 static void __fastcall TestColGeoVisual(I3D_visual *vis){
+                              //stand-in: c2 symbol numbers (see above)
    S_vector loc_from, loc_dir;   //the ray in the space of the geometry
    S_matrix bb_matrix;           //world matrix of a billboard (turned to the ray)
    const I3D_bbox *bbox;
@@ -268,9 +231,10 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             {
                               //as ProductBillMatrix, with the ray as the camera
                m.Identity();
-               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
+               S_vector dir(-col_dir.x, -col_dir.y, -col_dir.z);
+               m.SetDir3(dir, S_vector(0.0f, 1.0f, 0.0f));
                S_vector sc = bb->GetWorldScaleVector();
-               S_vector up = (const S_vector&)m.m[1];
+               S_vector up = m(1);
                m(0) *= sc.x;
                m(1) = m(2) * sc.y;
                m(2) = up * sc.z;
@@ -283,8 +247,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             {
                               //turned to the ray, the local rotation is not used
                m.Identity();
-               S_vector ray_back(-col_dir.x, -col_dir.y, -col_dir.z);
-               m.SetDir3(ray_back, S_vector(0.0f, 1.0f, 0.0f));
+               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
                S_vector up = m(1);
                m(0) *= bb->scale.x;
                m(1) = m(2) * bb->scale.y;
@@ -312,10 +275,10 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                               //ray against the box: t of the entry point and the normal of its side (the
                               // sign is not set)
    S_vector normal;
-   float t = TestColRayBBox((*bbox).min, (*bbox).max, loc_from, loc_dir, normal);
-   t = t * t;                    //t is the squared distance (reused: a separate local gave 8 fewer)
-   if(vis->GetVisFlags() & VISF_0040)
-      t = loc_dir.Square() * t;
+   float t = TestColRayBBox(bbox->min, bbox->max, loc_from, loc_dir, normal);
+   t *= t;                       //t is the squared distance
+   if(vis->vis_flags & VISF_0040)
+      t *= loc_dir.Square();
    if(!(col_flags & TCF_RAY) && col_dir_len_2 < t)
       return;
    if(!(col_flags & TCF_IGNORE_NEARER) && col_hit_dist_2 < t)
@@ -338,62 +301,69 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
       return;
    }
                               //faces (Moeller-Trumbore); distances are measured in world space
-   const S_matrix &geo = (vis->GetVisualType() != I3D_VISUAL_BILLBOARD) ? vis->GetGeoMatrix() : bb_matrix;
+   const S_matrix &geo = (vis->visual_type != I3D_VISUAL_BILLBOARD) ? vis->GetGeoMatrix() : bb_matrix;
    float best_dist_2 = 1e16f;    //nearest face hit of the visual
    bool front = true;            //false: a nearest hit was on the back side of a 2-sided face
-   I3D_face_group *hit_fgroup = NULL;
    const I3D_triface *hit_face = NULL;
+   I3D_face_group *hit_fgroup = NULL;
    if(vis->visual_type == I3D_VISUAL_MIRROR){
       I3D_mirror *mir = (I3D_mirror*)vis;
-      if(mir->num_vertices && mir->num_faces && mir->vertices){
+      const S_vector *verts;
+      if(mir->num_vertices && mir->num_faces && (verts = mir->vertices)){
                               //copies after the test: LS3DF stores num_faces only at the loop entry
          int num_faces = mir->num_faces;
-         const S_vector *verts = mir->vertices;
          const I3D_triface *face = mir->faces;
          for(; num_faces > 0; num_faces--){
-            const S_vector &v0 = verts[face->vertex[0]];
-            const S_vector &v1 = verts[face->vertex[1]];
-            const S_vector &v2 = verts[face->vertex[2]];
-            S_vector e1 = v1 - v0;
-            S_vector e2 = v2 - v0;
-            S_vector pvec;
+            S_vector e1, e2, pvec, tvec, qvec;
+            const S_vector &v0 = verts[(*face)[0]];
+            const S_vector &v1 = verts[(*face)[1]];
+            const S_vector &v2 = verts[(*face)[2]];
+            e1 = v1 - v0;
+            e2 = v2 - v0;
             pvec = loc_dir.Cross(e2);
             float det = e1.Dot(pvec);
-                              //the second compare is not LS3DF's (+72 exact instructions, 48 bytes): with the dot
-                              // written again its temporary (weight 4) stands in for LS3DF's spill of verts (slot
-                              // 0x7C with the 2-sided u2), which ours doesn't make (verts register pieces, open 2)
-            if(det < 1e-6 && det < 1e-6)
+            if(det < 1e-6)
                { face++; continue; }
-            S_vector tvec = loc_from - v0;
+            tvec = loc_from - v0;
             float u = tvec.Dot(pvec);
-            if(u < 0.0 || u > e1.Dot(pvec))
+            if(u < 0.0 || u > det)
                { face++; continue; }
-            S_vector qvec = tvec.Cross(e1);
+            qvec = tvec.Cross(e1);
             float v = loc_dir.Dot(qvec);
             if(v < 0.0 || u + v > det)
                { face++; continue; }
             float face_t = e2.Dot(qvec);
             if(face_t < 0.0f)
                { face++; continue; }
-                              //Dot written out: a call gives other inlining (2 call differences), this is its cost
-            face_t = (1.0f / (e1[0] * pvec.x + e1[1] * pvec.y + e1[2] * pvec.z)) * face_t;
+            face_t = (1.0f / det) * face_t;
             S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
             float face_dist_2 = dir_w.Square();
             if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
                { face++; continue; }
             if(col_texel_cb){
-               if(SolidHit(vis))
+                              //SolidHit and FirstHit written out: with their calls the loop exit is another
+               if(col_flags & TCF_IGNORE_NEARER){
+                  if(col_cb_user)
+                     *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+                  col_texel_cb = NULL;
+               }
+               if(col_flags & TCF_FIRST_HIT){
+                  col_hit_frm = vis;
+                  col_stop = true;
                   return;
+               }
             }else
-            if(FirstHit(vis))
+            if(col_flags & TCF_FIRST_HIT){
+               col_hit_frm = vis;
+               col_stop = true;
                return;
+            }
             if(best_dist_2 > face_dist_2){
                best_dist_2 = face_dist_2;
                if(col_normal_out || col_cb){
                   normal.GetNormal(v0, v1, v2);
-                  hit_face = face;
-               }else
-                  hit_face = face;
+               }
+               hit_face = face;
                if(col_flags & TCF_ANY_FACE)
                   break;
             }
@@ -411,7 +381,9 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             col_hit_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
             col_hit_frm = vis;
             col_hit_normal = normal;
-            SetHitFace(hit_face);
+            col_hit_face[0] = hit_face->vertex[0];
+            col_hit_face[1] = hit_face->vertex[1];
+            col_hit_face[2] = hit_face->vertex[2];
             col_hit_fgroup = hit_fgroup;
          }
          return;
@@ -439,47 +411,48 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
       bool done = false;         //TCF_ANY_FACE: a face was hit
       for(I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()){
          const I3D_triface *face;
-         if((col_flags & TCF_FORCE2SIDE) || (fg->GetMaterial() && (fg->GetMaterial()->mat_flags & MATF_2SIDED))){
+         if((col_flags & TCF_FORCE2SIDE) || (fg->material && (fg->material->mat_flags & MATF_2SIDED))){
                                        //2-sided faces
             int num_faces = fg->GetNumFaces();
             face = fg->GetFaces();
             for(int i = num_faces; i > 0; i--){
-               const S_vector &v0 = *(const S_vector*)(verts + face->vertex[0] * stride);
-               const S_vector &v1 = *(const S_vector*)(verts + face->vertex[1] * stride);
-               const S_vector &v2 = *(const S_vector*)(verts + face->vertex[2] * stride);
-               S_vector e1 = v1 - v0;
-               S_vector e2 = v2 - v0;
-               S_vector pvec = loc_dir.Cross(e2);
+               S_vector e1, e2, pvec, tvec, qvec;
+               const S_vector &v0 = *(const S_vector*)(verts + (*face)[0] * stride);
+               const S_vector &v1 = *(const S_vector*)(verts + (*face)[1] * stride);
+               const S_vector &v2 = *(const S_vector*)(verts + (*face)[2] * stride);
+               e1 = v1 - v0;
+               e2 = v2 - v0;
+               pvec = loc_dir.Cross(e2);
                float det = e1.Dot(pvec);
                if(det > -1e-6 && det < 1e-6)
                   { face++; continue; }
                float inv_det = 1.0f / det;
-               S_vector tvec = loc_from - v0;
+               tvec = loc_from - v0;
                float u = tvec.Dot(pvec) * inv_det;
                if(u < 0.0 || u > 1.0)
                   { face++; continue; }
-               S_vector qvec = tvec.Cross(e1);
+               qvec = tvec.Cross(e1);
                float v = loc_dir.Dot(qvec) * inv_det;
                if(v < 0.0 || u + v > 1.0)
                   { face++; continue; }
                float face_t = e2.Dot(qvec) * inv_det;
                if(face_t < 0.0f)
                   { face++; continue; }
-               S_vector dir_w = ((loc_from + loc_dir * face_t) - loc_from).RotateByMatrix(geo);
+               S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
                float face_dist_2 = dir_w.Square();
                if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
                   { face++; continue; }
                if(col_texel_cb){
-                  if(fg->GetMaterial() && !((!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->pixels) && IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) &&
-                     !(fg->GetMaterial()->texture && fg->GetMaterial()->mat_flags <= MATF_2SIDED && IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f))){
+                  if(fg->material && !((!fg->material->texture || !fg->material->texture->pixels) && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f)) &&
+                     !(fg->material->texture && fg->material->mat_flags <= MATF_2SIDED && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f))){
                      S_vector hit_pos;       //bug: never set
                      if(fg->material->texture){
                         S_col_texel texel;
                               //texture coordinates of the hit: from the line v0 - hit to the edge v1 - v2
                         const I3D_vertex_mesh *mverts = (const I3D_vertex_mesh*)level->vertices.vbuf->m_Lock(level->vertices.base_index, 0);
-                        S_vector uv0(mverts[face->vertex[0]].u, mverts[face->vertex[0]].v, 0.0f);
-                        S_vector uv1(mverts[face->vertex[1]].u, mverts[face->vertex[1]].v, 0.0f);
-                        S_vector uv2(mverts[face->vertex[2]].u, mverts[face->vertex[2]].v, 0.0f);
+                        S_vector uv0(mverts[(*face)[0]].u, mverts[(*face)[0]].v, 0.0f);
+                        S_vector uv1(mverts[(*face)[1]].u, mverts[(*face)[1]].v, 0.0f);
+                        S_vector uv2(mverts[(*face)[2]].u, mverts[(*face)[2]].v, 0.0f);
                         S_vector edge_dir = v2 - v1;
                         S_vector p_dir = (loc_from + loc_dir * face_t) - v0;
                         float u1, u2;
@@ -488,8 +461,8 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                            S_vector pp = v0 + p_dir * u1;
                            float edge_sum = edge_dir.Sum();
                            if(!IsAbsMrgZero(edge_sum)){
-                              S_vector d = S_vector(pp.x - v1.x, pp.y - v1.y, pp.z - v1.z);
-                              u2 = (d.x + d.z + d.y) / edge_sum;
+                              S_vector d(pp.x - v1.x, pp.y - v1.y, pp.z - v1.z);
+                              u2 = d.Sum() / edge_sum;
                                                             //Insanity3D's order (ComputeUVFromPoint): uv on the edge, then from uv0
                               texel.u = (uv2.x - uv1.x) * u2 + uv1.x;
                               texel.v = (uv2.y - uv1.y) * u2 + uv1.y;
@@ -506,8 +479,16 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                               int texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
                               switch(texel_result){
                               case COL_TEXEL_SOLID_END:
-                                 if(SolidHit(vis))
+                                 if(col_flags & TCF_IGNORE_NEARER){
+                                    if(col_cb_user)
+                                       *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+                                    col_texel_cb = NULL;
+                                 }
+                                 if(col_flags & TCF_FIRST_HIT){
+                                    col_hit_frm = vis;
+                                    col_stop = true;
                                     return;
+                                 }
                                  break;
                               case COL_TEXEL_TRANSPARENT:
                                  { face++; continue; }
@@ -562,11 +543,10 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             int num_faces = fg->GetNumFaces();
             face = fg->GetFaces();
             for(int i = num_faces; i > 0; i--){
-               const S_vector &v0 = *(const S_vector*)(verts + face->vertex[0] * stride);
-               const S_vector &v1 = *(const S_vector*)(verts + face->vertex[1] * stride);
-               const S_vector &v2 = *(const S_vector*)(verts + face->vertex[2] * stride);
-               S_vector e1;
-               e1 = v1 - v0;
+               const S_vector &v0 = *(const S_vector*)(verts + (*face)[0] * stride);
+               const S_vector &v1 = *(const S_vector*)(verts + (*face)[1] * stride);
+               const S_vector &v2 = *(const S_vector*)(verts + (*face)[2] * stride);
+               S_vector e1 = v1 - v0;
                S_vector e2 = v2 - v0;
                S_vector pvec = loc_dir.Cross(e2);
                float det = e1.Dot(pvec);
@@ -579,26 +559,27 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                S_vector qvec = tvec.Cross(e1);
                float v = loc_dir.Dot(qvec);
                               //not a continue: face++ is at the end of the then and the else part (as LS3DF)
-               if(!(v < 0.0 || u + v > det)){
+               if(v < 0.0 || u + v > det)
+                  { face++; continue; }
                float face_t = e2.Dot(qvec);
-               if(!(face_t < 0.0f))
-                  {}else{ face++; continue; }
+               if(face_t < 0.0f)
+                  { face++; continue; }
                face_t = (1.0f / det) * face_t;
                S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
                float face_dist_2 = dir_w.Square();
                if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
                   { face++; continue; }
                if(col_texel_cb){
-                  if(fg->GetMaterial() && !((!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->pixels) && IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) &&
-                     !(fg->GetMaterial()->texture && fg->GetMaterial()->mat_flags <= MATF_2SIDED && IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f))){
+                  if(fg->material && !((!fg->material->texture || !fg->material->texture->pixels) && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f)) &&
+                     !(fg->material->texture && fg->material->mat_flags <= MATF_2SIDED && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f))){
                      S_vector hit_pos;       //bug: never set
                      if(fg->material->texture){
                         S_col_texel texel;
                               //texture coordinates of the hit: from the line v0 - hit to the edge v1 - v2
                         const I3D_vertex_mesh *mverts = (const I3D_vertex_mesh*)level->vertices.vbuf->m_Lock(level->vertices.base_index, 0);
-                        S_vector uv0(mverts[face->vertex[0]].u, mverts[face->vertex[0]].v, 0.0f);
-                        S_vector uv1(mverts[face->vertex[1]].u, mverts[face->vertex[1]].v, 0.0f);
-                        S_vector uv2(mverts[face->vertex[2]].u, mverts[face->vertex[2]].v, 0.0f);
+                        S_vector uv0(mverts[(*face)[0]].u, mverts[(*face)[0]].v, 0.0f);
+                        S_vector uv1(mverts[(*face)[1]].u, mverts[(*face)[1]].v, 0.0f);
+                        S_vector uv2(mverts[(*face)[2]].u, mverts[(*face)[2]].v, 0.0f);
                         S_vector edge_dir = v2 - v1;
                         S_vector p_dir = (loc_from + loc_dir * face_t) - v0;
                         float u1, u2;
@@ -607,8 +588,8 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                            S_vector pp = v0 + p_dir * u1;
                            float edge_sum = edge_dir.Sum();
                            if(!IsAbsMrgZero(edge_sum)){
-                              S_vector d = S_vector(pp.x - v1.x, pp.y - v1.y, pp.z - v1.z);
-                              u2 = (d.Sum()) / edge_sum;   //the parentheses are inline weight (without: 2 call differences)
+                              S_vector d(pp.x - v1.x, pp.y - v1.y, pp.z - v1.z);
+                              u2 = (d.x + d.y + d.z) / edge_sum;
                                                             //Insanity3D's order (ComputeUVFromPoint): uv on the edge, then from uv0
                               texel.u = (uv2.x - uv1.x) * u2 + uv1.x;
                               texel.v = (uv2.y - uv1.y) * u2 + uv1.y;
@@ -643,31 +624,32 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                               return;
                            break;
                         case COL_TEXEL_TRANSPARENT:
-                                       //2 or more pads: the inline weight LS3DF's code has here (fewer: 2 call
-                                       // differences; 5 were needed before the second det compare of the mirror). Not
-                                       // LS3DF's source (todo: the natural form of this weight)
-                           { face++;
-                           ((void)0);
-                           ((void)0);
-                           continue; }
+                           { face++; continue; }
                         }
                      }
                   }else{
                               //opaque material
-                     if(SolidHit(vis))
+                     if(col_flags & TCF_IGNORE_NEARER){
+                        if(col_cb_user)
+                           *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+                        col_texel_cb = NULL;
+                     }
+                     if(col_flags & TCF_FIRST_HIT){
+                        col_hit_frm = vis;
+                        col_stop = true;
                         return;
+                     }
                   }
                }else
-               if(FirstHit(vis))
+               if(col_flags & TCF_FIRST_HIT){
+                  col_hit_frm = vis;
+                  col_stop = true;
                   return;
+               }
                if(best_dist_2 > face_dist_2){
                   best_dist_2 = face_dist_2;
                   if(col_normal_out || col_cb){
-                              //FaceNormal written out: its call gives other code here (todo)
-                     S_vector a = (v2 - v1) * 10000.0f, b = (v0 - v1) * 10000.0f;
-                     normal.x = a.y * b.z - a.z * b.y;
-                     normal.y = a.z * b.x - a.x * b.z;
-                     normal.z = a.x * b.y - a.y * b.x;
+                     FaceNormal(normal, v0, v1, v2);
                   }
                   hit_face = face;
                   hit_fgroup = fg;
@@ -677,9 +659,6 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                   }
                }
                face++;
-               }else{
-                  face++;
-               }
             }
          }
          if(done)
@@ -689,7 +668,8 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
       if(best_dist_2 >= 1e16 || (!(col_flags & TCF_RAY) && col_dir_len_2 < best_dist_2))
          return;
       if(col_cb){
-         col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), (float)sqrt(best_dist_2), vis, col_cb_user);
+         float dist = (float)sqrt(best_dist_2);
+         col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), dist, vis, col_cb_user);
          if(col_cb_result >= COLL_IGNORE)
             return;
       }
@@ -698,7 +678,9 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
          col_hit_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
          col_hit_frm = vis;
          col_hit_normal = normal;
-         SetHitFace(hit_face);
+         col_hit_face[0] = hit_face->vertex[0];
+         col_hit_face[1] = hit_face->vertex[1];
+         col_hit_face[2] = hit_face->vertex[2];
          col_hit_fgroup = hit_fgroup;
       }
    }
