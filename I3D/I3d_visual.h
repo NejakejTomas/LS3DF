@@ -48,14 +48,10 @@ struct RENDER_FG_HELP_STRUCT;
                               //default (empty) morph interface
 class I3D_void_interface{
 public:
-// LS3DF 0x10087520
-   virtual int I3DAPI NumLevels() const{ return 0; }
-// LS3DF 0x10087520
-   virtual int I3DAPI NumRegions() const{ return 0; }
-// LS3DF 0x1005a760
-   virtual LS3D_RESULT I3DAPI SetWeight(int, int, float){ return I3DERR_GENERIC; }
-// LS3DF 0x1005a770
-   virtual float I3DAPI GetWeight(int, int) const{ return 0.0f; }
+   virtual int I3DAPI NumLevels() const;
+   virtual int I3DAPI NumRegions() const;
+   virtual LS3D_RESULT I3DAPI SetWeight(int, int, float);
+   virtual float I3DAPI GetWeight(int, int) const;
 };
 
 //----------------------------

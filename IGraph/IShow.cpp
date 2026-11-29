@@ -1,7 +1,9 @@
+#define LAYOUT_PAD_ISHOW
+#include "LayoutPad.h"
 #include <windows.h>
 #include <math.h>
-#include <streams.h>
 #include "IGraph\IShow.h"
+#include <streams.h>          //after IShow.h: LS3DF has CBaseVideoRenderer's inline copies after IShow's
 #include "IGraph\ITexture.h"
 #include "ISnd\IS_driver.h"
 

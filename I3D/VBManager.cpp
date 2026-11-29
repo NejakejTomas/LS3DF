@@ -1,5 +1,6 @@
 // Vertex buffer manager (LS3DF.dll, game 1.2). See VBManager.h.
 
+#include "IGraph\IGraph_i.h"
 #include "I3D\VBManager.h"
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_driver.h"
@@ -114,7 +115,7 @@ bool C_VBuffer::m_Init(unsigned int fvf, unsigned int usage, unsigned int stride
 // LS3DF 0x10068f10
 unsigned int C_VBuffer::m_Alloc(unsigned int num_vertices, void *owner){
    std::multiset<VBBlock*, VBBlock_Less<VBBlock*> >::iterator it;
-   for(it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); it++){
+   for(it = m_FreeBlocks.begin(); it != m_FreeBlocks.end(); ++it){
       VBBlock *block = *it;
       int num_rest = block->num_vertices - num_vertices;
       if(num_rest < 0)

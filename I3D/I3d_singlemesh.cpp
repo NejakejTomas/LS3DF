@@ -236,19 +236,19 @@ void I3D_singlemesh::UpdateBVolumeProc(){
 //----------------------------
 
                               //joints found by DBuild (CollectJoints)
-static I3D_joint *found_joints[SMESH_MAX_JOINTS];
-static int num_found_joints;
+static I3D_joint *found_joint_array[SMESH_MAX_JOINTS];   //hash-fitted name
+static int num_coll_joint_array;   //hash-fitted name
 
-                              //add the joints in the subtree of frm to found_joints (stop when it is full);
+                              //add the joints in the subtree of frm to found_joint_array (stop when it is full);
                               // LS3DF inlines the first level into DBuild, so it is defined before DBuild (its
                               // out-of-line copy still comes after DBuild; name is ours)
 // LS3DF 0x10054d80
 static inline void CollectJoints(I3D_frame *frm){
    for(I3D_frame *child = frm->GetFirstChild(); child; child = child->GetNextSibling()){
       if(child->GetType() == FRAME_JOINT){
-         if(num_found_joints >= SMESH_MAX_JOINTS)
+         if(num_coll_joint_array >= SMESH_MAX_JOINTS)
             return;
-         found_joints[num_found_joints++] = (I3D_joint*)child;
+         found_joint_array[num_coll_joint_array++] = (I3D_joint*)child;
       }
       CollectJoints(child);
    }
@@ -267,19 +267,19 @@ bool I3D_singlemesh::DBuild(){
    joints = NULL;
    if(!mesh)
       return false;
-   num_found_joints = 0;
+   num_coll_joint_array = 0;
    CollectJoints(this);
-   if(!num_found_joints)
+   if(!num_coll_joint_array)
       return false;
-   joints = new I3D_joint*[num_found_joints];
+   joints = new I3D_joint*[num_coll_joint_array];
    if(!joints){
       ReportError(I3DERR_OUTOFMEM, 3);
       return false;
    }
-   num_joints = num_found_joints;
+   num_joints = num_coll_joint_array;
                               //put each joint at its joint_index
    for(i = 0; i < num_joints; i++){
-      I3D_joint **jnt = found_joints;
+      I3D_joint **jnt = found_joint_array;
       for(int j = num_joints; j--; jnt++){
          if((*jnt)->joint_index == i){
             joints[i] = *jnt;

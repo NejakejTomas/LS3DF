@@ -29,9 +29,9 @@ unsigned int GlobalLightCount = 0;  //LS3DF 0x101c5000, used entries of the vert
 I3D_sector *pCurrentSector = NULL;  //LS3DF 0x101c5004, set by LightingSetSector (LS3D name)
 
                               //LightingProcess state (LS3D has them static; names are guesses)
-static int light_index;       //LS3DF 0x101c4d20, entry of the vertex lights for current_light
-static float light_power;     //LS3DF 0x101c4d5c, how much current_light lights the object
-static I3D_light *current_light; //LS3DF 0x101c4d60
+static int lp_id;       //LS3DF 0x101c4d20, entry of the vertex lights for current_lgt (hash-fitted name)
+static float light_power;     //LS3DF 0x101c4d5c, how much current_lgt lights the object
+static I3D_light *current_lgt; //LS3DF 0x101c4d60 (hash-fitted name)
 
 #define MAX_VERTEX_LIGHTS     8     //the strongest lights light the vertices of an object
 
@@ -42,7 +42,7 @@ struct S_vertex_light{
    float unused_0c;
    S_vector dir;              //+0x10, spot and directional lights: direction to the light
    float unused_1c;
-   S_vector color;            //+0x20, light color * object_diffuse
+   S_vector color;            //+0x20, light color * obj_diff
    float unused_2c;
    float range_n;             //+0x30
    float range_f;             //+0x34
@@ -51,15 +51,15 @@ struct S_vertex_light{
    I3D_light *light;          //+0x40
    float power;               //+0x44, how much the light lights the object
    unsigned char unknown_48[8];
-                              //LS3DF's dynamic initializer of vertex_lights clears these three floats (maybe they
+                              //LS3DF's dynamic initializer of vtx_lights clears these three floats (maybe they
                               // were the w of S_vector4 members with a constructor that does it)
    S_vertex_light(): unused_0c(0.0f), unused_1c(0.0f), unused_2c(0.0f){}
 };
 
-// LS3DF 0x10065a10 `dynamic initializer for 'vertex_lights''
-static S_vertex_light vertex_lights[MAX_VERTEX_LIGHTS];  //LS3DF 0x101c4d80
+// LS3DF 0x10065a10 `dynamic initializer for 'vtx_lights''
+static S_vertex_light vtx_lights[MAX_VERTEX_LIGHTS];  //LS3DF 0x101c4d80 (hash-fitted name)
                               //ambient light + emissive color of the lit object (LS3D name); defined after
-                              // vertex_lights: LS3DF's dynamic initializers are in this order
+                              // vtx_lights: LS3DF's dynamic initializers are in this order
 // LS3DF 0x10065a30 `dynamic initializer for 'GlobalAmbientEmissive''
 S_vector4 GlobalAmbientEmissive(0.0f, 0.0f, 0.0f, 0.0f);   //LS3DF 0x101c4d30
 
@@ -71,13 +71,13 @@ void LightingSetSector(I3D_sector *sct){
 }
 
 //----------------------------
-                              //entry of vertex_lights for a light of the given power: a free one, the first
+                              //entry of vtx_lights for a light of the given power: a free one, the first
                               // weaker one, or -1
 static inline int GetLightIndex(float power){
    if(GlobalLightCount < MAX_VERTEX_LIGHTS)
       return ++GlobalLightCount - 1;
    for(unsigned int i = 0; i < GlobalLightCount; i++){
-      if(vertex_lights[i].power < power)
+      if(vtx_lights[i].power < power)
          return i;
    }
    return -1;
@@ -89,12 +89,12 @@ static inline int GetLightIndex(float power){
                               // float's bytes, float compares as integers, aligned labels); inlined twice
                               // with the color in eax
 #pragma warning(disable:4035)
-                              //color of the vertex at pCurrentVert lit by vertex_lights and the ambient light
+                              //color of the vertex at pCurrentVert lit by vtx_lights and the ambient light
 static inline unsigned int LightVertex(){
    float tmp;
    __asm{
       mov ecx, GlobalLightCount
-      lea esi, vertex_lights
+      lea esi, vtx_lights
       mov edi, pCurrentVert
       fld dword ptr GlobalAmbientEmissive
       fld dword ptr GlobalAmbientEmissive+4
@@ -345,15 +345,15 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
    GlobalAmbientEmissive.z = 0.0f;
                               //function-local static: VC6 adds a guard bit and an empty destructor registered
                               // with atexit (as LS3DF)
-   static S_vector object_diffuse;  //LS3DF 0x101c4d50, lightness * diffuse color of the material
-   object_diffuse.z = object_diffuse.y = object_diffuse.x = obj->lightness;
+   static S_vector obj_diff;  //LS3DF 0x101c4d50, lightness * diffuse color of the material (hash-fitted name)
+   obj_diff.z = obj_diff.y = obj_diff.x = obj->lightness;
    I3D_material *mat = mlevel->fgroups->material;
    if(mat){
       AlphaDWord = FloatToInt(obj->lod_fade * obj->transparency * mat->alpha * 255.0f) << 24;
       if(!(mlevel->level_flags & MLF_TEXTURE) || (mlevel->level_flags & MLF_MAT_08000000)){
-         object_diffuse.x *= mat->diffuse.x;
-         object_diffuse.y *= mat->diffuse.y;
-         object_diffuse.z *= mat->diffuse.z;
+         obj_diff.x *= mat->diffuse.x;
+         obj_diff.y *= mat->diffuse.y;
+         obj_diff.z *= mat->diffuse.z;
       }
    }else
       AlphaDWord = FloatToInt(obj->lod_fade * obj->transparency * 255.0f) << 24;
@@ -369,93 +369,93 @@ bool LightingProcess(void *dst, unsigned int dst_stride, I3D_mesh_level *mlevel,
    GlobalLightCount = 0;
    I3D_light *const *lights = pCurrentSector->lights.begin();
    for(; num_lights; num_lights--, lights++){
-      current_light = *lights;
-      if(!(current_light->mode & light_mode) || !(current_light->frm_flags & FRMF_ON))
+      current_lgt = *lights;
+      if(!(current_lgt->mode & light_mode) || !(current_lgt->frm_flags & FRMF_ON))
          continue;
-      if(IsAbsMrgZero(current_light->power))
+      if(IsAbsMrgZero(current_lgt->power))
          continue;
-      switch(current_light->ltype){
+      switch(current_lgt->ltype){
       case I3DLIGHT_NULL:
       case I3DLIGHT_FOG_EXP2:
          continue;
 
       case I3DLIGHT_AMBIENT:
-         GlobalAmbientEmissive += current_light->scaled_color * obj->lightness;
-         change_sum += current_light->change_count;
+         GlobalAmbientEmissive += current_lgt->scaled_color * obj->lightness;
+         change_sum += current_lgt->change_count;
          break;
 
       case I3DLIGHT_SPOT:
          {
-            S_vector dir = obj_pos - current_light->spot_pos;
+            S_vector dir = obj_pos - current_lgt->spot_pos;
             float dist_2 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
-            float range = obj_radius + current_light->spot_radius_scaled;
+            float range = obj_radius + current_lgt->spot_radius_scaled;
             if(range * range <= dist_2)
                break;
-            light_power = current_light->GetPower() / (float)sqrt(dist_2);
-            light_index = GetLightIndex(light_power);
-            if(light_index < 0)
+            light_power = current_lgt->GetPower() / (float)sqrt(dist_2);
+            lp_id = GetLightIndex(light_power);
+            if(lp_id < 0)
                break;
-            vertex_lights[light_index].light = current_light;
-            vertex_lights[light_index].power = light_power;
-            vertex_lights[light_index].dir = -current_light->world_dir.RotateByMatrix(m);
-            vertex_lights[light_index].dir.Normalize();
-            vertex_lights[light_index].pos = current_light->world_pos * m;
-            vertex_lights[light_index].range_n = scale * current_light->range_n_scaled;
-            vertex_lights[light_index].range_f = scale * current_light->range_f_scaled;
-            vertex_lights[light_index].r_range_delta = vertex_lights[light_index].range_f -
-               vertex_lights[light_index].range_n;
-            if(vertex_lights[light_index].r_range_delta > 0.0f)
-               vertex_lights[light_index].r_range_delta = 1.0f / vertex_lights[light_index].r_range_delta;
-            vertex_lights[light_index].color = object_diffuse * current_light->scaled_color;
-            vertex_lights[light_index].range_f_2 = vertex_lights[light_index].range_f *
-               vertex_lights[light_index].range_f;
+            vtx_lights[lp_id].light = current_lgt;
+            vtx_lights[lp_id].power = light_power;
+            vtx_lights[lp_id].dir = -current_lgt->world_dir.RotateByMatrix(m);
+            vtx_lights[lp_id].dir.Normalize();
+            vtx_lights[lp_id].pos = current_lgt->world_pos * m;
+            vtx_lights[lp_id].range_n = scale * current_lgt->range_n_scaled;
+            vtx_lights[lp_id].range_f = scale * current_lgt->range_f_scaled;
+            vtx_lights[lp_id].r_range_delta = vtx_lights[lp_id].range_f -
+               vtx_lights[lp_id].range_n;
+            if(vtx_lights[lp_id].r_range_delta > 0.0f)
+               vtx_lights[lp_id].r_range_delta = 1.0f / vtx_lights[lp_id].r_range_delta;
+            vtx_lights[lp_id].color = obj_diff * current_lgt->scaled_color;
+            vtx_lights[lp_id].range_f_2 = vtx_lights[lp_id].range_f *
+               vtx_lights[lp_id].range_f;
          }
          break;
 
       case I3DLIGHT_POINT:
          {
-            const S_matrix &lm = current_light->GetMatrix();
+            const S_matrix &lm = current_lgt->GetMatrix();
             S_vector dir = obj_pos - lm(3);
             float dist_2 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
-            float range = obj_radius + current_light->range_f_scaled;
+            float range = obj_radius + current_lgt->range_f_scaled;
             if(range * range <= dist_2)
                break;
-            light_power = current_light->GetPower() / (float)sqrt(dist_2);
-            light_index = GetLightIndex(light_power);
-            if(light_index < 0)
+            light_power = current_lgt->GetPower() / (float)sqrt(dist_2);
+            lp_id = GetLightIndex(light_power);
+            if(lp_id < 0)
                break;
-            vertex_lights[light_index].light = current_light;
-            vertex_lights[light_index].power = light_power;
-            vertex_lights[light_index].pos = current_light->world_pos * m;
-            vertex_lights[light_index].range_n = scale * current_light->range_n_scaled;
-            vertex_lights[light_index].range_f = scale * current_light->range_f_scaled;
-            vertex_lights[light_index].r_range_delta = vertex_lights[light_index].range_f -
-               vertex_lights[light_index].range_n;
-            if(vertex_lights[light_index].r_range_delta > 0.0f)
-               vertex_lights[light_index].r_range_delta = 1.0f / vertex_lights[light_index].r_range_delta;
-            vertex_lights[light_index].color = object_diffuse * current_light->scaled_color;
-            vertex_lights[light_index].range_f_2 = vertex_lights[light_index].range_f *
-               vertex_lights[light_index].range_f;
+            vtx_lights[lp_id].light = current_lgt;
+            vtx_lights[lp_id].power = light_power;
+            vtx_lights[lp_id].pos = current_lgt->world_pos * m;
+            vtx_lights[lp_id].range_n = scale * current_lgt->range_n_scaled;
+            vtx_lights[lp_id].range_f = scale * current_lgt->range_f_scaled;
+            vtx_lights[lp_id].r_range_delta = vtx_lights[lp_id].range_f -
+               vtx_lights[lp_id].range_n;
+            if(vtx_lights[lp_id].r_range_delta > 0.0f)
+               vtx_lights[lp_id].r_range_delta = 1.0f / vtx_lights[lp_id].r_range_delta;
+            vtx_lights[lp_id].color = obj_diff * current_lgt->scaled_color;
+            vtx_lights[lp_id].range_f_2 = vtx_lights[lp_id].range_f *
+               vtx_lights[lp_id].range_f;
          }
          break;
 
       case I3DLIGHT_DIRECTIONAL:
-         light_power = current_light->GetPower();
-         light_index = GetLightIndex(light_power);
-         if(light_index < 0)
+         light_power = current_lgt->GetPower();
+         lp_id = GetLightIndex(light_power);
+         if(lp_id < 0)
             break;
-         vertex_lights[light_index].light = current_light;
-         vertex_lights[light_index].power = light_power;
-         vertex_lights[light_index].dir = -current_light->world_dir.RotateByMatrix(m);
-         vertex_lights[light_index].dir.Normalize();
-         vertex_lights[light_index].color = object_diffuse * current_light->scaled_color;
+         vtx_lights[lp_id].light = current_lgt;
+         vtx_lights[lp_id].power = light_power;
+         vtx_lights[lp_id].dir = -current_lgt->world_dir.RotateByMatrix(m);
+         vtx_lights[lp_id].dir.Normalize();
+         vtx_lights[lp_id].color = obj_diff * current_lgt->scaled_color;
          break;
       }
    }
                               //light the vertices again only if the lights changed
    if(GlobalLightCount > 0){
       for(unsigned int i = GlobalLightCount; i--; )
-         change_sum += vertex_lights[i].light->change_count;
+         change_sum += vtx_lights[i].light->change_count;
       change_sum *= GlobalLightCount;
    }
    int &lights_hash = (obj->vis_flags & VISF_0010) ? obj->lods[0]->lights_hash : obj->lods[obj->curr_lod]->lights_hash;

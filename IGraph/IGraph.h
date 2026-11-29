@@ -28,7 +28,9 @@ struct IGRAPH_INIT_DESC{
    char unknown_2a[2];
    unsigned int flags;        //+0x2c, IGINIT_...
    HMENU menu;                //+0x30, menu of the main window (IGINIT_MENU), or NULL to load it from the DLL
-   int unknown_34;
+                              //+0x34, called by ReportError, NULL = none (name is a guess, after Insanity3D's
+                              // IG_INIT::log_func)
+   void (__cdecl *error_func)(LS3D_RESULT err, int severity, const char *text);
 };
 
                               //IGRAPH_INIT_DESC flags; names are guesses

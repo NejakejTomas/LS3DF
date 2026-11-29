@@ -54,66 +54,6 @@ struct IBBlock_Less{
 };
 
 //----------------------------
-                              //one D3D index buffer, split into blocks (LS3D name)
-class C_IBuffer{
-public:
-   BYTE *m_pData;             //locked memory, NULL = not locked
-   DWORD m_LockFlags;         //D3DLOCK_... of the last Lock
-   DWORD m_Usage;             //D3DUSAGE_...
-   D3DPOOL m_Pool;
-   IDirect3DIndexBuffer8 *m_pIB;
-   std::multiset<IBBlock*, IBBlock_Less<IBBlock*> > m_FreeBlocks;
-   C_list<IBBlock*> m_UsedBlocks;
-   unsigned int m_Size;       //number of indices
-   unsigned int m_FreeSize;   //number of free indices
-   int m_LockedIndex;         //index in cIBMan.m_LockedIBuffers, -1 = not there
-
-   C_IBuffer():
-      m_UsedBlocks(32)
-   {
-      m_pData = NULL;
-      m_LockFlags = 0;
-      m_Usage = 0;
-      m_pIB = NULL;
-      m_Size = 0;
-      m_FreeSize = 0;
-      m_Pool = D3DPOOL_MANAGED;
-      m_LockedIndex = -1;
-                              //the reference gives LS3DF's code in C_IBManager::m_Alloc (no natural form found)
-      C_list<IBBlock*> &used = m_UsedBlocks;
-      used.set_grow(256);
-      used.reserve(256);
-   }
-
-//----------------------------
-                              //release the buffer; the users of used blocks get an empty COMPLETE_IB_STRUCT
-   ~C_IBuffer();
-
-//----------------------------
-                              //create the D3D buffer (at least 0x10000 indices) and lock it
-   bool m_Init(unsigned int usage, unsigned int size);
-
-//----------------------------
-                              //allocate 'size' indices for 'cs'; returns the first index or -1 if there is no
-                              // free block that big
-   unsigned int m_Alloc(unsigned int size, COMPLETE_IB_STRUCT &cs);
-
-//----------------------------
-                              //free the used block starting at 'start' and merge it with free neighbours;
-                              // returns false if there is no such block
-   bool m_Free(unsigned int start);
-
-//----------------------------
-                              //lock the buffer (D3DLOCK_... flags) if needed and add it to the locked buffers;
-                              // returns index 'first'
-   inline WORD *m_Lock(unsigned int first, DWORD flags);
-
-//----------------------------
-                              //unlock the buffer and remove it from the locked buffers
-   inline void m_Unlock();
-};
-
-//----------------------------
                               //sorts index buffers by free size (LS3D name)
 template<class T>
 struct C_IBuffer_Less{
@@ -161,6 +101,51 @@ public:
 };
 
 extern C_IBManager cIBMan;
+
+//----------------------------
+                              //one D3D index buffer, split into blocks (LS3D name)
+class C_IBuffer{
+public:
+   BYTE *m_pData;             //locked memory, NULL = not locked
+   DWORD m_LockFlags;         //D3DLOCK_... of the last Lock
+   DWORD m_Usage;             //D3DUSAGE_...
+   D3DPOOL m_Pool;
+   IDirect3DIndexBuffer8 *m_pIB;
+   std::multiset<IBBlock*, IBBlock_Less<IBBlock*> > m_FreeBlocks;
+   C_list<IBBlock*> m_UsedBlocks;
+   unsigned int m_Size;       //number of indices
+   unsigned int m_FreeSize;   //number of free indices
+   int m_LockedIndex;         //index in cIBMan.m_LockedIBuffers, -1 = not there
+
+   C_IBuffer();
+
+//----------------------------
+                              //release the buffer; the users of used blocks get an empty COMPLETE_IB_STRUCT
+   ~C_IBuffer();
+
+//----------------------------
+                              //create the D3D buffer (at least 0x10000 indices) and lock it
+   bool m_Init(unsigned int usage, unsigned int size);
+
+//----------------------------
+                              //allocate 'size' indices for 'cs'; returns the first index or -1 if there is no
+                              // free block that big
+   unsigned int m_Alloc(unsigned int size, COMPLETE_IB_STRUCT &cs);
+
+//----------------------------
+                              //free the used block starting at 'start' and merge it with free neighbours;
+                              // returns false if there is no such block
+   bool m_Free(unsigned int start);
+
+//----------------------------
+                              //lock the buffer (D3DLOCK_... flags) if needed and add it to the locked buffers;
+                              // returns index 'first'
+   inline WORD *m_Lock(unsigned int first, DWORD flags);
+
+//----------------------------
+                              //unlock the buffer and remove it from the locked buffers
+   inline void m_Unlock();
+};
 
 //----------------------------
 

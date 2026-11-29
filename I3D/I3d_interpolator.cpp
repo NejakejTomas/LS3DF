@@ -10,6 +10,24 @@
 #include "I3D\I3d_scene.h"
 
 //----------------------------
+                              //defined here as in LS3D (inlined in all callers, the linker drops the copies);
+                              // compiled first, they put the vtable before Update's float constants (LS3DF)
+I3D_interpolator::I3D_interpolator(I3D_IPolSet *set){
+   frame = NULL;
+   pose = NULL;
+   pose_blend = 1.0f;
+   ipol_set = set;
+   memset(tracks, 0, sizeof(tracks));
+}
+
+//----------------------------
+
+I3D_interpolator::~I3D_interpolator(){
+   if(pose)
+      pose->Release();
+}
+
+//----------------------------
 
 // LS3DF 0x1001d2f0
 void I3D_interpolator::SetPoseBlend(float blend){

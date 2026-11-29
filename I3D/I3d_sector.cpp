@@ -554,6 +554,35 @@ void I3D_sector::SaveImage(){
 
 //----------------------------
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after LoadImage as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x100505c0
 void I3D_sector::LoadImage(){
    I3D_frame::LoadImage();

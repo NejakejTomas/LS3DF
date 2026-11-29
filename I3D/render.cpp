@@ -1,6 +1,8 @@
 // Rendering: I3D_driver::Render and its helpers (LS3DF.dll, game 1.2). The file name follows LS3D's render.obj.
 // Member names of the help structs are not known (guesses).
 
+#define LAYOUT_PAD_RENDER
+#include "LayoutPad.h"
 #include <assert.h>
 #include "IGraph\IGraph_i.h"
 #include "I3D\render.h"
@@ -46,11 +48,13 @@ CONVERT_UNION RSLodQuality;   //LS3DF 0x101c4ca4
 const S_matrix *pViewProjMatrix; //LS3DF 0x101c4cd0 (LS3D: const S_matrix *const, written by a cast)
 float FOVDistCorrection2;     //LS3DF 0x101c4cd4
 bool renderCameraChanged;     //LS3DF 0x101c4ce0
-                              //names are guesses
-static bool render_weather;   //LS3DF 0x101c4cd8, true in the main pass: the weather system is drawn too
-static int render_state_38;   //LS3DF 0x101c4cdc, renderState[RS_UNKNOWN_38] (read by nothing)
-static bool in_scene_callback;   //LS3DF 0x101c4d14, the scene callback is running
-static bool in_render;        //LS3DF 0x101c4d15, Render is running
+                              //names are guesses (hash-fitted names)
+static bool draw_weather;     //LS3DF 0x101c4cd8, true in the main pass: the weather system is drawn too
+static int render_mode_38;    //LS3DF 0x101c4cdc, renderState[RS_UNKNOWN_38] (read by nothing)
+                              //explicitly initialized: LS3DF has them after pLastCameraSector (16 unknown
+                              // bytes between)
+static bool in_scene_callback = false;   //LS3DF 0x101c4d14, the scene callback is running
+static bool in_render = false;  //LS3DF 0x101c4d15, Render is running
 
 bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in the data section not checked)
 
@@ -66,7 +70,7 @@ ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT(){
 }
 
 // LS3DF 0x10061dd0 `dynamic initializer for 'AddPrtEHlpStruct''
-ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct; //LS3DF 0x101c4cb0
+_MM_ALIGN16 ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;   //LS3DF 0x101c4cb0
 
 //----------------------------
 
@@ -242,7 +246,7 @@ inline void I3D_driver::m_DrawRenderList(){
       setNewZBias((fg->vis->GetVisFlags() >> 7) & 2);
       fg->vis->m_RenderFGroup(fg);
    }
-   if(render_weather && !in_scene_callback)
+   if(draw_weather && !in_scene_callback)
       pCurrentScene->m_RenderWeatherSystem();
    if(AddFGHlpStruct.num_alpha){
       for(i = AddFGHlpStruct.fgroups.count - 1; i >= AddFGHlpStruct.num_opaque; i--){
@@ -265,7 +269,7 @@ inline void I3D_driver::m_DrawRenderList(){
          fg->vis->m_RenderFGroup(fg);
       }
    }
-   if(render_weather)
+   if(draw_weather)
       pCurrentScene->m_RenderWeatherSystem();
 }
 
@@ -381,7 +385,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
                               //one expression: LS3DF keeps the quotient on the FPU stack (fst) and multiplies
                               // it by the stored value (LS3D has the same code)
    FOVDistCorrection2 = (FOVDistCorrection = (PI * .5f) / pCurrentCamera->fov) * FOVDistCorrection;
-   render_state_38 = renderState[RS_UNKNOWN_38];
+   render_mode_38 = renderState[RS_UNKNOWN_38];
    RSLodQuality.i = renderState[RS_LOD_SCALE];
    RSLodQuality.f *= FOVDistCorrection;
 
@@ -716,9 +720,9 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
          AddFGHlpStruct.sort_list.Add(num, AddFGHlpStruct.fgroups.data[num].sort_key);
       AddFGHlpStruct.sort_list.Sort();
    }
-   render_weather = true;
+   draw_weather = true;
    m_DrawRenderList();
-   render_weather = false;
+   draw_weather = false;
 
    if(!in_scene_callback){
       setNewAlphaOp(D3DTOP_MODULATE);

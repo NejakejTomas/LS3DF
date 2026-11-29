@@ -1,7 +1,14 @@
+                              //this order of the headers gives LS3DF's places of the header copies in the object
+#include <utility>
+#include "LS3D.h"
+#include "I3D\IBManager.h"
+#include <vector>
+#include "I3D\I3d_frame.h"
+#include "IGraph\IGraph_i.h"
+#include "I3D\I3d_mesh.h"
 #include "I3D\I3d_lit_object.h"
 #include "I3D\I3d_particle.h"
 #include "I3D\I3d_driver.h"
-#include "IGraph\IGraph_i.h"
 #include "IGraph\ITexture.h"
 #include "I3D\Load.h"
 #include "I3D\I3d_sector.h"
@@ -289,9 +296,25 @@ static inline S_vector BoxDiagonal(const I3D_bbox &bb){
    return S_vector(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
 }
 
-                              //lightmap pixel not lit yet (magenta)
+                              //lightmap pixel not lit yet (magenta); the empty statements are invented padding
+                              // for Construct (front-end memory; layout padding of 2026-11-29, docs/layout-matching.md)
 static inline bool IsEmptyPixel(const unsigned char *p){
    return (p[0] == 0xff && !p[1] && p[2] == 0xff);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
+   ((void)0);
 }
 
                               //weights of the blur
@@ -2207,6 +2230,28 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       if(reset & LRFG_RESET_ADDRESSV)
          m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
    }
+}
+
+//----------------------------
+
+                              //inline, defined here (LS3D has it as a function at this place): Load and Construct
+                              // still inline it, and its vtable puts the deleting destructor right here
+inline litLod::litLod(){
+   num_lverts = 0;
+   uvs = NULL;
+   lit_uvs = NULL;
+   unknown_3c = NULL;
+   frame_change_count = 0;
+   lightmap = NULL;
+   num_fgroups = 0;
+   fg_rects = NULL;
+   rect_infos = NULL;
+   num_rect_infos = 0;
+   index_buffer.Clear();
+   lverts = NULL;
+   lit_vertices.Clear();
+   lm_memory = 0;
+   vertices_dirty = true;
 }
 
 //----------------------------

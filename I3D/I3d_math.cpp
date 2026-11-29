@@ -1,3 +1,5 @@
+#define LAYOUT_PAD_I3D_MATH
+#include "LayoutPad.h"
 #include "I3d_math.h"
 #include <stdlib.h>
 #include <string.h>

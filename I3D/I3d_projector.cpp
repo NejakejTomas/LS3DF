@@ -728,10 +728,10 @@ void I3D_projector::ProcessProjector(){
 
                               //state of MakeProjection for FindReceiversR (names are guesses)
 static unsigned int mp_flags; //LS3DF 0x101b45f8, MPF_...
-static const I3D_bbox *mp_bbox;  //LS3DF 0x101b460c, world box of the projector
+static const I3D_bbox *mproj_bbox;  //LS3DF 0x101b460c, world box of the projector (hash-fitted name)
 static I3D_sector *mp_sector; //LS3DF 0x101b4610, sector of the projector
-static I3D_object **mp_receiver; //LS3DF 0x101b4624, next free entry in recList
-static unsigned int mp_group_bits;  //LS3DF 0x101b4628, group bits of mp_sector
+static I3D_object **mp_rec; //LS3DF 0x101b4624, next free entry in recList (hash-fitted name)
+static unsigned int pr_group_mask;  //LS3DF 0x101b4628, group bits of mp_sector (hash-fitted name)
 
 void FindReceiversR(I3D_frame *frm);
 
@@ -752,12 +752,12 @@ void I3D_projector::MakeProjection(unsigned int flags, I3D_frame *root){
    projector_lock = LOCKLEVEL_FULL;
    prj_flags |= PRJF_USE_BUFFERS;
    num_receivers = 0;
-   mp_receiver = recList;
+   mp_rec = recList;
    if(!(vis_flags & VISF_40000))
       UpdateWBoundProc();
-   mp_bbox = &bound_volume_w.bbox;
+   mproj_bbox = &bound_volume_w.bbox;
    mp_flags = flags;
-   mp_group_bits = sector->group_bits;
+   pr_group_mask = sector->group_bits;
    if(root)
       FindReceiversR(root);
    else
@@ -789,8 +789,8 @@ void FindReceiversR(I3D_frame *frm){
       return;
    const I3D_bbox &bbox = frm->GetHRBoundVolW().bbox;
                               //the world boxes must overlap
-   if(bbox.min.x > mp_bbox->max.x || bbox.min.y > mp_bbox->max.y || bbox.min.z > mp_bbox->max.z ||
-      bbox.max.x < mp_bbox->min.x || bbox.max.y < mp_bbox->min.y || bbox.max.z < mp_bbox->min.z)
+   if(bbox.min.x > mproj_bbox->max.x || bbox.min.y > mproj_bbox->max.y || bbox.min.z > mproj_bbox->max.z ||
+      bbox.max.x < mproj_bbox->min.x || bbox.max.y < mproj_bbox->min.y || bbox.max.z < mproj_bbox->min.z)
       return;
    switch(frm->GetType()){
    case FRAME_VISUAL:
@@ -806,13 +806,13 @@ void FindReceiversR(I3D_frame *frm){
                break;
             if(!(vis->vis_flags & VISF_40000))
                vis->UpdateWBoundProc();
-            if(!(vis->bound_volume_w.bbox.min.x > mp_bbox->max.x) &&
-               !(vis->bound_volume_w.bbox.min.y > mp_bbox->max.y) &&
-               !(vis->bound_volume_w.bbox.min.z > mp_bbox->max.z) &&
-               !(vis->bound_volume_w.bbox.max.x < mp_bbox->min.x) &&
-               !(vis->bound_volume_w.bbox.max.y < mp_bbox->min.y) &&
-               !(vis->bound_volume_w.bbox.max.z < mp_bbox->min.z)){
-               *mp_receiver++ = (I3D_object*)vis;
+            if(!(vis->bound_volume_w.bbox.min.x > mproj_bbox->max.x) &&
+               !(vis->bound_volume_w.bbox.min.y > mproj_bbox->max.y) &&
+               !(vis->bound_volume_w.bbox.min.z > mproj_bbox->max.z) &&
+               !(vis->bound_volume_w.bbox.max.x < mproj_bbox->min.x) &&
+               !(vis->bound_volume_w.bbox.max.y < mproj_bbox->min.y) &&
+               !(vis->bound_volume_w.bbox.max.z < mproj_bbox->min.z)){
+               *mp_rec++ = (I3D_object*)vis;
                if(++num_receivers >= MAX_PROJECTOR_RECEIVERS)
                   dbgPrintf("!! Maximum projector receivers reached:%d", MAX_PROJECTOR_RECEIVERS);
             }
@@ -825,7 +825,7 @@ void FindReceiversR(I3D_frame *frm){
       if(frm != mp_sector){
          if(mp_flags & MPF_OWN_SECTOR)
             return;
-         if(!(((I3D_sector*)frm)->group_bits & mp_group_bits))
+         if(!(((I3D_sector*)frm)->group_bits & pr_group_mask))
             return;
       }
       break;

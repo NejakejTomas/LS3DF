@@ -54,6 +54,53 @@ struct VBBlock_Less{
    }
 };
 
+                              //sorts buffers by free space
+template<class T>
+struct C_VBuffer_Less{
+   bool operator()(const T &vb1, const T &vb2) const{
+      return (vb1->m_NumFreeVertices < vb2->m_NumFreeVertices);
+   }
+};
+
+//----------------------------
+
+class C_VBManager{
+public:
+   C_list<C_VBuffer*> m_LockedVBuffers;
+   std::multiset<C_VBuffer*, C_VBuffer_Less<C_VBuffer*> > m_VBuffers;
+
+   C_VBManager();
+
+//----------------------------
+   ~C_VBManager();
+
+//----------------------------
+                              //allocate num_vertices in a buffer with the same fvf and usage (a new buffer when
+                              // new_buffer is true or none has room); false = out of memory
+   bool m_Alloc(unsigned int fvf, unsigned int usage, unsigned int stride, unsigned int num_vertices,
+      COMPLETE_VB_STRUCT &vb_struct, VERTEX_FORMAT vertex_format, bool new_buffer);
+
+//----------------------------
+                              //free vertices allocated by m_Alloc (LS3D has m_Free(unsigned int, IDirect3DVertexBuffer8*))
+   void m_Free(COMPLETE_VB_STRUCT &vb_struct);
+
+//----------------------------
+   void m_UnlockAllVBuffers();
+
+//----------------------------
+                              //free vbuf if it is unused; NULL = free all unused buffers (LS3D has no parameter)
+   void m_FreeAllUnusedVBuffers(C_VBuffer *vbuf = NULL);
+
+//----------------------------
+   void m_FreeAllVBuffers();
+
+//----------------------------
+                              //free all buffers in D3DPOOL_DEFAULT
+   void m_FreeAllVRAMVBuffers();
+};
+
+extern C_VBManager cVBMan;
+
 //----------------------------
 
 class C_VBuffer{
@@ -104,52 +151,6 @@ public:
    inline void m_Unlock();
 };
 
-                              //sorts buffers by free space
-template<class T>
-struct C_VBuffer_Less{
-   bool operator()(const T &vb1, const T &vb2) const{
-      return (vb1->m_NumFreeVertices < vb2->m_NumFreeVertices);
-   }
-};
-
-//----------------------------
-
-class C_VBManager{
-public:
-   C_list<C_VBuffer*> m_LockedVBuffers;
-   std::multiset<C_VBuffer*, C_VBuffer_Less<C_VBuffer*> > m_VBuffers;
-
-   C_VBManager();
-
-//----------------------------
-   ~C_VBManager();
-
-//----------------------------
-                              //allocate num_vertices in a buffer with the same fvf and usage (a new buffer when
-                              // new_buffer is true or none has room); false = out of memory
-   bool m_Alloc(unsigned int fvf, unsigned int usage, unsigned int stride, unsigned int num_vertices,
-      COMPLETE_VB_STRUCT &vb_struct, VERTEX_FORMAT vertex_format, bool new_buffer);
-
-//----------------------------
-                              //free vertices allocated by m_Alloc (LS3D has m_Free(unsigned int, IDirect3DVertexBuffer8*))
-   void m_Free(COMPLETE_VB_STRUCT &vb_struct);
-
-//----------------------------
-   void m_UnlockAllVBuffers();
-
-//----------------------------
-                              //free vbuf if it is unused; NULL = free all unused buffers (LS3D has no parameter)
-   void m_FreeAllUnusedVBuffers(C_VBuffer *vbuf = NULL);
-
-//----------------------------
-   void m_FreeAllVBuffers();
-
-//----------------------------
-                              //free all buffers in D3DPOOL_DEFAULT
-   void m_FreeAllVRAMVBuffers();
-};
-
-extern C_VBManager cVBMan;
 
 //----------------------------
 // LS3DF 0x1000af80

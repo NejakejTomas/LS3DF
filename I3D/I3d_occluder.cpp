@@ -20,7 +20,7 @@ struct TRISIDE2{
 
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
-static I3D_sector *uol_sector;   //LS3DF 0x101b43bc
+static I3D_sector *uol_sct;   //LS3DF 0x101b43bc (hash-fitted name)
 static I3D_occluder *uol_last;   //LS3DF 0x101b43c8
 
 //----------------------------
@@ -459,8 +459,8 @@ void __fastcall UOL_EnumProc(I3D_frame *frm){
          continue;
       if(type == FRAME_OCCLUDER){
          I3D_occluder *occ = (I3D_occluder*)child;
-         if(!uol_sector->first_occluder)
-            uol_sector->first_occluder = occ;
+         if(!uol_sct->first_occluder)
+            uol_sct->first_occluder = occ;
          else
             uol_last->next_in_sector = occ;
          uol_last = occ;
@@ -472,6 +472,94 @@ void __fastcall UOL_EnumProc(I3D_frame *frm){
 
 //----------------------------
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after OCCL_UpdateOcclLists as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x1003bf30
 void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
    if(!scn->occl_lists_dirty)
@@ -479,13 +567,13 @@ void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
    int i = scn->num_sectors;
    I3D_sector *sct = scn->first_sector;
    while(i--){
-      uol_sector = sct;
+      uol_sct = sct;
       sct->first_occluder = NULL;
       UOL_EnumProc(sct);
       sct = sct->next_sector;
    }
    sct = scn->primary_sector;
-   uol_sector = sct;
+   uol_sct = sct;
    sct->first_occluder = NULL;
    UOL_EnumProc(sct);
    scn->occl_lists_dirty = false;
@@ -498,7 +586,7 @@ void __fastcall OCCL_UpdateOcclLists(I3D_scene *scn){
 
 extern unsigned int RenderNumber;   //I3d_driver.cpp
                               //sector whose occluders HideFrames uses (name is a guess)
-static I3D_sector *occl_sector;  //LS3DF 0x101b43c0
+static I3D_sector *occ_sector;  //LS3DF 0x101b43c0 (hash-fitted name)
 
 //----------------------------
                               //clear OCCF_ACTIVE of the sector's occluders that are hidden by a nearer one (names
@@ -550,17 +638,17 @@ next:;
 
 //----------------------------
                               //mark the frames of the list from 'frm_list' (linked by next_visible) that an
-                              // occluder of occl_sector hides as not rendered in this frame
+                              // occluder of occ_sector hides as not rendered in this frame
 // LS3DF 0x1003c480
 inline void __fastcall HideFrames(I3D_frame *frm_list){
-   if(!occl_sector->first_occluder)
+   if(!occ_sector->first_occluder)
       return;
    for(I3D_frame *frm = frm_list; frm; frm = frm->GetNextVisible()){
       unsigned int prev_render_number = RenderNumber - 1;
       if(frm->GetLastRender() != RenderNumber)
          continue;
       bool visible = true;
-      for(I3D_occluder *occ = occl_sector->first_occluder; occ && visible; occ = occ->next_in_sector){
+      for(I3D_occluder *occ = occ_sector->first_occluder; occ && visible; occ = occ->next_in_sector){
          if((occ->occ_flags & OCCF_ACTIVE) != OCCF_ACTIVE)
             continue;
                               //hidden if the bounding sphere is behind all edge planes and, near the view
@@ -606,7 +694,7 @@ inline void __fastcall ProcessOccludersInSector(I3D_sector *sct){
          occ->occ_flags &= ~OCCF_ACTIVE;
    }
    HideOccluders(sct);
-   occl_sector = sct;
+   occ_sector = sct;
    HideFrames(sct);
 }
 
@@ -632,7 +720,7 @@ void __fastcall ProcessOccluders(I3D_scene *scn){
          occ->occ_flags &= ~OCCF_ACTIVE;
    }
    HideOccluders(sct);
-   occl_sector = sct;
+   occ_sector = sct;
    HideFrames(sct);
 }
 

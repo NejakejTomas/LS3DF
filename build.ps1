@@ -68,7 +68,8 @@ New-Item -ItemType Directory -Force $output | Out-Null
 
 # strmbase.lib = DirectX 8.1 SDK DirectShow BaseClasses, built like the SDK's baseclasses.dsp (Release), but with
 # VC6 SP5 without Processor Pack (c2 8966), as in LS3DF's Rich header.
-# /Gi, /Yu"streams.h" and /FD from the .dsp are left out: they don't change the generated code.
+# /Gi and /FD from the .dsp are left out: they don't change the generated code. The .dsp's pch (/Yc"streams.h" on
+# dllentry.cpp, /Yu"streams.h" on the others) gives LS3DF's order of the inline copies in the objects.
 $strmbase = "$output\strmbase.lib"
 if (-not (Test-Path $strmbase)) {
     $baseClasses = "$DxSdk\Samples\BaseClasses"
@@ -80,13 +81,15 @@ if (-not (Test-Path $strmbase)) {
         $files = Select-String "$baseClasses\baseclasses.dsp" -Pattern '^SOURCE=\.\\(\w+\.cpp)$' |
             ForEach-Object { $_.Matches[0].Groups[1].Value }
         $strmbaseObjectList = @()
-        foreach ($file in $files) {
+        $strmbasePch = "$strmbaseObjects\baseclasses.pch"
+        foreach ($file in @('dllentry.cpp') + @($files | Where-Object { $_ -ne 'dllentry.cpp' })) {
             $object = "$strmbaseObjects\" + [IO.Path]::ChangeExtension($file, '.obj')
+            $pch = if ($file -eq 'dllentry.cpp') { '/Ycstreams.h' } else { '/Yustreams.h' }
             & cl.exe /nologo /MT /W3 /GX /O2 /I $baseClasses /D NDEBUG /D WIN32 /D _MBCS /D _LIB /D _WIN32_DCOM `
-                /D WINVER=0x400 /c "/Fo$object" "$baseClasses\$file" | Out-Null
+                /D WINVER=0x400 $pch "/Fp$strmbasePch" /c "/Fo$object" "$baseClasses\$file" | Out-Null
             if ($LASTEXITCODE) { throw "strmbase compile failed: $file" }
-            $strmbaseObjectList += $object
         }
+        foreach ($file in $files) { $strmbaseObjectList += "$strmbaseObjects\" + [IO.Path]::ChangeExtension($file, '.obj') }
         & link.exe /lib /nologo /nodefaultlib "/out:$strmbase" @strmbaseObjectList "$DxSdk\Lib\strmiids.lib"
         if ($LASTEXITCODE) { throw 'strmbase lib failed' }
     } finally {

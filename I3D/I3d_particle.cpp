@@ -487,6 +487,70 @@ unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
 //----------------------------
 
                               //in the order of SetParam's cases
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after Reset as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x1003e930
 void I3D_emitor::Reset(){
    out_time = 100;
@@ -1203,20 +1267,6 @@ void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg){
       fgroup->num_faces);
    if(zwrite_off > 0)
       m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-}
-
-//----------------------------
-
-// LS3DF 0x100417d0
-void I3D_part_element_base::SetSector(I3D_sector *sct){
-   sector = sct;
-}
-
-//----------------------------
-
-// LS3DF 0x100417f0
-I3D_sector *I3D_part_element_base::GetSector(){
-   return sector;
 }
 
 //----------------------------

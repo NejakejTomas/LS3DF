@@ -117,7 +117,8 @@ struct ADD_PRTE_HELP_STRUCT{
    }
 };
 
-extern ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;   //render.cpp
+                              //render.cpp; 16-byte aligned (LS3D and LS3DF .bss)
+extern _MM_ALIGN16 ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;
 
 #ifndef GHIDRA_TYPES
 #include "C_list.h"

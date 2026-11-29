@@ -23,7 +23,7 @@ ISND_driver *pISndDriver = NULL;
 
                               //full name of the log file, made on the first dbgPrintf (LS3DF 0x101c5048;
                               // size: I3DGetResultMessage's buffer follows at 0x101c5148)
-static char log_name[256];
+static char log_file_name[256];  //hash-fitted name
 
                               //QueryPerformanceFrequency in MHz, times 16 (LS3D name; LS3DF 0x101c51a0)
 unsigned __int64 PerformanceFrequencyMHz16;
@@ -44,25 +44,20 @@ public:
    }
 };
 
-// LS3DF 0x1006b430 `dynamic initializer for 'brebre''
-// LS3DF 0x1006b660 `dynamic atexit destructor for 'brebre''
-static BreBre brebre;         //LS3DF 0x101c5292
-
-//----------------------------
-
+                              //inline and before brebre: its copy follows the initializer as in LS3DF
 // LS3DF 0x1006b450
-BreBre::BreBre(){
+inline BreBre::BreBre(){
                               //new log.txt in the folder of the exe (as in dbgPrintf)
-   if(!log_name[0]){
+   if(!log_file_name[0]){
       char dir[248];
-      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      _splitpath(GetCommandLine(), log_file_name, dir, NULL, NULL);
       if(dir[0]=='"')
-         strcat(log_name, dir+1);
+         strcat(log_file_name, dir+1);
       else
-         strcat(log_name, dir);
-      strcat(log_name, "log.txt");
+         strcat(log_file_name, dir);
+      strcat(log_file_name, "log.txt");
    }
-   FILE *f = fopen(log_name, "wt");
+   FILE *f = fopen(log_file_name, "wt");
    if(f){
       char date[16], time[16];
       _strdate(date);
@@ -81,6 +76,13 @@ BreBre::BreBre(){
    pI3DDriver = new I3D_driver;
    pISndDriver = new ISND_driver;
 }
+
+// LS3DF 0x1006b430 `dynamic initializer for 'brebre''
+// LS3DF 0x1006b660 `dynamic atexit destructor for 'brebre''
+static BreBre brebre;         //LS3DF 0x101c5292
+
+//----------------------------
+
 
 //----------------------------
 
@@ -150,9 +152,9 @@ const char *__cdecl I3DGetResultMessage(LS3D_RESULT r){
    case I3DERR_BADTIMESTAMP: return "Bad timestamp of file";
    case I3DERR_LIMITEXCEEDED: return "Some limit of engine is exceeded";
    }
-   static char buf[64];       //LS3DF 0x101c5148; size not known
-   sprintf(buf, "Unknown result:0x%x", r);
-   return buf;
+   static char str[64];       //LS3DF 0x101c5148; size not known (hash-fitted name)
+   sprintf(str, "Unknown result:0x%x", r);
+   return str;
 }
 
 //----------------------------
@@ -161,17 +163,17 @@ const char *__cdecl I3DGetResultMessage(LS3D_RESULT r){
 int __cdecl dbgPrintf(const char *fmt, ...){
    if(dbg_log_disabled)
       return 0;
-   if(!log_name[0]){
+   if(!log_file_name[0]){
                               //log.txt in the folder of the exe
       char dir[248];
-      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      _splitpath(GetCommandLine(), log_file_name, dir, NULL, NULL);
       if(dir[0]=='"')
-         strcat(log_name, dir+1);
+         strcat(log_file_name, dir+1);
       else
-         strcat(log_name, dir);
-      strcat(log_name, "log.txt");
+         strcat(log_file_name, dir);
+      strcat(log_file_name, "log.txt");
    }
-   FILE *f = fopen(log_name, "at");
+   FILE *f = fopen(log_file_name, "at");
    if(!f)
       return -1;
    va_list va;
@@ -188,16 +190,16 @@ int __cdecl dbgPrintf(const char *fmt, ...){
 int __cdecl dbgPrintf1(const char *fmt, ...){
    if(dbg_log_disabled)
       return 0;
-   if(!log_name[0]){
+   if(!log_file_name[0]){
       char dir[248];
-      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      _splitpath(GetCommandLine(), log_file_name, dir, NULL, NULL);
       if(dir[0]=='"')
-         strcat(log_name, dir+1);
+         strcat(log_file_name, dir+1);
       else
-         strcat(log_name, dir);
-      strcat(log_name, "log.txt");
+         strcat(log_file_name, dir);
+      strcat(log_file_name, "log.txt");
    }
-   FILE *f = fopen(log_name, "at");
+   FILE *f = fopen(log_file_name, "at");
    if(!f)
       return -1;
    va_list va;
@@ -213,16 +215,16 @@ int __cdecl dbgPrintf1(const char *fmt, ...){
 void dbgPrintGuid(const void *guid){
    if(dbg_log_disabled || !guid)
       return;
-   if(!log_name[0]){
+   if(!log_file_name[0]){
       char dir[248];
-      _splitpath(GetCommandLine(), log_name, dir, NULL, NULL);
+      _splitpath(GetCommandLine(), log_file_name, dir, NULL, NULL);
       if(dir[0]=='"')
-         strcat(log_name, dir+1);
+         strcat(log_file_name, dir+1);
       else
-         strcat(log_name, dir);
-      strcat(log_name, "log.txt");
+         strcat(log_file_name, dir);
+      strcat(log_file_name, "log.txt");
    }
-   FILE *f = fopen(log_name, "at");
+   FILE *f = fopen(log_file_name, "at");
    if(f){
       const GUID &g = *(const GUID*)guid;
       fprintf(f, "                GUID: %08X-%04X-%04X-%02X%02X%02X%02X%02X%02X%02X%02X\n", g.Data1, g.Data2, g.Data3,
@@ -232,14 +234,14 @@ void dbgPrintGuid(const void *guid){
 }
 
 //----------------------------
-                              //box from -1 to 1; LS3DF (and LS3D) never use it (name is ours)
-// LS3DF 0x1006bb80 `dynamic initializer for 'unit_bbox''
-static I3D_bbox unit_bbox(S_vector(-1.0f, -1.0f, -1.0f), S_vector(1.0f, 1.0f, 1.0f));   //LS3DF 0x101c51a8
+                              //box from -1 to 1; LS3DF (and LS3D) never use it (LS3D public)
+// LS3DF 0x1006bb80 `dynamic initializer for 'UnitBBox''
+I3D_bbox UnitBBox(S_vector(-1.0f, -1.0f, -1.0f), S_vector(1.0f, 1.0f, 1.0f));   //LS3DF 0x101c51a8
 
 // LS3DF 0x1006bc00
 S_vector *BBoxVertices(const I3D_bbox &bbox){
-   static S_vector verts[8];
-   S_vector *v = verts;
+   static S_vector box_verts[8];  //hash-fitted name
+   S_vector *v = box_verts;
    for(int i = 0; i < 2; i++){
       for(int j = 0; j < 2; j++){
          v->x = i ? bbox.min.x : bbox.max.x;
@@ -252,7 +254,28 @@ S_vector *BBoxVertices(const I3D_bbox &bbox){
          ++v;
       }
    }
-   return verts;
+   return box_verts;
+}
+
+//----------------------------
+                              //not called: the linker drops it, its box_verts (LS3DF 0x101c51d0) and guard stay (LS3D
+                              // has it at 0x10099980)
+S_vector *BBoxVertices(const I3D_bbox *bbox){
+   static S_vector box_verts[8];  //hash-fitted name
+   S_vector *v = box_verts;
+   for(int i = 0; i < 2; i++){
+      for(int j = 0; j < 2; j++){
+         v->x = i ? bbox->min.x : bbox->max.x;
+         v->y = j ? bbox->min.y : bbox->max.y;
+         v->z = bbox->min.z;
+         ++v;
+         v->x = i ? bbox->min.x : bbox->max.x;
+         v->y = j ? bbox->min.y : bbox->max.y;
+         v->z = bbox->max.z;
+         ++v;
+      }
+   }
+   return box_verts;
 }
 
 //----------------------------
@@ -263,16 +286,14 @@ S_vector UnitVector(1.0f, 1.0f, 1.0f);
 S_vector ZeroVector(0.0f, 0.0f, 0.0f);
 
 //----------------------------
-                              //error callback, called by ReportError (hash-fitted name, nothing in LS3DF sets it);
-                              // defined in IGraph.cpp: LS3DF has it among that object's globals
-extern void (__cdecl *pReportErrorCallBack)(LS3D_RESULT err, int severity, const char *text);
+extern IGRAPH_INIT_DESC m_InitDesc;   //IGraph.cpp
 
 //----------------------------
 
 // LS3DF 0x1006bce0
 void ReportError(LS3D_RESULT err, int severity, const char *text){
-   if(pReportErrorCallBack)
-      pReportErrorCallBack(err, severity, text ? text : "");
+   if(m_InitDesc.error_func)
+      m_InitDesc.error_func(err, severity, text ? text : "");
    if(severity >= 3)
       exit(-1);
 }

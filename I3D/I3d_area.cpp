@@ -207,6 +207,45 @@ LS3D_RESULT I3D_area::DeleteSound(I3D_sound *sp){
 
 //----------------------------
 
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadArea1(int a, int b){
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = LayoutIcfPadArea1(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
+   a = a * b + 37;
+   a = a * b + 39;
+   a = a * b + 41;
+   a = a * b + 43;
+   a = a * b + 45;
+   a = a * b + 47;
+   a = a * b + 49;
+   return a;
+}
+
 // LS3DF 0x10005ca0
 void I3D_area::SaveImage(){
    dbgPrintf("** nepodporovany typ:%s  SaveImage()  %s", pI3DDriver->FrameType2String(type),
@@ -214,6 +253,12 @@ void I3D_area::SaveImage(){
 }
 
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadArea2(int a, int b){
+   return a;
+}
 
 // LS3DF 0x10005ce0
 void I3D_area::LoadImage(){

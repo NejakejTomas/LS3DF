@@ -93,8 +93,11 @@ public:
 // Copy the object part (I3D_object::Duplicate) and, from another particle element, the element settings and
 // the sector.
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
-   virtual void I3DAPI SetSector(I3D_sector *sct);
-   virtual I3D_sector *I3DAPI GetSector();
+                              //inline: LS3DF has the copies at the end of the object, after the template copies
+// LS3DF 0x100417d0
+   virtual void I3DAPI SetSector(I3D_sector *sct){ sector = sct; }
+// LS3DF 0x100417f0
+   virtual I3D_sector *I3DAPI GetSector(){ return sector; }
 public:
 //----------------------------
 // Add the face groups of the current level of detail to the render list (in the element's sector, if set):

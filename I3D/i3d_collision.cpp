@@ -18,40 +18,40 @@
                               //ray and sphere test state (names are ours); each S_vector declaration has an empty
                               // dynamic initializer (LS3DF 0x1000de70..90 for these three; the ones of the sphere
                               // tests come after TestColHierarchy)
-// LS3DF 0x1000de70 `dynamic initializer for 'col_hit_normal''
-static S_vector col_hit_normal;           //LS3DF 0x100af82c, normal of the nearest hit (geometry space)
-// LS3DF 0x1000de80 `dynamic initializer for 'col_from''
-static S_vector col_from;                 //LS3DF 0x100af8a0, start of the ray
-// LS3DF 0x1000de90 `dynamic initializer for 'col_dir''
-static S_vector col_dir;                  //LS3DF 0x100af8c0, direction of the ray, normalized
-static float col_radius;                  //LS3DF 0x100af8d0, sphere tests: radius of the sphere
-static COLL_ENUMRET col_cb_result;        //LS3DF 0x100af824, last result of col_cb
-static bool col_stop;                     //LS3DF 0x100af828, TCF_FIRST_HIT: the first hit was found
-static int col_lod;                       //LS3DF 0x100af844, level of detail of the visuals
-static float col_dir_len_2;               //LS3DF 0x100af848, squared length of the ray (TestCol... dir)
+// LS3DF 0x1000de70 `dynamic initializer for 'col_hit_norm''
+static S_vector col_hit_norm;           //LS3DF 0x100af82c, normal of the nearest hit (geometry space) (hash-fitted name)
+// LS3DF 0x1000de80 `dynamic initializer for 'tc_orig''
+static S_vector tc_orig;                 //LS3DF 0x100af8a0, start of the ray (hash-fitted name)
+// LS3DF 0x1000de90 `dynamic initializer for 'c_dir''
+static S_vector c_dir;                  //LS3DF 0x100af8c0, direction of the ray, normalized (hash-fitted name)
+static float test_rad;                  //LS3DF 0x100af8d0, sphere tests: radius of the sphere (hash-fitted name)
+static COLL_ENUMRET col_cb_result;        //LS3DF 0x100af824, last result of col_callback
+static bool c_stop;                     //LS3DF 0x100af828, TCF_FIRST_HIT: the first hit was found (hash-fitted name)
+static int curr_ct_lod;                       //LS3DF 0x100af844, level of detail of the visuals (hash-fitted name)
+static float ct_dir_len_2;               //LS3DF 0x100af848, squared length of the ray (TestCol... dir) (hash-fitted name)
 static I3D_frame *col_hit_frm;            //LS3DF 0x100af84c, frame of the nearest hit; NULL = none
-static I3D_face_group *col_hit_fgroup;    //LS3DF 0x100af850, face group of the nearest hit
-static unsigned int col_flags;            //LS3DF 0x100af854, TCF_...
-static int col_hit_face[3];               //LS3DF 0x100af870, vertex indices of the face of the nearest hit
-static S_vector *col_normal_out;          //LS3DF 0x100af888, not NULL: the normal of the hit is needed
-static int col_lod_frame_lod;             //LS3DF 0x100af898, level of detail of col_lod_frame
-static float col_hit_dist_2;              //LS3DF 0x100af89c, squared distance of the nearest hit
-static I3D_scene *col_scene;              //LS3DF 0x100af8ac
-static float col_dir_len;                 //LS3DF 0x100af8bc, length of the ray
-static void *col_cb_user;                 //LS3DF 0x100af8cc, user data of the callbacks
-static COLL_ENUMPROC *col_cb;             //LS3DF 0x100af8d4, called for each visual hit; NULL = none
-static COLL_TEXELPROC *col_texel_cb;      //LS3DF 0x100af8d8, TCF_COLORKEY: called for transparent faces
+static I3D_face_group *col_found_face_group;    //LS3DF 0x100af850, face group of the nearest hit (hash-fitted name)
+static unsigned int ray_flags;            //LS3DF 0x100af854, TCF_... (hash-fitted name)
+static int colt_best_face[3];               //LS3DF 0x100af870, vertex indices of the face of the nearest hit (hash-fitted name)
+static S_vector *col_normal_dest;          //LS3DF 0x100af888, not NULL: the normal of the hit is needed (hash-fitted name)
+static int col_lod_frame_lod;             //LS3DF 0x100af898, level of detail of curr_col_lod_frame
+static float col_best_dist_2;              //LS3DF 0x100af89c, squared distance of the nearest hit (hash-fitted name)
+static I3D_scene *col_scn;              //LS3DF 0x100af8ac (hash-fitted name)
+static float curr_col_dir_len;                 //LS3DF 0x100af8bc, length of the ray (hash-fitted name)
+static void *cd_cb_user;                 //LS3DF 0x100af8cc, user data of the callbacks (hash-fitted name)
+static COLL_ENUMPROC *col_callback;             //LS3DF 0x100af8d4, called for each visual hit; NULL = none (hash-fitted name)
+static COLL_TEXELPROC *col_alpha_callback;      //LS3DF 0x100af8d8, TCF_COLORKEY: called for transparent faces (hash-fitted name)
 static I3D_frame *col_skip_visual;        //LS3DF 0x100af8dc, its visual is not tested (its children are)
-static I3D_frame *col_skip_frame;         //LS3DF 0x100af8e0, not tested with its children
-static I3D_frame *col_lod_frame;          //LS3DF 0x100af8e4, TCF_LOD_FRAME: uses col_lod_frame_lod
+static I3D_frame *col_excl_frame;         //LS3DF 0x100af8e0, not tested with its children (hash-fitted name)
+static I3D_frame *curr_col_lod_frame;          //LS3DF 0x100af8e4, TCF_LOD_FRAME: uses col_lod_frame_lod (hash-fitted name)
 
 //----------------------------
                               //TCF_FIRST_HIT: end the test at the hit of vis; true = ended
 inline bool FirstHit(I3D_visual *vis){
-   if(!(col_flags & TCF_FIRST_HIT))
+   if(!(ray_flags & TCF_FIRST_HIT))
       return false;
    col_hit_frm = vis;
-   col_stop = true;
+   c_stop = true;
    return true;
 }
 
@@ -59,26 +59,26 @@ inline bool FirstHit(I3D_visual *vis){
                               // texel tests end and the user data (a vector) is cleared; true = the test ended
                               // (TCF_FIRST_HIT)
 inline bool SolidHit(I3D_visual *vis){
-   if(col_flags & TCF_IGNORE_NEARER){
-      if(col_cb_user)
-         *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
-      col_texel_cb = NULL;
+   if(ray_flags & TCF_IGNORE_NEARER){
+      if(cd_cb_user)
+         *(S_vector*)cd_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+      col_alpha_callback = NULL;
    }
    return FirstHit(vis);
 }
 
 //----------------------------
-                              //does the moving sphere (its line, col_radius) hit bs (as Insanity3D's FastTest_L_S;
+                              //does the moving sphere (its line, test_rad) hit bs (as Insanity3D's FastTest_L_S;
                               // name is ours); the out-of-line copy follows TestColSphereVisual
 // LS3DF 0x100152a0
 inline bool TestColSphereBSphere(const I3D_bsphere &bs){
-   float radius = col_radius + bs.radius;
+   float radius = test_rad + bs.radius;
                               //closest point of the line to the sphere's center
-   float u = col_dir.Dot(bs.pos - col_from);
+   float u = c_dir.Dot(bs.pos - tc_orig);
                               //bug: && instead of ||, never true
-   if(u < -radius && u > col_dir_len + radius)
+   if(u < -radius && u > curr_col_dir_len + radius)
       return false;
-   S_vector point_on_line = col_from + col_dir * u;
+   S_vector point_on_line = tc_orig + c_dir * u;
    S_vector dir_to_point = point_on_line - bs.pos;
    return (dir_to_point.Magnitude2() < radius * radius);
 }
@@ -217,8 +217,8 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
    S_matrix bb_matrix;           //world matrix of a billboard (turned to the ray)
    const I3D_bbox *bbox;
    if(vis->vis_flags & VISF_0040){
-      loc_dir = col_dir;
-      loc_from = col_from;
+      loc_dir = c_dir;
+      loc_from = tc_orig;
       if(!(vis->vis_flags & VISF_40000))
          vis->UpdateWBoundProc();
       bbox = &vis->bound_volume_w.bbox;
@@ -231,7 +231,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             {
                               //as ProductBillMatrix, with the ray as the camera
                m.Identity();
-               S_vector dir(-col_dir.x, -col_dir.y, -col_dir.z);
+               S_vector dir(-c_dir.x, -c_dir.y, -c_dir.z);
                m.SetDir3(dir, S_vector(0.0f, 1.0f, 0.0f));
                S_vector sc = bb->GetWorldScaleVector();
                S_vector up = m(1);
@@ -247,7 +247,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             {
                               //turned to the ray, the local rotation is not used
                m.Identity();
-               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
+               m.SetDir3(S_vector(-c_dir.x, -c_dir.y, -c_dir.z), S_vector(0.0f, 1.0f, 0.0f));
                S_vector up = m(1);
                m(0) *= bb->scale.x;
                m(1) = m(2) * bb->scale.y;
@@ -259,15 +259,15 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             break;
          default:
             {
-               bb->ProductBillMatrix(col_from, &m);
+               bb->ProductBillMatrix(tc_orig, &m);
                bb_matrix = m;
                m.Invert();
             }
          }
       }else
          m = vis->GetInvGeoMatrix();
-      loc_from = col_from * m;
-      loc_dir = col_dir.RotateByMatrix(m);
+      loc_from = tc_orig * m;
+      loc_dir = c_dir.RotateByMatrix(m);
       if(!(vis->vis_flags & VISF_20000))
          vis->UpdateBoundProc();
       bbox = &vis->bound_volume.bbox;
@@ -279,24 +279,24 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
    t *= t;                       //t is the squared distance
    if(vis->vis_flags & VISF_0040)
       t *= loc_dir.Square();
-   if(!(col_flags & TCF_RAY) && col_dir_len_2 < t)
+   if(!(ray_flags & TCF_RAY) && ct_dir_len_2 < t)
       return;
-   if(!(col_flags & TCF_IGNORE_NEARER) && col_hit_dist_2 < t)
+   if(!(ray_flags & TCF_IGNORE_NEARER) && col_best_dist_2 < t)
       return;
-   if(col_flags & TCF_BOX_ONLY){
-      if(col_cb && (col_cb_result = (*col_cb)(normal, (float)sqrt(t), vis, col_cb_user)) >= COLL_IGNORE)
+   if(ray_flags & TCF_BOX_ONLY){
+      if(col_callback && (col_cb_result = (*col_callback)(normal, (float)sqrt(t), vis, cd_cb_user)) >= COLL_IGNORE)
          return;
-      if(col_hit_dist_2 > t){
-         col_hit_dist_2 = t;
+      if(col_best_dist_2 > t){
+         col_best_dist_2 = t;
          col_hit_frm = vis;
-         col_hit_face[0] = col_hit_face[1] = col_hit_face[2] = 0;
-         col_hit_fgroup = NULL;
+         colt_best_face[0] = colt_best_face[1] = colt_best_face[2] = 0;
+         col_found_face_group = NULL;
                               //bug: rotated to world space here and again by TestColGeo (not by
                               // TestColHierarchy)
          if(vis->vis_flags & VISF_0040)
-            col_hit_normal = normal;
+            col_hit_norm = normal;
          else
-            col_hit_normal = normal.RotateByMatrix(vis->GetMatrix());
+            col_hit_norm = normal.RotateByMatrix(vis->GetMatrix());
       }
       return;
    }
@@ -338,53 +338,53 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             face_t = (1.0f / det) * face_t;
             S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
             float face_dist_2 = dir_w.Square();
-            if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
+            if(!(ray_flags & TCF_RAY) && ct_dir_len_2 < face_dist_2)
                { face++; continue; }
-            if(col_texel_cb){
+            if(col_alpha_callback){
                               //SolidHit and FirstHit written out: with their calls the loop exit is another
-               if(col_flags & TCF_IGNORE_NEARER){
-                  if(col_cb_user)
-                     *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
-                  col_texel_cb = NULL;
+               if(ray_flags & TCF_IGNORE_NEARER){
+                  if(cd_cb_user)
+                     *(S_vector*)cd_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+                  col_alpha_callback = NULL;
                }
-               if(col_flags & TCF_FIRST_HIT){
+               if(ray_flags & TCF_FIRST_HIT){
                   col_hit_frm = vis;
-                  col_stop = true;
+                  c_stop = true;
                   return;
                }
             }else
-            if(col_flags & TCF_FIRST_HIT){
+            if(ray_flags & TCF_FIRST_HIT){
                col_hit_frm = vis;
-               col_stop = true;
+               c_stop = true;
                return;
             }
             if(best_dist_2 > face_dist_2){
                best_dist_2 = face_dist_2;
-               if(col_normal_out || col_cb){
+               if(col_normal_dest || col_callback){
                   normal.GetNormal(v0, v1, v2);
                }
                hit_face = face;
-               if(col_flags & TCF_ANY_FACE)
+               if(ray_flags & TCF_ANY_FACE)
                   break;
             }
             face++;
          }
-         if(best_dist_2 >= 1e16 || (!(col_flags & TCF_RAY) && col_dir_len_2 < best_dist_2))
+         if(best_dist_2 >= 1e16 || (!(ray_flags & TCF_RAY) && ct_dir_len_2 < best_dist_2))
             return;
-         if(col_cb){
+         if(col_callback){
             float dist = (float)sqrt(best_dist_2);
-            col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), dist, vis, col_cb_user);
+            col_cb_result = (*col_callback)(normal.RotateByMatrix(geo), dist, vis, cd_cb_user);
             if(col_cb_result >= COLL_IGNORE)
                return;
          }
-         if(col_hit_dist_2 > best_dist_2){
-            col_hit_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
+         if(col_best_dist_2 > best_dist_2){
+            col_best_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
             col_hit_frm = vis;
-            col_hit_normal = normal;
-            col_hit_face[0] = hit_face->vertex[0];
-            col_hit_face[1] = hit_face->vertex[1];
-            col_hit_face[2] = hit_face->vertex[2];
-            col_hit_fgroup = hit_fgroup;
+            col_hit_norm = normal;
+            colt_best_face[0] = hit_face->vertex[0];
+            colt_best_face[1] = hit_face->vertex[1];
+            colt_best_face[2] = hit_face->vertex[2];
+            col_found_face_group = hit_fgroup;
          }
          return;
       }
@@ -393,14 +393,14 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
    I3D_mesh_object *mesh = ((I3D_object*)vis)->mesh;
    if(!mesh)
       return;
-   I3D_mesh_level *level = mesh->lods[(vis == col_lod_frame) ? col_lod_frame_lod : col_lod];
+   I3D_mesh_level *level = mesh->lods[(vis == curr_col_lod_frame) ? col_lod_frame_lod : curr_ct_lod];
    if(level){
       int stride;
                               //positions of the vertices
       const BYTE *verts;
       if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
          I3D_singlemesh *smesh = (I3D_singlemesh*)vis;
-         verts = (const BYTE*)smesh->GetVertices((vis == col_lod_frame) ? col_lod_frame_lod : col_lod);
+         verts = (const BYTE*)smesh->GetVertices((vis == curr_col_lod_frame) ? col_lod_frame_lod : curr_ct_lod);
          stride = sizeof(POS_NORM);
       }else{
          verts = (const BYTE*)level->LockVertices(MESH_LOCK_READONLY);
@@ -411,7 +411,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
       bool done = false;         //TCF_ANY_FACE: a face was hit
       for(I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()){
          const I3D_triface *face;
-         if((col_flags & TCF_FORCE2SIDE) || (fg->material && (fg->material->mat_flags & MATF_2SIDED))){
+         if((ray_flags & TCF_FORCE2SIDE) || (fg->material && (fg->material->mat_flags & MATF_2SIDED))){
                                        //2-sided faces
             int num_faces = fg->GetNumFaces();
             face = fg->GetFaces();
@@ -440,9 +440,9 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                   { face++; continue; }
                S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
                float face_dist_2 = dir_w.Square();
-               if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
+               if(!(ray_flags & TCF_RAY) && ct_dir_len_2 < face_dist_2)
                   { face++; continue; }
-               if(col_texel_cb){
+               if(col_alpha_callback){
                   if(fg->material && !((!fg->material->texture || !fg->material->texture->pixels) && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f)) &&
                      !(fg->material->texture && fg->material->mat_flags <= MATF_2SIDED && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f))){
                      S_vector hit_pos;       //bug: never set
@@ -476,17 +476,17 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                               if(texel.v < 0.0f)
                                  texel.v += 1.0f;
                               texel.material = fg->material;
-                              int texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
+                              int texel_result = (*col_alpha_callback)(hit_pos, face_t, vis, cd_cb_user, &texel);
                               switch(texel_result){
                               case COL_TEXEL_SOLID_END:
-                                 if(col_flags & TCF_IGNORE_NEARER){
-                                    if(col_cb_user)
-                                       *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
-                                    col_texel_cb = NULL;
+                                 if(ray_flags & TCF_IGNORE_NEARER){
+                                    if(cd_cb_user)
+                                       *(S_vector*)cd_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+                                    col_alpha_callback = NULL;
                                  }
-                                 if(col_flags & TCF_FIRST_HIT){
+                                 if(ray_flags & TCF_FIRST_HIT){
                                     col_hit_frm = vis;
-                                    col_stop = true;
+                                    c_stop = true;
                                     return;
                                  }
                                  break;
@@ -498,7 +498,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                      }else{
                         S_col_texel texel;
                         texel.material = fg->material;
-                        int texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
+                        int texel_result = (*col_alpha_callback)(hit_pos, face_t, vis, cd_cb_user, &texel);
                         switch(texel_result){
                         case COL_TEXEL_SOLID_END:
                            if(SolidHit(vis))
@@ -520,7 +520,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                   if(inv_det < 0.0f)
                      front = false;
                   best_dist_2 = face_dist_2;
-                  if(col_normal_out || col_cb){
+                  if(col_normal_dest || col_callback){
                      FaceNormal(normal, v0, v1, v2);
                                        //back side of a 2-sided material: the other normal
                      if(inv_det < 0.0f && fg->material && (fg->material->mat_flags & MATF_2SIDED)){
@@ -531,7 +531,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                   }
                   hit_face = face;
                   hit_fgroup = fg;
-                  if(col_flags & TCF_ANY_FACE){
+                  if(ray_flags & TCF_ANY_FACE){
                      done = true;
                      break;
                   }
@@ -567,9 +567,9 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                face_t = (1.0f / det) * face_t;
                S_vector dir_w = (loc_from + loc_dir * face_t - loc_from).RotateByMatrix(geo);
                float face_dist_2 = dir_w.Square();
-               if(!(col_flags & TCF_RAY) && col_dir_len_2 < face_dist_2)
+               if(!(ray_flags & TCF_RAY) && ct_dir_len_2 < face_dist_2)
                   { face++; continue; }
-               if(col_texel_cb){
+               if(col_alpha_callback){
                   if(fg->material && !((!fg->material->texture || !fg->material->texture->pixels) && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f)) &&
                      !(fg->material->texture && fg->material->mat_flags <= MATF_2SIDED && IsAbsMrgZero(fg->material->GetAlpha() - 1.0f))){
                      S_vector hit_pos;       //bug: never set
@@ -603,7 +603,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                               if(texel.v < 0.0f)
                                  texel.v += 1.0f;
                               texel.material = fg->material;
-                              int texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
+                              int texel_result = (*col_alpha_callback)(hit_pos, face_t, vis, cd_cb_user, &texel);
                               switch(texel_result){
                               case COL_TEXEL_SOLID_END:
                                  if(SolidHit(vis))
@@ -617,7 +617,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                      }else{
                         S_col_texel texel;
                         texel.material = fg->material;
-                        int texel_result = (*col_texel_cb)(hit_pos, face_t, vis, col_cb_user, &texel);
+                        int texel_result = (*col_alpha_callback)(hit_pos, face_t, vis, cd_cb_user, &texel);
                         switch(texel_result){
                         case COL_TEXEL_SOLID_END:
                            if(SolidHit(vis))
@@ -629,31 +629,31 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                      }
                   }else{
                               //opaque material
-                     if(col_flags & TCF_IGNORE_NEARER){
-                        if(col_cb_user)
-                           *(S_vector*)col_cb_user = S_vector(0.0f, 0.0f, 0.0f);
-                        col_texel_cb = NULL;
+                     if(ray_flags & TCF_IGNORE_NEARER){
+                        if(cd_cb_user)
+                           *(S_vector*)cd_cb_user = S_vector(0.0f, 0.0f, 0.0f);
+                        col_alpha_callback = NULL;
                      }
-                     if(col_flags & TCF_FIRST_HIT){
+                     if(ray_flags & TCF_FIRST_HIT){
                         col_hit_frm = vis;
-                        col_stop = true;
+                        c_stop = true;
                         return;
                      }
                   }
                }else
-               if(col_flags & TCF_FIRST_HIT){
+               if(ray_flags & TCF_FIRST_HIT){
                   col_hit_frm = vis;
-                  col_stop = true;
+                  c_stop = true;
                   return;
                }
                if(best_dist_2 > face_dist_2){
                   best_dist_2 = face_dist_2;
-                  if(col_normal_out || col_cb){
+                  if(col_normal_dest || col_callback){
                      FaceNormal(normal, v0, v1, v2);
                   }
                   hit_face = face;
                   hit_fgroup = fg;
-                  if(col_flags & TCF_ANY_FACE){
+                  if(ray_flags & TCF_ANY_FACE){
                      done = true;
                      break;
                   }
@@ -665,23 +665,23 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
             break;
       }
       level->UnlockVertices();
-      if(best_dist_2 >= 1e16 || (!(col_flags & TCF_RAY) && col_dir_len_2 < best_dist_2))
+      if(best_dist_2 >= 1e16 || (!(ray_flags & TCF_RAY) && ct_dir_len_2 < best_dist_2))
          return;
-      if(col_cb){
+      if(col_callback){
          float dist = (float)sqrt(best_dist_2);
-         col_cb_result = (*col_cb)(normal.RotateByMatrix(geo), dist, vis, col_cb_user);
+         col_cb_result = (*col_callback)(normal.RotateByMatrix(geo), dist, vis, cd_cb_user);
          if(col_cb_result >= COLL_IGNORE)
             return;
       }
-      if(col_hit_dist_2 > best_dist_2){
+      if(col_best_dist_2 > best_dist_2){
                                  //a hit on a back side is a bit farther than a front hit at the same place
-         col_hit_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
+         col_best_dist_2 = !front ? best_dist_2 + .001f : best_dist_2;
          col_hit_frm = vis;
-         col_hit_normal = normal;
-         col_hit_face[0] = hit_face->vertex[0];
-         col_hit_face[1] = hit_face->vertex[1];
-         col_hit_face[2] = hit_face->vertex[2];
-         col_hit_fgroup = hit_fgroup;
+         col_hit_norm = normal;
+         colt_best_face[0] = hit_face->vertex[0];
+         colt_best_face[1] = hit_face->vertex[1];
+         colt_best_face[2] = hit_face->vertex[2];
+         col_found_face_group = hit_fgroup;
       }
    }
 }
@@ -691,25 +691,25 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
                               // operators in it out of line, as an inlined body gets only the rest of the inline
                               // budget)
 inline bool TestColGeoBBox(const S_vector &bb_min, const S_vector &bb_max){
-   if(col_from.x >= bb_min.x && col_from.x <= bb_max.x &&
-      col_from.y >= bb_min.y && col_from.y <= bb_max.y &&
-      col_from.z >= bb_min.z && col_from.z <= bb_max.z)
+   if(tc_orig.x >= bb_min.x && tc_orig.x <= bb_max.x &&
+      tc_orig.y >= bb_min.y && tc_orig.y <= bb_max.y &&
+      tc_orig.z >= bb_min.z && tc_orig.z <= bb_max.z)
       return true;
                               //the line of the ray against the box: separating axes dir x (x, y, z axis)
    S_vector center = (bb_max + bb_min) * .5f;
-   S_vector to_center = center - col_from;
-   float d = col_dir.x * to_center.x + col_dir.y * to_center.y + col_dir.z * to_center.z;
-   S_vector point_on_line = col_from + col_dir * d;
+   S_vector to_center = center - tc_orig;
+   float d = c_dir.x * to_center.x + c_dir.y * to_center.y + c_dir.z * to_center.z;
+   S_vector point_on_line = tc_orig + c_dir * d;
    S_vector diff = center - point_on_line;
    S_vector half_size = (bb_max - bb_min) * .5f;
-   float rhs = half_size.y * (float)fabs(col_dir.z) + half_size.z * (float)fabs(col_dir.y);
-   if(fabs(col_dir.z * diff.y - diff.z * col_dir.y) > rhs)
+   float rhs = half_size.y * (float)fabs(c_dir.z) + half_size.z * (float)fabs(c_dir.y);
+   if(fabs(c_dir.z * diff.y - diff.z * c_dir.y) > rhs)
       return false;
-   rhs = half_size.x * (float)fabs(col_dir.z) + half_size.z * (float)fabs(col_dir.x);
-   if(fabs(diff.z * col_dir.x - diff.x * col_dir.z) > rhs)
+   rhs = half_size.x * (float)fabs(c_dir.z) + half_size.z * (float)fabs(c_dir.x);
+   if(fabs(diff.z * c_dir.x - diff.x * c_dir.z) > rhs)
       return false;
-   rhs = half_size.x * (float)fabs(col_dir.y) + half_size.y * (float)fabs(col_dir.x);
-   if(fabs(diff.x * col_dir.y - col_dir.x * diff.y) > rhs)
+   rhs = half_size.x * (float)fabs(c_dir.y) + half_size.y * (float)fabs(c_dir.x);
+   if(fabs(diff.x * c_dir.y - c_dir.x * diff.y) > rhs)
       return false;
    return true;
 }
@@ -718,12 +718,12 @@ inline bool TestColGeoBBox(const S_vector &bb_min, const S_vector &bb_max){
                               //does the ray hit sphere bs (name ours; inline as TestColGeoBBox; Insanity3D's
                               // pickBSphereTest)
 inline bool TestColGeoBSphere(const I3D_bsphere &bs){
-   float u = (bs.pos - col_from).Dot(col_dir);
+   float u = (bs.pos - tc_orig).Dot(c_dir);
    if(u < -bs.radius)
       return false;
-   if(!(col_flags & TCF_RAY) && u > col_dir_len + bs.radius)
+   if(!(ray_flags & TCF_RAY) && u > curr_col_dir_len + bs.radius)
       return false;
-   S_vector point_on_line = col_from + col_dir * u;
+   S_vector point_on_line = tc_orig + c_dir * u;
    S_vector dir = point_on_line - bs.pos;
    float dist_2 = dir.Dot(dir);
    if(dist_2 >= (bs.radius * bs.radius))
@@ -736,9 +736,9 @@ inline bool TestColGeoBSphere(const I3D_bsphere &bs){
                               // test its visual if the ray hits the visual's sphere, then the children
 // LS3DF 0x1000e370
 static void __fastcall TestColGeoFrame(I3D_frame *frm){
-   if(frm == col_skip_frame)
+   if(frm == col_excl_frame)
       return;
-   if(!(frm->frm_flags & FRMF_ON) && !(col_flags & TCF_INVISIBLE))
+   if(!(frm->frm_flags & FRMF_ON) && !(ray_flags & TCF_INVISIBLE))
       return;
    const I3D_bvolume &hr_bvol = frm->GetHRBoundVolW();
    if(hr_bvol.bbox.IsValid()){
@@ -751,7 +751,7 @@ static void __fastcall TestColGeoFrame(I3D_frame *frm){
    }
    if(frm->GetType() == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
-      if(TestColGeoBSphere(vis->GetBoundVolW().bsphere) && (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+      if(TestColGeoBSphere(vis->GetBoundVolW().bsphere) && (!(vis->vis_flags & VISF_1000) || !(ray_flags & TCF_SKIP_VISF_1000))){
          switch(vis->GetVisualType()){
          case I3D_VISUAL_LIT_OBJECT:
          case I3D_VISUAL_BILLBOARD:
@@ -767,7 +767,7 @@ static void __fastcall TestColGeoFrame(I3D_frame *frm){
          }
       }
    }
-   for(I3D_frame *child = frm->first_child; child && !col_stop && col_cb_result != COLL_DONE;
+   for(I3D_frame *child = frm->first_child; child && !c_stop && col_cb_result != COLL_DONE;
       child = child->next_sibling)
       TestColGeoFrame(child);
 }
@@ -778,42 +778,42 @@ static void __fastcall TestColGeoFrame(I3D_frame *frm){
 I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, unsigned int flags, float *dist,
    S_vector *normal, COLL_ENUMPROC *cb, void *user, COLL_TEXELPROC *texel_cb, I3D_frame *special_frm, int lod) const{
 
-   col_stop = false;
-   col_from = from;
-   col_dir.SetNormalized(dir);
-   col_dir_len = (float)sqrt(col_dir_len_2 = dir.Square());
-   col_cb_user = user;
-   col_cb = cb;
+   c_stop = false;
+   tc_orig = from;
+   c_dir.SetNormalized(dir);
+   curr_col_dir_len = (float)sqrt(ct_dir_len_2 = dir.Square());
+   cd_cb_user = user;
+   col_callback = cb;
    col_cb_result = COLL_OK;
    if(flags & TCF_COLORKEY)
-      col_texel_cb = texel_cb ? texel_cb : TestColTexel;
+      col_alpha_callback = texel_cb ? texel_cb : TestColTexel;
    else
-      col_texel_cb = NULL;
-   col_flags = flags;
-   col_scene = (I3D_scene*)this;
+      col_alpha_callback = NULL;
+   ray_flags = flags;
+   col_scn = (I3D_scene*)this;
                               //bug: with TCF_EXCLUDE_FRAME col_skip_visual keeps the value of the last test
    if(flags & TCF_EXCLUDE_FRAME){
       col_lod_frame_lod = lod;
-      col_lod = lod;
-      col_skip_frame = special_frm;
-      col_lod_frame = NULL;
+      curr_ct_lod = lod;
+      col_excl_frame = special_frm;
+      curr_col_lod_frame = NULL;
    }else{
-      col_skip_frame = NULL;
+      col_excl_frame = NULL;
       if(flags & TCF_LOD_FRAME){
          col_lod_frame_lod = lod;
-         col_lod = 0;
-         col_lod_frame = special_frm;
+         curr_ct_lod = 0;
+         curr_col_lod_frame = special_frm;
          col_skip_visual = NULL;
       }else{
          col_lod_frame_lod = lod;
-         col_lod = lod;
+         curr_ct_lod = lod;
          col_skip_visual = special_frm;
-         col_lod_frame = NULL;
+         curr_col_lod_frame = NULL;
       }
    }
-   col_normal_out = normal;
+   col_normal_dest = normal;
    col_hit_frm = NULL;
-   col_hit_dist_2 = 1e16f;
+   col_best_dist_2 = 1e16f;
    if(flags & TCF_EXTRA_SECTOR_3)
       TestColGeoFrame(extra_sectors[2]);
    TestColGeoFrame(primary_sector);
@@ -821,12 +821,12 @@ I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, unsi
       TestColGeoFrame(extra_sectors[1]);
    if(col_hit_frm){
       if(dist)
-         *dist = (float)sqrt(col_hit_dist_2);
+         *dist = (float)sqrt(col_best_dist_2);
       if(normal){
          if(col_hit_frm->type != FRAME_VISUAL || !(((I3D_visual*)col_hit_frm)->vis_flags & VISF_0040))
-            col_hit_normal = col_hit_normal.RotateByMatrix(col_hit_frm->GetMatrix());
-         col_hit_normal.Normalize();
-         *normal = col_hit_normal;
+            col_hit_norm = col_hit_norm.RotateByMatrix(col_hit_frm->GetMatrix());
+         col_hit_norm.Normalize();
+         *normal = col_hit_norm;
       }
    }
    return col_hit_frm;
@@ -870,27 +870,27 @@ int I3DAPI TestColTexel(const S_vector&, float, I3D_frame*, void*, void *data){
 I3D_frame *I3D_scene::TestColGeo1(const S_vector &from, const S_vector &dir, unsigned int flags, S_vector *hit_pos,
    S_vector *normal, COLL_ENUMPROC *cb, void *user, COLL_TEXELPROC *texel_cb, int lod) const{
 
-   col_stop = false;
-   col_from = from;
-   col_dir.SetNormalized(dir);
-   col_dir_len = (float)sqrt(col_dir_len_2 = dir.Square());
-   col_cb_user = user;
-   col_cb = cb;
+   c_stop = false;
+   tc_orig = from;
+   c_dir.SetNormalized(dir);
+   curr_col_dir_len = (float)sqrt(ct_dir_len_2 = dir.Square());
+   cd_cb_user = user;
+   col_callback = cb;
    col_cb_result = COLL_OK;
    if(flags & TCF_COLORKEY)
-      col_texel_cb = texel_cb ? texel_cb : TestColTexel;
+      col_alpha_callback = texel_cb ? texel_cb : TestColTexel;
    else
-      col_texel_cb = NULL;
-   col_flags = flags;
-   col_scene = (I3D_scene*)this;
+      col_alpha_callback = NULL;
+   ray_flags = flags;
+   col_scn = (I3D_scene*)this;
    col_lod_frame_lod = lod;
-   col_lod = lod;
-   col_lod_frame = NULL;
+   curr_ct_lod = lod;
+   curr_col_lod_frame = NULL;
    col_skip_visual = NULL;
-   col_skip_frame = NULL;
-   col_normal_out = normal;
+   col_excl_frame = NULL;
+   col_normal_dest = normal;
    col_hit_frm = NULL;
-   col_hit_dist_2 = 1e16f;
+   col_best_dist_2 = 1e16f;
    if(flags & TCF_EXTRA_SECTOR_3)
       TestColGeoFrame(extra_sectors[2]);
    TestColGeoFrame(primary_sector);
@@ -898,12 +898,12 @@ I3D_frame *I3D_scene::TestColGeo1(const S_vector &from, const S_vector &dir, uns
       TestColGeoFrame(extra_sectors[1]);
    if(col_hit_frm){
       if(hit_pos)
-         *hit_pos = from + col_dir * (float)sqrt(col_hit_dist_2);
+         *hit_pos = from + c_dir * (float)sqrt(col_best_dist_2);
       if(normal){
          if(col_hit_frm->type != FRAME_VISUAL || !(((I3D_visual*)col_hit_frm)->vis_flags & VISF_0040))
-            col_hit_normal = col_hit_normal.RotateByMatrix(col_hit_frm->GetMatrix());
-         col_hit_normal.Normalize();
-         *normal = col_hit_normal;
+            col_hit_norm = col_hit_norm.RotateByMatrix(col_hit_frm->GetMatrix());
+         col_hit_norm.Normalize();
+         *normal = col_hit_norm;
       }
    }
    return col_hit_frm;
@@ -917,64 +917,64 @@ I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir
 
    if(!frm)
       return NULL;
-   col_stop = false;
-   col_from = from;
-   col_dir.SetNormalized(dir);
-   col_dir_len = (float)sqrt(col_dir_len_2 = dir.Square());
-   col_cb = cb;
-   col_cb_user = NULL;
+   c_stop = false;
+   tc_orig = from;
+   c_dir.SetNormalized(dir);
+   curr_col_dir_len = (float)sqrt(ct_dir_len_2 = dir.Square());
+   col_callback = cb;
+   cd_cb_user = NULL;
    col_cb_result = COLL_OK;
-   col_texel_cb = (flags & TCF_COLORKEY) ? TestColTexel : NULL;
-   col_flags = flags;
-   col_scene = (I3D_scene*)this;
+   col_alpha_callback = (flags & TCF_COLORKEY) ? TestColTexel : NULL;
+   ray_flags = flags;
+   col_scn = (I3D_scene*)this;
                               //bug: with TCF_EXCLUDE_FRAME col_skip_visual keeps the value of the last test
                               // (also in TestColGeo)
    if(flags & TCF_EXCLUDE_FRAME){
       col_lod_frame_lod = lod;
-      col_lod = lod;
-      col_skip_frame = special_frm;
-      col_lod_frame = NULL;
+      curr_ct_lod = lod;
+      col_excl_frame = special_frm;
+      curr_col_lod_frame = NULL;
    }else{
-      col_skip_frame = NULL;
+      col_excl_frame = NULL;
       if(flags & TCF_LOD_FRAME){
          col_lod_frame_lod = lod;
-         col_lod = 0;
-         col_lod_frame = special_frm;
+         curr_ct_lod = 0;
+         curr_col_lod_frame = special_frm;
          col_skip_visual = NULL;
       }else{
          col_lod_frame_lod = lod;
-         col_lod = lod;
+         curr_ct_lod = lod;
          col_skip_visual = special_frm;
-         col_lod_frame = NULL;
+         curr_col_lod_frame = NULL;
       }
    }
                               //the normal is always made
-   static S_vector normal_out;
-   col_normal_out = &normal_out;
+   static S_vector normal_dest;   //hash-fitted name
+   col_normal_dest = &normal_dest;
    col_hit_frm = NULL;
-   col_hit_dist_2 = 1e16f;
-   col_hit_fgroup = NULL;
+   col_best_dist_2 = 1e16f;
+   col_found_face_group = NULL;
    TestColGeoFrame(frm);
    if(col_hit_frm){
-      col.distance = (float)sqrt(col_hit_dist_2);
-      col.normal = col_hit_normal.RotateByMatrix(col_hit_frm->GetMatrix());
+      col.distance = (float)sqrt(col_best_dist_2);
+      col.normal = col_hit_norm.RotateByMatrix(col_hit_frm->GetMatrix());
       col.normal.Normalize();
-      col.face[0] = (unsigned short)col_hit_face[0];
-      col.face[1] = (unsigned short)col_hit_face[1];
-      col.face[2] = (unsigned short)col_hit_face[2];
-      col.fgroup = col_hit_fgroup;
+      col.face[0] = (unsigned short)colt_best_face[0];
+      col.face[1] = (unsigned short)colt_best_face[1];
+      col.face[2] = (unsigned short)colt_best_face[2];
+      col.fgroup = col_found_face_group;
    }
    return col_hit_frm;
 }
 
 //----------------------------
                               //sphere test state (names are ours)
-// LS3DF 0x10011d20 `dynamic initializer for 'col_contact''
-static S_vector col_contact;              //LS3DF 0x100af87c, contact point on the faces of a visual
-// LS3DF 0x10011d30 `dynamic initializer for 'col_hit_pos''
-static S_vector col_hit_pos;              //LS3DF 0x100af88c, contact point of the nearest hit
-// LS3DF 0x10011d40 `dynamic initializer for 'col_to''
-static S_vector col_to;                   //LS3DF 0x100af8b0, end of the move (col_from + dir)
+// LS3DF 0x10011d20 `dynamic initializer for 'col_touch_pos''
+static S_vector col_touch_pos;              //LS3DF 0x100af87c, contact point on the faces of a visual (hash-fitted name)
+// LS3DF 0x10011d30 `dynamic initializer for 'col_found_point''
+static S_vector col_found_point;              //LS3DF 0x100af88c, contact point of the nearest hit (hash-fitted name)
+// LS3DF 0x10011d40 `dynamic initializer for 'ct_dest''
+static S_vector ct_dest;                   //LS3DF 0x100af8b0, end of the move (tc_orig + dir) (hash-fitted name)
 // LS3DF 0x10011d50 `dynamic initializer for 'col_bbox''
 static I3D_bbox col_bbox;                 //LS3DF 0x100af858, box of the move
 
@@ -991,34 +991,34 @@ inline bool TestColSphereBBox(const I3D_bbox &bbox){
 I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, float radius, unsigned int flags,
    S_vector *hit_pos, I3D_frame *special_frm, COLL_ENUMPROC *cb) const{
 
-                              //bug: the sphere tests don't reset col_stop and the level of detail globals (the
+                              //bug: the sphere tests don't reset c_stop and the level of detail globals (the
                               // values of the last ray test are used)
-   col_from = from;
-   col_dir.SetNormalized(dir);
-   col_dir_len = (float)sqrt(col_dir_len_2 = dir.Square());
-   col_to = from + dir;
+   tc_orig = from;
+   c_dir.SetNormalized(dir);
+   curr_col_dir_len = (float)sqrt(ct_dir_len_2 = dir.Square());
+   ct_dest = from + dir;
    col_bbox.max = col_bbox.min = from;
-   AbsorbVertex(col_bbox, col_to);
+   AbsorbVertex(col_bbox, ct_dest);
    col_bbox.min.x -= radius;
    col_bbox.min.y -= radius;
    col_bbox.min.z -= radius;
    col_bbox.max.x += radius;
    col_bbox.max.y += radius;
    col_bbox.max.z += radius;
-   col_radius = radius;
+   test_rad = radius;
    col_hit_frm = NULL;
-   col_hit_dist_2 = 1e16f;
-   col_flags = flags;
-   col_cb = cb;
+   col_best_dist_2 = 1e16f;
+   ray_flags = flags;
+   col_callback = cb;
    col_cb_result = COLL_OK;
-   col_cb_user = NULL;
-   col_scene = (I3D_scene*)this;
+   cd_cb_user = NULL;
+   col_scn = (I3D_scene*)this;
                               //bug: with TCF_EXCLUDE_FRAME col_skip_visual keeps the value of the last test
    if(flags & TCF_EXCLUDE_FRAME)
-      col_skip_frame = special_frm;
+      col_excl_frame = special_frm;
    else{
       col_skip_visual = special_frm;
-      col_skip_frame = NULL;
+      col_excl_frame = NULL;
    }
    TestColSphereFrame(primary_sector);
    if(flags & TCF_EXTRA_SECTOR_2)
@@ -1026,7 +1026,7 @@ I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, f
    if(flags & TCF_EXTRA_SECTOR_3)
       TestColSphereFrame(extra_sectors[2]);
    if(col_hit_frm && hit_pos)
-      *hit_pos = col_hit_pos;
+      *hit_pos = col_found_point;
    return col_hit_frm;
 }
 
@@ -1037,19 +1037,19 @@ I3D_frame *I3D_scene::TestColSphere(const S_vector &from, const S_vector &dir, f
                               //does the moving sphere hit the visual's sphere bs (as TestColSphereBSphere, other
                               // form; name is ours)
 static inline bool TestColSphereVisualBSphere(const I3D_bsphere &bs){
-   float radius = col_radius + bs.radius;
-   float d = (bs.pos - col_from).Dot(col_dir);
-   if(d < -radius && d > col_dir_len + radius)
+   float radius = test_rad + bs.radius;
+   float d = (bs.pos - tc_orig).Dot(c_dir);
+   if(d < -radius && d > curr_col_dir_len + radius)
       return false;
-   S_vector diff = col_dir * d + col_from - bs.pos;
+   S_vector diff = c_dir * d + tc_orig - bs.pos;
    return (diff.Magnitude2() < radius * radius);
 }
 
 // LS3DF 0x10012140
 void __fastcall TestColSphereFrame(I3D_frame *frm){
-   if(frm == col_skip_frame)
+   if(frm == col_excl_frame)
       return;
-   if(!(frm->frm_flags & FRMF_ON) && !(col_flags & TCF_INVISIBLE))
+   if(!(frm->frm_flags & FRMF_ON) && !(ray_flags & TCF_INVISIBLE))
       return;
    const I3D_bsphere &hr_bs = frm->GetHRBoundVolW().bsphere;
    if(hr_bs.radius > 0.0f){
@@ -1066,7 +1066,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
       if(TestColSphereBBox(bvol.bbox)){
 
             if(TestColSphereVisualBSphere(bvol.bsphere) &&
-               (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+               (!(vis->vis_flags & VISF_1000) || !(ray_flags & TCF_SKIP_VISF_1000))){
                switch(vis->visual_type){
                case I3D_VISUAL_LIT_OBJECT:
                case I3D_VISUAL_BILLBOARD:
@@ -1084,7 +1084,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
             }
       }
    }
-   for(I3D_frame *child = frm->first_child; child && !col_stop && col_cb_result != COLL_DONE;
+   for(I3D_frame *child = frm->first_child; child && !c_stop && col_cb_result != COLL_DONE;
       child = child->next_sibling)
       TestColSphereFrame(child);
 }
@@ -1107,9 +1107,9 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
    S_matrix m;                  //billboard: world space -> geometry space
    const S_matrix *m_inv;        //world space -> geometry space
    if(vis->vis_flags & VISF_0040){
-      loc_from = col_from;
-      loc_to = col_to;
-      loc_radius = col_radius;
+      loc_from = tc_orig;
+      loc_to = ct_dest;
+      loc_radius = test_rad;
    }else{
       if(vis->visual_type == I3D_VISUAL_BILLBOARD){
          I3D_billboard *bb = (I3D_billboard*)vis;
@@ -1119,7 +1119,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             {
                               //turned to the move, the local rotation is not used
                m.Identity();
-               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
+               m.SetDir3(S_vector(-c_dir.x, -c_dir.y, -c_dir.z), S_vector(0.0f, 1.0f, 0.0f));
                S_vector up = m(1);
                (S_vector&)m.m[0] *= bb->scale.x;
                (S_vector&)m.m[1] = m(2) * bb->scale.y;
@@ -1131,7 +1131,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             {
                               //as ProductBillMatrix, with the move as the camera
                m.Identity();
-               m.SetDir3(S_vector(-col_dir.x, -col_dir.y, -col_dir.z), S_vector(0.0f, 1.0f, 0.0f));
+               m.SetDir3(S_vector(-c_dir.x, -c_dir.y, -c_dir.z), S_vector(0.0f, 1.0f, 0.0f));
                S_vector sc = bb->GetWorldScaleVector();
                S_vector up = m(1);
                m(0) *= sc.x;
@@ -1141,31 +1141,31 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
             }
             break;
          default:
-            bb->ProductBillMatrix(col_from, &m);
+            bb->ProductBillMatrix(tc_orig, &m);
          }
          S_matrix m_world = m;
          m.Inverse(m_world);
          m_inv = &m;
       }else
          m_inv = &vis->GetInvGeoMatrix();
-      loc_from = col_from * *m_inv;
-      loc_to = col_to * *m_inv;
+      loc_from = tc_orig * *m_inv;
+      loc_to = ct_dest * *m_inv;
                               //unused (LS3D and LS3DF keep its first test as a dead store)
       dir.SetNormalized(loc_to - loc_from);
-      loc_radius = col_radius / m_inv->GetUScale();
+      loc_radius = test_rad / m_inv->GetUScale();
    }
    float radius_2 = loc_radius * loc_radius;
                               //bug: also for mirrors (their scene pointer is at the place of mesh)
    if(!((I3D_object*)vis)->mesh)
       return;
-   I3D_mesh_level *level = ((I3D_object*)vis)->mesh->lods[(vis == col_lod_frame) ? col_lod_frame_lod : col_lod];
+   I3D_mesh_level *level = ((I3D_object*)vis)->mesh->lods[(vis == curr_col_lod_frame) ? col_lod_frame_lod : curr_ct_lod];
    if(!level)
       return;
                               //positions of the vertices
    const BYTE *verts;
    int stride;
    if(vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH){
-      verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(vis == col_lod_frame ? col_lod_frame_lod : col_lod);
+      verts = (const BYTE*)((I3D_singlemesh*)vis)->GetVertices(vis == curr_col_lod_frame ? col_lod_frame_lod : curr_ct_lod);
       stride = sizeof(POS_NORM);
    }else{
       verts = (const BYTE*)level->LockVertices(MESH_LOCK_READONLY);
@@ -1256,8 +1256,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                float v = d2 * dot11 - d1 * dot12;
                if(u >= 0.0 && v >= 0.0 && u + v <= (float)fabs(dot22 * dot11 - dot12 * dot12)){
                   best_t = 0.0f;
-                  col_contact = p;
-                  if(col_flags & TCF_ANY_FACE){
+                  col_touch_pos = p;
+                  if(ray_flags & TCF_ANY_FACE){
                      done = true;
                      break;
                   }
@@ -1270,8 +1270,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                   float dist_2 = (p - q).Magnitude2();
                   if((v1 - v0).Magnitude2() >= t * t && dist_2 <= radius_2){
                      best_t = 0.0f;
-                     col_contact = q;
-                     if(col_flags & TCF_ANY_FACE){
+                     col_touch_pos = q;
+                     if(ray_flags & TCF_ANY_FACE){
                         done = true;
                         break;
                      }
@@ -1282,8 +1282,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                      dist_2 = (p - q).Magnitude2();
                      if((v1 - v2).Magnitude2() >= t * t && dist_2 <= radius_2){
                         best_t = 0.0f;
-                        col_contact = q;
-                        if(col_flags & TCF_ANY_FACE){
+                        col_touch_pos = q;
+                        if(ray_flags & TCF_ANY_FACE){
                            done = true;
                            break;
                         }
@@ -1294,8 +1294,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                         dist_2 = (p - q).Magnitude2();
                         if((v0 - v2).Magnitude2() >= t * t && dist_2 <= radius_2){
                            best_t = 0.0f;
-                           col_contact = q;
-                           if(col_flags & TCF_ANY_FACE){
+                           col_touch_pos = q;
+                           if(ray_flags & TCF_ANY_FACE){
                               done = true;
                               break;
                            }
@@ -1368,8 +1368,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                if(u >= 0.0 && v >= 0.0 && u + v <= (float)fabs(dot22 * dot11 - dot12 * dot12)){
                   if(best_t > move_t){
                      best_t = move_t;
-                     col_contact = p;
-                     if(col_flags & TCF_ANY_FACE){
+                     col_touch_pos = p;
+                     if(ray_flags & TCF_ANY_FACE){
                         done = true;
                         break;
                      }
@@ -1388,8 +1388,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                   if(e.Dot(e) >= t && dist_2 <= radius_2){
                      if(best_t > move_t){
                         best_t = move_t;
-                        col_contact = q;
-                        if(col_flags & TCF_ANY_FACE){
+                        col_touch_pos = q;
+                        if(ray_flags & TCF_ANY_FACE){
                            done = true;
                            break;
                         }
@@ -1404,8 +1404,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                      if(t <= (v1 - v2).Magnitude2() && dist_2 <= radius_2){
                         if(best_t > move_t){
                            best_t = move_t;
-                           col_contact = q;
-                           if(col_flags & TCF_ANY_FACE){
+                           col_touch_pos = q;
+                           if(ray_flags & TCF_ANY_FACE){
                               done = true;
                               break;
                            }
@@ -1418,8 +1418,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                         t *= t;
                         if(t <= (v0 - v2).Magnitude2() && dist_2 <= radius_2 && best_t > move_t){
                            best_t = move_t;
-                           col_contact = q;
-                           if(col_flags & TCF_ANY_FACE){
+                           col_touch_pos = q;
+                           if(ray_flags & TCF_ANY_FACE){
                               done = true;
                               break;
                            }
@@ -1438,13 +1438,13 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
       return;
                               //bug: m_inv (world -> geometry space) again instead of the geometry's matrix
    if(!(vis->vis_flags & VISF_0040))
-      col_contact = col_contact * *m_inv;
-   float dist_2 = (col_contact - col_from).Magnitude2();
-   if(col_cb && (col_cb_result = (*col_cb)(zero_vec, (float)sqrt(dist_2), vis, col_cb_user)) >= COLL_IGNORE)
+      col_touch_pos = col_touch_pos * *m_inv;
+   float dist_2 = (col_touch_pos - tc_orig).Magnitude2();
+   if(col_callback && (col_cb_result = (*col_callback)(zero_vec, (float)sqrt(dist_2), vis, cd_cb_user)) >= COLL_IGNORE)
       return;
-   if(col_hit_dist_2 > dist_2){
-      col_hit_dist_2 = dist_2;
-      col_hit_pos = col_contact;
+   if(col_best_dist_2 > dist_2){
+      col_best_dist_2 = dist_2;
+      col_found_point = col_touch_pos;
       col_hit_frm = vis;
    }
 }
@@ -1455,31 +1455,31 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
 I3D_frame *I3D_scene::TestColSphereHierarchy(const S_vector &from, const S_vector &dir, float radius, I3D_frame *frm,
    unsigned int flags, S_vector *hit_pos, I3D_frame *special_frm, COLL_ENUMPROC *cb) const{
 
-   col_from = from;
-   col_dir.SetNormalized(dir);
-   col_dir_len = (float)sqrt(col_dir_len_2 = dir.Square());
-   col_to = from + dir;
+   tc_orig = from;
+   c_dir.SetNormalized(dir);
+   curr_col_dir_len = (float)sqrt(ct_dir_len_2 = dir.Square());
+   ct_dest = from + dir;
                               //bug: the box is not larger by the radius across the move
-   col_bbox.min = from - col_dir * radius;
+   col_bbox.min = from - c_dir * radius;
    col_bbox.max = col_bbox.min;
-   col_bbox.Absorb(col_to + col_dir * radius);
-   col_radius = radius;
+   col_bbox.Absorb(ct_dest + c_dir * radius);
+   test_rad = radius;
    col_hit_frm = NULL;
-   col_hit_dist_2 = 1e16f;
-   col_flags = flags;
-   col_cb = cb;
+   col_best_dist_2 = 1e16f;
+   ray_flags = flags;
+   col_callback = cb;
    col_cb_result = COLL_OK;
-   col_cb_user = NULL;
-   col_scene = (I3D_scene*)this;
+   cd_cb_user = NULL;
+   col_scn = (I3D_scene*)this;
    if(flags & TCF_EXCLUDE_FRAME)
-      col_skip_frame = special_frm;
+      col_excl_frame = special_frm;
    else{
       col_skip_visual = special_frm;
-      col_skip_frame = NULL;
+      col_excl_frame = NULL;
    }
    TestColSphereFrame(frm);
    if(col_hit_frm && hit_pos)
-      *hit_pos = col_hit_pos;
+      *hit_pos = col_found_point;
    return col_hit_frm;
 }
 
@@ -1507,28 +1507,28 @@ void I3D_bbox::Absorb(const S_vector &v){
 I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &dir, float radius, I3D_visual *vis,
    unsigned int flags, S_vector *hit_pos) const{
 
-   col_from = from;
-   col_dir.SetNormalized(dir);
-   col_dir_len = (float)sqrt(col_dir_len_2 = dir.Square());
-   col_to = from + dir;
+   tc_orig = from;
+   c_dir.SetNormalized(dir);
+   curr_col_dir_len = (float)sqrt(ct_dir_len_2 = dir.Square());
+   ct_dest = from + dir;
                               //bug: the box is not larger by the radius across the move
-   col_bbox.min = from - col_dir * radius;
+   col_bbox.min = from - c_dir * radius;
    col_bbox.max = col_bbox.min;
-   const S_vector &radius_dir = col_dir * radius;
-   col_bbox.Absorb(col_to + radius_dir);
-   col_radius = radius;
+   const S_vector &radius_dir = c_dir * radius;
+   col_bbox.Absorb(ct_dest + radius_dir);
+   test_rad = radius;
    col_hit_frm = NULL;
-   col_hit_dist_2 = 1e16f;
-   col_flags = flags;
-   col_cb = NULL;
+   col_best_dist_2 = 1e16f;
+   ray_flags = flags;
+   col_callback = NULL;
    col_cb_result = COLL_OK;
-   col_cb_user = NULL;
-   col_scene = (I3D_scene*)this;
+   cd_cb_user = NULL;
+   col_scn = (I3D_scene*)this;
    if(!(vis->frm_flags & FRMF_ON) && !(flags & TCF_INVISIBLE))
       return NULL;
    const I3D_bvolume &bvol = vis->GetBoundVolW();
    if(TestColSphereBBox(bvol.bbox) && TestColSphereBSphere(bvol.bsphere) &&
-      (!(vis->vis_flags & VISF_1000) || !(col_flags & TCF_SKIP_VISF_1000))){
+      (!(vis->vis_flags & VISF_1000) || !(ray_flags & TCF_SKIP_VISF_1000))){
 
       switch(vis->GetVisualType()){
       case I3D_VISUAL_LIT_OBJECT:
@@ -1545,7 +1545,7 @@ I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &
       }
    }
    if(col_hit_frm && hit_pos)
-      *hit_pos = col_hit_pos;
+      *hit_pos = col_found_point;
    return col_hit_frm;
 }
 

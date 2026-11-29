@@ -140,3 +140,32 @@ void I3D_visual::SetBoundVolume(const I3D_bvolume &bvol){
 }
 
 //----------------------------
+                              //not inline: LS3DF folds NumLevels with strmbase's plain functions (a plain function
+                              // and an inline copy never fold) and has SetWeight, GetWeight at the end of this object
+// LS3DF 0x10087520
+int I3D_void_interface::NumLevels() const{
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x10087520
+int I3D_void_interface::NumRegions() const{
+   return 0;
+}
+
+//----------------------------
+
+// LS3DF 0x1005a760
+LS3D_RESULT I3D_void_interface::SetWeight(int, int, float){
+   return I3DERR_GENERIC;
+}
+
+//----------------------------
+
+// LS3DF 0x1005a770
+float I3D_void_interface::GetWeight(int, int) const{
+   return 0.0f;
+}
+
+//----------------------------

@@ -624,6 +624,36 @@ LS3D_RESULT I3D_scene::DeleteMirror(I3D_mirror *const mir){
 }
 
 //----------------------------
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header's zero_vec initializer comes after SetBackdropRange as in LS3DF (the
+                              // original has ~1.1K more IL before it; docs/layout-matching.md)
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 
 // LS3DF 0x1004a840
 void I3D_scene::SetBackdropRange(float range_n, float range_f){
@@ -1555,60 +1585,6 @@ bool I3D_scene::TestVisibility(I3D_frame *frm, I3D_camera *cam){
    if(fp.normals[4].x * pos.x + fp.normals[4].y * pos.y + fp.normals[4].z * pos.z + fp.d[4] < radius)
       return false;
    return true;
-}
-
-//----------------------------
-
-// LS3DF 0x1004e970
-void I3D_scene::Update(){
-}
-
-//----------------------------
-
-                              //LS3DF's SetCallback (I3D_frame version) and unknown_108 are the same code (folded
-                              // by the linker)
-// LS3DF 0x1004e980
-void I3D_scene::SetDir(const S_vector &dir, float roll){
-}
-
-//----------------------------
-                              //LS3DF has no own code: folded with SetDir (same code)
-// LS3DF 0x1004e980
-void I3D_scene::SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask){
-}
-
-//----------------------------
-                              //LS3DF has no own code: folded with I3D_frame::Tick (same code)
-// LS3DF 0x10005240
-void I3D_scene::SetOn(bool on){
-}
-
-//----------------------------
-
-                              //LS3DF's Duplicate is the same code (folded by the linker)
-// LS3DF 0x1004e990
-LS3D_RESULT I3D_scene::SetName(const char *name){
-   return I3D_OK;
-}
-
-//----------------------------
-                              //LS3DF has no own code: folded with SetName (same code)
-// LS3DF 0x1004e990
-LS3D_RESULT I3D_scene::Duplicate(I3D_frame *const src){
-   return I3D_OK;
-}
-
-//----------------------------
-
-// LS3DF 0x1004e9a0
-LS3D_RESULT I3D_scene::LinkTo(I3D_frame *frm, unsigned int flags){
-   return I3DERR_UNSUPPORTED;
-}
-
-//----------------------------
-                              //LS3DF has no own code: folded with SetDir (same code)
-// LS3DF 0x1004e980
-void I3D_scene::unknown_108(unsigned int, unsigned int){
 }
 
 //----------------------------

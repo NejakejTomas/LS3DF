@@ -155,22 +155,22 @@ extern unsigned int RenderNumber;   //I3d_driver.cpp
 extern float FOVDistCorrection2;    //render.cpp (LS3D name)
 extern const S_matrix *pViewProjMatrix;   //render.cpp (LS3D name)
 
-static float ctp_near_range;   //LS3DF 0x101b43ec, near and far range of the current mode
+static float ctp_front_range;   //LS3DF 0x101b43ec, near and far range of the current mode (hash-fitted name)
 static float ctp_view_d;       //LS3DF 0x101b43f0, distance of the view plane
-static float ctp_plane_d[4];   //LS3DF 0x101b43f4, distances of the four side planes
-static bool ctp_far_portal;    //LS3DF 0x101b4404, the portal is small or far: only the sectors are culled
-static I3D_portal *ctp_portal; //LS3DF 0x101b4408, portal the camera looks through, NULL = none
-static float ctp_far_range;    //LS3DF 0x101b440c
+static float portal_plane_d[4];   //LS3DF 0x101b43f4, distances of the four side planes (hash-fitted name)
+static bool ctp_far_port;    //LS3DF 0x101b4404, the portal is small or far: only the sectors are culled (hash-fitted name)
+static I3D_portal *curr_ctp_port; //LS3DF 0x101b4408, portal the camera looks through, NULL = none (hash-fitted name)
+static float cull_far_range;    //LS3DF 0x101b440c (hash-fitted name)
 static I3D_sector *sector_stack[SECTOR_STACK_SIZE];   //LS3DF 0x101b4410, sectors being parsed
-static unsigned int ctp_mode;  //LS3DF 0x101b45a0, CTP_MODE_...
+static unsigned int ctpmode;  //LS3DF 0x101b45a0, CTP_MODE_... (hash-fitted name)
                               //LS3DF has one empty dynamic initializer here (a static with an empty constructor);
                               // the only static that fits is this one, so it is an S_vector (a guess)
-// LS3DF 0x10041de0 `dynamic initializer for 'ctp_view_n''
-static S_vector ctp_view_n;    //LS3DF 0x101b45a4, normal of the view plane
-static float ctp_plane_n[4][3];   //LS3DF 0x101b45b0, normals of the four side planes
-static I3D_sector *ctp_sector; //LS3DF 0x101b45e0, sector whose visible list gets the frames
-static I3D_sector **sector_stack_top;  //LS3DF 0x101b45e4
-static bool sector_stack_overflow;     //LS3DF 0x101b45e8
+// LS3DF 0x10041de0 `dynamic initializer for 'ctp_cam_n''
+static S_vector ctp_cam_n;    //LS3DF 0x101b45a4, normal of the view plane (hash-fitted name)
+static float portal_pln_n[4][3];   //LS3DF 0x101b45b0, normals of the four side planes (hash-fitted name)
+static I3D_sector *prt_sector; //LS3DF 0x101b45e0, sector whose visible list gets the frames (hash-fitted name)
+static I3D_sector **sect_stack_pos;  //LS3DF 0x101b45e4 (hash-fitted name)
+static bool sector_stack_over;     //LS3DF 0x101b45e8 (hash-fitted name)
 
 //----------------------------
                               //first pass on the frames under 'root' in this frame: test them against the view
@@ -224,7 +224,7 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
          continue;
       S_vector pos = frm->GetHRBoundVolW().bsphere.pos;
       float radius = frm->hr_bound_w.bsphere.radius;
-      float view_dist = ctp_view_n.x * pos.x + ctp_view_n.y * pos.y + ctp_view_n.z * pos.z + ctp_view_d;
+      float view_dist = ctp_cam_n.x * pos.x + ctp_cam_n.y * pos.y + ctp_cam_n.z * pos.z + ctp_view_d;
       if(frm->type == FRAME_VISUAL){
          float depth = view_dist + 10000.0f;
          if(depth < 0.0f)
@@ -232,28 +232,28 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
          else
             ((I3D_visual*)frm)->view_depth = depth * 1000.0f;
       }
-      if(view_dist + radius < ctp_near_range)
+      if(view_dist + radius < ctp_front_range)
          continue;
-      if(view_dist - ctp_near_range <= radius)
+      if(view_dist - ctp_front_range <= radius)
          frm->frm_flags |= FRMF_CLIP;
-      if(view_dist - radius > ctp_far_range)
+      if(view_dist - radius > cull_far_range)
          continue;
-      if(ctp_far_range - view_dist <= radius)
+      if(cull_far_range - view_dist <= radius)
          frm->frm_flags |= FRMF_CLIP;
-      if(!ctp_portal){
+      if(!curr_ctp_port){
                               //the side planes: if the sphere is in, set FRMF_CLIP when it crosses a frustum
                               // plane, mark it visible in this frame and add a visual to the visible list of
-                              // ctp_sector (the same code in CTP_EnumProc, as in LS3D and LS3DF)
-         float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
+                              // prt_sector (the same code in CTP_EnumProc, as in LS3D and LS3DF)
+         float d0 = portal_pln_n[0][0] * pos.x + portal_pln_n[0][1] * pos.y + portal_pln_n[0][2] * pos.z + portal_plane_d[0];
          if((d0 > -radius) == false)
             continue;
-         float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
+         float d1 = portal_pln_n[1][0] * pos.x + portal_pln_n[1][1] * pos.y + portal_pln_n[1][2] * pos.z + portal_plane_d[1];
          if((d1 > -radius) == false)
             continue;
-         float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
+         float d2 = portal_pln_n[2][0] * pos.x + portal_pln_n[2][1] * pos.y + portal_pln_n[2][2] * pos.z + portal_plane_d[2];
          if((d2 > -radius) == false)
             continue;
-         float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
+         float d3 = portal_pln_n[3][0] * pos.x + portal_pln_n[3][1] * pos.y + portal_pln_n[3][2] * pos.z + portal_plane_d[3];
          if((d3 > -radius) == false)
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
@@ -300,13 +300,13 @@ crossed3:
             if(clip & 1){
                float d;
                __asm{
-                  fld ctp_plane_n[0]
+                  fld portal_pln_n[0]
                   fmul bb_min.x
-                  fld ctp_plane_n[4]
+                  fld portal_pln_n[4]
                   fmul bb_min.y
-                  fld ctp_plane_n[8]
+                  fld portal_pln_n[8]
                   fmul bb_min.z
-                  fld ctp_plane_d[0]
+                  fld portal_plane_d[0]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -314,7 +314,7 @@ crossed3:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p0_pop0
-                  fld ctp_plane_n[8]
+                  fld portal_pln_n[8]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -323,7 +323,7 @@ crossed3:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p0_pop1
-                  fld ctp_plane_n[4]
+                  fld portal_pln_n[4]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -337,7 +337,7 @@ crossed3:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p0_pop2
-                  fld ctp_plane_n[0]
+                  fld portal_pln_n[0]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -384,13 +384,13 @@ p0_done:
             if(clip & 2){
                float d;
                __asm{
-                  fld ctp_plane_n[12]
+                  fld portal_pln_n[12]
                   fmul bb_min.x
-                  fld ctp_plane_n[16]
+                  fld portal_pln_n[16]
                   fmul bb_min.y
-                  fld ctp_plane_n[20]
+                  fld portal_pln_n[20]
                   fmul bb_min.z
-                  fld ctp_plane_d[4]
+                  fld portal_plane_d[4]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -398,7 +398,7 @@ p0_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p1_pop0
-                  fld ctp_plane_n[20]
+                  fld portal_pln_n[20]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -407,7 +407,7 @@ p0_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p1_pop1
-                  fld ctp_plane_n[16]
+                  fld portal_pln_n[16]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -421,7 +421,7 @@ p0_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p1_pop2
-                  fld ctp_plane_n[12]
+                  fld portal_pln_n[12]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -468,13 +468,13 @@ p1_done:
             if(clip & 4){
                float d;
                __asm{
-                  fld ctp_plane_n[24]
+                  fld portal_pln_n[24]
                   fmul bb_min.x
-                  fld ctp_plane_n[28]
+                  fld portal_pln_n[28]
                   fmul bb_min.y
-                  fld ctp_plane_n[32]
+                  fld portal_pln_n[32]
                   fmul bb_min.z
-                  fld ctp_plane_d[8]
+                  fld portal_plane_d[8]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -482,7 +482,7 @@ p1_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p2_pop0
-                  fld ctp_plane_n[32]
+                  fld portal_pln_n[32]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -491,7 +491,7 @@ p1_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p2_pop1
-                  fld ctp_plane_n[28]
+                  fld portal_pln_n[28]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -505,7 +505,7 @@ p1_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p2_pop2
-                  fld ctp_plane_n[24]
+                  fld portal_pln_n[24]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -552,13 +552,13 @@ p2_done:
             if(clip & 8){
                float d;
                __asm{
-                  fld ctp_plane_n[36]
+                  fld portal_pln_n[36]
                   fmul bb_min.x
-                  fld ctp_plane_n[40]
+                  fld portal_pln_n[40]
                   fmul bb_min.y
-                  fld ctp_plane_n[44]
+                  fld portal_pln_n[44]
                   fmul bb_min.z
-                  fld ctp_plane_d[12]
+                  fld portal_plane_d[12]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -566,7 +566,7 @@ p2_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p3_pop0
-                  fld ctp_plane_n[44]
+                  fld portal_pln_n[44]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -575,7 +575,7 @@ p2_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p3_pop1
-                  fld ctp_plane_n[40]
+                  fld portal_pln_n[40]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -589,7 +589,7 @@ p2_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p3_pop2
-                  fld ctp_plane_n[36]
+                  fld portal_pln_n[36]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -637,7 +637,7 @@ p3_done:
                continue;
          }
          clip = 0;
-         if(!ctp_portal){
+         if(!curr_ctp_port){
                               //as LS3DF: this chain pops radius into a dummy, the first one with fstp st(0)
             float fpu_pop;
             __asm{
@@ -675,7 +675,7 @@ near_plane3:
                               // read other camera data (original bug, also in LS3D and LS3DF)
             const S_frustum_normal (*normals)[5];
             const float (*d)[5];
-            switch(ctp_mode){
+            switch(ctpmode){
             case CTP_MODE_BACKDROP:
                normals = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals;
                d = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d;
@@ -700,9 +700,9 @@ near_plane3:
          frm->frm_flags |= clip;
          frm->last_render = RenderNumber;
          if(frm->type == FRAME_VISUAL){
-            ctp_sector->last_visible->next_visible = frm;
+            prt_sector->last_visible->next_visible = frm;
             frm->next_visible = NULL;
-            ctp_sector->last_visible = frm;
+            prt_sector->last_visible = frm;
          }
       }else
          frm->frm_flags |= FRMF_IN_VIEW;
@@ -758,7 +758,7 @@ near_plane3:
                               // and pass the side planes
 // LS3DF 0x10043000
 void __fastcall CTP_EnumProc(I3D_frame *root){
-   if(!ctp_portal)
+   if(!curr_ctp_port)
       return;
    for(I3D_frame *frm = root->first_child; frm; frm = frm->next_sibling){
       if(frm->last_render != RenderNumber){
@@ -767,16 +767,16 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
          S_vector pos = frm->GetHRBoundVolW().bsphere.pos;
          float radius = frm->hr_bound_w.bsphere.radius;
                               //the side planes (the same code as in CTP_EnumProcFirst)
-         float d0 = ctp_plane_n[0][0] * pos.x + ctp_plane_n[0][1] * pos.y + ctp_plane_n[0][2] * pos.z + ctp_plane_d[0];
+         float d0 = portal_pln_n[0][0] * pos.x + portal_pln_n[0][1] * pos.y + portal_pln_n[0][2] * pos.z + portal_plane_d[0];
          if((d0 > -radius) == false)
             continue;
-         float d1 = ctp_plane_n[1][0] * pos.x + ctp_plane_n[1][1] * pos.y + ctp_plane_n[1][2] * pos.z + ctp_plane_d[1];
+         float d1 = portal_pln_n[1][0] * pos.x + portal_pln_n[1][1] * pos.y + portal_pln_n[1][2] * pos.z + portal_plane_d[1];
          if((d1 > -radius) == false)
             continue;
-         float d2 = ctp_plane_n[2][0] * pos.x + ctp_plane_n[2][1] * pos.y + ctp_plane_n[2][2] * pos.z + ctp_plane_d[2];
+         float d2 = portal_pln_n[2][0] * pos.x + portal_pln_n[2][1] * pos.y + portal_pln_n[2][2] * pos.z + portal_plane_d[2];
          if((d2 > -radius) == false)
             continue;
-         float d3 = ctp_plane_n[3][0] * pos.x + ctp_plane_n[3][1] * pos.y + ctp_plane_n[3][2] * pos.z + ctp_plane_d[3];
+         float d3 = portal_pln_n[3][0] * pos.x + portal_pln_n[3][1] * pos.y + portal_pln_n[3][2] * pos.z + portal_plane_d[3];
          if((d3 > -radius) == false)
             continue;
                               //'clip': first the bits of the planes the sphere crosses (the box must be in
@@ -825,13 +825,13 @@ crossed3:
             if(clip & 1){
                float d;
                __asm{
-                  fld ctp_plane_n[0]
+                  fld portal_pln_n[0]
                   fmul bb_min.x
-                  fld ctp_plane_n[4]
+                  fld portal_pln_n[4]
                   fmul bb_min.y
-                  fld ctp_plane_n[8]
+                  fld portal_pln_n[8]
                   fmul bb_min.z
-                  fld ctp_plane_d[0]
+                  fld portal_plane_d[0]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -839,7 +839,7 @@ crossed3:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p0_pop0
-                  fld ctp_plane_n[8]
+                  fld portal_pln_n[8]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -848,7 +848,7 @@ crossed3:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p0_pop1
-                  fld ctp_plane_n[4]
+                  fld portal_pln_n[4]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -862,7 +862,7 @@ crossed3:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p0_pop2
-                  fld ctp_plane_n[0]
+                  fld portal_pln_n[0]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -909,13 +909,13 @@ p0_done:
             if(clip & 2){
                float d;
                __asm{
-                  fld ctp_plane_n[12]
+                  fld portal_pln_n[12]
                   fmul bb_min.x
-                  fld ctp_plane_n[16]
+                  fld portal_pln_n[16]
                   fmul bb_min.y
-                  fld ctp_plane_n[20]
+                  fld portal_pln_n[20]
                   fmul bb_min.z
-                  fld ctp_plane_d[4]
+                  fld portal_plane_d[4]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -923,7 +923,7 @@ p0_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p1_pop0
-                  fld ctp_plane_n[20]
+                  fld portal_pln_n[20]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -932,7 +932,7 @@ p0_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p1_pop1
-                  fld ctp_plane_n[16]
+                  fld portal_pln_n[16]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -946,7 +946,7 @@ p0_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p1_pop2
-                  fld ctp_plane_n[12]
+                  fld portal_pln_n[12]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -993,13 +993,13 @@ p1_done:
             if(clip & 4){
                float d;
                __asm{
-                  fld ctp_plane_n[24]
+                  fld portal_pln_n[24]
                   fmul bb_min.x
-                  fld ctp_plane_n[28]
+                  fld portal_pln_n[28]
                   fmul bb_min.y
-                  fld ctp_plane_n[32]
+                  fld portal_pln_n[32]
                   fmul bb_min.z
-                  fld ctp_plane_d[8]
+                  fld portal_plane_d[8]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -1007,7 +1007,7 @@ p1_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p2_pop0
-                  fld ctp_plane_n[32]
+                  fld portal_pln_n[32]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -1016,7 +1016,7 @@ p1_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p2_pop1
-                  fld ctp_plane_n[28]
+                  fld portal_pln_n[28]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -1030,7 +1030,7 @@ p1_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p2_pop2
-                  fld ctp_plane_n[24]
+                  fld portal_pln_n[24]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -1077,13 +1077,13 @@ p2_done:
             if(clip & 8){
                float d;
                __asm{
-                  fld ctp_plane_n[36]
+                  fld portal_pln_n[36]
                   fmul bb_min.x
-                  fld ctp_plane_n[40]
+                  fld portal_pln_n[40]
                   fmul bb_min.y
-                  fld ctp_plane_n[44]
+                  fld portal_pln_n[44]
                   fmul bb_min.z
-                  fld ctp_plane_d[12]
+                  fld portal_plane_d[12]
                   fadd st, st(3)
                   fadd st, st(2)
                   fadd st, st(1)
@@ -1091,7 +1091,7 @@ p2_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p3_pop0
-                  fld ctp_plane_n[44]
+                  fld portal_pln_n[44]
                   fmul bb_max.z
                   fsub st, st(2)
                   fxch st(1)
@@ -1100,7 +1100,7 @@ p2_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p3_pop1
-                  fld ctp_plane_n[40]
+                  fld portal_pln_n[40]
                   fmul bb_max.y
                   fsub st, st(4)
                   fxch st(1)
@@ -1114,7 +1114,7 @@ p2_done:
                   mov eax, d
                   cmp eax, 0x80000000
                   jbe p3_pop2
-                  fld ctp_plane_n[36]
+                  fld portal_pln_n[36]
                   fmul bb_max.x
                   fsub st, st(6)
                   fxch st(1)
@@ -1162,7 +1162,7 @@ p3_done:
                continue;
          }
          clip = 0;
-         if(!ctp_portal){
+         if(!curr_ctp_port){
             __asm{
                fld radius
                fcom d0
@@ -1198,7 +1198,7 @@ near_plane3:
                               // read other camera data (original bug, also in LS3D and LS3DF)
             const S_frustum_normal (*normals)[5];
             const float (*d)[5];
-            switch(ctp_mode){
+            switch(ctpmode){
             case CTP_MODE_BACKDROP:
                normals = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals;
                d = &pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d;
@@ -1223,13 +1223,13 @@ near_plane3:
          frm->frm_flags |= clip;
          frm->last_render = RenderNumber;
          if(frm->type == FRAME_VISUAL){
-            ctp_sector->last_visible->next_visible = frm;
+            prt_sector->last_visible->next_visible = frm;
             frm->next_visible = NULL;
-            ctp_sector->last_visible = frm;
+            prt_sector->last_visible = frm;
          }
       }
                               //through a small or far portal only the direct children of sectors are tested
-      if(frm->first_child && (!ctp_far_portal ||
+      if(frm->first_child && (!ctp_far_port ||
          (frm->parent->type == FRAME_SECTOR && !(((I3D_sector*)frm->parent)->sct_flags & SCTF_0100))))
          CTP_EnumProc(frm);
    }
@@ -1241,8 +1241,8 @@ near_plane3:
                               // sector that are in view
 // LS3DF 0x100437f0
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
-   ctp_portal = prt;
-   ctp_mode = mode;
+   curr_ctp_port = prt;
+   ctpmode = mode;
    float half_x = pCurrentCamera->near_half_x * 100.0f;
    float half_y = pCurrentCamera->near_half_y * 100.0f;
    float near_z = pCurrentCamera->range_n * 100.0f;
@@ -1348,29 +1348,29 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
          if(mode != CTP_MODE_NEAR){
             cam_pos = pCurrentCamera->GetMatrix()(3);
                               //whole-vector copy as LS3DF (S_frustum_normal is plain floats, I3d_camera.h)
-            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+            ctp_cam_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
             ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
-            ctp_near_range = pCurrentCamera->range_n;
-            ctp_far_range = pCurrentCamera->range_f;
+            ctp_front_range = pCurrentCamera->range_n;
+            cull_far_range = pCurrentCamera->range_f;
          }else{
             cam_pos = pCurrentCamera->GetMatrix()(3);
-            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
+            ctp_cam_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
             ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
-            ctp_near_range = pCurrentCamera->near_range_n;
-            ctp_far_range = pCurrentCamera->near_range_f;
+            ctp_front_range = pCurrentCamera->near_range_n;
+            cull_far_range = pCurrentCamera->near_range_f;
          }
       }else{
          cam_pos = S_vector(0.0f, 0.0f, 0.0f);
-         ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0];
+         ctp_cam_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0];
          ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d[0];
-         ctp_near_range = ((I3D_sector*)frm)->scene->backdrop_range_n;
-         ctp_far_range = ((I3D_sector*)frm)->scene->backdrop_range_f;
+         ctp_front_range = ((I3D_sector*)frm)->scene->backdrop_range_n;
+         cull_far_range = ((I3D_sector*)frm)->scene->backdrop_range_f;
       }
    }else{
                               //a portal smaller than 10 pixels in both directions
       if(prt->clip_max.x - prt->clip_min.x < 2.0f / (float)pGlobalIGraph->Scrn_sx() * 10.0f &&
          prt->clip_max.y - prt->clip_min.y < 2.0f / (float)pGlobalIGraph->Scrn_sy() * 10.0f)
-         ctp_far_portal = true;
+         ctp_far_port = true;
       S_matrix m;
       if(mode == CTP_MODE_BACKDROP)
          m = pCurrentCamera->inv_view_matrix_backdrop;
@@ -1515,39 +1515,39 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
          if(mode != CTP_MODE_NEAR){
             cam_pos = pCurrentCamera->GetMatrix()(3);
                               //whole-vector copy as LS3DF (S_frustum_normal is plain floats, I3d_camera.h)
-            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+            ctp_cam_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
             ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
-            ctp_near_range = pCurrentCamera->range_n;
-            ctp_far_range = pCurrentCamera->range_f;
+            ctp_front_range = pCurrentCamera->range_n;
+            cull_far_range = pCurrentCamera->range_f;
          }else{
             cam_pos = pCurrentCamera->GetMatrix()(3);
-            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
+            ctp_cam_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
             ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
-            ctp_near_range = pCurrentCamera->near_range_n;
-            ctp_far_range = pCurrentCamera->near_range_f;
+            ctp_front_range = pCurrentCamera->near_range_n;
+            cull_far_range = pCurrentCamera->near_range_f;
          }
       }else{
          cam_pos = S_vector(0.0f, 0.0f, 0.0f);
-         ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0];
+         ctp_cam_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0];
          ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d[0];
-         ctp_near_range = ((I3D_sector*)frm)->scene->backdrop_range_n;
-         ctp_far_range = ((I3D_sector*)frm)->scene->backdrop_range_f;
+         ctp_front_range = ((I3D_sector*)frm)->scene->backdrop_range_n;
+         cull_far_range = ((I3D_sector*)frm)->scene->backdrop_range_f;
       }
    }
                               //side planes through the camera and two corners each
    S_plane pl;
    pl = S_plane(cam_pos, c3, c0);
-   *(S_vector*)ctp_plane_n[0] = pl.normal;
-   ctp_plane_d[0] = pl.d;
+   *(S_vector*)portal_pln_n[0] = pl.normal;
+   portal_plane_d[0] = pl.d;
    pl = S_plane(cam_pos, c2, c1);
-   *(S_vector*)ctp_plane_n[1] = pl.normal;
-   ctp_plane_d[1] = pl.d;
+   *(S_vector*)portal_pln_n[1] = pl.normal;
+   portal_plane_d[1] = pl.d;
    pl = S_plane(cam_pos, c1, c3);
-   *(S_vector*)ctp_plane_n[2] = pl.normal;
-   ctp_plane_d[2] = pl.d;
+   *(S_vector*)portal_pln_n[2] = pl.normal;
+   portal_plane_d[2] = pl.d;
    pl = S_plane(cam_pos, c0, c2);
-   *(S_vector*)ctp_plane_n[3] = pl.normal;
-   ctp_plane_d[3] = pl.d;
+   *(S_vector*)portal_pln_n[3] = pl.normal;
+   portal_plane_d[3] = pl.d;
    if(!(((I3D_sector*)frm)->sct_flags & SCTF_FIRST_PASS)){
       CTP_EnumProcFirst(frm);
       ((I3D_sector*)frm)->sct_flags |= SCTF_FIRST_PASS;
@@ -1558,7 +1558,7 @@ void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mod
 //----------------------------
                               //cull the frames of a sector with a new visible list (LS3D name; inline in LS3DF)
 inline void __fastcall CullThruPortal_First(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
-   ctp_sector = (I3D_sector*)frm;
+   prt_sector = (I3D_sector*)frm;
    ((I3D_sector*)frm)->last_visible = frm;
    CullThruPortal(frm, prt, mode);
 }
@@ -1766,22 +1766,22 @@ void __fastcall ParsePortalsInSector(I3D_sector *sct, I3D_portal *prt){
       if(dist_sq > prt->radius * prt->radius + pCurrentCamera->range_f * pCurrentCamera->range_f * 1.2)
          return;
    }
-   ctp_far_portal = false;
+   ctp_far_port = false;
    if(prt){
       if(prt->far_dist > 0.0f){
          S_vector dir = prt->center - *(const S_vector*)pCurrentCamera->GetMatrix().m[3];
          if(dir.Square() / FOVDistCorrection2 > prt->far_dist){
             if(prt->prt_flags & PRTF_0010)
                return;
-            ctp_far_portal = true;
+            ctp_far_port = true;
          }
       }
       prt->prt_flags |= PRTF_VISITED;
                               //a portal into a sector that is being parsed: the sectors between can't use
                               // their occluders
-      if(!prt->connect_portal && prt->connect_sector == sct && sector_stack_top < sector_stack + SECTOR_STACK_SIZE &&
-         sector_stack_top > sector_stack){
-         I3D_sector **s = sector_stack_top;
+      if(!prt->connect_portal && prt->connect_sector == sct && sect_stack_pos < sector_stack + SECTOR_STACK_SIZE &&
+         sect_stack_pos > sector_stack){
+         I3D_sector **s = sect_stack_pos;
          do{
             --s;
             if(*s == sct)
@@ -1793,16 +1793,16 @@ void __fastcall ParsePortalsInSector(I3D_sector *sct, I3D_portal *prt){
    if(sct->sct_flags & SCTF_PARSING)
       return;
    sct->sct_flags |= SCTF_VISIBLE | SCTF_PARSING;
-   if(sector_stack_top < sector_stack + SECTOR_STACK_SIZE)
-      *sector_stack_top++ = sct;
+   if(sect_stack_pos < sector_stack + SECTOR_STACK_SIZE)
+      *sect_stack_pos++ = sct;
    else
-      sector_stack_overflow = true;
+      sector_stack_over = true;
    if(!(sct->sct_flags & SCTF_FIRST_PASS)){
       sct->next_visible = NULL;
       CullThruPortal_First(sct, prt, CTP_MODE_NORMAL);
       OCCL_PrepareSector2(sct);
    }else{
-      ctp_sector = sct;
+      prt_sector = sct;
       CullThruPortal(sct, prt, CTP_MODE_NORMAL);
    }
                               //the portals the camera looks through: the sector's portals from the front, the
@@ -1821,7 +1821,7 @@ void __fastcall ParsePortalsInSector(I3D_sector *sct, I3D_portal *prt){
       if(!p->connect_portal && cam_pos.Dot(p->plane.normal) + p->plane.d < 0.0f && !(p->prt_flags & PRTF_OCCLUDED))
          ParsePortal(prt, p, true);
    }
-   --sector_stack_top;
+   --sect_stack_pos;
    sct->sct_flags ^= SCTF_PARSING;
 }
 
@@ -1928,8 +1928,8 @@ void __fastcall UpdatePortalInterconnection(I3D_scene *scn){
 //----------------------------
                               //parse the sectors from 'sct' (LS3D name; inline in LS3DF)
 inline void __fastcall ParsePortalsInSector_Begin(I3D_sector *sct){
-   sector_stack_overflow = false;
-   sector_stack_top = sector_stack;
+   sector_stack_over = false;
+   sect_stack_pos = sector_stack;
    ParsePortalsInSector(sct, NULL);
 }
 

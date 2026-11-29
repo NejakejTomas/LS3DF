@@ -6,6 +6,49 @@
 #define __I3D_INTERPOLATOR_H
 
 #include <string.h>
+                              //invented, never compiled: front-end (IL) size before the precompiled headers
+                              // zero_vec, so that its header initializer comes after SetPose(const char*, I3D_pose*) as in LS3DF (docs/layout-matching.md, "padding")
+inline void LayoutPadInterpolator(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
 #include "LS3D.h"
 #include "C_list.h"
 #include "I3D\I3d_math.h"
@@ -71,21 +114,12 @@ class I3D_interpolator{
    I3D_IPolSet *ipol_set;     //+0xf0, its set (stages)
 
 //----------------------------
-// No pose, no keys, no frame (LS3D has it out of line; inlined in LS3DF's I3D_IPolSet::GetFrameInterpolator).
-   I3D_interpolator(I3D_IPolSet *set){
-      frame = NULL;
-      pose = NULL;
-      pose_blend = 1.0f;
-      ipol_set = set;
-      memset(tracks, 0, sizeof(tracks));
-   }
+// No pose, no keys, no frame.
+   I3D_interpolator(I3D_IPolSet *set);
 
 //----------------------------
 // Release the pose (called by I3D_IPolSet::Clear).
-   ~I3D_interpolator(){
-      if(pose)
-         pose->Release();
-   }
+   ~I3D_interpolator();
 
 //----------------------------
 // Animate the frame: blend the keys of all stages and the pose, then send the passed notes.

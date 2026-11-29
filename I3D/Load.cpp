@@ -20,21 +20,28 @@ extern bool m_DisableSleeping;   //IGraph.cpp; IGraph doesn't sleep while a file
 
 LS3D_CALLBACK_PROC *pLoadCallback;
 unsigned int LoadCBflags;
+                              //loader state (LS3D names; LS3D and LS3DF have them among this object's globals)
+I3D_frame *LoadFramy[LOAD_MAX_FRAMES];
+int LoadFramu;
+I3D_material *LoadMaterialy[LOAD_MAX_MATERIALS];
+int LoadMaterialu;
+int LoadAnimCount;
+void *LoadCbContext;
 
-static float progress_reported;  //last progress sent to the callback (name is a guess)
-static float progress_current;   //copy of the last reported progress (name is a guess)
+static float reported_progress;  //last progress sent to the callback (hash-fitted name)
+static float prog_current;    //copy of the last reported progress (hash-fitted name)
 static bool loading;          //a LoadHierarchy runs (name is a guess)
-static bool loading_anim;     //a LoadAnimation runs (name is a guess)
+static bool load_anim;        //a LoadAnimation runs (hash-fitted name)
 
 //----------------------------
 
 // LS3DF 0x10060390
 void LoadProgress(float progress){
-   if(progress_reported + PROGRESS_STEP > progress)
+   if(reported_progress + PROGRESS_STEP > progress)
       return;
    if(LoadCBflags & LOADCBF_PROGRESS){
-      progress_reported = progress;
-      progress_current = progress;
+      reported_progress = progress;
+      prog_current = progress;
       pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&progress, 1, LoadCbContext);
    }
 }
@@ -44,8 +51,8 @@ void LoadProgress(float progress){
                               // LS3DF has the code at each return of LoadHierarchy)
 static inline void EndLoad(){
    if(LoadCBflags & LOADCBF_PROGRESS){
-      progress_current = 1.0f;
-      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&progress_current, 2, LoadCbContext);
+      prog_current = 1.0f;
+      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&prog_current, 2, LoadCbContext);
    }
    loading = false;
 }
@@ -75,10 +82,10 @@ LS3D_RESULT LoadHierarchy(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    LoadCBflags = flags;
    if(!cb)
       LoadCBflags &= 1;
-   progress_reported = 0.0f;
+   reported_progress = 0.0f;
    if(LoadCBflags & LOADCBF_PROGRESS){
-      progress_current = 0.0f;
-      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&progress_current, 0, LoadCbContext);
+      prog_current = 0.0f;
+      pLoadCallback(LS3DCB_PROGRESS, *(unsigned int*)&prog_current, 0, LoadCbContext);
    }
    LoadAnimCount = 0;
    LoadFramu = 0;
@@ -176,7 +183,7 @@ LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_P
       return I3DERR_INVALIDPARAMS;
    }
                               //wait for another load to end
-   if(loading_anim){
+   if(load_anim){
       DWORD start_time = timeGetTime();
       do{
          pGlobalIGraph->ProcessWinMessages();
@@ -184,9 +191,9 @@ LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_P
             dbgPrintf("!! Load deadlock. Terminating anim. load...  %s", fname);
             return I3DERR_GENERIC;
          }
-      }while(loading_anim);
+      }while(load_anim);
    }
-   loading_anim = true;
+   load_anim = true;
    pGlobalIGraph->ProcessWinMessages();
    LoadCbContext = context;
    pLoadCallback = cb;
@@ -206,7 +213,7 @@ LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    }
    if(i <= 0 || !strcmpi(ext, ".5ds") || *ext == '\\'){
       dbgPrintf("!! Bad file name: %s  I3D_animation_set::Open()", fname);
-      loading_anim = false;
+      load_anim = false;
       return I3DERR_INVALIDPARAMS;
    }
    strcpy(ext, ".5ds");
@@ -223,7 +230,7 @@ LS3D_RESULT LoadAnimation(const char *fname, unsigned int flags, LS3D_CALLBACK_P
    default:
       dbgPrintf("!! %s  load.cpp  I3D_animation_set::Open()  %s", I3DGetResultMessage(ret), fname);
    }
-   loading_anim = false;
+   load_anim = false;
    return ret;
 }
 

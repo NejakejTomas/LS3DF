@@ -23,18 +23,17 @@ struct S_land_vertex{
 };
 
 int I3D_landscape::m_NextTriNode;
-                              //explicitly initialized: LS3DF has it after the other globals of the object
-TRI_TREE_NODE I3D_landscape::m_TriPool[LAND_POOL_SIZE] = {0};
+TRI_TREE_NODE I3D_landscape::m_TriPool[LAND_POOL_SIZE];
 
-static ITexture *land_tex[4], *land_detail_tex;
+static ITexture *landscape_tex[4], *land_detail_tex;   //hash-fitted name
 static IDirect3DVertexBuffer8 *land_vb;
-static S_land_vertex *land_verts;   //locked vertex buffer
+static S_land_vertex *curr_ls_vtx;   //locked vertex buffer (hash-fitted name)
 static int num_land_verts;
                               //texture coordinates per height map step (LS3DF 0x100a710c: a variable in
                               // .data, so its reads stay after the vertex stores)
 static float land_tex_scale = 1.0f / LAND_PATCH_SIZE;
-// LS3DF 0x1001ef60 `dynamic initializer for 'land_eye_pos''
-static S_vector land_eye_pos;     //camera position at the last m_Reset (LS3DF 0x101b42d0)
+// LS3DF 0x1001ef60 `dynamic initializer for 'landscape_view_point''
+static S_vector landscape_view_point;     //camera position at the last m_Reset (LS3DF 0x101b42d0) (hash-fitted name)
                               //set by I3D_land_patch::m_Tessellate, not used (LS3DF 0x101b42dc; ROAM's
                               // gFrameVariance)
 static int land_frame_variance;
@@ -128,14 +127,14 @@ void I3D_land_patch::m_RecursTessellate(TRI_TREE_NODE *tri, int left_x, int left
 //----------------------------
                               //add one vertex to the landscape vertex buffer
 #define ADD_VERTEX(vx, vy, vz) \
-   land_verts[num_land_verts].x = (float)vx; \
-   land_verts[num_land_verts].y = vy; \
-   land_verts[num_land_verts].z = (float)vz; \
-   land_verts[num_land_verts].diffuse = 0xffffffff; \
-   land_verts[num_land_verts].u = (float)vx * land_tex_scale; \
-   land_verts[num_land_verts].v = (float)vz * land_tex_scale; \
-   land_verts[num_land_verts].detail_u = (float)(vx * LAND_DETAIL_SCALE) * land_tex_scale; \
-   land_verts[num_land_verts].detail_v = (float)(vz * LAND_DETAIL_SCALE) * land_tex_scale; \
+   curr_ls_vtx[num_land_verts].x = (float)vx; \
+   curr_ls_vtx[num_land_verts].y = vy; \
+   curr_ls_vtx[num_land_verts].z = (float)vz; \
+   curr_ls_vtx[num_land_verts].diffuse = 0xffffffff; \
+   curr_ls_vtx[num_land_verts].u = (float)vx * land_tex_scale; \
+   curr_ls_vtx[num_land_verts].v = (float)vz * land_tex_scale; \
+   curr_ls_vtx[num_land_verts].detail_u = (float)(vx * LAND_DETAIL_SCALE) * land_tex_scale; \
+   curr_ls_vtx[num_land_verts].detail_v = (float)(vz * LAND_DETAIL_SCALE) * land_tex_scale; \
    num_land_verts++;
 
 // LS3DF 0x1001f1e0
@@ -274,8 +273,8 @@ void I3D_land_patch::m_Tessellate(){
                               //frame variance from the distance (in x, z) of the camera to the bounding sphere
    float radius = bound_volume_w.bsphere.radius;
    S_vector pos = bound_volume_w.bsphere.pos;
-   float dx = land_eye_pos.x - pos.x;
-   float dz = land_eye_pos.z - pos.z;
+   float dx = landscape_view_point.x - pos.x;
+   float dz = landscape_view_point.z - pos.z;
    float dist = (float)sqrt(dx * dx + dz * dz);
    if(radius > dist)
       dist = radius;
@@ -294,7 +293,7 @@ void I3D_land_patch::m_Tessellate(){
 // LS3DF 0x1001fac0
 void I3D_land_patch::m_Render(){
    num_land_verts = 0;
-   if(FAILED(land_vb->Lock(0, 0, (BYTE**)&land_verts, D3DLOCK_NOSYSLOCK)))
+   if(FAILED(land_vb->Lock(0, 0, (BYTE**)&curr_ls_vtx, D3DLOCK_NOSYSLOCK)))
       dbgPrintf("nepodaril se LOCK !");
    m_RecursRender(&base_left, 0, LAND_PATCH_SIZE, LAND_PATCH_SIZE, 0, 0, 0);
    m_RecursRender(&base_right, LAND_PATCH_SIZE, 0, 0, LAND_PATCH_SIZE, LAND_PATCH_SIZE, LAND_PATCH_SIZE);
@@ -352,10 +351,10 @@ void I3D_landscape::Open(const char *name, unsigned int flags){
       hmap = (unsigned char*)name;
    height_map = hmap;
 
-   pGlobalIGraph->CreateITexture("LandTex0.tga", NULL, 0x1400, &land_tex[0]);
-   pGlobalIGraph->CreateITexture("LandTex1.tga", NULL, 0x1400, &land_tex[1]);
-   pGlobalIGraph->CreateITexture("LandTex2.tga", NULL, 0x1400, &land_tex[2]);
-   pGlobalIGraph->CreateITexture("LandTex3.tga", NULL, 0x1400, &land_tex[3]);
+   pGlobalIGraph->CreateITexture("LandTex0.tga", NULL, 0x1400, &landscape_tex[0]);
+   pGlobalIGraph->CreateITexture("LandTex1.tga", NULL, 0x1400, &landscape_tex[1]);
+   pGlobalIGraph->CreateITexture("LandTex2.tga", NULL, 0x1400, &landscape_tex[2]);
+   pGlobalIGraph->CreateITexture("LandTex3.tga", NULL, 0x1400, &landscape_tex[3]);
    pGlobalIGraph->CreateITexture("LandDetail.bmp", NULL, 0x1400, &land_detail_tex);
 
    for(int y = 0; y < LAND_NUM_PATCHES_PER_SIDE; y++){
@@ -381,7 +380,7 @@ void I3D_landscape::Open(const char *name, unsigned int flags){
 // LS3DF 0x1001ff30
 void I3D_landscape::m_Reset(){
    m_NextTriNode = 0;
-   land_eye_pos = (const S_vector&)pCurrentCamera->GetMatrix().m[3];
+   landscape_view_point = (const S_vector&)pCurrentCamera->GetMatrix().m[3];
    for(int y = 0; y < LAND_NUM_PATCHES_PER_SIDE; y++){
       for(int x = 0; x < LAND_NUM_PATCHES_PER_SIDE; x++){
          I3D_land_patch *patch = &patches[y][x];
@@ -429,7 +428,7 @@ void I3D_landscape::m_Render(){
    setNewCullState(D3DCULL_CCW);
    SetVertexFormat(VF_LVERTEX2);
    m_pD3DDevice8->SetStreamSource(0, land_vb, sizeof(S_land_vertex));
-   m_pD3DDevice8->SetTexture(1, land_tex[0] ? land_tex[0]->d3d_texture : NULL);
+   m_pD3DDevice8->SetTexture(1, landscape_tex[0] ? landscape_tex[0]->d3d_texture : NULL);
    setNewAlphaState(ALPHASTATE_OFF);
    setNewColorOp1(D3DTOP_MODULATE);
    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);

@@ -362,6 +362,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
                               // last push_back's copy loop (see docs/todo-after-matching.md)
 // LS3DF 0x100073c0
 void I3D_billboard::m_AddFGroups(){
+   bool changed = false;
    if(!mesh)
       return;
    if(vis_flags & VISF_MIRROR_COPY){
@@ -435,7 +436,6 @@ void I3D_billboard::m_AddFGroups(){
    }else
       m_SetLastLodDistTransparency(1.0f);
 
-   bool changed;
    if(lp->frame_change_count != change_count){
       changed = true;
       lp->frame_change_count = change_count;

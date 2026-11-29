@@ -1,5 +1,6 @@
 // Index buffer manager (LS3DF.dll, game 1.2). See IBManager.h.
 
+#include "I3D\IBManager.h"
 #include <windows.h>
 #include <string.h>
 #include <d3d8.h>
@@ -8,7 +9,6 @@
 #include "I3D\I3d_frame.h"
 #include "I3D\I3d_driver.h"
 #include "IGraph\IGraph_i.h"
-#include "I3D\IBManager.h"
 #ifndef NO_LINE_DIRECTIVES
 #line 14 "C:\\MyProjects\\engine8\\I3D\\IBManager.cpp"
 #endif
@@ -19,6 +19,27 @@ C_IBManager cIBMan;           //LS3DF 0x101b50f8
 
 typedef std::multiset<IBBlock*, IBBlock_Less<IBBlock*> > C_block_set;
 typedef std::multiset<C_IBuffer*, C_IBuffer_Less<C_IBuffer*> > C_ibuffer_set;
+
+//----------------------------
+
+                              //a plain function as in LS3D: inlined in C_IBManager::m_Alloc, so the linker drops
+                              // it; defined here, it puts the copy of ~multiset<IBBlock*> first as in LS3DF
+C_IBuffer::C_IBuffer():
+   m_UsedBlocks(32)
+{
+   m_pData = NULL;
+   m_LockFlags = 0;
+   m_Usage = 0;
+   m_pIB = NULL;
+   m_Size = 0;
+   m_FreeSize = 0;
+   m_Pool = D3DPOOL_MANAGED;
+   m_LockedIndex = -1;
+                              //the reference gives LS3DF's code in C_IBManager::m_Alloc (no natural form found)
+   C_list<IBBlock*> &used = m_UsedBlocks;
+   used.set_grow(256);
+   used.reserve(256);
+}
 
 //----------------------------
 

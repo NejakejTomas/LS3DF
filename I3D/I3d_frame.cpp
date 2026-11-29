@@ -23,8 +23,9 @@ extern LS3D_RESULT ImageErrFlg;
 
                               //fast-find tree helpers (names from LS3D publics)
 int OFFD_NumFrames;           //LS3DF 0x100c002c
+bool FDDBackdrop;             //LS3DF 0x100c0030, not used (LS3D public)
 
-I3D_frame *enum_deleted_frame;   //LS3DF 0x100c0028
+I3D_frame *scan_deleted_frame;   //LS3DF 0x100c0028 (hash-fitted name)
                               //explicitly initialized: LS3DF has them after the other globals, in this order
 int ff_tree_changes = 0;      //LS3DF 0x100c0044
                               //true while Update runs the targets of UpdateTargetList (name is a guess)
@@ -98,7 +99,7 @@ I3D_frame::~I3D_frame(){
    delete[] property;
    delete[] name;
                               //stop an enumeration from going into the deleted frame's children
-   enum_deleted_frame = this;
+   scan_deleted_frame = this;
 }
 
 //----------------------------
@@ -616,6 +617,22 @@ I3D_frame *I3D_frame::GetChild(int index) const{
                               //upper case of an ASCII letter
 static inline int ToUpper(int c){ return (c >= 'a' && c <= 'z') ? c - ('a' - 'A') : c; }
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after EnumSubtree as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x1001c020
 LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsigned int flags,
    const char *mask) const{
@@ -691,7 +708,7 @@ LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, unsigned int user, unsign
    }
 children:
                               //the callback deleted this frame
-   if(enum_deleted_frame == this)
+   if(scan_deleted_frame == this)
       return I3D_OK;
    for(I3D_frame *frm = first_child; frm; ){
       I3D_frame *next = frm->next_sibling;
@@ -709,7 +726,7 @@ LS3D_RESULT I3D_frame::EnumFrames(I3D_ENUMPROC *proc, unsigned int user, unsigne
    const char *mask) const{
 
    if(first_child){
-      enum_deleted_frame = NULL;
+      scan_deleted_frame = NULL;
       for(I3D_frame *frm = first_child; frm; ){
          I3D_frame *next = frm->next_sibling;
          if(frm->EnumSubtree(proc, user, flags, mask) == I3DERR_CANCELED)

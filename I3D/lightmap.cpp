@@ -12,8 +12,8 @@
 #define RGB_TO_565(r, g, b)   (unsigned short)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))
 
                               //all lightmap textures, sorted by the free area (rect_area; name is a guess)
-// LS3DF 0x1005d010 `dynamic initializer for 'tex_blocks''
-static C_list<TEXBL_STRUCT> tex_blocks(3);
+// LS3DF 0x1005d010 `dynamic initializer for 'curr_txt_blocks''
+static C_list<TEXBL_STRUCT> curr_txt_blocks(3);   //hash-fitted name
 
 //----------------------------
 
@@ -154,10 +154,10 @@ LightMap::~LightMap(){
                               //the texture is deleted: remove its block
       pI3DDriver->lm_textures.fast_pop(texture);
       pI3DDriver->m_RecomputeUsedVRAM();
-      for(int i = 0; i < tex_blocks.size(); i++){
-         if(tex_blocks[i].texture == texture){
-            m_EraseRectList(&tex_blocks[i]);
-            tex_blocks.remove(i);
+      for(int i = 0; i < curr_txt_blocks.size(); i++){
+         if(curr_txt_blocks[i].texture == texture){
+            m_EraseRectList(&curr_txt_blocks[i]);
+            curr_txt_blocks.remove(i);
             break;
          }
       }
@@ -165,8 +165,8 @@ LightMap::~LightMap(){
    }
                               //give the rectangles back to the block and sort it into the list again
    int i;
-   for(i = tex_blocks.size(); i--; ){
-      if(tex_blocks[i].texture == texture)
+   for(i = curr_txt_blocks.size(); i--; ){
+      if(curr_txt_blocks[i].texture == texture)
          break;
    }
    if(i <= -1)
@@ -174,8 +174,8 @@ LightMap::~LightMap(){
                               //tb shares offsets.data with the list element; it is always empty (m_CreateLM
                               // clears it), so remove() frees nothing that tb uses
    TEXBL_STRUCT tb;
-   memcpy(&tb, &tex_blocks[i], sizeof(tb));
-   tex_blocks.remove(i);
+   memcpy(&tb, &curr_txt_blocks[i], sizeof(tb));
+   curr_txt_blocks.remove(i);
    for(int j = 0; j < rect_indices.size(); j++){
       assert(j < rect_indices.size());
       assert(j < offsets.size());
@@ -203,25 +203,25 @@ LightMap::~LightMap(){
       texture->Fill(&rc, 0xffffffff, 0);
    }
    bool found = false;
-   for(i = 0; i < tex_blocks.size(); i++){
+   for(i = 0; i < curr_txt_blocks.size(); i++){
       assert(i >= 0);
-      assert(i < tex_blocks.size());
-      if(tex_blocks[i].rect_area >= tb.rect_area){
+      assert(i < curr_txt_blocks.size());
+      if(curr_txt_blocks[i].rect_area >= tb.rect_area){
          assert(i >= 0);
-         assert(i < tex_blocks.size());
-         tex_blocks.insert(i, tb);
+         assert(i < curr_txt_blocks.size());
+         curr_txt_blocks.insert(i, tb);
          found = true;
          break;
       }
    }
    if(!found){
       assert(tb.texture == texture);
-      assert(i == tex_blocks.size());
+      assert(i == curr_txt_blocks.size());
       assert(i >= 0);
       assert(tb.first_rect);
       assert(tb.last_rect);
       assert(tb.rect_area >= 0);
-      tex_blocks.push_back(tb);
+      curr_txt_blocks.push_back(tb);
    }
 }
 
@@ -525,6 +525,104 @@ void LightMap::m_FillLineWord(unsigned short **src, unsigned short **dst, int nu
 
 //----------------------------
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after m_FillLineRGB as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x1005e330
 void LightMap::m_FillLineRGB(unsigned char **src, unsigned char **dst, int num, unsigned int dst_pitch){
 
@@ -601,13 +699,13 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
                               //find an existing texture block with room for all rectangles
    TEXBL_STRUCT tb;
    TEXBL_STRUCT *best = NULL;
-   for(int block_i = 0; block_i < tex_blocks.size(); block_i++){
-      if(total_area > tex_blocks[block_i].rect_area)
+   for(int block_i = 0; block_i < curr_txt_blocks.size(); block_i++){
+      if(total_area > curr_txt_blocks[block_i].rect_area)
          continue;
-      memcpy(&tb, &tex_blocks[block_i], sizeof(tb));
+      memcpy(&tb, &curr_txt_blocks[block_i], sizeof(tb));
       tb.first_rect = NULL;
       tb.last_rect = NULL;
-      if(!m_DuplicateRectList(&tex_blocks[block_i], &tb))
+      if(!m_DuplicateRectList(&curr_txt_blocks[block_i], &tb))
          return false;
       bool failed = false;
       for(unsigned short j = 0; j < rect_indices.size(); j++){
@@ -630,8 +728,8 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
       if(failed)
          continue;
                               //tb replaces the block; it is sorted into the list again at the end
-      m_EraseRectList(&tex_blocks[block_i]);
-      tex_blocks.remove(block_i);
+      m_EraseRectList(&curr_txt_blocks[block_i]);
+      curr_txt_blocks.remove(block_i);
       best = &tb;
       break;
    }
@@ -903,15 +1001,15 @@ bool LightMap::m_CreateLM(unsigned short *indices, RECTANGLE_INFO *ri, int num_i
    best->offsets.clear();
                               //sort the block into the list by its free area
    bool inserted = false;
-   for(i = 0; i < tex_blocks.size(); i++){
-      if(tex_blocks[i].rect_area >= best->rect_area){
-         tex_blocks.insert(i, *best);
+   for(i = 0; i < curr_txt_blocks.size(); i++){
+      if(curr_txt_blocks[i].rect_area >= best->rect_area){
+         curr_txt_blocks.insert(i, *best);
          inserted = true;
          break;
       }
    }
    if(!inserted)
-      tex_blocks.push_back(*best);
+      curr_txt_blocks.push_back(*best);
                               //free the pixels, except the color of 3 x 3 rectangles
    for(i = 0; i < rect_indices.size(); i++){
       if(ri[rect_indices[i]].area > LM_COLOR_RECT_SIZE * LM_COLOR_RECT_SIZE){

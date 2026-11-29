@@ -117,6 +117,9 @@ FOG_TYPE m_CurrFogType;            //LS3DF 0x101c55f4
 float m_CurrFogEnd;                //LS3DF 0x101c55a8
 float m_CurrFogStart;              //LS3DF 0x101c5968
 unsigned int m_CurrFogColor;       //LS3DF 0x101c52f8
+                              //not used (LS3D publics)
+unsigned int m_CurrFogColorH;      //LS3DF 0x101c5948
+unsigned int m_TickCountFromInit;  //LS3DF 0x101c5470
 CLIP_STATE m_CurrClipState;        //LS3DF 0x101c5934
 ALPHA_STATE m_CurrAlphaState;      //LS3DF 0x101c5704
                               //vertex and index buffers shared by DrawIndexedPrimitiveList (LS3D names;
@@ -162,8 +165,6 @@ unsigned int m_BufDIKey;           //LS3DF 0x101c5478, DIK_... from window messa
 unsigned int m_WmCharacter;        //LS3DF 0x101c5940, character of m_BufDIKey
 unsigned int m_RetChar;            //LS3DF 0x101c546c, character of the key ReadKey returned last (GetAscii)
 unsigned int m_KeyBuffer[32];      //LS3DF 0x101c5670, key queue of GetBufferedKey
-                              //called by ReportError (Globals.cpp; hash-fitted name)
-void (__cdecl *pReportErrorCallBack)(LS3D_RESULT err, int severity, const char *text);   //LS3DF 0x101c55f0
 DIDEVCAPS m_MouseCaps;             //LS3DF 0x101c5640 (LS3D name)
 
 extern unsigned int ZBufferEnable; //I3d_driver.cpp; D3DZB_... used when the z-buffer is on
@@ -800,6 +801,40 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, unsigned int n
 
 //----------------------------
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after MsgProc as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x1006da60
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
    switch(msg){
@@ -1646,6 +1681,352 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc){
 
 //----------------------------
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // C_string copies come before IsInit as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad2(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x10070180
 bool IGraph::IsInit(){
    return m_InitIsOK;
@@ -2276,6 +2657,41 @@ bool IGraph::IsKeyboardInit(){
 
 //----------------------------
 
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadIGraph4(int a, int b){
+   a = LayoutIcfPadIGraph4(a, b);
+   a = LayoutIcfPadIGraph4(a, b);
+   a = LayoutIcfPadIGraph4(a, b);
+   a = LayoutIcfPadIGraph4(a, b);
+   a = LayoutIcfPadIGraph4(a, b);
+   a = LayoutIcfPadIGraph4(a, b);
+   a = LayoutIcfPadIGraph4(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
+   a = a * b + 37;
+   a = a * b + 39;
+   a = a * b + 41;
+   a = a * b + 43;
+   a = a * b + 45;
+   return a;
+}
+
 // LS3DF 0x100717c0
 void IGraph::KeyboardClose(){
    if(m_pDIKeyboard8){
@@ -2459,6 +2875,22 @@ unsigned int IGraph::GetShiftKeys(bool update){
 
 //----------------------------
 
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadIGraph5(int a, int b){
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   a = LayoutIcfPadIGraph5(a, b);
+   return a;
+}
+
 // LS3DF 0x10071c00
 unsigned char IGraph::TranslateKey(unsigned char key, unsigned int flags){
    for(S_key_translate *kt = key_translate_table; kt->key; kt++){
@@ -2477,15 +2909,15 @@ unsigned char IGraph::TranslateKey(unsigned char key, unsigned int flags){
 const wchar_t *IGraph::GetKeyName(unsigned int key){
    if(!m_pDIKeyboard8)
       return NULL;
-   static DIPROPSTRING key_name;   //LS3DF 0x101c5718
-   memset(&key_name, 0, sizeof(key_name));
-   key_name.diph.dwSize = sizeof(DIPROPSTRING);
-   key_name.diph.dwHeaderSize = sizeof(DIPROPHEADER);
-   key_name.diph.dwObj = key;
-   key_name.diph.dwHow = DIPH_BYOFFSET;
-   if(m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &key_name.diph) != DI_OK)
+   static DIPROPSTRING di_prop_name;   //LS3DF 0x101c5718 (hash-fitted name)
+   memset(&di_prop_name, 0, sizeof(di_prop_name));
+   di_prop_name.diph.dwSize = sizeof(DIPROPSTRING);
+   di_prop_name.diph.dwHeaderSize = sizeof(DIPROPHEADER);
+   di_prop_name.diph.dwObj = key;
+   di_prop_name.diph.dwHow = DIPH_BYOFFSET;
+   if(m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &di_prop_name.diph) != DI_OK)
       return NULL;
-   return key_name.wsz;
+   return di_prop_name.wsz;
 }
 
 //----------------------------
@@ -2537,6 +2969,26 @@ bool IGraph::IsMouseInit(){
 }
 
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadIGraph6(int a, int b){
+   a = LayoutIcfPadIGraph6(a, b);
+   a = LayoutIcfPadIGraph6(a, b);
+   a = LayoutIcfPadIGraph6(a, b);
+   a = LayoutIcfPadIGraph6(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   return a;
+}
 
 // LS3DF 0x10071dd0
 void IGraph::MouseClose(){
@@ -2710,8 +3162,9 @@ unsigned int IGraph::GetTimer(unsigned int min, unsigned int max){
 
 // LS3DF 0x10072150
 C_string m_SearchFullNameInList(C_list<char*> *list, const char *name){
-   static char last_dir[256]; //LS3DF 0x101c59d8, folder of the file found last
-   static bool last_dir_valid;   //LS3DF 0x101c5ad8
+                              //explicitly initialized: LS3DF has them after the other globals of the object
+   static char last_dir[256] = {0}; //LS3DF 0x101c59d8, folder of the file found last
+   static bool last_dir_valid = false;   //LS3DF 0x101c5ad8
    char path[256];
    WIN32_FIND_DATA find_data;
    HANDLE find;
@@ -2847,6 +3300,27 @@ unsigned int IGraph::GetUncachedTextureCnt(){
 }
 
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadIGraph7(int a, int b){
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = LayoutIcfPadIGraph7(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   return a;
+}
 
 // LS3DF 0x10072710
 bool IGraph::SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int flags){

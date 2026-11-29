@@ -110,12 +110,12 @@ struct S_shadow_frame_mesh{
    int mesh_index;
 };
 
-static S_shadow_mesh *shadow_meshes;   //LS3DF 0x101b4f5c, meshes of the ShadowDef
+static S_shadow_mesh *shadow_mlist;   //LS3DF 0x101b4f5c, meshes of the ShadowDef (hash-fitted name)
 // LS3DF 0x10050d30 `dynamic initializer for 'shadow_frame_meshes''
 static C_list<S_shadow_frame_mesh> shadow_frame_meshes(16);  //LS3DF 0x101b4f60
-static int shadow_num_faces;  //LS3DF 0x101b4f70, faces of the found meshes
-static int shadow_num_meshes; //LS3DF 0x101b4f74
-static int shadow_num_vertices;  //LS3DF 0x101b4f78, vertices of the found meshes
+static int sh_num_faces;  //LS3DF 0x101b4f70, faces of the found meshes (hash-fitted name)
+static int shadow_num_mesh_list; //LS3DF 0x101b4f74 (hash-fitted name)
+static int shadow_count_vertices;  //LS3DF 0x101b4f78, vertices of the found meshes (hash-fitted name)
 
 //----------------------------
                               //defined before SetTo, which inlines one level of it
@@ -125,14 +125,14 @@ inline void I3D_shadow::CollectShadowMeshes(I3D_frame *frm){
    for(I3D_frame *child = frm->first_child; child; child = child->next_sibling){
       if(!(child->frm_flags & FRMF_ON))
          continue;
-      const S_shadow_mesh *mesh = shadow_meshes;
-      for(int i = 0; i < shadow_num_meshes; mesh++, i++){
+      const S_shadow_mesh *mesh = shadow_mlist;
+      for(int i = 0; i < shadow_num_mesh_list; mesh++, i++){
          if(!strcmp(child->orig_name ? child->orig_name : "", mesh->name)){
             S_shadow_frame_mesh *frame_mesh = shadow_frame_meshes.push_back();
             frame_mesh->mesh_index = i;
             frame_mesh->frm = child;
-            shadow_num_faces += mesh->num_faces;
-            shadow_num_vertices += mesh->num_vertices;
+            sh_num_faces += mesh->num_faces;
+            shadow_count_vertices += mesh->num_vertices;
             break;
          }
       }
@@ -172,18 +172,18 @@ void I3D_shadow::SetTo(I3D_frame *const frm){
       return;
 
    shadow_frame_meshes.reset();
-   shadow_num_vertices = 0;
-   shadow_num_faces = 0;
-   shadow_meshes = shadow_def->meshes.begin();
-   shadow_num_meshes = shadow_def->meshes.size();
+   shadow_count_vertices = 0;
+   sh_num_faces = 0;
+   shadow_mlist = shadow_def->meshes.begin();
+   shadow_num_mesh_list = shadow_def->meshes.size();
    CollectShadowMeshes(frm);
-   if(!shadow_num_faces)
+   if(!sh_num_faces)
       return;
 
-   faces = new I3D_triface[shadow_num_faces];
+   faces = new I3D_triface[sh_num_faces];
                               //vertices and world_vertices in one block
-   vertices = new S_vector[shadow_num_vertices * 2];
-   proj_vertices = new S_vector2[shadow_num_vertices];
+   vertices = new S_vector[shadow_count_vertices * 2];
+   proj_vertices = new S_vector2[shadow_count_vertices];
    follow_list = new S_shadow_follow[shadow_frame_meshes.size()];
    if(!faces || !vertices || !proj_vertices || !follow_list){
       dbgPrintf("!! Out of memory  I3D_shadow::SetTo()");
@@ -199,9 +199,9 @@ void I3D_shadow::SetTo(I3D_frame *const frm){
       ReportError(I3DERR_OUTOFMEM, 3);
       return;
    }
-   world_vertices = vertices + shadow_num_vertices;
-   num_vertices = shadow_num_vertices;
-   num_faces = shadow_num_faces;
+   world_vertices = vertices + shadow_count_vertices;
+   num_vertices = shadow_count_vertices;
+   num_faces = sh_num_faces;
    num_follow = shadow_frame_meshes.size();
    S_vector *dst_vertex = vertices;
    unsigned short *dst_index = (unsigned short*)faces;
@@ -211,7 +211,7 @@ void I3D_shadow::SetTo(I3D_frame *const frm){
    S_shadow_frame_mesh *frame_mesh = shadow_frame_meshes.begin();
    for(int num_frames = shadow_frame_meshes.size(); num_frames; num_frames--, frame_mesh++){
       int first_vertex = 0, first_face = 0;
-      const S_shadow_mesh *mesh = shadow_meshes;
+      const S_shadow_mesh *mesh = shadow_mlist;
       for(i = frame_mesh->mesh_index; i; i--, mesh++){
          first_vertex += mesh->num_vertices;
          first_face += mesh->num_faces;
@@ -796,8 +796,8 @@ ShadowVisual::~ShadowVisual(){
 }
 
                               //shadow visuals to process this frame (LS3DF 0x101b4f3c; filled by m_AddFGroups)
-// LS3DF 0x10052f30 `dynamic initializer for 'shadow_visual_list''
-static C_list<ShadowVisual*> shadow_visual_list(32);
+// LS3DF 0x10052f30 `dynamic initializer for 'shadow_visual_lst''
+static C_list<ShadowVisual*> shadow_visual_lst(32);   //hash-fitted name
 
 //----------------------------
 
@@ -814,7 +814,7 @@ void ShadowVisual::m_AddFGroups(){
       shd->shadow_flags &= ~SHDF_2000;
    }
    if(shadow->shadow_flags & SHDF_TEXTURE_VALID)
-      shadow_visual_list.push_back(this);
+      shadow_visual_lst.push_back(this);
 }
 
 //----------------------------
@@ -844,10 +844,10 @@ void ShadowVisual::AddToRenderList(){
 
 // LS3DF 0x10053250
 void __fastcall ProcessShadows(){
-   ShadowVisual **vis = shadow_visual_list.begin();
-   for(int i = shadow_visual_list.size(); i; i--, vis++)
+   ShadowVisual **vis = shadow_visual_lst.begin();
+   for(int i = shadow_visual_lst.size(); i; i--, vis++)
       (*vis)->ProcessShadow();
-   shadow_visual_list.reset();
+   shadow_visual_lst.reset();
 }
 
 //----------------------------

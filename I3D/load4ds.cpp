@@ -23,8 +23,8 @@ extern "C" void __stdcall dtaClose(int handle);
                               //vis_flags not taken from the file (meaning not known)
 #define VISF_NOT_LOADED       0x00180000
 
-                              //visual types by their index in the file
-static const I3D_VISUAL_TYPE visual_types[] = {
+                              //visual types by their index in the file (not const: LS3DF has it in .data)
+static I3D_VISUAL_TYPE visual_types[] = {
    I3D_VISUAL_OBJECT,
    I3D_VISUAL_LIT_OBJECT,
    I3D_VISUAL_SINGLEMESH,
@@ -36,16 +36,7 @@ static const I3D_VISUAL_TYPE visual_types[] = {
    I3D_VISUAL_MIRROR,
 };
 
-                              //loader state (LS3D names)
-I3D_frame *LoadFramy[LOAD_MAX_FRAMES];
-int LoadFramu;
-I3D_material *LoadMaterialy[LOAD_MAX_MATERIALS];
-int LoadMaterialu;
-int LoadAnimCount;
-                              //defined here, not in Load.cpp: LS3D and LS3DF have it among this object's globals
-void *LoadCbContext;
-                              //explicitly initialized: LS3DF has them after the other globals, in this order
-LS3D_RESULT ImageErrFlg = I3D_OK;   //LS3DF 0x101c3be4
+LS3D_RESULT ImageErrFlg;      //LS3DF 0x101c3be4
                               //counts in a .6ds file, after the header (names are guesses); static, not
                               // local: LoadShadowImage counts num_meshes down in it (as in LS3D)
 struct S_shadow_counts{
@@ -53,10 +44,10 @@ struct S_shadow_counts{
    unsigned short num_indices;
    unsigned short num_meshes;
 };
-static S_shadow_counts shadow_counts = {0};  //LS3DF 0x101c3be8
-int LoadImageHandle = 0;      //LS3DF 0x101c3bfc
-FILE *SaveImageFile = NULL;   //LS3DF 0x101c3c00, not used (LS3D name)
-const char *ImageFileName = NULL;   //LS3DF 0x101c3c04
+static S_shadow_counts sh_info;  //LS3DF 0x101c3be8 (hash-fitted name)
+int LoadImageHandle;          //LS3DF 0x101c3bfc
+FILE *SaveImageFile;          //LS3DF 0x101c3c00, not used (LS3D name)
+const char *ImageFileName;    //LS3DF 0x101c3c04
 // LS3DF 0x10060c60 `dynamic initializer for 'LoadTargetList''
 C_list<I3D_target*> LoadTargetList;
 
@@ -329,22 +320,22 @@ LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *fname, const _FILETIME *
       return I3DERR_BADTIMESTAMP;
    }
 
-   dtaRead(LoadImageHandle, &shadow_counts, sizeof(shadow_counts));
-   if(shadow_counts.num_vertices){
-      def->vertices.reserve(shadow_counts.num_vertices);
-      dtaRead(LoadImageHandle, def->vertices.begin(), shadow_counts.num_vertices * sizeof(S_vector));
-      def->vertices.set_count(shadow_counts.num_vertices);
+   dtaRead(LoadImageHandle, &sh_info, sizeof(sh_info));
+   if(sh_info.num_vertices){
+      def->vertices.reserve(sh_info.num_vertices);
+      dtaRead(LoadImageHandle, def->vertices.begin(), sh_info.num_vertices * sizeof(S_vector));
+      def->vertices.set_count(sh_info.num_vertices);
    }
-   if(shadow_counts.num_indices){
-      def->indices.reserve(shadow_counts.num_indices);
-      dtaRead(LoadImageHandle, def->indices.begin(), shadow_counts.num_indices * sizeof(unsigned short));
-      def->indices.set_count(shadow_counts.num_indices);
+   if(sh_info.num_indices){
+      def->indices.reserve(sh_info.num_indices);
+      dtaRead(LoadImageHandle, def->indices.begin(), sh_info.num_indices * sizeof(unsigned short));
+      def->indices.set_count(sh_info.num_indices);
    }
-   if(shadow_counts.num_meshes){
-      def->meshes.reserve(shadow_counts.num_meshes);
-      def->meshes.set_count(shadow_counts.num_meshes);
+   if(sh_info.num_meshes){
+      def->meshes.reserve(sh_info.num_meshes);
+      def->meshes.set_count(sh_info.num_meshes);
       S_shadow_mesh *mesh = def->meshes.begin();
-      while(shadow_counts.num_meshes--){
+      while(sh_info.num_meshes--){
          dtaRead(LoadImageHandle, &mesh->num_vertices, sizeof(mesh->num_vertices) + sizeof(mesh->num_faces));
          int name_len = 0;
          dtaRead(LoadImageHandle, &name_len, 1);

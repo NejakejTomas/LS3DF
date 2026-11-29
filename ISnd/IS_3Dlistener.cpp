@@ -111,7 +111,7 @@ LS3D_RESULT ISND_3Dlistener::Update(){
 
 //----------------------------
                               //value given to the property set by SetEAXProperty (name is a guess)
-static unsigned int eax_value;   //LS3DF 0x101c62c0
+static unsigned int eax_data;    //LS3DF 0x101c62c0 (hash-fitted name)
 
                               //set one EAX 3 listener property; value is the value itself, or a pointer to the
                               // vector for the pan properties; other indices do nothing
@@ -121,7 +121,7 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int index, unsigned int value){
 
    if(!pISndDriver->eax_property_set || !(pISndDriver->flags & ISNDF_EAX3))
       return I3DERR_UNSUPPORTED;
-   eax_value = value;
+   eax_data = value;
    switch(index){
    case DSPROPERTY_EAXLISTENER_ENVIRONMENT:
    case DSPROPERTY_EAXLISTENER_ENVIRONMENTSIZE:
@@ -145,8 +145,8 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int index, unsigned int value){
    case DSPROPERTY_EAXLISTENER_LFREFERENCE:
    case DSPROPERTY_EAXLISTENER_ROOMROLLOFFFACTOR:
    case DSPROPERTY_EAXLISTENER_FLAGS:
-      pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, index, NULL, 0, &eax_value,
-         sizeof(eax_value));
+      pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, index, NULL, 0, &eax_data,
+         sizeof(eax_data));
       break;
    case DSPROPERTY_EAXLISTENER_REFLECTIONSPAN:
       pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, index, NULL, 0, (void*)value,

@@ -171,10 +171,6 @@ struct S_vector{
    }
 // LS3DF 0x10012500
    inline float Magnitude2() const{ return x*x + y*y + z*z; }
-// LS3DF 0x1002e360
-   inline S_vector Cross(const S_vector &v) const{
-      return S_vector(y*v.z - z*v.y, z*v.x - x*v.z, x*v.y - y*v.x);
-   }
                               //set to the normal of triangle a, b, c (not normalized)
 // LS3DF 0x1000ddd0
    inline void GetNormal(const S_vector &a, const S_vector &b, const S_vector &c){
@@ -258,6 +254,7 @@ struct S_vector{
       y = sq * y;
       z = sq * z;
    }
+   inline S_vector Cross(const S_vector &v) const;
    I3D_EXPORT S_vector I3DAPI operator *(const S_matrix&) const;
    I3D_EXPORT S_vector &I3DAPI operator *=(const S_matrix&);
    I3D_EXPORT S_vector I3DAPI RotateByMatrix(const S_matrix&) const;
@@ -277,6 +274,15 @@ struct S_vector4: public S_vector{
    S_vector4(float x1, float y1, float z1, float w1): w(w1){ x = x1; y = y1; z = z1; }
 #endif
 };
+
+#ifndef GHIDRA_TYPES
+                              //defined here, after S_vector4: the place of its copy in I3d_math.obj (after
+                              // S_matrix::SetRot) needs this much header code before it
+// LS3DF 0x1002e360
+inline S_vector S_vector::Cross(const S_vector &v) const{
+   return S_vector(y*v.z - z*v.y, z*v.x - x*v.z, x*v.y - y*v.x);
+}
+#endif
 
 //----------------------------
                               //4x4 matrix, rows: 0 = right, 1 = up, 2 = direction, 3 = position

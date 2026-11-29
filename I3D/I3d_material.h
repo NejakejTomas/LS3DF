@@ -9,8 +9,9 @@
 #define __I3D_MATERIAL_H
 
 #include <windows.h>
-#include <vector>
 #include "LS3D.h"
+#include <vector>                     //after LS3D.h: LS3DF's I3d_material has its zero_vec initializer before the
+                                      // std::vector copies
 #include "IGraph\ITexture.h"
 
                               //mat_flags; bits 0-7 env tile, 8-10 env type, 12-14 env mode

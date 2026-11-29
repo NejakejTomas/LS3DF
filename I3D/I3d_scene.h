@@ -261,13 +261,20 @@ class I3D_scene: public I3D_frame{
    float GetAreaHeight() const{ return ws_area_height; }
 
                               //I3D_frame methods that do nothing for a scene
-   virtual void I3DAPI SetDir(const S_vector &dir, float roll);
-   virtual void I3DAPI Update();
-   virtual void I3DAPI SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask);
-   virtual void I3DAPI SetOn(bool on);
-   virtual LS3D_RESULT I3DAPI SetName(const char *name);
-   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
-   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags);
+// LS3DF 0x1004e980
+   virtual void I3DAPI SetDir(const S_vector &dir, float roll){}
+// LS3DF 0x1004e970
+   virtual void I3DAPI Update(){}
+// LS3DF 0x1004e980
+   virtual void I3DAPI SetCallback(I3D_FRAME_CALLBACK_PROC *cb, unsigned int msg_mask){}
+// LS3DF 0x10005240
+   virtual void I3DAPI SetOn(bool on){}
+// LS3DF 0x1004e990
+   virtual LS3D_RESULT I3DAPI SetName(const char *name){ return I3D_OK; }
+// LS3DF 0x1004e990
+   virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src){ return I3D_OK; }
+// LS3DF 0x1004e9a0
+   virtual LS3D_RESULT I3DAPI LinkTo(I3D_frame *frm, unsigned int flags){ return I3DERR_UNSUPPORTED; }
 public:
 //----------------------------
 // Tick the frames in the tick list (AddTickFrame), then the scene's animations.
@@ -388,7 +395,8 @@ public:
 
 //----------------------------
 // Not in LS3D; name and parameters not known (empty in LS3DF).
-   virtual void I3DAPI unknown_108(unsigned int, unsigned int);
+// LS3DF 0x1004e980
+   virtual void I3DAPI unknown_108(unsigned int, unsigned int){}
 };
 
 #endif   //!GHIDRA_TYPES

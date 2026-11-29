@@ -59,24 +59,7 @@ public:
    COMPLETE_IB_STRUCT index_buffer; //+0x64, faces as indices into the lit vertices
    unsigned int lm_memory;    //+0x70, memory used by the lightmap texture data
 
-                              //inline (I3D_lit_object::Load inlines it)
-   litLod(){
-      num_lverts = 0;
-      uvs = NULL;
-      lit_uvs = NULL;
-      unknown_3c = NULL;
-      frame_change_count = 0;
-      lightmap = NULL;
-      num_fgroups = 0;
-      fg_rects = NULL;
-      rect_infos = NULL;
-      num_rect_infos = 0;
-      index_buffer.Clear();
-      lverts = NULL;
-      lit_vertices.Clear();
-      lm_memory = 0;
-      vertices_dirty = true;
-   }
+   inline litLod();
 // LS3DF 0x10029f60 litLod::`scalar deleting destructor'
    virtual ~litLod();
 

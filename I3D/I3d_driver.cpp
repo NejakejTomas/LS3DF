@@ -36,6 +36,7 @@ void AtExitClipper();         //clipping.cpp
                               //names from LS3D publics
 int driverTickTime;           //LS3DF 0x100bffc4
 I3D_frame *pFFLastUp_;        //LS3DF 0x100afba4
+unsigned char PixelFormatSearchFlags = 0; //LS3DF 0x100c0008, not used
 bool I3DIsInit = false;       //LS3DF 0x100c0009; explicitly initialized: LS3DF has it after the other globals
 I3D_stats_volume volumeStats; //LS3DF 0x100afb84
 int OFFD_ListSize;            //LS3DF 0x100bfc9c
@@ -72,8 +73,9 @@ int RsShadowNum;                 //LS3DF 0x100afba8
                               //D3DRS_ZENABLE value with RS_USEZB on (LS3D public)
 unsigned int ZBufferEnable = D3DZB_TRUE;  //LS3DF 0x100a69d8
 
-                              //material with the font texture for DrawText, DrawText2D (name is a guess)
-static I3D_material *font_material;  //LS3DF 0x100c000c
+                              //material with the font texture for DrawText, DrawText2D (name is a guess);
+                              // explicitly initialized: LS3DF has it after I3DIsInit
+static I3D_material *font_material = NULL;  //LS3DF 0x100c000c
 
 //----------------------------
 
@@ -498,8 +500,8 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
    unsigned int num_faces, ITexture *const tex, const I3D_bbox &bbox){
 
                               //vertices in texels, x, y pairs
-   static C_list<int> coords(32);
-   coords.reserve(num_verts * 2);
+   static C_list<int> icoords(32);   //hash-fitted name
+   icoords.reserve(num_verts * 2);
    unsigned int pitch;
 
    if(renderState[RS_SHADOW_SMOOTH]){
@@ -519,10 +521,10 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
       buf_size_x = buf_size_x * 2 - 1;
       float scale_x = (float)buf_size_x / (bbox.max.x - bbox.min.x);
       float scale_y = (float)buf_size_y / (bbox.max.y - bbox.min.y);
-                              //inline assembly: coords = (verts - bbox.min) * scale, rounded (fistp)
+                              //inline assembly: icoords = (verts - bbox.min) * scale, rounded (fistp)
       __asm{
          mov ecx, num_verts
-         mov edi, dword ptr coords   ; coords.data
+         mov edi, dword ptr icoords   ; icoords.data
          mov ebx, bbox
          mov esi, verts
          fld dword ptr [ebx]
@@ -546,7 +548,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
          fcompp
          fcompp
       }
-      m_DrawFilledTrianglesSW_BYTE(&coords[0], faces, num_faces);
+      m_DrawFilledTrianglesSW_BYTE(&icoords[0], faces, num_faces);
       unsigned short *dest = (unsigned short*)tex->Lock(NULL, pitch, 0);
       unsigned int tex_size = tex->size_x; //the texture is square
       int src_skip = 512 - (tex_size << 1);
@@ -588,7 +590,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
                               //inline assembly: see above
       __asm{
          mov ecx, num_verts
-         mov edi, dword ptr coords   ; coords.data
+         mov edi, dword ptr icoords   ; icoords.data
          mov ebx, bbox
          mov esi, verts
          fld dword ptr [ebx]
@@ -613,7 +615,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
          fcompp
       }
       unsigned short *dest = (unsigned short*)tex->Lock(NULL, pitch, 0);
-      m_DrawFilledTrianglesSW(&coords[0], faces, num_faces, dest, pitch);
+      m_DrawFilledTrianglesSW(&icoords[0], faces, num_faces, dest, pitch);
    }
    tex->Unlock();
    tex->UpdateToVRAM(NULL);
@@ -737,6 +739,95 @@ void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vect
 
 //----------------------------
 
+                              //invented, never compiled: front-end (IL) size before this place, so that the
+                              // header initializer (zero_vec) comes after DrawLines as in LS3DF (docs/layout-matching.md, "padding")
+static void LayoutPad(int *pa){
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+}
+
+//----------------------------
 // LS3DF 0x10016d70
 void I3D_driver::DrawLines(const S_vector *verts, unsigned int num_verts, const unsigned short *indices,
    unsigned int num_indices, const S_vector &color, unsigned int stride, unsigned int flags){
@@ -1183,8 +1274,9 @@ void I3D_driver::DrawBox(const I3D_bbox &bbox, const S_vector *line_color, const
 }
 //----------------------------
                               //circles in the planes xy, xz and yz (16 points each), for DrawSphere
-// LS3DF 0x100188a0 `dynamic initializer for 'sphere_verts''
-static const S_vector sphere_verts[] = {
+                              // (hash-fitted name)
+// LS3DF 0x100188a0 `dynamic initializer for 'ball_verts''
+static const S_vector ball_verts[] = {
    S_vector(1.0f, 0.0f, 0.0f), S_vector(.92f, .39f, 0.0f), S_vector(.71f, .71f, 0.0f), S_vector(.39f, .92f, 0.0f),
    S_vector(0.0f, 1.0f, 0.0f), S_vector(-.39f, .92f, 0.0f), S_vector(-.71f, .71f, 0.0f), S_vector(-.92f, .39f, 0.0f),
    S_vector(-1.0f, 0.0f, 0.0f), S_vector(-.92f, -.39f, 0.0f), S_vector(-.71f, -.71f, 0.0f), S_vector(-.39f, -.92f, 0.0f),
@@ -1200,7 +1292,7 @@ static const S_vector sphere_verts[] = {
    S_vector(0.0f, 0.0f, -1.0f), S_vector(0.0f, -.39f, -.92f), S_vector(0.0f, -.71f, -.71f), S_vector(0.0f, -.92f, -.39f),
    S_vector(0.0f, -1.0f, 0.0f), S_vector(0.0f, -.92f, .39f), S_vector(0.0f, -.71f, .71f), S_vector(0.0f, -.39f, .92f),
 };
-#define NUM_SPHERE_VERTS      (sizeof(sphere_verts) / sizeof(S_vector))
+#define NUM_SPHERE_VERTS      (sizeof(ball_verts) / sizeof(S_vector))
 
                               //line list of the three circles
 static unsigned short sphere_indices[] = {
@@ -1212,7 +1304,8 @@ static unsigned short sphere_indices[] = {
 };
 #define NUM_SPHERE_INDICES    (sizeof(sphere_indices) / sizeof(unsigned short))
 
-static S_matrix sphere_matrix;   //LS3DF 0x100afc28
+                              //a type without constructor: LS3DF has no dynamic initializer for it
+static D3DMATRIX circle_mat;  //LS3DF 0x100afc28 (hash-fitted name)
 
 //----------------------------
 
@@ -1222,12 +1315,13 @@ void I3D_driver::DrawSphere(const S_matrix &matrix, const I3D_bsphere &bsphere, 
 
    if(bsphere.radius <= 0.0f)
       return;
-   sphere_matrix.Identity();
-   *(S_vector*)sphere_matrix.m[3] = bsphere.pos;
-   sphere_matrix.m[0][0] = sphere_matrix.m[1][1] = sphere_matrix.m[2][2] = bsphere.radius;
-   sphere_matrix = sphere_matrix * matrix;
-   pGlobalIGraph->SetWorldMatrix(sphere_matrix);
-   DrawLines(sphere_verts, NUM_SPHERE_VERTS, sphere_indices, NUM_SPHERE_INDICES, color, 0x0c, flags >> 8);
+   S_matrix &m = (S_matrix&)circle_mat;
+   m.Identity();
+   *(S_vector*)m.m[3] = bsphere.pos;
+   m.m[0][0] = m.m[1][1] = m.m[2][2] = bsphere.radius;
+   m = m * matrix;
+   pGlobalIGraph->SetWorldMatrix(m);
+   DrawLines(ball_verts, NUM_SPHERE_VERTS, sphere_indices, NUM_SPHERE_INDICES, color, 0x0c, flags >> 8);
 }
 
 //----------------------------

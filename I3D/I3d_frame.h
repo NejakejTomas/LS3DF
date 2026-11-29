@@ -142,7 +142,7 @@ class I3D_frame;
 
                               //frame where the enumeration doesn't go into the children (set by
                               // ~I3D_frame, cleared by EnumFrames; name is a guess)
-extern I3D_frame *enum_deleted_frame;
+extern I3D_frame *scan_deleted_frame;
                               //fast-find tree of all named frames, sorted by name (LS3D names)
 extern I3D_frame *pFFRoot;
 extern I3D_frame *pFFLastUp_; //parent of the last frame found by I3D_driver::FindFrameFast_

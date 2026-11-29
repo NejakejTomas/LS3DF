@@ -250,7 +250,7 @@ void I3D_mirror::TestVisibility(){
 //----------------------------
 
                               //mirror and result list of FindVisualsR (names are guesses)
-static I3D_mirror *find_mirror;
+static I3D_mirror *find_mir;   //hash-fitted name
 // LS3DF 0x100324b0 `dynamic initializer for 'found_visuals''
 static C_list<I3D_visual*> found_visuals;
 
@@ -271,8 +271,8 @@ void __fastcall FindVisualsR(I3D_frame *frm){
       frm->UpdateHRBoundVolW();
                               //test the bounding spheres first
    const I3D_bsphere &bsphere = frm->hr_bound_w.bsphere;
-   S_vector dir = bsphere.pos - find_mirror->view_bsphere.pos;
-   float radius = find_mirror->view_bsphere.radius + bsphere.radius;
+   S_vector dir = bsphere.pos - find_mir->view_bsphere.pos;
+   float radius = find_mir->view_bsphere.radius + bsphere.radius;
    if(dir.Square() > radius * radius)
       return;
    if(frm->type == FRAME_VISUAL){
@@ -281,7 +281,7 @@ void __fastcall FindVisualsR(I3D_frame *frm){
                               //clip the box corners by the view box (-1 .. 1 on each axis);
                               // the visual is used when no side has all corners outside
          const S_vector *corners = BBoxVertices(vis->GetBoundVolume().bbox);
-         S_matrix to_view = vis->GetMatrix() * find_mirror->inv_view_matrix;
+         S_matrix to_view = vis->GetMatrix() * find_mir->inv_view_matrix;
          unsigned int inside = 0;
          for(int i = 8; i--; corners++){
             S_vector corner = *corners * to_view;
@@ -329,7 +329,7 @@ int I3D_mirror::ProcessMirror(){
    }
                               //visuals seen through the mirror
    found_visuals.reset();
-   find_mirror = this;
+   find_mir = this;
    FindVisualsR(scene->primary_sector);
    FindVisualsR(scene->extra_sectors[1]);
    if(!found_visuals.size()){

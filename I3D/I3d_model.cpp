@@ -279,9 +279,9 @@ struct S_dupl_target{
 // LS3DF 0x10033b50 `dynamic initializer for 'dupl_targets''
 static C_list<S_dupl_target> dupl_targets(16);
 static S_dupl_target dupl_target;
-// LS3DF 0x10033ba0 `dynamic initializer for 'dupl_shadows''
-static C_list<I3D_shadow*> dupl_shadows(32); //copied shadows
-static I3D_model *dupl_src_model;   //written, not read
+// LS3DF 0x10033ba0 `dynamic initializer for 'copy_shd_list''
+static C_list<I3D_shadow*> copy_shd_list(32); //copied shadows (hash-fitted name)
+static I3D_model *copy_src_model;   //written, not read (hash-fitted name)
 static I3D_model *dupl_model; //the model which gets the copied frames
 
 //----------------------------
@@ -310,7 +310,7 @@ LS3D_RESULT __fastcall duplicateChildren(I3D_frame *dst, I3D_frame *src){
          dupl_targets.push_back(dupl_target);
       }
       if(dup->GetType() == FRAME_SHADOW)
-         dupl_shadows.push_back((I3D_shadow*)dup);
+         copy_shd_list.push_back((I3D_shadow*)dup);
       dst->AddChild(dup);
       dupl_model->AddFrame(dup);
       dup->Release();
@@ -344,9 +344,9 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const src){
    int save_ff_tree = renderState[RS_FF_TREE];
    renderState[RS_FF_TREE] = false;
    dupl_targets.reset();
-   dupl_shadows.reset();
+   copy_shd_list.reset();
    dupl_model = this;
-   dupl_src_model = src;
+   copy_src_model = src;
    LS3D_RESULT ir = duplicateChildren(this, src);
    renderState[RS_FF_TREE] = save_ff_tree;
    if(I3D_FAIL(ir))
@@ -369,8 +369,8 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const src){
       }
    }
                               //the copied shadows find their meshes again
-   I3D_shadow **shd = dupl_shadows.begin();
-   for(i = dupl_shadows.size(); i; i--, shd++){
+   I3D_shadow **shd = copy_shd_list.begin();
+   for(i = copy_shd_list.size(); i; i--, shd++){
       if((*shd)->parent)
          (*shd)->SetTo((*shd)->parent);
    }

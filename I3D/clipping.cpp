@@ -852,9 +852,34 @@ bool ClipThisMesh(const char *verts, int num_verts, int stride, I3D_triface *fac
    ClipperTwoSided = ClipperAnyFace;
    ClipUseSecond = to_a;
    pClipVertexNext = pClipVertBuf;
-   for(int i = num_verts; i; i--, verts += stride){
-      pClipVertexNext->pos = *(const S_vector*)verts;
-      if(!ClipProjOrtho){
+                              //LS3D tests the mode outside the loops, the ortho loop comes first in its code
+                              // (LS3DF's float order: 0, -1)
+   if(ClipProjOrtho){
+      for(int i = num_verts; i; i--, verts += stride){
+         pClipVertexNext->pos = *(const S_vector*)verts;
+         if(pClipVertexNext->pos.x < -1.0f)
+            pClipVertexNext->flags = CLIPF_LEFT;
+         else
+         if(pClipVertexNext->pos.x > 1.0f)
+            pClipVertexNext->flags = CLIPF_RIGHT;
+         else
+            pClipVertexNext->flags = 0;
+         if(pClipVertexNext->pos.y < -1.0f)
+            pClipVertexNext->flags |= CLIPF_BOTTOM;
+         else
+         if(pClipVertexNext->pos.y > 1.0f)
+            pClipVertexNext->flags |= CLIPF_TOP;
+         if(pClipVertexNext->pos.z < 0.0f)
+            pClipVertexNext->flags |= CLIPF_NEAR;
+         else
+         if(pClipVertexNext->pos.z > 1.0f)
+            pClipVertexNext->flags |= CLIPF_FAR;
+         pClipVertexNext->index = -1;
+         ++pClipVertexNext;
+      }
+   }else{
+      for(int i = num_verts; i; i--, verts += stride){
+         pClipVertexNext->pos = *(const S_vector*)verts;
          float z;
          if(pClipVertexNext->pos.z < 0.0f){
             z = -pClipVertexNext->pos.z;
@@ -878,27 +903,9 @@ bool ClipThisMesh(const char *verts, int num_verts, int stride, I3D_triface *fac
             else
                pClipVertexNext->flags |= CLIPF_TOP;
          }
-      }else{
-         if(pClipVertexNext->pos.x < -1.0f)
-            pClipVertexNext->flags = CLIPF_LEFT;
-         else
-         if(pClipVertexNext->pos.x > 1.0f)
-            pClipVertexNext->flags = CLIPF_RIGHT;
-         else
-            pClipVertexNext->flags = 0;
-         if(pClipVertexNext->pos.y < -1.0f)
-            pClipVertexNext->flags |= CLIPF_BOTTOM;
-         else
-         if(pClipVertexNext->pos.y > 1.0f)
-            pClipVertexNext->flags |= CLIPF_TOP;
-         if(pClipVertexNext->pos.z < 0.0f)
-            pClipVertexNext->flags |= CLIPF_NEAR;
-         else
-         if(pClipVertexNext->pos.z > 1.0f)
-            pClipVertexNext->flags |= CLIPF_FAR;
+         pClipVertexNext->index = -1;
+         ++pClipVertexNext;
       }
-      pClipVertexNext->index = -1;
-      ++pClipVertexNext;
    }
    pClipVertexNext = pClipVertBuf + num_verts;
    pClipFaceFreePtr = pClippedFaces + ClippedFaceNum;
@@ -1178,6 +1185,12 @@ inline bool ClipFacegroups(I3D_face_group *fg){
 }
 
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadClipping0(int a, int b){
+   return a;
+}
 
 // LS3DF 0x10004110
 bool ClipMesh(LS3DVERTEX *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, int transparent){
