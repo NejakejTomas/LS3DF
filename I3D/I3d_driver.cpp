@@ -345,8 +345,8 @@ static inline void ScanEdge(int xa, int ya, int xb, int yb){
    }
 }
 
-static unsigned char a_buffer[256 * 256];  //LS3DF 0x100afc68 (name not known)
-unsigned char *pABuffer = a_buffer;  //LS3DF 0x100a69dc, 256 x 256 bytes (I3D_driver::m_CreateShadowTexture)
+unsigned char ABuffer[256 * 256];   //LS3DF 0x100afc68
+unsigned char *pABuffer = ABuffer;  //LS3DF 0x100a69dc, 256 x 256 bytes (I3D_driver::m_CreateShadowTexture)
 
 //----------------------------
 
@@ -1203,7 +1203,7 @@ static const S_vector sphere_verts[] = {
 #define NUM_SPHERE_VERTS      (sizeof(sphere_verts) / sizeof(S_vector))
 
                               //line list of the three circles
-static const unsigned short sphere_indices[] = {
+static unsigned short sphere_indices[] = {
    0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 0,
    16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25, 26, 26, 27, 27, 28, 28, 29, 29, 30,
    30, 31, 31, 16,
@@ -1418,9 +1418,9 @@ const char *FrameType2StringFunc(I3D_FRAME_TYPE type){
    case FRAME_EMITOR: return "FRAME_EMITOR";
    case FRAME_LANDSCAPE: return "FRAME_LANDSCAPE";
    }
-   static char buf[32];
-   sprintf(buf, "Unknown type:0x%x", type);
-   return buf;
+   static char str[64];
+   sprintf(str, "Unknown type:0x%x", type);
+   return str;
 }
 
 //----------------------------
@@ -1449,12 +1449,12 @@ const char *I3D_driver::VisualType2String(I3D_VISUAL_TYPE type) const{
    case I3D_VISUAL_LENSF: return "I3D_VISUAL_LENSF";
    }
                               //the type as text (four characters)
-   static char four_cc[5];
-   static char buf[64];
-   *(I3D_VISUAL_TYPE*)four_cc = type;
-   four_cc[4] = 0;
-   sprintf(buf, "Unknown type:0x%x  %s", type, four_cc);
-   return buf;
+   static char ch[5];         //hash-fitted name
+   static char str[64];
+   *(I3D_VISUAL_TYPE*)ch = type;
+   ch[4] = 0;
+   sprintf(str, "Unknown type:0x%x  %s", type, ch);
+   return str;
 }
 
 //----------------------------

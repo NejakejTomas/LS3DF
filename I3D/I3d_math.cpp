@@ -3,6 +3,8 @@
 #include <string.h>
 #include <assert.h>
 
+float two = 2.0f;              //LS3DF 0x100a7cd8 (LS3D public), not used
+
 // LS3DF 0x1002cda0
 float __cdecl RandFloat(){
    return (float)rand() * (1.0f / RAND_MAX);

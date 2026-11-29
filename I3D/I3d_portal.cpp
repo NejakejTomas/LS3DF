@@ -1239,112 +1239,320 @@ near_plane3:
                               //set the side planes through the camera and the portal's clipped rectangle (or
                               // the corners of the near plane without a portal), then add the frames of the
                               // sector that are in view
-                              //not 100%: register use, stack layout and inline decisions differ; the logic is the
-                              // same. LS3DF computes center first (fld; fmul; fadd per member), then dx, dy on
-                              // the FPU; center by members moves inline decisions. c2 is written with dx first:
-                              // otherwise VC6 shares 'center - dy' with c0 (LS3DF doesn't). The calls match only with the backdrop's view
-                              // normal by components (inline weight; LS3DF copies it through a pointer as in the
-                              // other modes, guess, todo). Corner operators (c0 = center - dy - dx) run out of
-                              // inline budget. LS3DF keeps all 6 dx/dy values on the FPU, stores center at once
-                              // and rereads it per corner (nothing shared), c3 in center's slot computed z, y, x;
-                              // VC6 keeps 6 values only if they die in stack order, so its source must use dx after
-                              // the corners in some way not found yet. The backdrop block after the no-portal
-                              // corners looks like a tail-merge leftover (mode setup written in both branches?)
 // LS3DF 0x100437f0
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
    ctp_portal = prt;
-   I3D_sector *sct = (I3D_sector*)frm;
    ctp_mode = mode;
    float half_x = pCurrentCamera->near_half_x * 100.0f;
    float half_y = pCurrentCamera->near_half_y * 100.0f;
    float near_z = pCurrentCamera->range_n * 100.0f;
-                              //corners of the rectangle in world space
+                              //corners of the rectangle in world space; the __asm is hand-written in the
+                              // original (dead values popped with fcompp, c3 used as the center): no C form
+                              // gives it
    S_vector c0, c1, c2, c3;
+   S_vector cam_pos;
    if(!prt){
-      S_matrix m = (mode == CTP_MODE_BACKDROP) ? pCurrentCamera->inv_view_matrix_backdrop : pCurrentCamera->inv_view_matrix;
-      S_vector dy = m(1) * half_y;
-      S_vector center;
-      center = m(2) * near_z + m(3);
-      S_vector dx = m(0) * half_x;
-      c0.x = center.x - dy.x - dx.x;
-      c0.y = center.y - dy.y - dx.y;
-      c0.z = center.z - dy.z - dx.z;
-      c1.x = center.x + dy.x + dx.x;
-      c1.y = center.y + dy.y + dx.y;
-      c1.z = center.z + dy.z + dx.z;
-      c2.x = center.x + dx.x - dy.x;
-      c2.y = center.y + dx.y - dy.y;
-      c2.z = center.z + dx.z - dy.z;
-      c3.x = center.x + dy.x - dx.x;
-      c3.y = center.y + dy.y - dx.y;
-      c3.z = center.z + dy.z - dx.z;
+      S_matrix m;
+      if(mode == CTP_MODE_BACKDROP)
+         m = pCurrentCamera->inv_view_matrix_backdrop;
+      else
+         m = pCurrentCamera->inv_view_matrix;
+      __asm{
+                              //c3 = center of the rectangle
+         fld dword ptr m[32]
+         fmul near_z
+         fadd dword ptr m[48]
+         fstp c3.x
+         fld dword ptr m[36]
+         fmul near_z
+         fadd dword ptr m[52]
+         fstp c3.y
+         fld dword ptr m[40]
+         fmul near_z
+         fadd dword ptr m[56]
+         fstp c3.z
+                              //st(3) - st(5) = half of the x side (z, y, x), st(0) - st(2) = half of the y side
+         fld dword ptr m[0]
+         fmul half_x
+         fld dword ptr m[4]
+         fmul half_x
+         fld dword ptr m[8]
+         fmul half_x
+         fld dword ptr m[16]
+         fmul half_y
+         fld dword ptr m[20]
+         fmul half_y
+         fld dword ptr m[24]
+         fmul half_y
+                              //c0 = center - y - x
+         fld c3.x
+         fsub st, st(3)
+         fsub st, st(6)
+         fstp c0.x
+         fld c3.y
+         fsub st, st(2)
+         fsub st, st(5)
+         fstp c0.y
+         fld c3.z
+         fsub st, st(1)
+         fsub st, st(4)
+         fstp c0.z
+                              //c1 = center + y + x
+         fld c3.x
+         fadd st, st(3)
+         fadd st, st(6)
+         fstp c1.x
+         fld c3.y
+         fadd st, st(2)
+         fadd st, st(5)
+         fstp c1.y
+         fld c3.z
+         fadd st, st(1)
+         fadd st, st(4)
+         fstp c1.z
+                              //c2 = center - y + x
+         fld c3.x
+         fsub st, st(3)
+         fadd st, st(6)
+         fstp c2.x
+         fld c3.y
+         fsub st, st(2)
+         fadd st, st(5)
+         fstp c2.y
+         fld c3.z
+         fsub st, st(1)
+         fadd st, st(4)
+         fstp c2.z
+                              //c3 = center + y - x
+         fld c3.z
+         fxch st(1)
+         faddp st(1), st
+         fsub st, st(3)
+         fstp c3.z
+         fld c3.y
+         fxch st(1)
+         faddp st(1), st
+         fsub st, st(3)
+         fstp c3.y
+         fld c3.x
+         fxch st(1)
+         faddp st(1), st
+         fsub st, st(3)
+         fstp c3.x
+         fcompp
+         fstp st(0)
+      }
+                              //view plane and ranges of the mode; the backdrop is relative to the camera
+                              // (written in both branches: LS3DF has the backdrop case twice)
+      if(mode != CTP_MODE_BACKDROP){
+         if(mode != CTP_MODE_NEAR){
+            cam_pos = pCurrentCamera->GetMatrix()(3);
+                              //whole-vector copy as LS3DF (S_frustum_normal is plain floats, I3d_camera.h)
+            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+            ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
+            ctp_near_range = pCurrentCamera->range_n;
+            ctp_far_range = pCurrentCamera->range_f;
+         }else{
+            cam_pos = pCurrentCamera->GetMatrix()(3);
+            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
+            ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
+            ctp_near_range = pCurrentCamera->near_range_n;
+            ctp_far_range = pCurrentCamera->near_range_f;
+         }
+      }else{
+         cam_pos = S_vector(0.0f, 0.0f, 0.0f);
+         ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0];
+         ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d[0];
+         ctp_near_range = ((I3D_sector*)frm)->scene->backdrop_range_n;
+         ctp_far_range = ((I3D_sector*)frm)->scene->backdrop_range_f;
+      }
    }else{
                               //a portal smaller than 10 pixels in both directions
       if(prt->clip_max.x - prt->clip_min.x < 2.0f / (float)pGlobalIGraph->Scrn_sx() * 10.0f &&
          prt->clip_max.y - prt->clip_min.y < 2.0f / (float)pGlobalIGraph->Scrn_sy() * 10.0f)
          ctp_far_portal = true;
-      S_matrix m = (mode == CTP_MODE_BACKDROP) ? pCurrentCamera->inv_view_matrix_backdrop : pCurrentCamera->inv_view_matrix;
+      S_matrix m;
+      if(mode == CTP_MODE_BACKDROP)
+         m = pCurrentCamera->inv_view_matrix_backdrop;
+      else
+         m = pCurrentCamera->inv_view_matrix;
       float x0 = prt->clip_min.x;
-      float x1 = prt->clip_max.x;
       float y0 = prt->clip_min.y;
+      float x1 = prt->clip_max.x;
       float y1 = prt->clip_max.y;
-      S_vector center = m(2) * near_z + m(3);
-      S_vector ax = m(0) * half_x;
-      S_vector ay = m(1) * half_y;
-      c0 = S_vector(center.x + ay.x * y0 + ax.x * x0, center.y + ay.y * y0 + ax.y * x0,
-         center.z + ay.z * y0 + ax.z * x0);
-      c1 = S_vector(center.x + ay.x * y1 + ax.x * x1, center.y + ay.y * y1 + ax.y * x1,
-         center.z + ay.z * y1 + ax.z * x1);
-      c2 = S_vector(center.x + ay.x * y0 + ax.x * x1, center.y + ay.y * y0 + ax.y * x1,
-         center.z + ay.z * y0 + ax.z * x1);
-      c3 = S_vector(center.x + ay.x * y1 + ax.x * x0, center.y + ay.y * y1 + ax.y * x0,
-         center.z + ay.z * y1 + ax.z * x0);
-   }
-                              //view plane and ranges of the mode; the backdrop is relative to the camera
-   S_vector cam_pos;
-   if(mode != CTP_MODE_BACKDROP){
-      if(mode != CTP_MODE_NEAR){
-         cam_pos = pCurrentCamera->GetMatrix()(3);
-                              //whole-vector copy as LS3DF (S_frustum_normal is plain floats, I3d_camera.h)
-         ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
-         ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
-         ctp_near_range = pCurrentCamera->range_n;
-         ctp_far_range = pCurrentCamera->range_f;
-      }else{
-         cam_pos = pCurrentCamera->GetMatrix()(3);
-         ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
-         ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
-         ctp_near_range = pCurrentCamera->near_range_n;
-         ctp_far_range = pCurrentCamera->near_range_f;
+      __asm{
+                              //c3 = center of the rectangle
+         fld dword ptr m[32]
+         fmul near_z
+         fadd dword ptr m[48]
+         fstp c3.x
+         fld dword ptr m[36]
+         fmul near_z
+         fadd dword ptr m[52]
+         fstp c3.y
+         fld dword ptr m[40]
+         fmul near_z
+         fadd dword ptr m[56]
+         fstp c3.z
+                              //as above
+         fld dword ptr m[0]
+         fmul half_x
+         fld dword ptr m[4]
+         fmul half_x
+         fld dword ptr m[8]
+         fmul half_x
+         fld dword ptr m[16]
+         fmul half_y
+         fld dword ptr m[20]
+         fmul half_y
+         fld dword ptr m[24]
+         fmul half_y
+                              //c0 = center + y * y0 + x * x0
+         fld c3.x
+         fld y0
+         fmul st, st(4)
+         faddp st(1), st
+         fld x0
+         fmul st, st(7)
+         faddp st(1), st
+         fstp c0.x
+         fld c3.y
+         fld y0
+         fmul st, st(3)
+         faddp st(1), st
+         fld x0
+         fmul st, st(6)
+         faddp st(1), st
+         fstp c0.y
+         fld c3.z
+         fld y0
+         fmul st, st(2)
+         faddp st(1), st
+         fld x0
+         fmul st, st(5)
+         faddp st(1), st
+         fstp c0.z
+                              //c1 = center + y * y1 + x * x1
+         fld c3.x
+         fld y1
+         fmul st, st(4)
+         faddp st(1), st
+         fld x1
+         fmul st, st(7)
+         faddp st(1), st
+         fstp c1.x
+         fld c3.y
+         fld y1
+         fmul st, st(3)
+         faddp st(1), st
+         fld x1
+         fmul st, st(6)
+         faddp st(1), st
+         fstp c1.y
+         fld c3.z
+         fld y1
+         fmul st, st(2)
+         faddp st(1), st
+         fld x1
+         fmul st, st(5)
+         faddp st(1), st
+         fstp c1.z
+                              //c2 = center + y * y0 + x * x1
+         fld c3.x
+         fld y0
+         fmul st, st(4)
+         faddp st(1), st
+         fld x1
+         fmul st, st(7)
+         faddp st(1), st
+         fstp c2.x
+         fld c3.y
+         fld y0
+         fmul st, st(3)
+         faddp st(1), st
+         fld x1
+         fmul st, st(6)
+         faddp st(1), st
+         fstp c2.y
+         fld c3.z
+         fld y0
+         fmul st, st(2)
+         faddp st(1), st
+         fld x1
+         fmul st, st(5)
+         faddp st(1), st
+         fstp c2.z
+                              //c3 = center + y * y1 + x * x0
+         fld c3.z
+         fld y1
+         fmul st, st(2)
+         faddp st(1), st
+         fld x0
+         fmul st, st(5)
+         faddp st(1), st
+         fstp c3.z
+         fld c3.y
+         fld y1
+         fmul st, st(3)
+         faddp st(1), st
+         fld x0
+         fmul st, st(6)
+         faddp st(1), st
+         fstp c3.y
+         fld c3.x
+         fld y1
+         fmul st, st(4)
+         faddp st(1), st
+         fld x0
+         fmul st, st(7)
+         faddp st(1), st
+         fstp c3.x
+         fcompp
+         fcompp
+         fcompp
       }
-   }else{
-      cam_pos = S_vector(0.0f, 0.0f, 0.0f);
-      ctp_view_n.x = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0].x;
-      ctp_view_n.y = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0].y;
-      ctp_view_n.z = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0].z;
-      ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d[0];
-      ctp_near_range = sct->scene->backdrop_range_n;
-      ctp_far_range = sct->scene->backdrop_range_f;
+      if(mode != CTP_MODE_BACKDROP){
+         if(mode != CTP_MODE_NEAR){
+            cam_pos = pCurrentCamera->GetMatrix()(3);
+                              //whole-vector copy as LS3DF (S_frustum_normal is plain floats, I3d_camera.h)
+            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].normals[0];
+            ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NORMAL].d[0];
+            ctp_near_range = pCurrentCamera->range_n;
+            ctp_far_range = pCurrentCamera->range_f;
+         }else{
+            cam_pos = pCurrentCamera->GetMatrix()(3);
+            ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].normals[0];
+            ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_NEAR].d[0];
+            ctp_near_range = pCurrentCamera->near_range_n;
+            ctp_far_range = pCurrentCamera->near_range_f;
+         }
+      }else{
+         cam_pos = S_vector(0.0f, 0.0f, 0.0f);
+         ctp_view_n = *(const S_vector*)&pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].normals[0];
+         ctp_view_d = pCurrentCamera->frustum[I3D_FRUSTUM_BACKDROP].d[0];
+         ctp_near_range = ((I3D_sector*)frm)->scene->backdrop_range_n;
+         ctp_far_range = ((I3D_sector*)frm)->scene->backdrop_range_f;
+      }
    }
                               //side planes through the camera and two corners each
    S_plane pl;
-   pl.ComputePlane(cam_pos, c3, c0);
+   pl = S_plane(cam_pos, c3, c0);
    *(S_vector*)ctp_plane_n[0] = pl.normal;
    ctp_plane_d[0] = pl.d;
-   pl.ComputePlane(cam_pos, c2, c1);
+   pl = S_plane(cam_pos, c2, c1);
    *(S_vector*)ctp_plane_n[1] = pl.normal;
    ctp_plane_d[1] = pl.d;
-   pl.ComputePlane(cam_pos, c1, c3);
+   pl = S_plane(cam_pos, c1, c3);
    *(S_vector*)ctp_plane_n[2] = pl.normal;
    ctp_plane_d[2] = pl.d;
-   pl.ComputePlane(cam_pos, c0, c2);
+   pl = S_plane(cam_pos, c0, c2);
    *(S_vector*)ctp_plane_n[3] = pl.normal;
    ctp_plane_d[3] = pl.d;
-   if(!(sct->sct_flags & SCTF_FIRST_PASS)){
-      CTP_EnumProcFirst(sct);
-      sct->sct_flags |= SCTF_FIRST_PASS;
+   if(!(((I3D_sector*)frm)->sct_flags & SCTF_FIRST_PASS)){
+      CTP_EnumProcFirst(frm);
+      ((I3D_sector*)frm)->sct_flags |= SCTF_FIRST_PASS;
    }
-   CTP_EnumProc(sct);
+   CTP_EnumProc(frm);
 }
 
 //----------------------------

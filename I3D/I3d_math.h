@@ -331,6 +331,11 @@ static const float I3D_identity_matrix[] = {
    0.0f, 0.0f, 1.0f, 0.0f,
    0.0f, 0.0f, 0.0f, 1.0f,
 };
+
+//----------------------------
+// Identity matrix (Insanity3D's name; not called). The reference to I3D_identity_matrix keeps the array in every
+// object (LS3DF: 58 copies; VC6 drops an unreferenced static const).
+inline const S_matrix &I3DGetIdentityMatrix(){ return *(S_matrix*)I3D_identity_matrix; }
 #endif
 
 //----------------------------
