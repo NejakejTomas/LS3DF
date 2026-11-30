@@ -24,6 +24,9 @@
 #endif
 
                               //rw_data.dll (LS3D: _dtaOpen@8, _dtaRead@12, _dtaSeek@12, _dtaClose@4)
+                              //LS3DF has the import thunks of rw_data.dll behind the C runtime library: rw_data.lib
+                              // came as a default library from an object, before binkw32.lib
+#pragma comment(lib, "rw_data.lib")
 extern "C" int __stdcall dtaOpen(const char *name, int mode);
 extern "C" int __stdcall dtaRead(int handle, void *buf, int size);
 extern "C" int __stdcall dtaSeek(int handle, int pos, int mode);
@@ -844,7 +847,7 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
 
    case WM_CLOSE:
       pGlobalIGraph->Close();
-      _exit(0);
+      exit(0);
 
    case WM_ACTIVATE:
       if(m_DisableSleeping){
@@ -2657,41 +2660,6 @@ bool IGraph::IsKeyboardInit(){
 
 //----------------------------
 
-                              //invented, unused (the linker removes it): its code size and relocations
-                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
-int LayoutIcfPadIGraph4(int a, int b){
-   a = LayoutIcfPadIGraph4(a, b);
-   a = LayoutIcfPadIGraph4(a, b);
-   a = LayoutIcfPadIGraph4(a, b);
-   a = LayoutIcfPadIGraph4(a, b);
-   a = LayoutIcfPadIGraph4(a, b);
-   a = LayoutIcfPadIGraph4(a, b);
-   a = LayoutIcfPadIGraph4(a, b);
-   a = a * b + 3;
-   a = a * b + 5;
-   a = a * b + 7;
-   a = a * b + 9;
-   a = a * b + 11;
-   a = a * b + 13;
-   a = a * b + 15;
-   a = a * b + 17;
-   a = a * b + 19;
-   a = a * b + 21;
-   a = a * b + 23;
-   a = a * b + 25;
-   a = a * b + 27;
-   a = a * b + 29;
-   a = a * b + 31;
-   a = a * b + 33;
-   a = a * b + 35;
-   a = a * b + 37;
-   a = a * b + 39;
-   a = a * b + 41;
-   a = a * b + 43;
-   a = a * b + 45;
-   return a;
-}
-
 // LS3DF 0x100717c0
 void IGraph::KeyboardClose(){
    if(m_pDIKeyboard8){
@@ -2733,6 +2701,48 @@ LS3D_RESULT IGraph::UpdateKeyboardData(){
 }
 
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadIgraph7(int a, int b){
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = LayoutIcfPadIgraph7(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
+   a = a * b + 37;
+   a = a * b + 39;
+   a = a * b + 41;
+   a = a * b + 43;
+   a = a * b + 45;
+   a = a * b + 47;
+   a = a * b + 49;
+   a = a * b + 51;
+   a = a * b + 53;
+   a = a * b + 55;
+   a = a * b + 57;
+   return a;
+}
 
 // LS3DF 0x10071910
 unsigned int IGraph::GetBufferedKey(){
@@ -2875,22 +2885,6 @@ unsigned int IGraph::GetShiftKeys(bool update){
 
 //----------------------------
 
-                              //invented, unused (the linker removes it): its code size and relocations
-                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
-int LayoutIcfPadIGraph5(int a, int b){
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   a = LayoutIcfPadIGraph5(a, b);
-   return a;
-}
-
 // LS3DF 0x10071c00
 unsigned char IGraph::TranslateKey(unsigned char key, unsigned int flags){
    for(S_key_translate *kt = key_translate_table; kt->key; kt++){
@@ -2969,26 +2963,6 @@ bool IGraph::IsMouseInit(){
 }
 
 //----------------------------
-
-                              //invented, unused (the linker removes it): its code size and relocations
-                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
-int LayoutIcfPadIGraph6(int a, int b){
-   a = LayoutIcfPadIGraph6(a, b);
-   a = LayoutIcfPadIGraph6(a, b);
-   a = LayoutIcfPadIGraph6(a, b);
-   a = LayoutIcfPadIGraph6(a, b);
-   a = a * b + 3;
-   a = a * b + 5;
-   a = a * b + 7;
-   a = a * b + 9;
-   a = a * b + 11;
-   a = a * b + 13;
-   a = a * b + 15;
-   a = a * b + 17;
-   a = a * b + 19;
-   a = a * b + 21;
-   return a;
-}
 
 // LS3DF 0x10071dd0
 void IGraph::MouseClose(){
@@ -3201,6 +3175,18 @@ C_string m_SearchFullNameInList(C_list<char*> *list, const char *name){
 }
 
 //----------------------------
+                              //invented, unused (the linker removes it): LS3DF has a second pair of these statics
+                              // (0x101c5ae0, 0x101c5be0), so probably another search function
+void LayoutPadSearch(const char *dir){
+   static char last_dir1[256] = {0};
+   static bool last_dir_valid1 = false;
+   if(!last_dir_valid1){
+      strcpy(last_dir1, dir);
+      last_dir_valid1 = true;
+   }
+}
+
+//----------------------------
                               //add a copy of dir (with '\\' at the end) to list; with recursive also all its
                               // subfolders
 // LS3DF 0x100723e0
@@ -3300,27 +3286,6 @@ unsigned int IGraph::GetUncachedTextureCnt(){
 }
 
 //----------------------------
-
-                              //invented, unused (the linker removes it): its code size and relocations
-                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
-int LayoutIcfPadIGraph7(int a, int b){
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = LayoutIcfPadIGraph7(a, b);
-   a = a * b + 3;
-   a = a * b + 5;
-   a = a * b + 7;
-   a = a * b + 9;
-   a = a * b + 11;
-   a = a * b + 13;
-   a = a * b + 15;
-   return a;
-}
 
 // LS3DF 0x10072710
 bool IGraph::SetGammaRamp(LS3DGAMMARAMP *ramp, unsigned int flags){

@@ -867,6 +867,30 @@ inline void LayoutPadRender(int *pa){
    pa[1] = pa[2];
    pa[1] = pa[2];
    pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
+   pa[1] = pa[2];
 }
 #endif
 

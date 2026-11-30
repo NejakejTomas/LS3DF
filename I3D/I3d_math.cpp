@@ -1832,6 +1832,46 @@ S_quat I3DAPI S_quat::RotateByMatrix(const S_matrix &m) const{
 
 //----------------------------
 
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadMath2(int a, int b){
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = LayoutIcfPadMath2(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
+   a = a * b + 37;
+   a = a * b + 39;
+   a = a * b + 41;
+   a = a * b + 43;
+   a = a * b + 45;
+   a = a * b + 47;
+   a = a * b + 49;
+   a = a * b + 51;
+   a = a * b + 53;
+   return a;
+}
+
 // LS3DF 0x10030140
 void I3DAPI S_quat::Normalize(){
    float sq = Dot(*this);
@@ -1895,6 +1935,75 @@ bool I3DAPI S_plane::IntersectionLine(const S_plane &pl, S_vector &xpt, S_vector
    return true;
 }
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadMath3(int a, int b){
+   a = LayoutIcfPadMath3(a, b);
+   a = LayoutIcfPadMath3(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
+   a = a * b + 37;
+   a = a * b + 39;
+   a = a * b + 41;
+   a = a * b + 43;
+   a = a * b + 45;
+   a = a * b + 47;
+   a = a * b + 49;
+   a = a * b + 51;
+   a = a * b + 53;
+   a = a * b + 55;
+   a = a * b + 57;
+   a = a * b + 59;
+   a = a * b + 61;
+   a = a * b + 63;
+   a = a * b + 65;
+   a = a * b + 67;
+   a = a * b + 69;
+   a = a * b + 71;
+   a = a * b + 73;
+   a = a * b + 75;
+   a = a * b + 77;
+   a = a * b + 79;
+   a = a * b + 81;
+   a = a * b + 83;
+   a = a * b + 85;
+   a = a * b + 87;
+   a = a * b + 89;
+   a = a * b + 91;
+   a = a * b + 93;
+   a = a * b + 95;
+   a = a * b + 97;
+   a = a * b + 99;
+   a = a * b + 101;
+   a = a * b + 103;
+   a = a * b + 105;
+   a = a * b + 107;
+   a = a * b + 109;
+   a = a * b + 111;
+   a = a * b + 113;
+   a = a * b + 115;
+   a = a * b + 117;
+   a = a * b + 119;
+   a = a * b + 121;
+   a = a * b + 123;
+   return a;
+}
 
 // LS3DF 0x10030440
 bool I3DAPI LineLineIntersect(const S_vector &pos1, const S_vector &dir1, const S_vector &pos2, const S_vector &dir2,

@@ -1751,6 +1751,25 @@ void __fastcall ParsePortal(I3D_portal *prev_prt, I3D_portal *prt, bool backward
 }
 
 //----------------------------
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadPortal5(int a, int b){
+   a = LayoutIcfPadPortal5(a, b);
+   a = LayoutIcfPadPortal5(a, b);
+   a = LayoutIcfPadPortal5(a, b);
+   a = LayoutIcfPadPortal5(a, b);
+   a = LayoutIcfPadPortal5(a, b);
+   a = LayoutIcfPadPortal5(a, b);
+   a = LayoutIcfPadPortal5(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   return a;
+}
+
                               //parse the sector seen through 'prt' (NULL = the camera's sector): cull its
                               // frames, then parse the portals the camera sees from it
 // LS3DF 0x10044da0

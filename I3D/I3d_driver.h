@@ -159,6 +159,8 @@ public:
                               // (16 bit, 0xf000 where covered); with RS_SHADOW_SMOOTH 2 x 2 samples per texel
    LS3D_RESULT m_CreateShadowTexture(S_vector2 *verts, unsigned int num_verts, I3D_triface *faces,
       unsigned int num_faces, ITexture *const tex, const I3D_bbox &bbox);
+                              //draw the lines from the matrix's position to the corners of bbox (not called)
+   void DrawLink(const I3D_bbox &bbox, const S_matrix &matrix);
 
                               //new id for an emitor (name is ours, as Insanity3D's GetTextureSortID)
    inline unsigned short GetEmitorID(){

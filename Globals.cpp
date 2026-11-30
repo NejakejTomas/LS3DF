@@ -129,7 +129,7 @@ I3D_driver *__cdecl I3DGetDriver(){
 // LS3DF 0x1006b770
 const char *__cdecl I3DGetResultMessage(LS3D_RESULT r){
    switch(r){
-   case I3D_OK: return "";
+   case I3D_OK: return "OK";
    case I3DERR_NOFILE: return "File not found";
    case I3DERR_OUTOFMEM: return "Out of memory";
    case I3DERR_BADTEXTUREFORMAT: return "Bad texture format";

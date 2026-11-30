@@ -115,7 +115,7 @@ LS3D_RESULT ISND_source::Open(const char *fname, unsigned int flags){
    desc.dwBufferBytes = chunk.size;
    desc.lpwfxFormat = &wave_format;
    if(desc.dwFlags & DSBCAPS_CTRL3D)
-      desc.guid3DAlgorithm = DS3DALG_HRTF_FULL;
+      desc.guid3DAlgorithm = DS3DALG_NO_VIRTUALIZATION;
    IDirectSoundBuffer *lpDSB;
    HRESULT hr = pISndDriver->lpDS8->CreateSoundBuffer(&desc, &lpDSB, NULL);
    if(FAILED(hr)){

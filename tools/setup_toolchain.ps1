@@ -1,6 +1,7 @@
 # Creates the build toolchain in Toolchain\:
 #   VC6      Visual C++ 6.0 Enterprise (CD1) + SP5 + Processor Pack (the engine)
 #   VC6-SP5  the same without the Processor Pack (strmbase.lib)
+#   VC6-Link VC6's link.exe (unchanged) with the qsort of VC6 SP5's msvcrt.dll (links LS3DF.dll)
 #   VC6-SP3  Visual C++ 6.0 (CD1) + SP3 compiler files, only VC98\Bin (s3tc.lib)
 #   VC6-SP4  Visual C++ 6.0 (CD1) + SP4 compiler files, only VC98\Bin (eaxguid.lib)
 #   VC7      Visual Studio .NET 2002 link 7.00.9466, only the tools (binkw32.lib)
@@ -111,6 +112,32 @@ New-Item -ItemType Directory -Force "$vc6\VC98\Samples\CPUID" | Out-Null
 foreach ($file in 'main.c', 'cpuid.c', 'cpuid.h') {
     Copy-Item -Force "$extracted\pp\$file" "$vc6\VC98\Samples\CPUID\$file"
 }
+# VC6-Link: link.exe sorts with msvcrt's qsort; LS3DF was linked with the old algorithm, which orders equal keys
+# differently than today's (folding survivors, import tables). msvcrt.dll is a known DLL, only a redirection
+# (manifest) changes it, and then for the whole process: Windows' DLLs need functions SP5's msvcrt.dll does not have.
+# So the redirected msvcrt.dll only forwards: qsort to SP5's, everything else to a copy of the system's.
+$vc6link = Join-Path $toolchain 'VC6-Link'
+New-Item -ItemType Directory -Force $vc6link | Out-Null
+Copy-Item -Force "$vc6\VC98\Bin\link.exe", "$vc6\VC98\Bin\cvtres.exe" $vc6link
+Copy-Item -Force "$extracted\sp5files\os\system\msvcrt.dll" "$vc6link\msvcr6.dll"
+Copy-Item -Force "$env:SystemRoot\SysWOW64\msvcrt.dll" "$vc6link\msvcrts.dll"
+$savedPath = $env:PATH
+$env:PATH = "$vc6\VC98\Bin;$vc6\Common\MSDev98\Bin;$env:PATH"
+$exports = dumpbin.exe /exports "$vc6link\msvcrts.dll" | Select-String '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]{8}\s+(\S+)' |
+    ForEach-Object { $_.Matches[0].Groups[1].Value }
+@('LIBRARY msvcrt', 'EXPORTS') + ($exports | ForEach-Object { "$_=$($_ -eq 'qsort' ? 'msvcr6' : 'msvcrts').$_" }) |
+    Set-Content -Encoding ascii "$vc6link\msvcrt.def"
+& link.exe /nologo /dll /noentry /nodefaultlib /machine:I386 "/def:$vc6link\msvcrt.def" "/out:$vc6link\msvcrt.dll" | Out-Null
+if ($LASTEXITCODE) { throw 'msvcrt.dll failed' }
+$env:PATH = $savedPath
+Remove-Item "$vc6link\msvcrt.def", "$vc6link\msvcrt.lib", "$vc6link\msvcrt.exp"
+@'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <file name="msvcrt.dll"/>
+</assembly>
+'@ | Set-Content -Encoding ascii "$vc6link\link.exe.manifest"
+
 # 7. VC6 SP3 over the CD tools. Part 1 has the back-end c2.dll 12.00.8447 as msvcep.dll (like SP5); part 5 is
 #    cabinet 4 of a spanned set (each part's CAB has the name of the part after it) with c1.dll, c1xx.dll
 #    (12.00.8472), link.exe and cvtres.exe; extrac32 without /A extracts the files that are whole in it.

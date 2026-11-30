@@ -1186,12 +1186,6 @@ inline bool ClipFacegroups(I3D_face_group *fg){
 
 //----------------------------
 
-                              //invented, unused (the linker removes it): its code size and relocations
-                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
-int LayoutIcfPadClipping0(int a, int b){
-   return a;
-}
-
 // LS3DF 0x10004110
 bool ClipMesh(LS3DVERTEX *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, int transparent){
 

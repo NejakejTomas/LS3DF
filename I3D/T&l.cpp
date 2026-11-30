@@ -32,6 +32,11 @@ I3D_sector *pCurrentSector = NULL;  //LS3DF 0x101c5004, set by LightingSetSector
 static int lp_id;       //LS3DF 0x101c4d20, entry of the vertex lights for current_lgt (hash-fitted name)
 static float light_power;     //LS3DF 0x101c4d5c, how much current_lgt lights the object
 static I3D_light *current_lgt; //LS3DF 0x101c4d60 (hash-fitted name)
+                              //fillers (hash-fitted names): bytes no code uses; in LS3D and LS3DF
+                              // GlobalAmbientEmissive, AlphaDWord and vtx_lights are 16-byte aligned
+int unused_ambient_xyz[3];    //LS3DF 0x101c4d24
+int unused_light[3];          //LS3DF 0x101c4d64
+int unused_light_color[2];    //LS3DF 0x101c4d78
 
 #define MAX_VERTEX_LIGHTS     8     //the strongest lights light the vertices of an object
 

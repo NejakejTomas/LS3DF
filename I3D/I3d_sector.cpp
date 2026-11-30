@@ -168,6 +168,10 @@ LS3D_RESULT I3D_sector::SetName(const char *name){
 }
 
 //----------------------------
+                              //not used in LS3DF, name and meaning not known
+int unknown_100a8720 = 1;     //LS3DF 0x100a8720
+
+//----------------------------
 
 // LS3DF 0x1004f260
 void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *scn){

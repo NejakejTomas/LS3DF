@@ -10,6 +10,70 @@
 
 static unsigned long nAlphaRef;  //0..255, set by S3TCsetAlphaReference (not linked into LS3DF)
 
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadS3Intrf8(int a, int b){
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = LayoutIcfPadS3Intrf8(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   a = a * b + 11;
+   a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
+   a = a * b + 37;
+   a = a * b + 39;
+   a = a * b + 41;
+   a = a * b + 43;
+   a = a * b + 45;
+   a = a * b + 47;
+   a = a * b + 49;
+   a = a * b + 51;
+   a = a * b + 53;
+   a = a * b + 55;
+   a = a * b + 57;
+   a = a * b + 59;
+   a = a * b + 61;
+   a = a * b + 63;
+   a = a * b + 65;
+   a = a * b + 67;
+   a = a * b + 69;
+   a = a * b + 71;
+   a = a * b + 73;
+   a = a * b + 75;
+   a = a * b + 77;
+   a = a * b + 79;
+   a = a * b + 81;
+   a = a * b + 83;
+   a = a * b + 85;
+   a = a * b + 87;
+   a = a * b + 89;
+   a = a * b + 91;
+   a = a * b + 93;
+   return a;
+}
+
 // LS3DF 0x100813e0
 void __cdecl S3TCencode(DDSURFACEDESC *lpSrc, PALETTEENTRY *lpPal, DDSURFACEDESC *lpDest, void *lpDestBuf,
    unsigned int dwEncodeType, float *weight){

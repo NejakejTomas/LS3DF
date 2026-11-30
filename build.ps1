@@ -35,7 +35,7 @@ $compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/Ob2', '/G6', '/Gr', '
     '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
 # /MAP: function addresses for tools/size_diff.py (doesn't change the DLL).
 $linkFlags = @('/nologo', '/dll', '/machine:I386', "/MAP:$output\LS3DF.map")
-$linker = 'link.exe'
+$linker = Join-Path $PSScriptRoot 'Toolchain\VC6-Link\link.exe'   # link.exe with the qsort of 2003 (setup_toolchain.ps1)
 if ($DebugInfo) {
     # Current Visual Studio can't read VC6's PDB (NB10, PDB 2.0), so the objects (VC6, /Z7: same code as without
     # it) are linked with the newest installed linker (PDB 7.0). The code layout differs from the normal build.
@@ -49,13 +49,15 @@ if ($DebugInfo) {
         '/OPT:REF', '/INCREMENTAL:NO', '/BASE:0x10000000', '/DYNAMICBASE:NO', '/NXCOMPAT:NO', '/SAFESEH:NO')
 }
 # LS3D's link line, minus the libraries LS3DF does not use, with winmm.lib before vorbisfile.lib (LS3DF's import
-# order). eax.lib and eaxac3.lib (between vorbisfile.lib and strmbase.lib in LS3D's link) add nothing to LS3DF: no
-# import, no code. binkw32.lib is not here: IShow.cpp pulls it in with #pragma comment(lib) (LS3DF's Rich header
-# and import order; docs/toolchain.md); the linker finds it through LIB.
+# order), and eaxguid.lib and strmbase.lib before winmm.lib (LS3DF's place of the GUIDs and of the WINMM name
+# strings, Rich header order). eax.lib and eaxac3.lib (between vorbisfile.lib and strmbase.lib in LS3D's link) add
+# nothing to LS3DF: no import, no code. binkw32.lib and rw_data.lib are not here: IShow.cpp and IGraph.cpp pull them
+# in with #pragma comment(lib) (LS3DF's Rich header, import order and place of the import thunks;
+# docs/toolchain.md); the linker finds them through LIB.
 $libraries = @('kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
     'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib',
-    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib', 'winmm.lib',
-    "$output\imports\vorbisfile.lib", $eaxguid, "$output\strmbase.lib", "$output\imports\rw_data.lib")
+    'd3d8.lib', 'Dxerr8.lib', 'DInput8.lib', 'dxguid.lib', $s3tc, 'dsound.lib', $eaxguid,
+    "$output\strmbase.lib", 'winmm.lib', "$output\imports\vorbisfile.lib")
 
 $env:PATH = "$VisualStudio\VC98\Bin;$VisualStudio\Common\MSDev98\Bin;$env:PATH"
 $env:INCLUDE = "$DxSdk\Include;$VisualStudio\VC98\Include"

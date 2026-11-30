@@ -21,6 +21,8 @@ struct TRISIDE2{
                               //sector whose occluder list is built, and the last occluder in it
                               // (names not known; set by OCCL_UpdateOcclLists)
 static I3D_sector *uol_sct;   //LS3DF 0x101b43bc (hash-fitted name)
+                              //not used in LS3DF (hash-fitted name)
+I3D_occluder *uol_first;      //LS3DF 0x101b43c4
 static I3D_occluder *uol_last;   //LS3DF 0x101b43c8
 
 //----------------------------
@@ -699,6 +701,17 @@ inline void __fastcall ProcessOccludersInSector(I3D_sector *sct){
 }
 
 //----------------------------
+
+                              //invented, unused (the linker removes it): its code size and relocations
+                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
+int LayoutIcfPadOccluder4(int a, int b){
+   a = LayoutIcfPadOccluder4(a, b);
+   a = a * b + 3;
+   a = a * b + 5;
+   a = a * b + 7;
+   a = a * b + 9;
+   return a;
+}
 
                               //the plane tests of HideOccluders and HideFrames are written with
                               // S_vector::DistanceToPlane (the view plane test written out): with that

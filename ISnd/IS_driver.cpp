@@ -9,6 +9,9 @@
 #include <mmsystem.h>
 
 bool ISndIsInit;              //LS3DF 0x101c62dc
+                              //EAX voice manager property set; not used in LS3DF (name from Creative's SDK)
+GUID DSPROPSETID_VoiceManager =  //LS3DF 0x100ab35c
+   { 0x62a69bae, 0xdf9d, 0x11d1, { 0x99, 0xa6, 0x00, 0xc0, 0x4f, 0xc9, 0x9d, 0x46 } };
 
 //----------------------------
 

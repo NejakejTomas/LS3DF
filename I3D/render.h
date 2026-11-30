@@ -107,6 +107,7 @@ struct RENDER_PRTE_HELP_STRUCT{
 struct ADD_PRTE_HELP_STRUCT{
    S_help_list<RENDER_PRTE_HELP_STRUCT> elements;   //+0x00
    C_sort_list<unsigned int> sort_list;            //+0x10, indexes into elements, sorted by sort_key
+   int unknown_1c;                                  //+0x1c, not used (LS3D and LS3DF: size 0x20)
 
    ADD_PRTE_HELP_STRUCT();
    ~ADD_PRTE_HELP_STRUCT();

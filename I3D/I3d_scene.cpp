@@ -1,4 +1,3 @@
-#include "I3D\I3d_scene.h"
 #include "I3D\I3d_sector.h"
 #include "I3D\I3d_light.h"
 #include "I3D\I3d_driver.h"
@@ -19,6 +18,7 @@
 #include "I3D\render.h"
 #include "I3D\VBManager.h"
 #include "I3D\IBManager.h"
+#include "I3D\I3d_scene.h"
 
                               //LS3D publics (defined elsewhere)
 extern const S_matrix *pViewProjMatrix;
@@ -35,24 +35,45 @@ extern int driverTickTime;    //I3d_driver.cpp
 #define COLF_LIGHT_TEST       0x21000000
 #define COLF_DIRECTIONAL      0x00040000
 
-                              //scene statics (names are guesses)
-static int num_scenes;        //LS3DF 0x101b4f10, scenes that exist
-static ITexture *snow_texture;   //LS3DF 0x101b4f18, "Snow.tga", made by the first scene
-static COMPLETE_VB_STRUCT ws_vertices;   //LS3DF 0x101b4efc, vertices of the weather system
-static I3D_scene *ws_colors_scene;  //LS3DF 0x101b4f08, scene whose colors and UVs are in ws_vertices
-static int ws_num_allocated;  //LS3DF 0x101b4f0c, elements ws_vertices has room for
-static int ws_num_drawn;      //LS3DF 0x101b4f14, elements filled into ws_vertices by m_UpdateWeatherSystem
+                              //names of the special sectors (arrays: LS3D has no string symbols for them; names are
+                              // guesses)
+static char primary_sector_name[] = "Primary sector";    //LS3DF 0x100a85b8
+static char backdrop_sector_name[] = "Backdrop sector";  //LS3DF 0x100a85c8
+static char omni_sector_name[] = "Omni sector";          //LS3DF 0x100a85d8
+static char near_sector_name[] = "Near sector";          //LS3DF 0x100a85e4
+                              //scene statics (hash-fitted names)
+static int scene_count;        //LS3DF 0x101b4f10, scenes that exist
+static ITexture *snow_image;   //LS3DF 0x101b4f18, "Snow.tga", made by the first scene
+static COMPLETE_VB_STRUCT ws_vertex_list;   //LS3DF 0x101b4efc, vertices of the weather system
+static I3D_scene *ws_filled_scene;  //LS3DF 0x101b4f08, scene whose colors and UVs are in ws_vertex_list
+static int weather_allocated;  //LS3DF 0x101b4f0c, elements ws_vertex_list has room for
+static int weather_used;      //LS3DF 0x101b4f14, elements filled into ws_vertex_list by m_UpdateWeatherSystem
                               //sectors near the camera (m_UpdateWeatherSystem)
-// LS3DF 0x10048a00 `dynamic initializer for 'ws_sectors''
-static C_list<I3D_sector*> ws_sectors;   //LS3DF 0x101b4e4c
+// LS3DF 0x10048a00 `dynamic initializer for 'near_sectors''
+static C_list<I3D_sector*> near_sectors;   //LS3DF 0x101b4e4c
                               //not used by LS3DF (only constructed and destroyed); element type and name not
                               // known (4-byte elements: grow step 32)
-// LS3DF 0x10048a50 `dynamic initializer for 'unused_list''
-static C_list<void*> unused_list;  //LS3DF 0x101b4e60
-// LS3DF 0x10048aa0 `dynamic initializer for 'default_sound_props''
-static S_sector_sound_properties default_sound_props;   //LS3DF 0x101b4e78
+// LS3DF 0x10048a50 `dynamic initializer for 'scene_ptr_list''
+static C_list<void*> scene_ptr_list;  //LS3DF 0x101b4e60
+// LS3DF 0x10048aa0 `dynamic initializer for 'init_sound_settings''
+static S_sector_sound_properties init_sound_settings;   //LS3DF 0x101b4e78
+                              //not used in LS3DF (hash-fitted name)
+int unused_ws_flag;           //LS3DF 0x101b4ef8
                               //vertices of one weather element: 4 triangles around its position
 #define WE_NUM_VERTICES       12
+
+//----------------------------
+
+                              //invented, adds no code or data: each instance of a template class with a static
+                              // member counts in the numbers of the static guards ($S25 -> $S72), which give them
+                              // LS3DF's place in .bss (docs/layout-matching.md)
+template<int n> struct S_layout_pad{
+   static int count;
+   enum{ N = S_layout_pad<n - 1>::N };
+};
+template<int n> int S_layout_pad<n>::count = 0;
+struct S_layout_pad<0>{ enum{ N = 0 }; };
+enum{ LAYOUT_PAD = S_layout_pad<47>::N };
 
 //----------------------------
 
@@ -90,42 +111,42 @@ I3D_scene::I3D_scene():
    listener = NULL;
    frm_flags |= FRMF_POS_LOCKED;
                               //box of the special sectors
-   static const I3D_bbox sector_bbox(S_vector(-10000.0f, -10000.0f, -10000.0f),
+   static const I3D_bbox world_sector_box(S_vector(-10000.0f, -10000.0f, -10000.0f),
       S_vector(10000.0f, 10000.0f, 10000.0f));
                               //special sectors (not checked for NULL)
    primary_sector = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
-   primary_sector->I3D_frame::SetName("Primary sector");
+   primary_sector->I3D_frame::SetName(primary_sector_name);
    primary_sector->scene = this;
    primary_sector->sct_flags |= SCTF_NO_SUGGEST;
    primary_sector->frm_flags |= FRMF_POS_LOCKED;
-   primary_sector->SetHRBBox(sector_bbox);
+   primary_sector->SetHRBBox(world_sector_box);
 
    extra_sectors[0] = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
-   extra_sectors[0]->I3D_frame::SetName("Backdrop sector");
+   extra_sectors[0]->I3D_frame::SetName(backdrop_sector_name);
    extra_sectors[0]->scene = this;
    extra_sectors[0]->sct_flags |= SCTF_KEEP_FRAMES;
    extra_sectors[0]->frm_flags |= FRMF_POS_LOCKED;
-   extra_sectors[0]->SetHRBBox(sector_bbox);
+   extra_sectors[0]->SetHRBBox(world_sector_box);
 
    extra_sectors[1] = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
-   extra_sectors[1]->I3D_frame::SetName("Omni sector");
+   extra_sectors[1]->I3D_frame::SetName(omni_sector_name);
    extra_sectors[1]->scene = this;
    extra_sectors[1]->sct_flags |= SCTF_KEEP_FRAMES_2;
    extra_sectors[1]->frm_flags |= FRMF_POS_LOCKED;
 
    extra_sectors[2] = (I3D_sector*)pI3DDriver->CreateFrame(FRAME_SECTOR);
-   extra_sectors[2]->I3D_frame::SetName("Near sector");
+   extra_sectors[2]->I3D_frame::SetName(near_sector_name);
    extra_sectors[2]->scene = this;
    extra_sectors[2]->sct_flags |= SCTF_NEAR;
    extra_sectors[2]->frm_flags |= FRMF_POS_LOCKED;
 
    SetRect((RECT*)&viewport_l, 0, 0, pGlobalIGraph->Scrn_sx(), pGlobalIGraph->Scrn_sy());
-   ++num_scenes;
+   ++scene_count;
    ws_flags = 0;
    WeatherSystemReset();
-   if(!snow_texture)
-      pGlobalIGraph->CreateITexture("Snow.tga", NULL, 2, &snow_texture);
-   default_sound_props.SetupDefaults();
+   if(!snow_image)
+      pGlobalIGraph->CreateITexture("Snow.tga", NULL, 2, &snow_image);
+   init_sound_settings.SetupDefaults();
 }
 
 //----------------------------
@@ -148,14 +169,14 @@ I3D_scene::~I3D_scene(){
    if(extra_sectors[2])
       extra_sectors[2]->Release();
    delete listener;
-   if(--num_scenes <= 0){
-      if(snow_texture){
-         snow_texture->Release();
-         snow_texture = NULL;
+   if(--scene_count <= 0){
+      if(snow_image){
+         snow_image->Release();
+         snow_image = NULL;
       }
-      if(ws_vertices.vb){
-         cVBMan.m_Free(ws_vertices);
-         ws_vertices.Clear();
+      if(ws_vertex_list.vb){
+         cVBMan.m_Free(ws_vertex_list);
+         ws_vertex_list.Clear();
       }
    }
    pI3DDriver->scenes.fast_pop(this);
@@ -683,10 +704,10 @@ void I3D_scene::MakeReadySectors(){
 
 //----------------------------
 
-static bool space_world;      //LS3DF 0x101b4e5c, parameter of SetSpace for SetSpaceR (name is a guess)
+static bool use_world_space;      //LS3DF 0x101b4e5c, parameter of SetSpace for SetSpaceR (name is a guess)
 
 //----------------------------
-// Call SetSpace(space_world) on the objects and lit objects in the hierarchy of frm. Frames with FRMF_TARGET or
+// Call SetSpace(use_world_space) on the objects and lit objects in the hierarchy of frm. Frames with FRMF_TARGET or
 // FRMF_INTERPOLATED, models and volumes are skipped with their children. Name is a guess.
 // LS3DF 0x1004a950
 inline void __fastcall SetSpaceR(I3D_frame *frm){
@@ -698,7 +719,7 @@ inline void __fastcall SetSpaceR(I3D_frame *frm){
    I3D_visual *vis = (I3D_visual*)frm;
    if((frm->GetType() == FRAME_VISUAL && vis->visual_type == I3D_VISUAL_OBJECT) ||
       vis->visual_type == I3D_VISUAL_LIT_OBJECT)
-      vis->SetSpace(space_world);
+      vis->SetSpace(use_world_space);
    for(I3D_frame *child = frm->GetFirstChild(); child; child = child->GetNextSibling())
       SetSpaceR(child);
 }
@@ -707,7 +728,7 @@ inline void __fastcall SetSpaceR(I3D_frame *frm){
 
 // LS3DF 0x1004a8d0
 void I3D_scene::SetSpace(bool world){
-   space_world = world;
+   use_world_space = world;
    SetSpaceR(primary_sector);
 }
 
@@ -754,15 +775,15 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, f
       ssp = sct_props;
    }else
    if(!prev_sct)
-      ssp.MakeBlend(default_sound_props, sct_props, blend, true);
+      ssp.MakeBlend(init_sound_settings, sct_props, blend, true);
    else
       ssp.MakeBlend(prev_sct->sound_props, sct_props, blend, true);
 
    if(pISndDriver->flags & ISNDF_EAX3){
                               //update at most every 100 ms, unless the sector's properties are used fully
-      static DWORD last_time = timeGetTime();
+      static DWORD last_frame_time = timeGetTime();  //hash-fitted name
       DWORD time = timeGetTime();
-      if(is_full || time - last_time > 100){
+      if(is_full || time - last_frame_time > 100){
          S_eax3_listener_properties props;
          props.ulEnvironment = EAX_ENVIRONMENT_UNDEFINED;
          props.ulFlags = EAXLISTENERFLAGS_DEFAULT;
@@ -808,7 +829,7 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sct, I3D_sector *prev_sct, f
          props.vReflectionsPan = ssp.reflections_pan;
          props.vReverbPan = ssp.reverb_pan;
          listener->SetEAX3Property(DSPROPERTY_EAXLISTENER_ALLPARAMETERS, &props, sizeof(props));
-         last_time = time;
+         last_frame_time = time;
       }
    }
    if(prev_sct)
@@ -1060,7 +1081,7 @@ static inline unsigned int DoubleColor(unsigned int c){
 }
 
                               //what SetWeatherSystemParam updates after the change
-#define WS_UPDATE_COLORS      1           //the colors in ws_vertices
+#define WS_UPDATE_COLORS      1           //the colors in ws_vertex_list
 #define WS_UPDATE_SHAPES      2           //the corners of the elements
 
 // LS3DF 0x1004bce0
@@ -1121,12 +1142,12 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
       break;
    case WS_PARAM_NUM_ELEMENTS:
       ws_num_elements = value;
-                              //more elements than ws_vertices has room for: m_UpdateWeatherSystem allocates it
+                              //more elements than ws_vertex_list has room for: m_UpdateWeatherSystem allocates it
                               // again
-      if(ws_num_allocated < (int)value){
-         ws_num_allocated = value;
-         cVBMan.m_Free(ws_vertices);
-         ws_vertices.Clear();
+      if(weather_allocated < (int)value){
+         weather_allocated = value;
+         cVBMan.m_Free(ws_vertex_list);
+         ws_vertex_list.Clear();
       }
       if(ws_elements.size() > ws_num_elements)
          ws_elements.set_count(ws_num_elements);
@@ -1162,7 +1183,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
 
    switch(update){
    case WS_UPDATE_COLORS:{
-      if(!ws_vertices.vb)
+      if(!ws_vertex_list.vb)
          return;
       unsigned int color_1, color_2;
       if(m_ProblemFlags & IGPROB_NO_MODULATE2X){
@@ -1173,7 +1194,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
          color_2 = ws_color_2;
       }
                               //color_1 in the middle of each triangle, color_2 on the corners
-      LVERTEX *verts = (LVERTEX*)ws_vertices.vbuf->m_Lock(ws_vertices.base_index, 0);
+      LVERTEX *verts = (LVERTEX*)ws_vertex_list.vbuf->m_Lock(ws_vertex_list.base_index, 0);
       for(int i = ws_num_elements; i; i--, verts += WE_NUM_VERTICES){
          verts[0].diffuse = color_2;
          verts[1].diffuse = color_2;
@@ -1188,7 +1209,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, unsigned int value){
          verts[10].diffuse = color_2;
          verts[11].diffuse = color_1;
       }
-      ws_colors_scene = this;
+      ws_filled_scene = this;
    }break;
    case WS_UPDATE_SHAPES:{
       if(!ws_elements.size())
@@ -1248,14 +1269,14 @@ unsigned int I3D_scene::GetWeatherSystemParam(WS_PARAM param){
 // LS3DF 0x1004c660
 void I3D_scene::m_UpdateWeatherSystem(){
    if(!(ws_flags & WSF_ON) || !(primary_sector->sct_flags & SCTF_VISIBLE) || !ws_num_elements){
-      ws_num_drawn = 0;
+      weather_used = 0;
       return;
    }
                               //time since the last update
-   static int last_time = driverTickTime;
-   unsigned int time_delta = driverTickTime - last_time;
-   last_time = driverTickTime;
-   ws_num_drawn = 0;
+   static int move_tick = driverTickTime;  //hash-fitted name
+   unsigned int time_delta = driverTickTime - move_tick;
+   move_tick = driverTickTime;
+   weather_used = 0;
                               //cosine of half the view angle over the screen diagonal
    float cos_view = (float)cos((float)sqrt(pCurrentCamera->GetAspectRatio() * pCurrentCamera->GetAspectRatio() + 1.0f) *
       pCurrentCamera->fov * .5f);
@@ -1295,18 +1316,18 @@ void I3D_scene::m_UpdateWeatherSystem(){
    S_vector tail = -ws_dir_2 * ws_elem_length;
    ws_matrix.SetDir(ws_dir_2);
 
-   if(!ws_vertices.vb || ws_num_elements > ws_num_allocated){
-      ws_num_allocated = ws_num_elements;
-      if(ws_vertices.vb){
-         cVBMan.m_Free(ws_vertices);
-         ws_vertices.Clear();
+   if(!ws_vertex_list.vb || ws_num_elements > weather_allocated){
+      weather_allocated = ws_num_elements;
+      if(ws_vertex_list.vb){
+         cVBMan.m_Free(ws_vertex_list);
+         ws_vertex_list.Clear();
       }
       if(!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_WRITEONLY, sizeof(LVERTEX),
-         ws_num_elements * WE_NUM_VERTICES, ws_vertices, VF_LVERTEX, false)){
+         ws_num_elements * WE_NUM_VERTICES, ws_vertex_list, VF_LVERTEX, false)){
          dbgPrintf("WeatherSystem ERROR !!! VB creating !");
          return;
       }
-      ws_colors_scene = NULL;
+      ws_filled_scene = NULL;
    }
                               //create the missing elements
    int num_elements = ws_elements.size();
@@ -1338,8 +1359,8 @@ void I3D_scene::m_UpdateWeatherSystem(){
       }
    }
 
-   LVERTEX *verts = (LVERTEX*)ws_vertices.vbuf->m_Lock(ws_vertices.base_index, 0);
-   if(ws_colors_scene != this){
+   LVERTEX *verts = (LVERTEX*)ws_vertex_list.vbuf->m_Lock(ws_vertex_list.base_index, 0);
+   if(ws_filled_scene != this){
                               //colors and UVs: color_1 and UV (.5, .5) in the middle of each triangle, color_2
                               // and the UV of the quad corner on the corners
       unsigned int color_1, color_2;
@@ -1389,20 +1410,20 @@ void I3D_scene::m_UpdateWeatherSystem(){
          v[11].u = .5f;
          v[11].v = .5f;
       }
-      ws_colors_scene = this;
+      ws_filled_scene = this;
    }
    float speed = ws_speed;
                               //sectors near the camera: elements inside them are not drawn
-   ws_sectors.reset();
+   near_sectors.reset();
    if(ws_flags & WSF_SECTORS){
-      ws_sectors.reserve(num_sectors);
+      near_sectors.reserve(num_sectors);
       I3D_sector *sct = first_sector;
       for(int i = num_sectors; i; i--, sct = sct->next_sector){
          I3D_bsphere bsphere = sct->GetHRBoundVolW().bsphere;
          S_vector d = cam_pos - bsphere.pos;
          float radius = bsphere.radius + ws_area_radius;
          if(d.Square() < radius * radius)
-            ws_sectors.push_back(sct);
+            near_sectors.push_back(sct);
       }
    }
 
@@ -1436,12 +1457,12 @@ void I3D_scene::m_UpdateWeatherSystem(){
          continue;
 
       S_vector end = tail + pos;
-      if(ws_sectors.size() > 0){
-         if(GetSector(pos, ws_sectors.begin(), ws_sectors.size()) != primary_sector){
+      if(near_sectors.size() > 0){
+         if(GetSector(pos, near_sectors.begin(), near_sectors.size()) != primary_sector){
             we->min_y = WE_RESTART_Y;
             continue;
          }
-         if(GetSector(end, ws_sectors.begin(), ws_sectors.size()) != primary_sector){
+         if(GetSector(end, near_sectors.begin(), near_sectors.size()) != primary_sector){
             we->min_y = WE_RESTART_Y;
             continue;
          }
@@ -1500,7 +1521,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
       (S_vector&)verts[10] = c1;
       (S_vector&)verts[11] = pos;
       verts += WE_NUM_VERTICES;
-      ++ws_num_drawn;
+      ++weather_used;
    }
 }
 
@@ -1508,7 +1529,7 @@ void I3D_scene::m_UpdateWeatherSystem(){
 
 // LS3DF 0x1004ddd0
 void I3D_scene::m_RenderWeatherSystem(){
-   if(!ws_num_drawn)
+   if(!weather_used)
       return;
    if(!(ws_flags & WSF_ON))
       return;
@@ -1535,16 +1556,16 @@ void I3D_scene::m_RenderWeatherSystem(){
    setNewClipState(CLIPSTATE_ON);
    setNewAlphaState(ALPHASTATE_BLEND);
    setNewBlendState(BLENDSTATE_ALPHA);
-   if((ws_flags & WSF_SNOW) && snow_texture)
-      m_pD3DDevice8->SetTexture(0, snow_texture->d3d_texture);
+   if((ws_flags & WSF_SNOW) && snow_image)
+      m_pD3DDevice8->SetTexture(0, snow_image->d3d_texture);
    else
       m_pD3DDevice8->SetTexture(0, NULL);
    m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
    setNewCullState(D3DCULL_NONE);
    pGlobalIGraph->SetWorldMatrix(*(S_matrix*)I3D_identity_matrix);
    SetVertexFormat(VF_LVERTEX);
-   m_pD3DDevice8->SetStreamSource(0, ws_vertices.vb, sizeof(LVERTEX));
-   m_pD3DDevice8->DrawPrimitive(D3DPT_TRIANGLELIST, ws_vertices.base_index, ws_num_drawn * 4);
+   m_pD3DDevice8->SetStreamSource(0, ws_vertex_list.vb, sizeof(LVERTEX));
+   m_pD3DDevice8->DrawPrimitive(D3DPT_TRIANGLELIST, ws_vertex_list.base_index, weather_used * 4);
    m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 

@@ -911,6 +911,19 @@ I3D_frame *I3D_scene::TestColGeo1(const S_vector &from, const S_vector &dir, uns
 
 //----------------------------
 
+                              //invented, adds no code or data: each instance of a template class with a static
+                              // member counts in the numbers of the static guards ($S22 -> $S58), which give them
+                              // LS3DF's place in .bss (docs/layout-matching.md)
+template<int n> struct S_layout_pad{
+   static int count;
+   enum{ N = S_layout_pad<n - 1>::N };
+};
+template<int n> int S_layout_pad<n>::count = 0;
+struct S_layout_pad<0>{ enum{ N = 0 }; };
+enum{ LAYOUT_PAD = S_layout_pad<36>::N };
+
+//----------------------------
+
 // LS3DF 0x100118e0
 I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir, I3D_frame *frm,
    I3D_COLLISION &col, unsigned int flags, I3D_frame *special_frm, int lod, COLL_ENUMPROC *cb) const{

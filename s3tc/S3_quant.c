@@ -404,7 +404,7 @@ static double search43Mult(int *num_colors, int num_points, double (*points)[3],
    static double k2[3];
    static double sK[3];
                               //best ratio found; never reset, so it carries over from the previous calls
-   static double numer;
+   static double numer = 0.0;
    static double denom = 1.0;
 
    int i, j, k, m, start, num_changes, num_used;
@@ -515,7 +515,7 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
    static double k2[3];
    static double sK[3];
                               //best ratio found; never reset, so it carries over from the previous calls
-   static double numer;
+   static double numer = 0.0;
    static double denom = 1.0;
 
    int i, j, k, m, start, num_changes, num_used;
@@ -679,7 +679,7 @@ static double searchClipped43Mult(int *num_colors, int num_points, double (*poin
                               // returns the error of the best mode, writes the end values and the color index
                               // of each point (all the same)
                               // (the same variables in both parts (ch, i, w), a char 'valid', size[c] at each
-                              // use and the table stores through grid[][][], not e: LS3DF's code)
+                              // use and the table always through grid[][][]: LS3DF's code)
 // LS3DF 0x10084250
 static double allSame(int *num_colors, int num_points, double (*points)[3], double scale[], int ends[][3],
    int indices[]){
@@ -694,7 +694,7 @@ static double allSame(int *num_colors, int num_points, double (*points)[3], doub
    };
                               //[value][channel][mode]
    static struct S_single_match grid[256][3][3];
-   static int initFlag;
+   static int initFlag = 0;
                               //error of each interpolation mode
    static double colorError[3];
 
@@ -702,7 +702,6 @@ static double allSame(int *num_colors, int num_points, double (*points)[3], doub
    char valid;
    int cand[2];
    int choice[3][3];          //[channel][mode]
-   struct S_single_match *e;
    double d;
 
    if(!initFlag){
@@ -717,8 +716,8 @@ static double allSame(int *num_colors, int num_points, double (*points)[3], doub
                for(w = 0; w < 3; w++){
                   v = (intCoeff[w][0]*a_exp + intCoeff[w][1]*b_exp + intCoeff[w][2]) /
                      intCoeff[w][3];
-                  e = &grid[v][c][w];
-                  if(!e->valid || abs(e->end[0] - e->end[1]) > abs(b_exp - a_exp)){
+                  if(!grid[v][c][w].valid || abs(grid[v][c][w].end[1] - grid[v][c][w].end[0]) >
+                     abs(b_exp - a_exp)){
                      grid[v][c][w].valid = 1;
                      grid[v][c][w].end[0] = ch << (8 - size[c]);
                      grid[v][c][w].end[1] = i << (8 - size[c]);
@@ -734,7 +733,7 @@ static double allSame(int *num_colors, int num_points, double (*points)[3], doub
 
       colorError[i] = 0.0;
       for(ch = 0; ch < 3; ch++){
-         v = (int)floor(points[0][ch]*255.0/scale[ch] + 0.5);
+         v = (int)floor((points[0][ch]*255.0)/scale[ch] + 0.5);
          if(v < 0)
             v = 0;
          else

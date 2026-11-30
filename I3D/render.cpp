@@ -51,12 +51,17 @@ bool renderCameraChanged;     //LS3DF 0x101c4ce0
                               //names are guesses (hash-fitted names)
 static bool draw_weather;     //LS3DF 0x101c4cd8, true in the main pass: the weather system is drawn too
 static int render_mode_38;    //LS3DF 0x101c4cdc, renderState[RS_UNKNOWN_38] (read by nothing)
-                              //explicitly initialized: LS3DF has them after pLastCameraSector (16 unknown
-                              // bytes between)
+                              //explicitly initialized: LS3DF has them after pLastCameraSector
+int unknown_101c4d04[4] = {0, 0, 0, 0};  //not used, meaning not known
 static bool in_scene_callback = false;   //LS3DF 0x101c4d14, the scene callback is running
 static bool in_render = false;  //LS3DF 0x101c4d15, Render is running
+                              //filler: T&l.obj's .bss starts at the next 16-byte address
+int unknown_101c4d18[2] = {0, 0};
 
-bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public; place in the data section not checked)
+bool RecomputeAllGeometry = true;   //LS3DF 0x100a93f0 (LS3D public)
+                              //not used in LS3DF, names and meaning not known
+float unknown_100a93f4 = .390625f;  //LS3DF 0x100a93f4
+float unknown_100a93f8 = .390625f;  //LS3DF 0x100a93f8
 
 // LS3DF 0x10061d70 `dynamic initializer for 'AddFGHlpStruct''
 _MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;   //LS3DF 0x101c4c60
@@ -67,6 +72,15 @@ _MM_ALIGN16 ADD_FG_HELP_STRUCT AddFGHlpStruct;   //LS3DF 0x101c4c60
 ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT(){
    sort_list.Free();
    fgroups.Free();
+                              //invented: weight that keeps VC6 from inlining the destructor into the atexit
+                              // function of the global, as in LS3DF (LS3D too); 70 of them are the minimum
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
 }
 
 // LS3DF 0x10061dd0 `dynamic initializer for 'AddPrtEHlpStruct''
@@ -78,6 +92,15 @@ _MM_ALIGN16 ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;   //LS3DF 0x101c4cb0
 ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT(){
    sort_list.Free();
    elements.Free();
+                              //invented: weight that keeps VC6 from inlining the destructor into the atexit
+                              // function of the global, as in LS3DF
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
 }
 
 //----------------------------

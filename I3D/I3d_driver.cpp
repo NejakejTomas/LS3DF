@@ -40,6 +40,8 @@ unsigned char PixelFormatSearchFlags = 0; //LS3DF 0x100c0008, not used
 bool I3DIsInit = false;       //LS3DF 0x100c0009; explicitly initialized: LS3DF has it after the other globals
 I3D_stats_volume volumeStats; //LS3DF 0x100afb84
 int OFFD_ListSize;            //LS3DF 0x100bfc9c
+                              //not used in LS3DF (hash-fitted name)
+int unused_frames;            //LS3DF 0x100bfc74
                               //here, not in I3d_frame.cpp: LS3D and LS3DF have them among this object's globals
 I3D_frame **OFFD_pFrameList;  //LS3DF 0x100bfc6c
 int OFFD_ListUsed;            //LS3DF 0x100bfd9c
@@ -623,6 +625,34 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, unsigned int num
 }
 
 //----------------------------
+                              //LS3D 0x10024de0; nobody calls it, the linker drops it (LS3DF has its 'indices')
+void I3D_driver::DrawLink(const I3D_bbox &bbox, const S_matrix &matrix){
+
+   static S_vector verts[9] = {S_vector(0.0f, 0.0f, 0.0f)};
+   static unsigned short indices[] = {1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0};
+
+   if(!bbox.IsValid())
+      return;
+   S_vector *v = &verts[1];
+   for(int i = 0; i < 2; i++){
+      for(int j = 0; j < 2; j++){
+         v->x = i ? bbox.min.x : bbox.max.x;
+         v->y = j ? bbox.min.y : bbox.max.y;
+         v->z = bbox.min.z;
+         v++;
+         v->x = i ? bbox.min.x : bbox.max.x;
+         v->y = j ? bbox.min.y : bbox.max.y;
+         v->z = bbox.max.z;
+         v++;
+      }
+   }
+   for(v = &verts[1]; v < &verts[9]; v++)
+      *v *= matrix;
+   DrawLines(verts, 9, indices, sizeof(indices) / sizeof(unsigned short), S_vector(1.0f, .8f, .8f),
+      sizeof(S_vector), 0x28);
+}
+
+//----------------------------
 
 // LS3DF 0x10016600
 I3D_material *I3D_driver::m_GetSysIconFromRes(int id){
@@ -742,39 +772,6 @@ void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vect
                               //invented, never compiled: front-end (IL) size before this place, so that the
                               // header initializer (zero_vec) comes after DrawLines as in LS3DF (docs/layout-matching.md, "padding")
 static void LayoutPad(int *pa){
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
-   pa[1] = pa[2];
    pa[1] = pa[2];
    pa[1] = pa[2];
    pa[1] = pa[2];

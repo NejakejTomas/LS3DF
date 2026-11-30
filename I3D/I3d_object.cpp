@@ -829,30 +829,6 @@ void I3D_object::m_AddFGroups(){
                               //env type of a material (ENV_TYPE_...)
 #define MAT_ENV_TYPE(mat) (((mat)->mat_flags >> MATF_ENV_TYPE_SHIFT) & 7)
 
-                              //invented, unused (the linker removes it): its code size and relocations
-                              // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
-int LayoutIcfPadObject3(int a, int b){
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = LayoutIcfPadObject3(a, b);
-   a = a * b + 3;
-   a = a * b + 5;
-   a = a * b + 7;
-   a = a * b + 9;
-   a = a * b + 11;
-   a = a * b + 13;
-   a = a * b + 15;
-   a = a * b + 17;
-   a = a * b + 19;
-   a = a * b + 21;
-   return a;
-}
-
                               //the asserts (ours) give the function LS3DF's inline budget (docs/codegen.md,
                               // "Inlining")
 // LS3DF 0x10039280

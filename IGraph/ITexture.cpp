@@ -33,9 +33,6 @@ int m_CurrentRingStart = 0;        //LS3DF 0x101c629c
 int m_CurrentRingEnd = 0;          //LS3DF 0x101c62a0
 int m_CurrentRingCnt = 0;          //LS3DF 0x101c62a4
 int m_CurrentAllocatedVRAM[3] = {0, 0, 0};   //LS3DF 0x101c62a8, bytes in m_CreatedTextureList[i]
-                              //per size class: bytes to allocate, texture size
-int m_MaxAllocatedVRAM[3] = { 0x100000, 0x100000, 0x100000 };  //LS3DF 0x100aae58
-int m_TextureLevelSize[3] = { 256, 128, 64 };  //LS3DF 0x100aae64
 
                               //drawn by Preload to get the texture into video memory
 static TLVERTEX preload_vertex = { 0.0f, 0.0f, 0.0f, 1.0f, 0, 0, 0.0f, 0.0f };
@@ -52,6 +49,9 @@ static TLVERTEX draw_rect_verts[4] = {
    { 0.0f, 0.0f, 0.0f, 1.0f, 0xffffffff, 0, 0.0f, 1.0f },
    { 0.0f, 0.0f, 0.0f, 1.0f, 0xffffffff, 0, 1.0f, 1.0f },
 };
+                              //per size class: bytes to allocate, texture size
+int m_MaxAllocatedVRAM[3] = { 0x100000, 0x100000, 0x100000 };  //LS3DF 0x100aae58
+int m_TextureLevelSize[3] = { 256, 128, 64 };  //LS3DF 0x100aae64
 
 //----------------------------
 
@@ -869,7 +869,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
          return I3D_OK;
       }
-      dtaWrite(h, "DXT", 4);
+      dtaWrite(h, "DXT\0", 4);
       dtaWrite(h, &DXT_FILE_VERSION, 2);
       unsigned int size[2] = { size_x, size_y };
       dtaWrite(h, size, 8);
@@ -928,7 +928,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, unsigned 
          dbgPrintf("ITexture::Create() - Can't create %s !!!", cache_name);
          return I3D_OK;
       }
-      dtaWrite(h, "TEX", 4);
+      dtaWrite(h, "TEX\0", 4);
       dtaWrite(h, &TEX_FILE_VERSION, 2);
       unsigned int size[2] = { size_x, size_y };
       dtaWrite(h, size, 8);
