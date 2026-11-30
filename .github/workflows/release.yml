@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/build
+
+      - id: hash
+        run: |
+          $hash = (Get-FileHash Release/LS3DF.dll -Algorithm SHA256).Hash.ToLower()
+          "SHA-256: $hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          if ($hash -ne (Get-Content checksum.txt -Raw).Trim()) {
+            throw 'SHA-256 of LS3DF.dll does not match checksum.txt'
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Release/LS3DF.dll
+          archive: false
+          if-no-files-found: error
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create $env:GITHUB_REF_NAME Release/LS3DF.dll
+          --verify-tag
+          --title $env:GITHUB_REF_NAME
+          --notes "SHA-256: ${{ steps.hash.outputs.sha256 }}"

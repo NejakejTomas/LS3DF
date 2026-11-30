@@ -6,7 +6,7 @@
 #   VC6-SP4  Visual C++ 6.0 (CD1) + SP4 compiler files, only VC98\Bin (eaxguid.lib)
 #   VC7      Visual Studio .NET 2002 link 7.00.9466, only the tools (binkw32.lib)
 #   DXSDK    DirectX 8.1 SDK: Include, Lib, DirectShow BaseClasses source
-# Downloads the original files from the Internet Archive (if missing) and checks their MD5. Nothing is installed
+# Downloads the original files from the Internet Archive (if missing) and checks their SHA-256. Nothing is installed
 # into Windows and no installer is run: files are copied from the ISO and unpacked from the CAB/ZIP archives.
 param(
     [string]$Downloads = (Join-Path $PSScriptRoot '..\Toolchain\downloads')   # <item>\<file>, as on archive.org
@@ -27,13 +27,13 @@ $dxsdk = Join-Path $toolchain 'DXSDK'
 # 1. Downloads (Path = folder inside the item). VS6 SP3 comes from a TechNet disc (August 1999), downloaded whole:
 #    archive.org's extraction of single files from inside the ISO fails (503).
 $files = @(
-    @{ Item = 'en_vs6_ent'; Name = 'en_vs6_ent_cd1.iso'; Md5 = 'fe437c83c55cc98a58a87c04f8b1a82d' },
-    @{ Item = 'vs6sp5'; Name = 'vs6sp5.exe'; Md5 = '971e5b1791ee90e6f397ec7fae520ba9' },
-    @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Md5 = '574e04a0bc863e8e1e8e28606da9d12f' },
-    @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Md5 = '28533018267fa278bb1c603a67d86d2f' },
-    @{ Item = 'ms-technet-tnsb9908'; Name = 'TNSB9908.iso'; Md5 = 'da374266af4409677480c81949736982' },
-    @{ Item = 'X05-86594'; Name = '2000-08_X05-86594_X05-86829_vs6sp4.7z'; Md5 = 'aa8654befa6a002947fc180b1bbaf59f' },
-    @{ Item = 'en_vs.net_2002_pro'; Path = 'cd1/'; Name = 'VSPROD1.iso'; Md5 = 'ed451571587553f7b35f805a9c332e08' }
+    @{ Item = 'en_vs6_ent'; Name = 'en_vs6_ent_cd1.iso'; Sha256 = 'd38250b86c3bef0d8123cade40abd1728a776e22e9633683c3e311a913ae0347' },
+    @{ Item = 'vs6sp5'; Name = 'vs6sp5.exe'; Sha256 = '10a834041223ad21181c0e87c0a90930d976498556af2e8f959a044101e6a604' },
+    @{ Item = 'vcpp5'; Name = 'vcpp5.exe'; Sha256 = '96817df1bb0cb58e5b1d0fbcc5b993a63548182add1fbff66365401203ecfb6c' },
+    @{ Item = 'dx81sdk_full'; Name = 'dx81sdk_full.exe'; Sha256 = '73f6791e0ae7f8a1d74f71d8ebe517a79c0cbf03fd344424696fd7a3816d2d02' },
+    @{ Item = 'ms-technet-tnsb9908'; Name = 'TNSB9908.iso'; Sha256 = 'f3eefbd0b7d7958a44ef63c2bb28bcf75ef8d5adcd2e65082f54fb399004a928' },
+    @{ Item = 'X05-86594'; Name = '2000-08_X05-86594_X05-86829_vs6sp4.7z'; Sha256 = 'd67c8795c59fcbf0d67c468cb747bc28a9f15cb88a532896c1449e1e6da7251a' },
+    @{ Item = 'en_vs.net_2002_pro'; Path = 'cd1/'; Name = 'VSPROD1.iso'; Sha256 = '69c8ccb5a382bd79cd2ea21969094b1992be876d27a1839d2e68fd8038666587' }
 )
 foreach ($file in $files) {
     $path = Join-Path $Downloads "$($file.Item)\$($file.Name)"
@@ -43,8 +43,8 @@ foreach ($file in $files) {
         Invoke-WebRequest "https://archive.org/download/$($file.Item)/$($file.Path)$($file.Name)" -OutFile $path `
             -MaximumRetryCount 10 -RetryIntervalSec 60
     }
-    if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.Md5) {
-        throw "MD5 of $path is wrong"
+    if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $file.Sha256) {
+        throw "SHA-256 of $path is wrong"
     }
 }
 $iso = Join-Path $Downloads 'en_vs6_ent\en_vs6_ent_cd1.iso'
