@@ -72,7 +72,7 @@ template<int n> struct S_layout_pad{
    enum{ N = S_layout_pad<n - 1>::N };
 };
 template<int n> int S_layout_pad<n>::count = 0;
-struct S_layout_pad<0>{ enum{ N = 0 }; };
+template<> struct S_layout_pad<0>{ enum{ N = 0 }; };
 enum{ LAYOUT_PAD = S_layout_pad<47>::N };
 
 //----------------------------
