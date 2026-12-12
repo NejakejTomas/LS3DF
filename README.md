@@ -20,4 +20,4 @@ That means it's possible to have "prettier" code than the original while still m
 
 ### Insanity3D
 Insanity is under Apache 2.0 license, and while it was not used as a source, it was used as a code style reference so a
-copy of the license is in [Insanity3D-LICENSE](Insanity3D-LICENSE).
+copy of the license is in [Insanity3D-LICENSE](THIRD-PARTY-NOTICES/Insanity3D-LICENSE).
