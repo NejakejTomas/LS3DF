@@ -16,6 +16,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: LS3DF
           path: Release/LS3DF.dll
+          archive: false
           if-no-files-found: error
