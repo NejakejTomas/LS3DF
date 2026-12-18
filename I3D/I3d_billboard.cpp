@@ -371,7 +371,7 @@ void I3D_billboard::m_AddFGroups(){
       I3D_billboard *src_vis = (I3D_billboard*)mirror_src;
       rot_axis = src_vis->rot_axis;
       bbrd_mode = src_vis->bbrd_mode;
-      for(I3D_frame *frm = src_vis->GetParent(); true; frm = frm->GetParent()){
+      for(I3D_frame *frm = src_vis->parent; true; frm = frm->parent){
          if(!frm){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;

@@ -157,6 +157,8 @@ public:
                               //update the voice now (m_UpdateSound); the game calls it after SetCurrTime and
                               // Update (name is a guess)
    virtual void I3DAPI UpdateSound();
+                              //Insanity3D name; a reference: Renderer.exe's copy 0x47ae20
+   const float &GetVolume() const{ return volume; }
 };
 
 #endif   //!GHIDRA_TYPES

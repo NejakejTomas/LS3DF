@@ -125,6 +125,31 @@ public:
       }
       return base->str[i];
    }
+                              //'this' is not used (name ours; Renderer.exe's copy 0x408ca0)
+   int UpperCase(int c) const{
+      if(c >= 'a' && c <= 'z')
+         return c - 'a' + 'A';
+      return c;
+   }
+//----------------------------
+// Compare with 'mask', case-insensitive, with the wildcards '*' (the rest) and '?' (one character); an empty string
+// matches only an empty one (Insanity3D: C_str::Matchi).
+   bool Match(const C_string &mask) const{
+      int len = Size(), mask_len = mask.Size();
+      if(!len || !mask_len)
+         return (len == mask_len);
+      const char *cp = *this;
+      for(const char *m = mask; *m; cp++, m++){
+         if(*m == '*')
+            return true;
+         if(*m != '?'){
+            if(UpperCase(*cp) != UpperCase(*m))
+               return false;
+         }else if(!*cp)
+            return false;
+      }
+      return !*cp;
+   }
 };
 
 #endif   //!GHIDRA_TYPES

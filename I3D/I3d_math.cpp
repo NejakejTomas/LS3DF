@@ -1385,8 +1385,8 @@ void I3DAPI S_quat::Make(const S_vector &axis, float angle){
    float half_angle = angle * 0.5f;
    s = (float)cos(half_angle);
    v = axis * (float)sin(half_angle);
-                              //normalize
-   float sq = Dot(*this);
+                              //normalize; not Dot(*this): Dot takes a copy (LS3DF's code has none)
+   float sq = s*s + v.x*v.x + v.y*v.y + v.z*v.z;
    if(fabs(sq - 1.0f) < MRG_ZERO)
       return;
                               //this form (else, named mag) puts it over VC6's size limit: called out of
@@ -1786,7 +1786,8 @@ void I3DAPI S_quat::Inverse(S_vector &axis, float &angle) const{
 // LS3DF 0x1002fee0
 S_quat I3DAPI S_quat::Slerp(const S_quat &q, float t, bool shorten) const{
                               //shorten is not used: LS3DF always takes the shorter path
-   float cos_a = Dot(q);
+                              //not Dot(q): Dot takes a copy (LS3DF's code has none)
+   float cos_a = s*q.s + v.x*q.v.x + v.y*q.v.y + v.z*q.v.z;
                               //q (or -q) as x, y, z, s
    float q1[4];
    if(cos_a < 0.0f){
@@ -1874,7 +1875,8 @@ int LayoutIcfPadMath2(int a, int b){
 
 // LS3DF 0x10030140
 void I3DAPI S_quat::Normalize(){
-   float sq = Dot(*this);
+                              //not Dot(*this): Dot takes a copy (LS3DF's code has none)
+   float sq = s*s + v.x*v.x + v.y*v.y + v.z*v.z;
    if(sq > MRG_ZERO){
       if(fabs(sq - 1.0f) < MRG_ZERO)
          return;

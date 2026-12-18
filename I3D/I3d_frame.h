@@ -193,6 +193,7 @@ class I3D_frame{
    friend class I3D_lit_object;  //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_singlemesh;  //m_AddFGroups: sector of the source of a mirrored copy
    friend class I3D_morph;    //m_AddFGroups: sector of the source of a mirrored copy
+   friend class I3D_billboard;   //m_AddFGroups: sector of the source of a mirrored copy
 protected:
    int ref;                   //+0x04
                               //+0x08, mirrored copy of a visual (VISF_MIRROR_COPY): its source visual
@@ -327,11 +328,11 @@ public:
    const char *GetName() const{ return name ? name : ""; }
                               //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
    I3D_frame *GetFFLeft() const{ return ff_left; }
-   I3D_frame *GetParent() const{ return parent; }
+   I3D_frame *const &GetParent() const{ return parent; }   //a reference: Renderer.exe's copy 0x47ad10
                               //children list and type (names are ours)
    I3D_frame *GetFirstChild() const{ return first_child; }
    I3D_frame *GetNextSibling() const{ return next_sibling; }
-   I3D_FRAME_TYPE GetType() const{ return type; }
+   const I3D_FRAME_TYPE &GetType() const{ return type; }   //a reference: Renderer.exe's copy 0x47a6c0
    bool IsOn() const{ return (frm_flags & FRMF_ON); }   //name from Insanity3D's IsOn1
    unsigned int GetFrameFlags() const{ return frm_flags; }   //Insanity3D name
    void SetFrameFlags(unsigned int f){ frm_flags = f; }   //Insanity3D name
@@ -396,6 +397,38 @@ public:
       return m.GetScale();
    }
    I3D_frame *GetFFRight() const{ return ff_right; }
+                              //members used by programs that use the DLL (Renderer.exe has out-of-line copies)
+   const int &NumChildren() const{ return num_children; }   //Insanity3D name
+                              //world position and rotation (names from Insanity3D)
+   const S_vector &GetWorldPos(){ return GetMatrix()(3); }
+   S_quat GetWorldRot(){
+      S_quat q;
+      q.Make(GetMatrix());
+      return q;
+   }
+                              //SetPos from 3 values (name is a guess)
+   void SetPos(const float &x, const float &y, const float &z){
+      if(frm_flags & FRMF_POS_LOCKED)
+         return;
+      f_matrix(3).x = x;
+      f_matrix(3).y = y;
+      f_matrix(3).z = z;
+      frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_CHANGED_2;
+   }
+                              //local direction and up vector (S_matrix::SetDir3; name is ours)
+   void SetDir3(const S_vector &dir, const S_vector &up){
+      f_matrix.SetDir3(dir, up);
+      frm_flags &= ~(FRMF_0004 | FRMF_0008 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
+   }
+                              //hr_bound, updated first if needed (LS3D name; LS3D returns a reference,
+                              // Renderer.exe's copy 0x43bd30 writes into bvol)
+   void GetHRBoundVolume(I3D_bvolume &bvol){
+      if(!(frm_flags & FRMF_HR_BOUND_VALID))
+         UpdateHRBoundVol();
+      bvol = hr_bound;
+   }
 
    virtual int I3DAPI Release();
    virtual void I3DAPI SetWorldPos(const S_vector &pos);

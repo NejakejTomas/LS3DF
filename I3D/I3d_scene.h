@@ -397,6 +397,9 @@ public:
 // Not in LS3D; name and parameters not known (empty in LS3DF).
 // LS3DF 0x1004e980
    virtual void I3DAPI unknown_108(unsigned int, unsigned int){}
+                              //Insanity3D names; references: Renderer.exe's copies 0x47add0, 0x47ade0
+   I3D_camera *const &GetActiveCamera() const{ return current_camera; }
+   I3D_sector *const &GetPrimarySector() const{ return primary_sector; }
 };
 
 #endif   //!GHIDRA_TYPES

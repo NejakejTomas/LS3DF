@@ -11,9 +11,14 @@
 #ifndef GHIDRA_TYPES
 
 #include <math.h>
+#include <string.h>
 
 #define I3DAPI __stdcall
+#ifdef LS3D_EXPORTS           //defined by the build of the DLL (name ours)
 #define I3D_EXPORT __declspec(dllexport)
+#else
+#define I3D_EXPORT __declspec(dllimport)
+#endif
 
 #define PI 3.14159265358979323846f
 #define MRG_ZERO 1e-8f
@@ -76,7 +81,13 @@ struct S_vector2{
    inline float Magnitude() const{ return (float)sqrt(x*x + y*y); }
 // LS3DF 0x100268e0
    inline float Dot(const S_vector2 &v) const{ return x*v.x + y*v.y; }
+   inline float Square() const;
    inline S_vector2 operator -(const S_vector2 &v) const{ return S_vector2(x - v.x, y - v.y); }
+   inline S_vector2 operator +(const S_vector2 &v) const;
+   inline S_vector2 &operator +=(const S_vector2 &v);
+   inline S_vector2 operator *(const S_vector2 &v) const;
+   inline S_vector2 operator *(float f) const;
+   inline S_vector2 operator /(float f) const;
    inline S_vector2 &operator /=(float f){
       x /= f, y /= f;
       return *this;
@@ -94,6 +105,7 @@ struct S_vector2{
       n.Normalize();
       return Dot(n) - p.Dot(n);
    }
+   inline bool GetIntersection(const S_vector2 &p1, const S_vector2 &d1, const S_vector2 &p2, const S_vector2 &d2);
    I3D_EXPORT float I3DAPI AngleTo(const S_vector2&) const;
 #endif
 };
@@ -142,10 +154,12 @@ struct S_vector{
       z += v.z;
       return *this;
    }
+   inline S_vector &operator -=(const S_vector &v);
 // LS3DF 0x1000dd80
    S_vector operator -(const S_vector &v) const{ return S_vector(x - v.x, y - v.y, z - v.z); }
                               //component-wise product (LS3D: out-of-line copy in T&l.obj)
    inline S_vector operator *(const S_vector &v) const{ return S_vector(x * v.x, y * v.y, z * v.z); }
+   inline S_vector &operator *=(const S_vector &v);
 
                               //name from Insanity3D
    inline void Zero(){ x = 0.0f, y = 0.0f, z = 0.0f; }
@@ -154,6 +168,7 @@ struct S_vector{
                               //signed distance to the plane (Insanity3D)
    inline float DistanceToPlane(const struct S_plane&) const;
    inline float Square() const{ return x*x + y*y + z*z; }
+   inline bool IsNull() const;
    inline float Sum() const{ return x+y+z; }
                               //brightness of a color (name from Insanity3D)
    inline float GetBrightness() const{ return x*.3f + y*.6f + z*.1f; }
@@ -299,11 +314,12 @@ struct S_matrix{
                               //row as a vector (Insanity3D)
    inline const S_vector &operator()(int y) const{ return *(const S_vector*)m[y]; }
    inline S_vector &operator()(int y){ return *(S_vector*)m[y]; }
+   inline void Zero();
 
    I3D_EXPORT void I3DAPI Identity();
    I3D_EXPORT bool I3DAPI Inverse(const S_matrix&);
                               //Insanity3D's name; inline here: its copy takes one stack slot for all calls
-   inline bool Invert(){ return Inverse(S_matrix(*this)); }
+   inline bool I3DAPI Invert(){ return Inverse(S_matrix(*this)); }
                               //inverse matrix (Insanity3D's operator; LS3D has only Inverse, so the copy
                               // is inverted from a temporary)
    inline S_matrix operator ~() const{
@@ -359,11 +375,15 @@ struct S_quat{
                               //no rotation (Insanity3D name; its v.Zero() stores x first, LS3DF z first)
    inline void Identity(){ s = 1.0f; v.x = v.y = v.z = 0.0f; }
 
-   inline float Dot(const S_quat &q) const{ return s*q.s + v.x*q.v.x + v.y*q.v.y + v.z*q.v.z; }
+   inline float Dot(const S_quat q) const{ return s*q.s + v.x*q.v.x + v.y*q.v.y + v.z*q.v.z; }
 // LS3DF 0x1002fa70
    inline S_quat operator *(const S_quat &q) const{
       return S_quat(s * q.s - v.Dot(q.v), q.v * s + v * q.s + v.Cross(q.v));
    }
+   inline S_quat operator +(const S_quat &q) const;
+   inline S_quat operator -(const S_quat &q) const;
+   inline S_quat &operator *=(const S_quat &q);
+   inline S_quat operator *(float f) const;
 
    I3D_EXPORT void I3DAPI Make(const S_vector &axis, float angle);
    I3D_EXPORT void I3DAPI Make(const S_matrix&);
@@ -436,6 +456,63 @@ extern S_vector ZeroVector;
 // LS3DF 0x1006bd20 0x1006deb0 0x10075800 0x10075bf0 0x10078170 0x1007b350 `dynamic initializer for 'zero_vec''
 // LS3DF 0x1007b660 0x1007c280 0x1007d410 0x1007d9b0 `dynamic initializer for 'zero_vec''
 const S_vector zero_vec(0.0f, 0.0f, 0.0f);
+
+//----------------------------
+// Members used by programs that use the DLL (Renderer.exe has out-of-line copies of them). Defined after zero_vec,
+// and declared without comments: header code before zero_vec, also comment lines, moves its initializer in
+// LS3DF's objects (docs/codegen.md, "Solved: the order of functions in an object").
+
+inline S_vector2 S_vector2::operator +(const S_vector2 &v) const{ return S_vector2(x + v.x, y + v.y); }
+inline S_vector2 &S_vector2::operator +=(const S_vector2 &v){
+   x += v.x, y += v.y;
+   return *this;
+}
+                              //component-wise product
+inline S_vector2 S_vector2::operator *(const S_vector2 &v) const{ return S_vector2(x * v.x, y * v.y); }
+inline S_vector2 S_vector2::operator *(float f) const{ return S_vector2(x * f, y * f); }
+inline S_vector2 S_vector2::operator /(float f) const{ return S_vector2(x/f, y/f); }
+inline float S_vector2::Square() const{ return x*x + y*y; }
+                              //set to the intersection of the lines p1 + d1 * u and p2 + d2 * t; false: parallel
+                              // lines
+inline bool S_vector2::GetIntersection(const S_vector2 &p1, const S_vector2 &d1, const S_vector2 &p2,
+   const S_vector2 &d2){
+
+   float den = d2.y * d1.x - d2.x * d1.y;
+   if(IsAbsMrgZero(den))
+      return false;
+   float u = (d2.x * (p1.y - p2.y) - d2.y * (p1.x - p2.x)) / den;
+   x = p1.x + d1.x * u;
+   y = p1.y + d1.y * u;
+   return true;
+}
+
+inline S_vector &S_vector::operator -=(const S_vector &v){
+   x -= v.x;
+   y -= v.y;
+   z -= v.z;
+   return *this;
+}
+                              //component-wise product
+inline S_vector &S_vector::operator *=(const S_vector &v){
+   x *= v.x;
+   y *= v.y;
+   z *= v.z;
+   return *this;
+}
+inline bool S_vector::IsNull() const{ return (x*x + y*y + z*z < MRG_ZERO * MRG_ZERO); }
+
+inline void S_matrix::Zero(){ memset(m, 0, sizeof(m)); }
+
+inline S_quat S_quat::operator +(const S_quat &q) const{ return S_quat(s + q.s, v + q.v); }
+                              //original bug: the vectors are added (Renderer.exe 0x47a500)
+inline S_quat S_quat::operator -(const S_quat &q) const{ return S_quat(s - q.s, v + q.v); }
+inline S_quat &S_quat::operator *=(const S_quat &q){
+   float s1 = s;
+   s = s * q.s - v.Dot(q.v);
+   v = q.v * s1 + v * q.s + v.Cross(q.v);
+   return *this;
+}
+inline S_quat S_quat::operator *(float f) const{ return S_quat(s * f, v * f); }
 #endif
 
 #endif

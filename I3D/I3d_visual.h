@@ -97,7 +97,8 @@ protected:
    float view_depth;
 
 public:
-   int GetVisualType() const{ return visual_type; }   //name from Insanity3D's GetVisualType1
+                              //name from Insanity3D's GetVisualType1; a reference: Renderer.exe's copy 0x47ad70
+   const int &GetVisualType() const{ return visual_type; }
    unsigned int GetVisFlags() const{ return vis_flags; }   //Insanity3D name
 
 //----------------------------

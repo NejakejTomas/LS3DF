@@ -32,7 +32,7 @@ $eaxguid = "$output\eaxguid.lib"
 # file, and its dynamic initializers are single functions (docs/codegen.md, "Inlining").
 # BaseClasses: IShow.cpp includes streams.h (DirectShow).
 $compileFlags = @('/nologo', '/MT', '/W3', '/GX', '/O2', '/Ob2', '/G6', '/Gr', '/I', $PSScriptRoot, '/I', "$DxSdk\Samples\BaseClasses",
-    '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/c')
+    '/D', 'WIN32', '/D', 'NDEBUG', '/D', '_WINDOWS', '/D', '_MBCS', '/D', '_USRDLL', '/D', 'LS3D_FINAL', '/D', 'LS3D_EXPORTS', '/c')
 # /MAP: function addresses for tools/size_diff.py (doesn't change the DLL).
 $linkFlags = @('/nologo', '/dll', '/machine:I386', "/MAP:$output\LS3DF.map")
 $linker = Join-Path $PSScriptRoot 'Toolchain\VC6-Link\link.exe'   # link.exe with the qsort of 2003 (setup_toolchain.ps1)

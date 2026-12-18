@@ -1073,7 +1073,8 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
       if(frm->GetType() != FRAME_SECTOR)
          return;
    }
-   if(frm->GetType() == FRAME_VISUAL && frm != col_skip_visual){
+   I3D_FRAME_TYPE frm_type = frm->GetType();
+   if(frm_type == FRAME_VISUAL && frm != col_skip_visual){
       I3D_visual *vis = (I3D_visual*)frm;
       const I3D_bvolume &bvol = vis->GetBoundVolW();
       if(TestColSphereBBox(bvol.bbox)){

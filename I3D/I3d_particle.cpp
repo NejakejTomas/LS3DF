@@ -369,41 +369,41 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
       return I3DERR_INVALIDPARAMS;
    }
    switch(param){
-   case 0:
+   case I3DPROP_PRTC_I_OUT_TIME:
       out_time = value;
       next_out_time = 0;
       return I3D_OK;
-   case 1:
+   case I3DPROP_PRTC_I_OUTT_THRESH:
       out_time_thresh = value;
       next_out_time = (int)(RandFloat() * out_time_thresh + out_time);
       return I3D_OK;
-   case 2: life_len = value; return I3D_OK;
-   case 3: life_len_thresh = value; return I3D_OK;
-   case 26: element_scale = IntAsFloat(value); return I3D_OK;
-   case 4: scale_grow_min = IntAsFloat(value); return I3D_OK;
-   case 5: scale_grow_max = IntAsFloat(value); return I3D_OK;
-   case 6: init_pos_disp = IntAsFloat(value); return I3D_OK;
-   case 7: init_dir_disp = IntAsFloat(value); return I3D_OK;
-   case 11: opacity_in = IntAsFloat(value); return I3D_OK;
-   case 12: opacity_out = IntAsFloat(value); return I3D_OK;
-   case 8: affect_time = value; return I3D_OK;
-   case 9: affect_time_thresh = value; return I3D_OK;
-   case 10: affect_dir_disp = IntAsFloat(value); return I3D_OK;
-   case 13: init_dir.x = IntAsFloat(value); return I3D_OK;
-   case 14: init_dir.y = IntAsFloat(value); return I3D_OK;
-   case 15: init_dir.z = IntAsFloat(value); return I3D_OK;
-   case 16: dest_dir.x = IntAsFloat(value); return I3D_OK;
-   case 17: dest_dir.y = IntAsFloat(value); return I3D_OK;
-   case 18: dest_dir.z = IntAsFloat(value); return I3D_OK;
-   case 20:
+   case I3DPROP_PRTC_I_LIFE_LEN: life_len = value; return I3D_OK;
+   case I3DPROP_PRTC_I_LIFEL_THRESH: life_len_thresh = value; return I3D_OK;
+   case I3DPROP_PRTC_F_ELEMENT_SCALE: element_scale = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_SCALE_GROW_MIN: scale_grow_min = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_SCALE_GROW_MAX: scale_grow_max = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_INIT_POS_THRESH: init_pos_disp = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_INIT_DIR_THRESH: init_dir_disp = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_OPACITY_IN: opacity_in = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_OPACITY_OUT: opacity_out = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_I_AFFECT_TIME: affect_time = value; return I3D_OK;
+   case I3DPROP_PRTC_I_AFFECTT_THRESH: affect_time_thresh = value; return I3D_OK;
+   case I3DPROP_PRTC_F_AFFECT_DIR_THRESH: affect_dir_disp = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_BASE_DIR_X: init_dir.x = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_BASE_DIR_Y: init_dir.y = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_BASE_DIR_Z: init_dir.z = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_DEST_DIR_X: dest_dir.x = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_DEST_DIR_Y: dest_dir.y = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_DEST_DIR_Z: dest_dir.z = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_I_SETCOUNT:
       max_out = value;
       SetOn(true);
       return I3D_OK;
-   case 21: init_dir_world = IntAsBool(value); return I3D_OK;
-   case 22: dest_dir_world = IntAsBool(value); return I3D_OK;
-   case 24: rotation_speed_min = IntAsFloat(value); return I3D_OK;
-   case 25: rotation_speed_max = IntAsFloat(value); return I3D_OK;
-   case 23:
+   case I3DPROP_PRTC_B_BASE_DIR_WORLD: init_dir_world = IntAsBool(value); return I3D_OK;
+   case I3DPROP_PRTC_B_DEST_DIR_WORLD: dest_dir_world = IntAsBool(value); return I3D_OK;
+   case I3DPROP_PRTC_F_ROT_SPEED_MIN: rotation_speed_min = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_F_ROT_SPEED_MAX: rotation_speed_max = IntAsFloat(value); return I3D_OK;
+   case I3DPROP_PRTC_B_EMIT_BASE:
       emit_base = value;
       if(value){
          Tick(value);
@@ -432,7 +432,7 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, unsigned int value){
       if(color_end.z < 0.0f) color_end.z = 0.0f; else if(color_end.z > 1.0f) color_end.z = 1.0f;
       break;
    case 31: param_31 = (value != 0); return I3D_OK;
-   case 19: elem_flags = value; break;
+   case I3DPROP_PRTC_E_DRAW_MODE: elem_flags = value; break;
    }
    return I3D_OK;
 }
@@ -446,32 +446,32 @@ unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
       return 0;
    }
    switch(param){
-   case 0: return out_time;
-   case 1: return out_time_thresh;
-   case 2: return life_len;
-   case 3: return life_len_thresh;
-   case 26: return FloatAsInt(element_scale);
-   case 4: return FloatAsInt(scale_grow_min);
-   case 5: return FloatAsInt(scale_grow_max);
-   case 6: return FloatAsInt(init_pos_disp);
-   case 7: return FloatAsInt(init_dir_disp);
-   case 11: return FloatAsInt(opacity_in);
-   case 12: return FloatAsInt(opacity_out);
-   case 8: return affect_time;
-   case 9: return affect_time_thresh;
-   case 10: return FloatAsInt(affect_dir_disp);
-   case 13: return FloatAsInt(init_dir.x);
-   case 14: return FloatAsInt(init_dir.y);
-   case 15: return FloatAsInt(init_dir.z);
-   case 16: return FloatAsInt(dest_dir.x);
-   case 17: return FloatAsInt(dest_dir.y);
-   case 18: return FloatAsInt(dest_dir.z);
-   case 20: return max_out;
-   case 21: return BoolAsInt(init_dir_world);
-   case 22: return BoolAsInt(dest_dir_world);
-   case 24: return FloatAsInt(rotation_speed_min);
-   case 25: return FloatAsInt(rotation_speed_max);
-   case 23: return emit_base;
+   case I3DPROP_PRTC_I_OUT_TIME: return out_time;
+   case I3DPROP_PRTC_I_OUTT_THRESH: return out_time_thresh;
+   case I3DPROP_PRTC_I_LIFE_LEN: return life_len;
+   case I3DPROP_PRTC_I_LIFEL_THRESH: return life_len_thresh;
+   case I3DPROP_PRTC_F_ELEMENT_SCALE: return FloatAsInt(element_scale);
+   case I3DPROP_PRTC_F_SCALE_GROW_MIN: return FloatAsInt(scale_grow_min);
+   case I3DPROP_PRTC_F_SCALE_GROW_MAX: return FloatAsInt(scale_grow_max);
+   case I3DPROP_PRTC_F_INIT_POS_THRESH: return FloatAsInt(init_pos_disp);
+   case I3DPROP_PRTC_F_INIT_DIR_THRESH: return FloatAsInt(init_dir_disp);
+   case I3DPROP_PRTC_F_OPACITY_IN: return FloatAsInt(opacity_in);
+   case I3DPROP_PRTC_F_OPACITY_OUT: return FloatAsInt(opacity_out);
+   case I3DPROP_PRTC_I_AFFECT_TIME: return affect_time;
+   case I3DPROP_PRTC_I_AFFECTT_THRESH: return affect_time_thresh;
+   case I3DPROP_PRTC_F_AFFECT_DIR_THRESH: return FloatAsInt(affect_dir_disp);
+   case I3DPROP_PRTC_F_BASE_DIR_X: return FloatAsInt(init_dir.x);
+   case I3DPROP_PRTC_F_BASE_DIR_Y: return FloatAsInt(init_dir.y);
+   case I3DPROP_PRTC_F_BASE_DIR_Z: return FloatAsInt(init_dir.z);
+   case I3DPROP_PRTC_F_DEST_DIR_X: return FloatAsInt(dest_dir.x);
+   case I3DPROP_PRTC_F_DEST_DIR_Y: return FloatAsInt(dest_dir.y);
+   case I3DPROP_PRTC_F_DEST_DIR_Z: return FloatAsInt(dest_dir.z);
+   case I3DPROP_PRTC_I_SETCOUNT: return max_out;
+   case I3DPROP_PRTC_B_BASE_DIR_WORLD: return BoolAsInt(init_dir_world);
+   case I3DPROP_PRTC_B_DEST_DIR_WORLD: return BoolAsInt(dest_dir_world);
+   case I3DPROP_PRTC_F_ROT_SPEED_MIN: return FloatAsInt(rotation_speed_min);
+   case I3DPROP_PRTC_F_ROT_SPEED_MAX: return FloatAsInt(rotation_speed_max);
+   case I3DPROP_PRTC_B_EMIT_BASE: return emit_base;
    case 27:
    case 28: return elem_face_camera;
    case 32: return elem_rot_axis;
@@ -479,7 +479,7 @@ unsigned int I3D_emitor::GetParam(PARTICLE_PARAM param){
    case 29: return (unsigned int)&color_start;
    case 30: return (unsigned int)&color_end;
    case 31: return param_31;
-   case 19: return elem_flags;
+   case I3DPROP_PRTC_E_DRAW_MODE: return elem_flags;
    }
    return 0;
 }

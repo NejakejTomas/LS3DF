@@ -437,7 +437,8 @@ void I3D_morph::m_AddFGroups(){
             AddFGHlpStruct.sector = pCurrentScene->primary_sector;
             break;
          }
-         if(frm->GetType() == FRAME_SECTOR){
+         I3D_FRAME_TYPE frm_type = frm->GetType();
+         if(frm_type == FRAME_SECTOR){
             AddFGHlpStruct.sector = (I3D_sector*)frm;
             break;
          }

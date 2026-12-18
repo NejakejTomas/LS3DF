@@ -125,6 +125,8 @@ public:
 //----------------------------
 // Get aspect ratio (name ours; non-virtual, as Insanity3D's GetFOV1).
    float GetAspectRatio() const{ return aspect_ratio; }
+                              //Insanity3D name; a reference: Renderer.exe's copy 0x47ad90
+   const float &GetFOV() const{ return fov; }
 private:
 
 //----------------------------

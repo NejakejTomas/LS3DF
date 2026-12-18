@@ -212,6 +212,8 @@ public:
                               //draw one face group: without lightmaps in a debug color, with vertex colors, or
                               // with the lightmap (one pass with m_HardwareCaps bit 0x80, else up to three)
    virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *fg);
+                              //name ours; i and the result are references: Renderer.exe's copy 0x47ada0
+   const S_lit_level &GetLitLevel(const int &i) const{ return levels[i]; }
 };
 
 #endif   //!GHIDRA_TYPES
