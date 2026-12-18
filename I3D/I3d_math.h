@@ -17,7 +17,7 @@
 #ifdef LS3D_EXPORTS           //defined by the build of the DLL (name ours)
 #define I3D_EXPORT __declspec(dllexport)
 #else
-#define I3D_EXPORT __declspec(dllimport)
+#define I3D_EXPORT
 #endif
 
 #define PI 3.14159265358979323846f
@@ -470,7 +470,11 @@ inline S_vector2 &S_vector2::operator +=(const S_vector2 &v){
                               //component-wise product
 inline S_vector2 S_vector2::operator *(const S_vector2 &v) const{ return S_vector2(x * v.x, y * v.y); }
 inline S_vector2 S_vector2::operator *(float f) const{ return S_vector2(x * f, y * f); }
-inline S_vector2 S_vector2::operator /(float f) const{ return S_vector2(x/f, y/f); }
+                              //by the reciprocal
+inline S_vector2 S_vector2::operator /(float f) const{
+   f = 1.0f / f;
+   return S_vector2(x * f, y * f);
+}
 inline float S_vector2::Square() const{ return x*x + y*y; }
                               //set to the intersection of the lines p1 + d1 * u and p2 + d2 * t; false: parallel
                               // lines
