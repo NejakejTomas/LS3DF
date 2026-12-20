@@ -12,6 +12,8 @@
 #ifndef GHIDRA_TYPES
 
 class C_string{
+                              //packed as Insanity3D's C_str::C_rep: sizeof 9
+#pragma pack(push,1)
    class C_str_base{
    public:
       int ref;
@@ -48,6 +50,7 @@ class C_string{
 // LS3DF 0x1006fed0
       static void operator delete(void *p, size_t){ ::operator delete(p); }
    } *base;
+#pragma pack(pop)
 
 public:
    C_string(): base(NULL){}
