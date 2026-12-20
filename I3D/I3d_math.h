@@ -166,6 +166,7 @@ struct S_vector{
 // LS3DF 0x1000ddb0
    inline float Dot(const S_vector &v) const{ return x*v.x + y*v.y + z*v.z; }
                               //signed distance to the plane (Insanity3D)
+   inline float DistanceToPlane(const S_vector &p, const S_vector &n) const;
    inline float DistanceToPlane(const struct S_plane&) const;
    inline float Square() const{ return x*x + y*y + z*z; }
    inline bool IsNull() const;
@@ -504,6 +505,7 @@ inline S_vector &S_vector::operator *=(const S_vector &v){
    return *this;
 }
 inline bool S_vector::IsNull() const{ return (x*x + y*y + z*z < MRG_ZERO * MRG_ZERO); }
+inline float S_vector::DistanceToPlane(const S_vector &p, const S_vector &n) const{ return Dot(n) - p.Dot(n); }
 
 inline void S_matrix::Zero(){ memset(m, 0, sizeof(m)); }
 
