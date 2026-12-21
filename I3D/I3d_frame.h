@@ -408,13 +408,13 @@ public:
    }
                               //SetPos from 3 values (name is a guess)
    void SetPos(const float &x, const float &y, const float &z){
-      if(frm_flags & FRMF_POS_LOCKED)
+      unsigned int flags = frm_flags;
+      if(flags & FRMF_POS_LOCKED)
          return;
       f_matrix(3).x = x;
       f_matrix(3).y = y;
       f_matrix(3).z = z;
-      frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
-      frm_flags |= FRMF_CHANGED_2;
+      frm_flags = (flags & ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W)) | FRMF_CHANGED_2;
    }
                               //local direction and up vector (S_matrix::SetDir3; name is ours)
    void SetDir3(const S_vector &dir, const S_vector &up){
