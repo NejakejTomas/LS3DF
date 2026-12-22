@@ -39,6 +39,7 @@ class C_string{
          str[size] = 0;
       }
       int Size() const{ return size; }
+      char *GetData(){ return str; }
 //----------------------------
 // LS3DF 0x1006fec0
       void Release(){
@@ -106,7 +107,7 @@ public:
       return *this;
    }
                               //empty string: the address of the NULL base pointer (a zero dword)
-   operator const char*() const{ return base ? base->str : (const char*)&base; }
+   operator const char*() const{ return base ? base->GetData() : (const char*)&base; }
    unsigned int Size() const{ return base ? base->size : 0; }
                               //inline, but never inlined (too big); its copy is in IGraph's code
 // LS3DF 0x1006ff80
@@ -141,17 +142,19 @@ public:
       int len = Size(), mask_len = mask.Size();
       if(!len || !mask_len)
          return (len == mask_len);
-      const char *cp = *this;
-      for(const char *m = mask; *m; cp++, m++){
-         if(*m == '*')
-            return true;
-         if(*m != '?'){
-            if(UpperCase(*cp) != UpperCase(*m))
+      for(const char *cp1 = *this, *cp2 = mask; ; ++cp1, ++cp2){
+         switch(*cp2){
+         case 0: return !(*cp1);
+         case '*': return true;
+         case '?':
+            if(!*cp1)
                return false;
-         }else if(!*cp)
-            return false;
+            break;
+         default:
+            if(UpperCase(*cp1) != UpperCase(*cp2))
+               return false;
+         }
       }
-      return !*cp;
    }
 };
 
