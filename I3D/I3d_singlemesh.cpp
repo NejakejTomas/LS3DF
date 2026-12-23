@@ -678,7 +678,7 @@ void I3D_singlemesh::m_AddFGroups(){
          rfg.texture = mat->GetTexture();
       else
          rfg.texture = NULL;
-      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE))
+      if(mat && (mat->GetMatFlags() & MATF_ENV_TEXTURE))
          rfg.env_texture = mat->GetEnvTexture();
       else
          rfg.env_texture = NULL;

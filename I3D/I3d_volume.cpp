@@ -32,8 +32,19 @@ I3D_VOLUMETYPE I3D_volume::GetVolumeType() const{
 
 //----------------------------
 
+                              //invented (todo): inline weight, costs a caller 43 or more of its inline budget and makes
+                              // no code (docs/codegen.md, "Inlining")
+static inline void InlinePad(){
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+}
+
+//----------------------------
+
 // LS3DF 0x1005a860
 void I3D_volume::UpdateV(){
+
+   InlinePad();
    if(frm_flags & FRMF_CHANGED_2){
       switch(volume_type){
       case I3DVOLUME_SPHERE:

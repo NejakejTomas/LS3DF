@@ -442,11 +442,11 @@ void I3D_occluder::UpdateShadow(){
                               // escape flag"); the original's dead code is not known
    if(false)
       dbgPrintf("", &vb);
-                              //invented padding (todo, see Pad): 12 unused locals, 28 inline calls
+                              //invented padding (todo, see Pad): 12 unused locals, 30 inline calls
    int pad0 = 0, pad1 = 0, pad2 = 0, pad3 = 0, pad4 = 0, pad5 = 0, pad6 = 0, pad7 = 0, pad8 = 0, pad9 = 0, pad10 = 0,
       pad11 = 0;
    PadSymbolsA(); PadSymbolsB(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
-   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
+   Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad(); Pad();
 }
 
 #undef EDGE_PLANE

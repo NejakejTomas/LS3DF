@@ -277,13 +277,14 @@ static inline void FaceNormal(S_vector &n, const S_vector &v0, const S_vector &v
 }
 
                               //invented, never called (todo, docs/codegen.md "tenth session", "eleventh session"): its
-                              // locals take c2's free symbol records after FaceNormal, so Normalize's inv_mag gets a
+                              // locals take c2's free symbol records after FaceNormal, so Normalize's local gets a
                               // new record (LS3DF's operand order in the face normal's Normalize)
 static inline void FaceNormalPad(){
    int pad0 = 0;
    int pad1 = 0;
    int pad2 = 0;
    int pad3 = 0;
+   int pad4 = 0;
 }
 
                               //size of a box (name is ours; the helper is a guess: it gives LS3DF's c2 numbering
@@ -605,7 +606,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
             }
-            ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
             if(cb)
                (*cb)(LS3DCB_PROGRESS, FloatBits(progress), LITCB_PROGRESS, context);
             float face_percent = 100.0f / total_faces;

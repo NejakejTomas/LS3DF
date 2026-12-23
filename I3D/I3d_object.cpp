@@ -793,7 +793,7 @@ void I3D_object::m_AddFGroups(){
             rfg.texture = mat->GetTexture();
       }else
          rfg.texture = NULL;
-      if(mat && (mat->mat_flags & MATF_ENV_TEXTURE)){
+      if(mat && (mat->GetMatFlags() & MATF_ENV_TEXTURE)){
          if(vis_flags & VISF_0010)
             rfg.env_texture = mesh->lods[curr_lod]->fgroups->material->GetEnvTexture();
          else

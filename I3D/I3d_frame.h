@@ -128,6 +128,7 @@ struct I3D_bsphere{
 
                               //bounding volume: box and sphere (from Insanity3D)
 struct I3D_bvolume{
+   I3D_bvolume(){}
    I3D_bbox bbox;
    I3D_bsphere bsphere;
 };
@@ -376,8 +377,7 @@ public:
    }
                               //world matrix, updated first if needed (name from Insanity3D)
    const S_matrix &GetMatrix(){
-      if(!(frm_flags & FRMF_WMAT_VALID))
-         UpdateWMatrixProc();
+      UpdateWMatrix();
       return matrix;
    }
                               //normalized world direction (z axis); name from Insanity3D, there it returns

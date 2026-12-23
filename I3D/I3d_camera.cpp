@@ -326,25 +326,8 @@ inline void SetFrustumPlane(S_frustum_normal &n, float &d, const S_vector &a, co
                               // scaled by this
 #define CORNER_SCALE          100.0f
 
-                              //the asserts (ours, also in SetFrustumPlane) give the function LS3DF's inline
-                              // budget (docs/codegen.md, "Inlining"; 11 to 15 of the _finite ones match)
 // LS3DF 0x1000ba30
 void I3D_camera::UpdateV(){
-   assert(fov > 0.0f);
-   assert(aspect_ratio > 0.0f);
-   assert(_finite(fov));
-   assert(_finite(aspect_ratio));
-   assert(_finite(range_n));
-   assert(_finite(range_f));
-   assert(_finite(near_range_n));
-   assert(_finite(near_range_f));
-   assert(_finite(ortho_scale));
-   assert(_finite(near_half_x));
-   assert(_finite(near_half_y));
-   assert(_finite(near_proj_half_x));
-   assert(_finite(near_proj_half_y));
-   assert(_finite(matrix.m[2][0]) && _finite(matrix.m[2][1]) && _finite(matrix.m[2][2]));
-   assert(_finite(matrix.m[3][0]) && _finite(matrix.m[3][1]) && _finite(matrix.m[3][2]));
    UpdateSector();
                               //view matrix: inverse of the world matrix (transposed rotation)
    view_matrix.Identity();
@@ -380,8 +363,6 @@ void I3D_camera::UpdateV(){
    (S_vector&)frustum[I3D_FRUSTUM_NORMAL].normals[0] = z_axis;
    frustum[I3D_FRUSTUM_NORMAL].d[0] = -z_axis.Dot(pos);
    if(orthogonal){
-      assert(ortho_scale > 0.0f);
-      assert(aspect_ratio > 0.0f);
                               //corners of the view box on the camera plane (z = 0) and
                               // two far corners (z = 1); a temp vector per corner (LS3DF shares
                               // their stack slots with other locals; not a loop: VC6 doesn't unroll
@@ -435,12 +416,6 @@ void I3D_camera::UpdateV(){
          sizeof(frustum[I3D_FRUSTUM_NORMAL].normals));
       memcpy(frustum[I3D_FRUSTUM_NEAR].d, frustum[I3D_FRUSTUM_NORMAL].d, sizeof(frustum[I3D_FRUSTUM_NORMAL].d));
    }else{
-      assert(range_n > 0.0f);
-      assert(range_f > range_n);
-      assert(near_range_n > 0.0f);
-      assert(near_range_f > near_range_n);
-      assert(near_half_x > 0.0f);
-      assert(near_half_y > 0.0f);
                               //corners of the view pyramid: the near plane corners, scaled
                               // (constructor form: LS3DF's scheduling of the copies)
       {

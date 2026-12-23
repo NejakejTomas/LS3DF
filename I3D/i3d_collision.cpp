@@ -411,7 +411,7 @@ static void __fastcall TestColGeoVisual(I3D_visual *vis){
       bool done = false;         //TCF_ANY_FACE: a face was hit
       for(I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()){
          const I3D_triface *face;
-         if((ray_flags & TCF_FORCE2SIDE) || (fg->material && (fg->material->mat_flags & MATF_2SIDED))){
+         if((ray_flags & TCF_FORCE2SIDE) || (fg->material && (fg->material->GetMatFlags() & MATF_2SIDED))){
                                        //2-sided faces
             int num_faces = fg->GetNumFaces();
             face = fg->GetFaces();
@@ -1104,6 +1104,14 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
 }
 
 //----------------------------
+                              //invented (todo): inline weight, costs a caller 43 or more of its inline budget and makes
+                              // no code (docs/codegen.md, "Inlining")
+static inline void InlinePad(){
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+}
+
+//----------------------------
                               //test the moving sphere against the faces of one visual (in the space of its
                               // geometry): first the sphere at the start touching a face, then the sphere hitting
                               // a face's plane on its way; a point out of the face counts if it is near an edge;
@@ -1113,11 +1121,7 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
    S_vector loc_from, loc_to;    //the move in the space of the geometry
    float loc_radius;
    S_vector dir;                 //direction of the move (unused), then of the edges in the touching test
-                              //invented: inline weight for LS3DF's inline decisions (13 to 17 work)
-   assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true); assert(true); assert(true); assert(true); assert(true);
-   assert(true);
+   InlinePad(); InlinePad(); InlinePad();
    S_matrix m;                  //billboard: world space -> geometry space
    const S_matrix *m_inv;        //world space -> geometry space
    if(vis->vis_flags & VISF_0040){

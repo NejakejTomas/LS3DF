@@ -242,10 +242,13 @@ struct S_vector{
             y = (y < 0.0f) ? -1.0f : 1.0f;
          return;
       }
-      float inv_mag = 1.0f / (float)sqrt(sq);
-      x *= inv_mag;
-      y *= inv_mag;
-      z *= inv_mag;
+                              //sq is 1 / length from here; the local 'one' is a guess (todo): the callers' operand
+                              // orders need one more symbol here
+      float one = 1.0f;
+      sq = one / (float)sqrt(sq);
+      x *= sq;
+      y *= sq;
+      z *= sq;
    }
 
                               //the same as Normalize, for plane normals (name ours): LS3DF stores the axis

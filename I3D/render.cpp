@@ -318,9 +318,19 @@ static inline void RenderPad(){
 
 //----------------------------
 
+                              //invented (todo): inline weight, costs a caller 43 or more of its inline budget and makes
+                              // no code (docs/codegen.md, "Inlining")
+static inline void InlinePad(){
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+}
+
+//----------------------------
+
 // LS3DF 0x10062030
 LS3D_RESULT I3D_driver::Render(I3D_scene *const scene){
 
+   InlinePad(); InlinePad(); InlinePad(); InlinePad(); InlinePad();
    RenderPad();
    RenderPad();
    RenderPad();

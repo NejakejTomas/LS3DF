@@ -1236,11 +1236,20 @@ near_plane3:
 }
 
 //----------------------------
+                              //invented (todo): inline weight, costs a caller 43 or more of its inline budget and makes
+                              // no code (docs/codegen.md, "Inlining")
+static inline void InlinePad(){
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+}
+
+//----------------------------
                               //set the side planes through the camera and the portal's clipped rectangle (or
                               // the corners of the near plane without a portal), then add the frames of the
                               // sector that are in view
 // LS3DF 0x100437f0
 void __fastcall CullThruPortal(I3D_frame *frm, I3D_portal *prt, unsigned int mode){
+   InlinePad(); InlinePad(); InlinePad(); InlinePad();
    curr_ctp_port = prt;
    ctpmode = mode;
    float half_x = pCurrentCamera->near_half_x * 100.0f;
