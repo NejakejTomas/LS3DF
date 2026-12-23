@@ -100,6 +100,9 @@ public:
                               //name from Insanity3D's GetVisualType1; a reference: Renderer.exe's copy 0x47ad70
    const int &GetVisualType() const{ return visual_type; }
    unsigned int GetVisFlags() const{ return vis_flags; }   //Insanity3D name
+                              //names ours
+   void SetVisFlags(unsigned int flags){ vis_flags |= flags; }
+   void ClearVisFlags(unsigned int flags){ vis_flags &= ~flags; }
 
 //----------------------------
 // Clear VISF_40000 (name is ours). The test is a guess: LS3DF has no test, but only a branch here gives its code

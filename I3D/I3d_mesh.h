@@ -198,6 +198,11 @@ public:
    virtual void I3DAPI UpdateBBox();
                               //Insanity3D name; a reference: Renderer.exe's copy 0x47ad50
    const unsigned int &NumFGroups() const{ return num_fgroups; }
+                              //Insanity3D name; the others: names ours
+   unsigned int NumVertices() const{ return num_vertices; }
+   void ClearLevelFlags(unsigned int flags){ level_flags &= ~flags; }
+                              //the others follow by GetNextFGroup
+   I3D_face_group *GetFirstFGroup() const{ return fgroups; }
 };
 
 //----------------------------
@@ -248,6 +253,10 @@ public:
    virtual bool I3DAPI IsCompatible(I3D_mesh_object *const mesh) const;
                               //name ours; a reference: Renderer.exe's copy 0x47ad60
    const unsigned int &NumLods() const{ return num_lods; }
+                              //names ours
+   float GetVOffset() const{ return v_offset; }
+   void SetUVOffset(float u, float v){ u_offset = u; v_offset = v; }
+   void SetEnvUVOffset(float u, float v){ env_u_offset = u; env_v_offset = v; }
 };
 
 #endif   //!GHIDRA_TYPES

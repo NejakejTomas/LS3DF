@@ -402,6 +402,38 @@ public:
       return m.GetScale();
    }
    I3D_frame *GetFFRight() const{ return ff_right; }
+                              //reference count, owner (names ours); LS3D: AddRef
+   int GetRef() const{ return ref; }
+   void AddRef(){ ++ref; }
+   I3D_frame *GetOwner() const{ return owner; }
+                              //user data (Insanity3D names; mirror_src)
+   int GetData() const{ return mirror_src; }
+   void SetData(int data){ mirror_src = data; }
+                              //text of SetProperty, name without the model prefix; "" = none (names ours)
+   const char *GetProperty() const{ return property ? property : ""; }
+   const char *GetOrigName() const{ return orig_name ? orig_name : ""; }
+                              //local position, rotation (Insanity3D names)
+   const S_vector &GetPos() const{ return f_matrix(3); }
+   const S_quat &GetRot(){
+      unsigned int flags = frm_flags;
+      if(!(flags & FRMF_0008)){
+         frm_flags = flags | FRMF_0008;
+         rot.Make(f_matrix);
+      }
+      return rot;
+   }
+                              //normalized local direction (z axis; Insanity3D name, there it returns a reference)
+   S_vector GetDir(){
+      if(!(frm_flags & FRMF_0010)){
+         frm_flags |= FRMF_0010;
+         rot.Normalize();
+         f_matrix.SetRot3(rot);
+         return f_matrix(2);
+      }
+      S_vector dir = f_matrix(2);
+      dir.Normalize();
+      return dir;
+   }
                               //members used by programs that use the DLL (Renderer.exe has out-of-line copies)
    const int &NumChildren() const{ return num_children; }   //Insanity3D name
                               //world position and rotation (names from Insanity3D)

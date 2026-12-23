@@ -48,6 +48,7 @@ public:
    inline unsigned int GetFlags() const{ return flags; }
    inline const S_vector &GetPos1() const{ return pos; }
    inline const S_vector &GetScale1() const{ return scale; }
+   inline const S_quat &GetRot1() const{ return rot; }
 
    virtual int I3DAPI Release();
    virtual void I3DAPI Clear();

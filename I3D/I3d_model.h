@@ -35,6 +35,10 @@ private:
 // Set the names of all owned frames to "<model name>.<name>" (back to their own names for an empty name).
    LS3D_RESULT SetName();     //LS3D: ?SetName@I3D_model@@AAE?AW4LS3D_RESULT@@XZ
 public:
+                              //name of the loaded file, "" = none; owned frames (names ours)
+   const char *GetFileName() const{ return file_name ? file_name : ""; }
+   const C_list<I3D_frame*> &GetFrames() const{ return frames; }
+
    virtual LS3D_RESULT I3DAPI SetName(const char *name);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:

@@ -156,6 +156,14 @@ public:
          }
       }
    }
+                              //as Insanity3D's C_str; at the end of the class: LS3DF's order of the copies
+   bool operator ==(const C_string &s) const{
+      if(base == s.base)
+         return true;
+      if(Size() != s.Size())
+         return false;
+      return !memcmp((const char*)*this, (const char*)s, Size());
+   }
 };
 
 #endif   //!GHIDRA_TYPES

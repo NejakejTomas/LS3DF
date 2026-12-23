@@ -117,6 +117,10 @@ enum LS3D_STREAM_TYPE{
 
 #ifndef GHIDRA_TYPES
 
+                              //flags of IGraph::Clear (names ours)
+#define IGCLEAR_TARGET 1
+#define IGCLEAR_ZBUFFER 2
+
 class IGraph{
 public:
    virtual IShow *I3DAPI CreateIShow();

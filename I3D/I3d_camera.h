@@ -127,6 +127,10 @@ public:
    float GetAspectRatio() const{ return aspect_ratio; }
                               //Insanity3D name; a reference: Renderer.exe's copy 0x47ad90
    const float &GetFOV() const{ return fov; }
+                              //Insanity3D name; the single values: names ours
+   void GetRange(float &n, float &f) const{ n = range_n; f = range_f; }
+   float GetRangeN() const{ return range_n; }
+   float GetRangeF() const{ return range_f; }
 private:
 
 //----------------------------

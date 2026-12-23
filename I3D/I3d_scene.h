@@ -400,6 +400,10 @@ public:
                               //Insanity3D names; references: Renderer.exe's copies 0x47add0, 0x47ade0
    I3D_camera *const &GetActiveCamera() const{ return current_camera; }
    I3D_sector *const &GetPrimarySector() const{ return primary_sector; }
+                              //Insanity3D names; GetExtraSector: name ours
+   I3D_sector *GetExtraSector(int i) const{ return extra_sectors[i]; }
+   void SetBgndColor(const S_vector &color){ bg_color = color; }
+   void SetFrameSector(I3D_frame *frm){ SetFrameSectorPos(frm, frm->GetWorldPos()); }
 };
 
 #endif   //!GHIDRA_TYPES

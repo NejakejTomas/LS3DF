@@ -82,6 +82,10 @@ public:
                               //sum of the scaled color components (name is a guess; I3D_shadow::UpdateShadowBox)
    float GetPower() const{ return scaled_color.x + scaled_color.y + scaled_color.z; }
    I3D_LIGHTTYPE GetLightType() const{ return ltype; }   //name from Insanity3D's GetLightType1
+                              //sectors the light is in (Insanity3D names), far range (name ours)
+   int NumLightSectors() const{ return light_sectors.size(); }
+   I3D_sector *const *GetLightSectors() const{ return light_sectors.begin(); }
+   float GetRangeF() const{ return range_f; }
 
    virtual void I3DAPI SetOn(bool on);
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);

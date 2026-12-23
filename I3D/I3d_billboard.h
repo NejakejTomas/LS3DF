@@ -119,6 +119,14 @@ class I3D_lensflare: public I3D_object{
 // LS3DF 0x10009610 I3D_lensflare::`scalar deleting destructor'
    virtual ~I3D_lensflare();  //LS3D: ??_GI3D_lensflare@@EAEPAXI@Z
 public:
+                              //names ours
+   void SetAlpha(float f){ alpha = f; }
+   void SetSize(float f){ size = f; }
+   void SetTestInterval(unsigned int t){ test_interval = t; }
+   void SetFadeInSpeed(float f){ fade_in_speed = f; }
+   void SetFadeOutSpeed(float f){ fade_out_speed = f; }
+   void SetMaxDist(float f){ max_dist = f; }
+
 //----------------------------
 // Does nothing for lens flares.
    virtual void I3DAPI SetSpace(bool);

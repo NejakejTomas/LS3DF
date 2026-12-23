@@ -159,6 +159,12 @@ public:
    virtual void I3DAPI UpdateSound();
                               //Insanity3D name; a reference: Renderer.exe's copy 0x47ae20
    const float &GetVolume() const{ return volume; }
+                              //names from Insanity3D; GetVoiceFlags, SetPriority: names ours
+   const float &GetOutVol() const{ return out_vol; }
+   ISND_source *GetSoundSource() const{ return snd_src; }
+   bool IsLoop() const{ return loop; }
+   unsigned int GetVoiceFlags() const{ return voice_flags; }
+   void SetPriority(unsigned int p){ priority = p; }
 };
 
 #endif   //!GHIDRA_TYPES

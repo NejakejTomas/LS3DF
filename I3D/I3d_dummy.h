@@ -40,6 +40,9 @@ public:
       }
       return inv_matrix;
    }
+                              //Insanity3D names
+   const I3D_bbox &GetBBox() const{ return bbox; }
+   void SetBBox(const I3D_bbox &bb){ bbox = bb; }
 
    virtual LS3D_RESULT I3DAPI Duplicate(I3D_frame *const src);
 private:

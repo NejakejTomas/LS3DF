@@ -85,6 +85,7 @@ class I3D_animation_set;
 
 enum I3D_ANIMOPTIONS{
    I3DANIMOP_SET = 0,         //name from Insanity3D (value 0)
+   I3DANIMOP_UNKNOWN_1 = 1,   //I3D_animation_set's default options; meaning not known
    I3DANIMOP_LOOP = 2,        //name from Insanity3D; value from I3D_IPolSet::Tick
 };
 
@@ -125,6 +126,8 @@ class I3D_interpolator{
 // Animate the frame: blend the keys of all stages and the pose, then send the passed notes.
    void Update();
 public:
+   I3D_frame *GetFrame() const{ return frame; }   //name ours
+
 //----------------------------
 // Switch off the keys of one stage.
    virtual LS3D_RESULT I3DAPI Disable(int stage);

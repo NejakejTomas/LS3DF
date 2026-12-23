@@ -80,6 +80,8 @@ private:
 public:
                               //inline: Duplicate copies range with fld/fstp (name is a guess)
    float GetRange() const{ return range; }
+                              //faces of both parts of the projection; 0 = projects on nothing (name ours)
+   int NumFaces() const{ return num_faces[1] + num_faces[0]; }
 
 //----------------------------
 // Copy the frame and the settings of another projector; from an object visual only the material of its

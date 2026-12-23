@@ -152,6 +152,14 @@ public:
    virtual void *I3DAPI GetLodVertices(int lod_index, unsigned int unused);
                               //Insanity3D name; a reference: Renderer.exe's copy 0x47ad80
    I3D_mesh_object *const &GetMesh() const{ return mesh; }
+                              //the member only, without SetTransparency's work (names ours)
+   const float &GetTransparency() const{ return transparency; }
+   void SetTransparencyValue(float t){ transparency = t; }
+                              //with the flag of a changed particle element
+   void ChangeTransparencyValue(float t){
+      vis_flags |= VISF_0004;
+      transparency = t;
+   }
 protected:
 //----------------------------
 // Set lod_fade (fading out of the last level of detail); the levels of detail write their alpha again if it

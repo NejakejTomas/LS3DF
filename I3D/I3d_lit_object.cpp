@@ -1,9 +1,9 @@
                               //this order of the headers gives LS3DF's places of the header copies in the object
 #include <utility>
 #include "LS3D.h"
-#include "I3D\IBManager.h"
 #include <vector>
 #include "I3D\I3d_frame.h"
+#include "I3D\IBManager.h"
 #include "IGraph\IGraph_i.h"
 #include "I3D\I3d_mesh.h"
 #include "I3D\I3d_lit_object.h"

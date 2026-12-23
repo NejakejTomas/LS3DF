@@ -168,6 +168,8 @@ struct S_vector{
                               //signed distance to the plane (Insanity3D)
    inline float DistanceToPlane(const S_vector &p, const S_vector &n) const;
    inline float DistanceToPlane(const struct S_plane&) const;
+   inline float DistanceToLine(const S_vector &p, const S_vector &dir) const;
+   inline bool operator ==(const S_vector &v) const;
    inline float Square() const{ return x*x + y*y + z*z; }
    inline bool IsNull() const;
    inline float Sum() const{ return x+y+z; }
@@ -427,6 +429,7 @@ struct S_plane{
       d = -normal.Dot(v0);
    }
    I3D_EXPORT bool I3DAPI IntersectionLine(const S_plane&, S_vector &xpt, S_vector &xdir) const;
+   inline S_plane operator *(const S_matrix&) const;
 #endif
 };
 
@@ -522,6 +525,31 @@ inline S_quat &S_quat::operator *=(const S_quat &q){
    return *this;
 }
 inline S_quat S_quat::operator *(float f) const{ return S_quat(s * f, v * f); }
+                              //distance to the line p + dir * u; -1e16 for a too short dir (Insanity3D)
+inline float S_vector::DistanceToLine(const S_vector &p, const S_vector &dir) const{
+   float dir_2 = dir.Square();
+   if(dir_2 < MRG_ZERO)
+      return -1e16f;
+   float u = dir.Dot(*this - p) / dir_2;
+   return (p + dir * u - *this).Magnitude();
+}
+inline bool S_vector::operator ==(const S_vector &v) const{ return (x == v.x && y == v.y && z == v.z); }
+                              //the plane moved by m (Insanity3D; there with a normalized normal)
+inline S_plane S_plane::operator *(const S_matrix &m) const{
+   S_plane rtn;
+   rtn.normal = normal.RotateByMatrix(m);
+   rtn.d = -((-normal * d) * m).Dot(rtn.normal);
+   return rtn;
+}
+                              //the bits of f as integer (Insanity3D's I3D2.h)
+inline unsigned int I3DFloatAsInt(float f){
+   union{
+      float f1;
+      unsigned int i;
+   } u;
+   u.f1 = f;
+   return u.i;
+}
 #endif
 
 #endif

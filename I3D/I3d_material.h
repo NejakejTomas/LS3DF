@@ -104,6 +104,8 @@ public:
    const S_vector &GetDiffuse() const{ return diffuse; }
    const S_vector &GetEmissive() const{ return emissive; }
    unsigned int GetMatFlags() const{ return mat_flags; }
+                              //LS3D name
+   void AddRef(){ ++ref; }
 
 //----------------------------
 // Get the texture; an animated material first sets its current frame (name is a guess).

@@ -15,8 +15,8 @@
 #include "I3D\IBManager.h"
 #include "C_list.h"
 
-                              //names and order from Insanity3D (VisualsTypes.htm); 27 .. 33 only in LS3D,
-                              // names not known
+                              //names and order from Insanity3D (VisualsTypes.htm); 27 .. 33 only in LS3D
+                              // (names ours, 27 and 31 not known)
 enum PARTICLE_PARAM{
    I3DPROP_PRTC_I_OUT_TIME,
    I3DPROP_PRTC_I_OUTT_THRESH,
@@ -45,6 +45,11 @@ enum PARTICLE_PARAM{
    I3DPROP_PRTC_F_ROT_SPEED_MIN,
    I3DPROP_PRTC_F_ROT_SPEED_MAX,
    I3DPROP_PRTC_F_ELEMENT_SCALE,
+   I3DPROP_PRTC_B_FACE_CAMERA = 28,
+   I3DPROP_PRTC_V_COLOR_START,   //GetParam of the colors: a pointer to the S_vector
+   I3DPROP_PRTC_V_COLOR_END,
+   I3DPROP_PRTC_I_ROT_AXIS = 32,
+   I3DPROP_PRTC_I_BBRD_MODE,
 };
 
 #ifndef GHIDRA_TYPES
@@ -110,6 +115,14 @@ protected:
 
    I3D_part_element_base();
 public:
+                              //names ours
+   void SetSortID(short id){ sort_id = id; }
+   void SetElementFlags(unsigned int f){ pe_flags = f; }
+   void SetFaceCamera(bool on){
+      face_camera = on;
+      vis_flags |= VISF_0004;
+   }
+
                               //no destructor of its own: the compiler's one sets no vtables, it
                               // only jumps to ~I3D_billboard (~I3D_part_element calls that directly)
 // LS3DF 0x10040740 I3D_part_element_base::`scalar deleting destructor'

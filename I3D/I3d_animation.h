@@ -58,6 +58,11 @@ class I3D_animation_set{
                               //loads the header
    friend LS3D_RESULT LoadAnimation(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_animation_set*);
 public:
+                              //LS3D: AddRef; the others: names ours
+   int GetRef() const{ return ref; }
+   void AddRef(){ ++ref; }
+   void SetDefaultOptions(int options){ default_options = options; }
+
    virtual int I3DAPI Release();
    virtual LS3D_RESULT I3DAPI Open(const char *fname, unsigned int flags, LS3D_CALLBACK_PROC *cb_proc,
       void *cb_context);
