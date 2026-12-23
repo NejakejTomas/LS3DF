@@ -234,18 +234,18 @@ struct S_vector{
       if(fabs(sq - 1.0f) < MRG_ZERO)
          return;
       if(sq < MRG_ZERO){
-         if(x != 0.0f)
+         if(x)
             x = (x < 0.0f) ? -1.0f : 1.0f;
-         else if(z != 0.0f)
+         else if(z)
             z = (z < 0.0f) ? -1.0f : 1.0f;
          else
             y = (y < 0.0f) ? -1.0f : 1.0f;
          return;
       }
       float inv_mag = 1.0f / (float)sqrt(sq);
-      x = inv_mag * x;
-      y = inv_mag * y;
-      z = inv_mag * z;
+      x *= inv_mag;
+      y *= inv_mag;
+      z *= inv_mag;
    }
 
                               //the same as Normalize, for plane normals (name ours): LS3DF stores the axis

@@ -235,13 +235,9 @@ unsigned int I3D_lit_object::GetRectInfoFlags(int lod, int level, int){
 
 extern bool m_DisableSleeping;   //IGraph.cpp
 
-                              //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy); the
-                              // empty statements are invented inline weight for Construct (todo, docs/codegen.md
-                              // "tenth session")
+                              //bits of a float for the callback (name is ours; LS3DF has an out-of-line copy)
 // LS3DF 0x100268b0
 inline unsigned int FloatBits(const float &f){
-   ((void)0);
-   ((void)0);
    CONVERT_UNION u;
    u.f = f;
    return u.i;
@@ -296,25 +292,9 @@ static inline S_vector BoxDiagonal(const I3D_bbox &bb){
    return S_vector(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
 }
 
-                              //lightmap pixel not lit yet (magenta); the empty statements are invented padding
-                              // for Construct (front-end memory; layout padding of 2026-11-29, docs/layout-matching.md)
+                              //lightmap pixel not lit yet (magenta)
 static inline bool IsEmptyPixel(const unsigned char *p){
    return (p[0] == 0xff && !p[1] && p[2] == 0xff);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
-   ((void)0);
 }
 
                               //weights of the blur
@@ -325,8 +305,8 @@ static const float blur_kernel[3][3] = {
 };
 
                               //not 100%: UV loop address order (c2 needs more numbers in its late passes), lea
-                              // order in verts.reserve; the padding after sample_step, FaceNormalPad, the weight
-                              // in FloatBits/GetTime, the dead member stores and the border brackets are invented,
+                              // order in verts.reserve; the padding after sample_step, FaceNormalPad, the dead
+                              // member stores and the border brackets are invented,
                               // done's split and BoxDiagonal are guesses (docs/codegen.md, "eighth session" to
                               // "twelfth session")
 // LS3DF 0x10021bb0
@@ -622,15 +602,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
-            }
-            if(LM_DEBUG_LINES){
-               strcpy(lm_pad_dst, lm_pad_src);
-               strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
                strcpy(lm_pad_dst, lm_pad_src);
             }
-            ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-            ((void)0); ((void)0); ((void)0); ((void)0);
+            ((void)0); ((void)0); ((void)0);
             if(cb)
                (*cb)(LS3DCB_PROGRESS, FloatBits(progress), LITCB_PROGRESS, context);
             float face_percent = 100.0f / total_faces;
@@ -789,9 +764,6 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &dir, float res
                            pos *= m;
                            S_vector normal_a = mverts[tri.vertex[0]].normal, normal_b = mverts[tri.vertex[1]].normal,
                               normal_c = mverts[tri.vertex[2]].normal;
-                              //invented: names normal_c.z for c2's symbol numbers (todo)
-                           if(lm_debug)
-                              normal_c.z = 0.0f;
                            S_vector edge_normal = normal_b * (1.0f - t) + normal_c * t;
                            s = 1.0f / s;
                            S_vector normal = normal_a * (1.0f - s) + edge_normal * s;

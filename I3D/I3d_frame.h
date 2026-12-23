@@ -369,6 +369,11 @@ public:
       frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
       frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
    }
+                              //name is ours
+   void UpdateWMatrix(){
+      if(!(frm_flags & FRMF_WMAT_VALID))
+         UpdateWMatrixProc();
+   }
                               //world matrix, updated first if needed (name from Insanity3D)
    const S_matrix &GetMatrix(){
       if(!(frm_flags & FRMF_WMAT_VALID))
@@ -400,7 +405,10 @@ public:
                               //members used by programs that use the DLL (Renderer.exe has out-of-line copies)
    const int &NumChildren() const{ return num_children; }   //Insanity3D name
                               //world position and rotation (names from Insanity3D)
-   const S_vector &GetWorldPos(){ return GetMatrix()(3); }
+   const S_vector &GetWorldPos(){
+      UpdateWMatrix();
+      return matrix(3);
+   }
    S_quat GetWorldRot(){
       S_quat q;
       q.Make(GetMatrix());
@@ -428,6 +436,12 @@ public:
       if(!(frm_flags & FRMF_HR_BOUND_VALID))
          UpdateHRBoundVol();
       bvol = hr_bound;
+   }
+                              //the same without a copy (LS3D's form)
+   const I3D_bvolume &GetHRBoundVolume(){
+      if(!(frm_flags & FRMF_HR_BOUND_VALID))
+         UpdateHRBoundVol();
+      return hr_bound;
    }
 
    virtual int I3DAPI Release();
