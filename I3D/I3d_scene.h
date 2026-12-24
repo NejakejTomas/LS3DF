@@ -198,8 +198,10 @@ class I3D_scene: public I3D_frame{
    S_matrix m_view_proj;                   //+0x188, view-projection matrix, x and y scaled to the viewport
    unsigned char unknown_1c8[0x208 - 0x1c8];
    float viewport_size_half[2];            //+0x208, y is negative
+public:
    I3D_sector *primary_sector;             //+0x210
    I3D_sector *extra_sectors[3];           //+0x214, enumerated with ENUMF_EXTRA_SECTOR_... (names are guesses)
+private:
    S_vector bg_color;                      //+0x220, clear color; (0, .5, .4) after construction (name is a guess)
    C_list<I3D_frame*> frames;              //+0x22c, frames owned by the scene (AddFrame)
    unsigned int viewport_l, viewport_t, viewport_r, viewport_b;   //+0x23c

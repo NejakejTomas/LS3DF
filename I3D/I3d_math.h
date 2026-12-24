@@ -170,6 +170,7 @@ struct S_vector{
    inline float DistanceToPlane(const struct S_plane&) const;
    inline float DistanceToLine(const S_vector &p, const S_vector &dir) const;
    inline bool operator ==(const S_vector &v) const;
+   inline bool operator !=(const S_vector &v) const;
    inline float Square() const{ return x*x + y*y + z*z; }
    inline bool IsNull() const;
    inline float Sum() const{ return x+y+z; }
@@ -527,13 +528,14 @@ inline S_quat &S_quat::operator *=(const S_quat &q){
 inline S_quat S_quat::operator *(float f) const{ return S_quat(s * f, v * f); }
                               //distance to the line p + dir * u; -1e16 for a too short dir (Insanity3D)
 inline float S_vector::DistanceToLine(const S_vector &p, const S_vector &dir) const{
-   float dir_2 = dir.Square();
+   float dir_2 = dir.Dot(dir);
    if(dir_2 < MRG_ZERO)
       return -1e16f;
    float u = dir.Dot(*this - p) / dir_2;
    return (p + dir * u - *this).Magnitude();
 }
 inline bool S_vector::operator ==(const S_vector &v) const{ return (x == v.x && y == v.y && z == v.z); }
+inline bool S_vector::operator !=(const S_vector &v) const{ return !(*this == v); }
                               //the plane moved by m (Insanity3D; there with a normalized normal)
 inline S_plane S_plane::operator *(const S_matrix &m) const{
    S_plane rtn;

@@ -40,6 +40,7 @@ class C_string{
       }
       int Size() const{ return size; }
       char *GetData(){ return str; }
+      int GetRef() const{ return ref; }
 //----------------------------
 // LS3DF 0x1006fec0
       void Release(){
@@ -122,7 +123,7 @@ public:
 //----------------------------
 // LS3DF 0x10070100
    char &operator [](int i){
-      if(base->ref != 1){
+      if(base->GetRef() != 1){
          C_str_base *new_base = new(base->Size()) C_str_base(base->str, base->Size());
          base->Release();
          base = new_base;

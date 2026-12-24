@@ -123,8 +123,9 @@ public:
    void SetAlpha(float f){ alpha = f; }
    void SetSize(float f){ size = f; }
    void SetTestInterval(unsigned int t){ test_interval = t; }
-   void SetFadeInSpeed(float f){ fade_in_speed = f; }
-   void SetFadeOutSpeed(float f){ fade_out_speed = f; }
+   void SetFadeSpeed(float in, float out){ fade_in_speed = in; fade_out_speed = out; }
+   const float &GetFadeInSpeed() const{ return fade_in_speed; }
+   const float &GetFadeOutSpeed() const{ return fade_out_speed; }
    void SetMaxDist(float f){ max_dist = f; }
 
 //----------------------------

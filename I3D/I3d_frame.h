@@ -469,10 +469,14 @@ public:
          UpdateHRBoundVol();
       bvol = hr_bound;
    }
-                              //the same without a copy (LS3D's form)
-   const I3D_bvolume &GetHRBoundVolume(){
+                              //name ours
+   void UpdateHRBoundVolume(){
       if(!(frm_flags & FRMF_HR_BOUND_VALID))
          UpdateHRBoundVol();
+   }
+                              //the same as above without a copy (LS3D's form)
+   const I3D_bvolume &GetHRBoundVolume(){
+      UpdateHRBoundVolume();
       return hr_bound;
    }
 
