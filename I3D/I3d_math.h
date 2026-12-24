@@ -466,7 +466,7 @@ extern S_vector ZeroVector;
 const S_vector zero_vec(0.0f, 0.0f, 0.0f);
 
 //----------------------------
-// Members used by programs that use the DLL (Renderer.exe has out-of-line copies of them). Defined after zero_vec,
+// Members used by programs that use the DLL. Defined after zero_vec,
 // and declared without comments: header code before zero_vec, also comment lines, moves its initializer in
 // LS3DF's objects (docs/codegen.md, "Solved: the order of functions in an object").
 
@@ -517,7 +517,7 @@ inline float S_vector::DistanceToPlane(const S_vector &p, const S_vector &n) con
 inline void S_matrix::Zero(){ memset(m, 0, sizeof(m)); }
 
 inline S_quat S_quat::operator +(const S_quat &q) const{ return S_quat(s + q.s, v + q.v); }
-                              //original bug: the vectors are added (Renderer.exe 0x47a500)
+                              //original bug: the vectors are added
 inline S_quat S_quat::operator -(const S_quat &q) const{ return S_quat(s - q.s, v + q.v); }
 inline S_quat &S_quat::operator *=(const S_quat &q){
    float s1 = s;

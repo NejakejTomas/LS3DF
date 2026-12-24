@@ -329,11 +329,11 @@ public:
    const char *GetName() const{ return name ? name : ""; }
                               //fast-find tree links (names are guesses; used by I3D_driver::EnumFFTree)
    I3D_frame *GetFFLeft() const{ return ff_left; }
-   I3D_frame *const &GetParent() const{ return parent; }   //a reference: Renderer.exe's copy 0x47ad10
+   I3D_frame *const &GetParent() const{ return parent; }   //a reference
                               //children list and type (names are ours)
    I3D_frame *GetFirstChild() const{ return first_child; }
    I3D_frame *GetNextSibling() const{ return next_sibling; }
-   const I3D_FRAME_TYPE &GetType() const{ return type; }   //a reference: Renderer.exe's copy 0x47a6c0
+   const I3D_FRAME_TYPE &GetType() const{ return type; }   //a reference
    bool IsOn() const{ return (frm_flags & FRMF_ON); }   //name from Insanity3D's IsOn1
    unsigned int GetFrameFlags() const{ return frm_flags; }   //Insanity3D name
    void SetFrameFlags(unsigned int f){ frm_flags = f; }   //Insanity3D name
@@ -417,7 +417,7 @@ public:
    const S_quat &GetRot(){
       unsigned int flags = frm_flags;
       if(!(flags & FRMF_0008)){
-         frm_flags = flags | FRMF_0008;
+         frm_flags |= FRMF_0008;
          rot.Make(f_matrix);
       }
       return rot;
@@ -434,7 +434,7 @@ public:
       dir.Normalize();
       return dir;
    }
-                              //members used by programs that use the DLL (Renderer.exe has out-of-line copies)
+                              //members used by programs that use the DLL
    const int &NumChildren() const{ return num_children; }   //Insanity3D name
                               //world position and rotation (names from Insanity3D)
    const S_vector &GetWorldPos(){
@@ -463,7 +463,7 @@ public:
       frm_flags |= FRMF_0010 | FRMF_CHANGED_2;
    }
                               //hr_bound, updated first if needed (LS3D name; LS3D returns a reference,
-                              // Renderer.exe's copy 0x43bd30 writes into bvol)
+                              // this one writes into bvol)
    void GetHRBoundVolume(I3D_bvolume &bvol){
       if(!(frm_flags & FRMF_HR_BOUND_VALID))
          UpdateHRBoundVol();

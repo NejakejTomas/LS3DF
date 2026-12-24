@@ -196,7 +196,7 @@ public:
    virtual LS3D_RESULT I3DAPI SetVertexMesh(I3D_vertex_mesh *const verts, int num);
    virtual I3D_vertex_mesh *I3DAPI CreateVertexMesh(int num);
    virtual void I3DAPI UpdateBBox();
-                              //Insanity3D name; a reference: Renderer.exe's copy 0x47ad50
+                              //Insanity3D name; a reference
    const unsigned int &NumFGroups() const{ return num_fgroups; }
                               //Insanity3D name; the others: names ours
    unsigned int NumVertices() const{ return num_vertices; }
@@ -251,7 +251,7 @@ public:
    virtual LS3D_RESULT I3DAPI DetachAllMaterials();
                               //same number of LODs with the same number of vertices
    virtual bool I3DAPI IsCompatible(I3D_mesh_object *const mesh) const;
-                              //name ours; a reference: Renderer.exe's copy 0x47ad60
+                              //name ours; a reference
    const unsigned int &NumLods() const{ return num_lods; }
                               //names ours
    float GetVOffset() const{ return v_offset; }

@@ -150,7 +150,7 @@ public:
                               //lock the vertex buffer of a level of detail and return its first vertex; NULL
                               // without it; 'unused' is not used. Not in LS3D, name is a guess
    virtual void *I3DAPI GetLodVertices(int lod_index, unsigned int unused);
-                              //Insanity3D name; a reference: Renderer.exe's copy 0x47ad80
+                              //Insanity3D name; a reference
    I3D_mesh_object *const &GetMesh() const{ return mesh; }
                               //the member only, without SetTransparency's work (names ours)
    const float &GetTransparency() const{ return transparency; }

@@ -130,7 +130,7 @@ public:
       }
       return base->str[i];
    }
-                              //'this' is not used (name ours; Renderer.exe's copy 0x408ca0)
+                              //'this' is not used (name ours)
    int UpperCase(int c) const{
       if(c >= 'a' && c <= 'z')
          return c - 'a' + 'A';
