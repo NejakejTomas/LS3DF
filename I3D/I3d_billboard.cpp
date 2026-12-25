@@ -349,7 +349,8 @@ void I3D_billboard::ProductBillMatrix(S_vector &pos, S_matrix *mat){
          UpdateMatrix();
          const S_matrix &m_loc = f_matrix;
          *mat = m_loc * AddFGHlpStruct.camera->inv_view_matrix;
-         const S_vector &world_pos = GetMatrix()(3);
+         const S_matrix &m_world = GetMatrix();
+         const S_vector &world_pos = m_world(3);
          (*mat)(3) = world_pos;
       }
       break;

@@ -370,6 +370,14 @@ public:
       frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
       frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
    }
+                              //the same scale for all axes (Insanity3D name)
+   void SetScale(float s){
+      scale = S_vector(s, s, s);
+      if(!(frm_flags & FRMF_0008))
+         rot.Make(f_matrix);
+      frm_flags &= ~(FRMF_0004 | FRMF_0010 | FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_0008 | FRMF_CHANGED_2;
+   }
                               //name is ours
    void UpdateWMatrix(){
       if(!(frm_flags & FRMF_WMAT_VALID))
@@ -398,12 +406,11 @@ public:
       I3D_frame *prnt = parent;
       if(!prnt)
          return scale;
-      const S_matrix &m = GetMatrix();
-      return m.GetScale();
+      return GetMatrix().GetScale();
    }
    I3D_frame *GetFFRight() const{ return ff_right; }
                               //reference count, owner (names ours); LS3D: AddRef
-   int GetRef() const{ return ref; }
+   const int &GetRef() const{ return ref; }
    void AddRef(){ ++ref; }
    I3D_frame *GetOwner() const{ return owner; }
                               //user data (Insanity3D names; mirror_src)

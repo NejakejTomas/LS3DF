@@ -1108,7 +1108,7 @@ void __fastcall TestColSphereFrame(I3D_frame *frm){
                               // no code (docs/codegen.md, "Inlining")
 static inline void InlinePad(){
    ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
-   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
+   ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0); ((void)0);
 }
 
 //----------------------------
@@ -1155,7 +1155,8 @@ void __fastcall TestColSphereFaces(I3D_visual *vis){
                m(0) *= sc.x;
                m(1) = m(2) * sc.y;
                m(2) = up * sc.z;
-               m(3) = bb->GetMatrix()(3);
+               const S_vector &world_pos = bb->GetMatrix()(3);
+               m(3) = world_pos;
             }
             break;
          default:
