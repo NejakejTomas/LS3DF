@@ -87,6 +87,7 @@ struct S_vector2{
    inline S_vector2 &operator +=(const S_vector2 &v);
    inline S_vector2 operator *(const S_vector2 &v) const;
    inline S_vector2 operator *(float f) const;
+   inline S_vector2 &operator *=(float f);
    inline S_vector2 operator /(float f) const;
    inline S_vector2 &operator /=(float f){
       x /= f, y /= f;
@@ -478,6 +479,10 @@ inline S_vector2 &S_vector2::operator +=(const S_vector2 &v){
                               //component-wise product
 inline S_vector2 S_vector2::operator *(const S_vector2 &v) const{ return S_vector2(x * v.x, y * v.y); }
 inline S_vector2 S_vector2::operator *(float f) const{ return S_vector2(x * f, y * f); }
+inline S_vector2 &S_vector2::operator *=(float f){
+   x *= f, y *= f;
+   return *this;
+}
                               //by the reciprocal
 inline S_vector2 S_vector2::operator /(float f) const{
    f = 1.0f / f;

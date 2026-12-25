@@ -15,6 +15,7 @@
 #include "I3D\I3d_scene.h"
 #include "I3D\render.h"
 #include <assert.h>
+#include <memory.h>
 
                               //from Insanity3D's Rules.h (no shared header yet)
 template<class T> const T &Max(const T &t1, const T &t2){ return t1>t2 ? t1 : t2; }
