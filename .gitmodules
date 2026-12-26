@@ -1,0 +1,3 @@
+[submodule "s3tc"]
+	path = s3tc
+	url = https://github.com/NejakejTomas/S3TC

@@ -1,0 +1,16 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <BuildType Name="Original" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="LS3DF.vcxproj" Id="85393a16-ac74-4b1e-aa57-c90e25b8e45e" DefaultStartup="true" />
+  <Project Path="strmbase/strmbase.vcxproj" Id="0c4b38b9-d127-4f4b-a713-87939cf1fb26">
+    <BuildType Solution="Original|*" Project="Release" />
+    <Build Solution="Original|*" Project="false" />
+  </Project>
+  <Project Path="s3tc/S3TC.vcxproj" Id="0f1119c7-705c-426b-a68b-b5bddf7135a6">
+    <Build Solution="Original|*" Project="false" />
+  </Project>
+</Solution>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Page "Game" in the project's Properties: GameDir, saved in the .vcxproj.user file (not in git) -->
+<Rule Name="GameFolder" DisplayName="Game" PageTemplate="generic" xmlns="http://schemas.microsoft.com/build/2009/properties">
+  <Rule.DataSource>
+    <DataSource Persistence="UserFile" HasConfigurationCondition="false" />
+  </Rule.DataSource>
+  <StringProperty Name="GameDir" DisplayName="Game folder" Subtype="folder"
+                  Description="Folder of the game: builds put their files there, and Run starts the game from there. Empty: the files stay in the build folder." />
+</Rule>

@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original = build.ps1 (VC6, the byte-identical build, Original\LS3DF.dll).
+     Debug, Release = the same sources with the current compiler and Visual Studio's default settings.
+     GameDir (not in git: the page "Game" in the project's Properties, an environment variable, or a property in a
+     Directory.Build.props above this repository) =
+     the game folder: all configurations put the DLL there, and Run starts its Game.exe with the debugger. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Original|Win32">
+      <Configuration>Original</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{85393A16-AC74-4B1E-AA57-C90E25B8E45E}</ProjectGuid>
+    <RootNamespace>LS3DF</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Original|Win32'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ItemGroup>
+    <PropertyPageSchema Include="GameFolder.xml">
+      <Context>Project</Context>
+    </PropertyPageSchema>
+  </ItemGroup>
+  <PropertyGroup>
+    <DxSdk>$(MSBuildThisFileDirectory)Toolchain\DXSDK\</DxSdk>
+    <!-- s3tc\ = the submodule, or s3tc.zip of an S3TC release extracted there -->
+    <S3tcProject>s3tc\S3TC.vcxproj</S3tcProject>
+    <S3tcLibrary Condition="!Exists('$(S3tcProject)')">s3tc\s3tc.lib</S3tcLibrary>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Original'">
+    <NMakeBuildCommandLine>pwsh -NoProfile -ExecutionPolicy Bypass -File "$(MSBuildThisFileDirectory)build.ps1" --patch-timestamp</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>$(NMakeBuildCommandLine)</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>if exist Original rmdir /s /q Original
+if exist s3tc\Original rmdir /s /q s3tc\Original</NMakeCleanCommandLine>
+    <NMakeOutput>Original\LS3DF.dll</NMakeOutput>
+    <!-- IntelliSense: what build.ps1 passes to VC6 -->
+    <NMakePreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_MBCS;_USRDLL;LS3D_FINAL;LS3D_EXPORTS</NMakePreprocessorDefinitions>
+    <NMakeIncludeSearchPath>$(ProjectDir);$(DxSdk)Samples\BaseClasses;$(DxSdk)Include;Toolchain\VC6\VC98\Include</NMakeIncludeSearchPath>
+    <IncludePath />
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'!='Original'">
+    <LibraryPath>$(LibraryPath);$(DxSdk)Lib</LibraryPath>
+  </PropertyGroup>
+  <!-- Visual Studio's defaults, plus what the VC6-era sources need: LS3D_FINAL (LS3DF's engine build),
+       LS3D_EXPORTS (I3D_EXPORT exports, as in the DLL's build),
+       NO_LINE_DIRECTIVES (no #line with the original paths and lines: they break the debugger), __fastcall as the
+       default calling convention (/Gr, as in VC6's build: the headers rely on it), no conformance mode, no SDL
+       checks, old for scope, wchar_t = unsigned short, no sized deallocation (C_str_base::operator
+       delete(void*, size_t) is a placement delete), no optional NRVO (/Zc:nrvo-: with it, functions like
+       S_matrix::RotateByMatrix return the local their __asm doesn't write to), no warnings 4430 (default int in DirectShow's ctlutil.h) and
+       4996 (old CRT and Win32 functions). dxerr8.lib uses the old swprintf (legacy_stdio_definitions.lib)
+       and has no SEH table (no /SAFESEH). DXSDK\Include comes first, as in VC6's build; the Windows SDK's basetsd.h
+       is included first (forced): DXSDK's old one (same include guard) breaks the current winnt.h. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'!='Original'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_USRDLL;LS3D_FINAL;LS3D_EXPORTS;NO_LINE_DIRECTIVES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(DxSdk)Samples\BaseClasses;$(DxSdk)Include</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(WindowsSdkDir)Include\$(TargetPlatformVersion)\shared\basetsd.h</ForcedIncludeFiles>
+      <CallingConvention>FastCall</CallingConvention>
+      <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
+      <TreatWChar_tAsBuiltInType>false</TreatWChar_tAsBuiltInType>
+      <AdditionalOptions>/Zc:sizedDealloc- /Zc:nrvo- %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>4430;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+      <ImportLibrary>$(IntDir)$(TargetName).lib</ImportLibrary>
+      <!-- IShow.cpp: #pragma comment(lib, "binkw32.lib") -->
+      <AdditionalLibraryDirectories>$(IntDir)imports;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalOptions>/ILK:"$(IntDir)$(TargetName).ilk" %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalDependencies>d3d8.lib;dxerr8.lib;dinput8.lib;dxguid.lib;dsound.lib;strmiids.lib;winmm.lib;legacy_stdio_definitions.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- No check for uninitialized locals (/RTCs instead of /RTC1): the original reads some. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <BasicRuntimeChecks>StackFrameRuntimeCheck</BasicRuntimeChecks>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- All files of the repository (without s3tc\, the toolchain and the build output). Link order is alphabetical,
+       not the one of sources.txt. lib\ = sources of the import libraries (below). -->
+  <PropertyGroup>
+    <SourceExclude>Toolchain\**;Original\**;Original-Debug\**;Debug\**;Release\**;LS3DF\**;strmbase\**;s3tc\**;.vs\**;$(MSBuildProjectName).*</SourceExclude>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="**\*.cpp;**\*.c" Exclude="$(SourceExclude);lib\**" />
+    <ClInclude Include="**\*.h;**\*.hpp" Exclude="$(SourceExclude)" />
+    <ResourceCompile Include="*.rc" />
+    <Image Include="res\*.bmp" />
+    <None Include="**\*" Exclude="$(SourceExclude);.git;.git\**;.idea\**" />
+    <None Remove="@(ClCompile);@(ClInclude);@(ResourceCompile);@(Image);lib\**" />
+  </ItemGroup>
+  <!-- Import libraries of the third-party DLLs, made as in build.ps1 (there with VC6) -->
+  <ItemDefinitionGroup>
+    <CustomBuild>
+      <Message>Import library %(Filename).lib</Message>
+      <Outputs>$(IntDir)imports\%(Filename).lib</Outputs>
+      <LinkObjects>true</LinkObjects>
+    </CustomBuild>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(Configuration)'!='Original'">
+    <CustomBuild Include="lib\*.c">
+      <Command>if not exist "$(IntDir)imports" mkdir "$(IntDir)imports"
+cl /nologo /Zl /c /Fo"$(IntDir)imports\%(Filename).obj" "%(FullPath)" || exit /b 1
+lib /nologo /def /name:%(Filename).dll /out:"$(IntDir)imports\%(Filename).lib" "$(IntDir)imports\%(Filename).obj"</Command>
+    </CustomBuild>
+    <CustomBuild Include="lib\*.def">
+      <Command>if not exist "$(IntDir)imports" mkdir "$(IntDir)imports"
+lib /nologo /machine:X86 /def:"%(FullPath)" /out:"$(IntDir)imports\%(Filename).lib"</Command>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)'=='Original'">
+    <None Include="lib\**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)'!='Original'">
+    <ProjectReference Include="strmbase\strmbase.vcxproj">
+      <Project>{0C4B38B9-D127-4F4B-A713-87939CF1FB26}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(S3tcProject)" Condition="'$(S3tcLibrary)'==''">
+      <Project>{0F1119C7-705C-426B-A68B-B5BDDF7135A6}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- the library of the release is built by VC6 and names VC6's static C library -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'!='Original' and '$(S3tcLibrary)'!=''">
+    <Link>
+      <AdditionalDependencies>$(S3tcLibrary);%(AdditionalDependencies)</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries>libcmt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- GameDir. After the targets: they import the .vcxproj.user file, where the page "Game" (GameFolder.xml) saves it.
+       The DLL and its PDB are linked straight into the game folder: hot reload needs the game to load the built file,
+       not a copy. Import library and incremental link database stay in IntDir. -->
+  <PropertyGroup Condition="'$(GameDir)'!=''">
+    <GameDir>$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))</GameDir>
+    <LocalDebuggerCommand>$(GameDir)Game.exe</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(GameDir)</LocalDebuggerWorkingDirectory>
+    <LocalDebuggerDebuggerType>NativeOnly</LocalDebuggerDebuggerType>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'!='Original' and '$(GameDir)'!=''">
+    <OutDir>$(GameDir)</OutDir>
+    <TargetDir>$(OutDir)</TargetDir>
+    <TargetPath>$(OutDir)$(TargetName)$(TargetExt)</TargetPath>
+  </PropertyGroup>
+  <Target Name="CheckS3tc" BeforeTargets="PrepareForBuild" Condition="'$(S3tcLibrary)'!='' and !Exists('$(S3tcLibrary)')">
+    <Error Text="s3tc is missing. Run 'git submodule update --init' or extract s3tc.zip (https://github.com/NejakejTomas/S3TC/releases) into s3tc\." />
+  </Target>
+  <Target Name="CleanImports" AfterTargets="Clean" Condition="'$(Configuration)'!='Original'">
+    <RemoveDir Directories="$(IntDir)imports" />
+  </Target>
+  <!-- Original: build.ps1 writes Original\LS3DF.dll; copy it to the game -->
+  <Target Name="CopyToGame" AfterTargets="Build;Rebuild" Condition="'$(Configuration)'=='Original' and '$(GameDir)'!=''">
+    <Copy SourceFiles="$(NMakeOutput)" DestinationFolder="$(GameDir)" />
+  </Target>
+  <!-- Solution Explorer folders = the folders of the repository. Visual Studio applies only the first file of a wildcard in
+       LS3DF.vcxproj.filters, so the build writes the filters file with every file (only when it changes). -->
+  <Target Name="UpdateFilters" BeforeTargets="Build;Rebuild">
+    <PropertyGroup>
+      <FilterRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\'))</FilterRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <FilterItem Include="@(ClCompile)" Kind="ClCompile" />
+      <FilterItem Include="@(ClInclude)" Kind="ClInclude" />
+      <FilterItem Include="@(ResourceCompile)" Kind="ResourceCompile" />
+      <FilterItem Include="@(Image)" Kind="Image" />
+      <FilterItem Include="@(None)" Exclude="lib\**" Kind="None" />
+      <!-- lib\ is CustomBuild in Debug and Release, None in Original -->
+      <FilterItem Include="lib\*" Kind="CustomBuild" />
+      <FilterItem Include="lib\*" Kind="None" />
+      <FilterItem>
+        <Folder>$([MSBuild]::MakeRelative('$(FilterRoot)', '%(RootDir)%(Directory)').TrimEnd('\'))</Folder>
+        <Path>$([System.String]::Copy('%(Identity)').Replace('&amp;', '&amp;amp;'))</Path>
+      </FilterItem>
+      <FilterItem Condition="'%(Folder)' == '.'">
+        <Folder></Folder>
+      </FilterItem>
+      <FilterFolder Include="@(FilterItem->'%(Folder)')" />
+      <FilterFolder Include="$([System.IO.Path]::GetDirectoryName('%(FilterFolder.Identity)'))" />
+      <FilterFolderUnique Include="@(FilterFolder->Distinct())" />
+      <FilterFolderUnique>
+        <Guid>$([MSBuild]::StableStringHash('%(Identity)').ToString('X8'))</Guid>
+      </FilterFolderUnique>
+      <FilterLine Include="&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;" />
+      <FilterLine Include="&lt;!-- Written by the build (UpdateFilters in LS3DF.vcxproj) --&gt;" />
+      <FilterLine Include="&lt;Project ToolsVersion=&quot;4.0&quot; xmlns=&quot;http://schemas.microsoft.com/developer/msbuild/2003&quot;&gt;" />
+      <FilterLine Include="%20 &lt;ItemGroup&gt;" />
+      <FilterLine Include="@(FilterFolderUnique->'    &lt;Filter Include=&quot;%(Identity)&quot;&gt;&lt;UniqueIdentifier&gt;{%(Guid)-0000-0000-0000-000000000000}&lt;/UniqueIdentifier&gt;&lt;/Filter&gt;')" />
+      <FilterLine Include="@(FilterItem->'    &lt;%(Kind) Include=&quot;%(Path)&quot;&gt;&lt;Filter&gt;%(Folder)&lt;/Filter&gt;&lt;/%(Kind)&gt;')" Condition="'%(FilterItem.Folder)' != ''" />
+      <FilterLine Include="%20 &lt;/ItemGroup&gt;" />
+      <FilterLine Include="&lt;/Project&gt;" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(MSBuildProjectFullPath).filters" Lines="@(FilterLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+</Project>

@@ -1,3 +1,7 @@
-Release/
+.vs/
 Debug/
+Release/
+Original/
+Original-Debug/
 Toolchain/
+*.vcxproj.user

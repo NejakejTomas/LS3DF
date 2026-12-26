@@ -1,5 +1,5 @@
 name: Build LS3DF.dll
-description: Sets up the toolchain and builds Release/LS3DF.dll
+description: Sets up the toolchain and builds Original/LS3DF.dll
 
 runs:
   using: composite
@@ -7,12 +7,14 @@ runs:
     - id: toolchain
       uses: actions/cache@v6
       with:
-        path: Toolchain
-        key: toolchain-${{ hashFiles('tools/setup_toolchain.ps1') }}
+        path: |
+          Toolchain
+          s3tc/Toolchain
+        key: toolchain-${{ hashFiles('tools/setup_toolchain.ps1', 's3tc/tools/setup_toolchain.ps1') }}
 
     - if: steps.toolchain.outputs.cache-hit != 'true'
       shell: pwsh
       run: ./tools/setup_toolchain.ps1 -Downloads "$env:RUNNER_TEMP\downloads"
 
     - shell: pwsh
-      run: ./build.ps1
+      run: ./build.ps1 --patch-timestamp

@@ -1,28 +1,32 @@
-# Builds Release\LS3DF.dll with Visual C++ 6.0 SP5 + Processor Pack (toolchain: tools\setup_toolchain.ps1).
+# Builds Original\LS3DF.dll with Visual C++ 6.0 SP5 + Processor Pack (toolchain: tools\setup_toolchain.ps1).
 #
 # The original binary contains __FILE__ strings like "C:\MyProjects\engine8\IGraph\IGraph.cpp" and __LINE__ values.
 # The sources set them with #line, each inside #ifndef NO_LINE_DIRECTIVES. -DebugInfo defines NO_LINE_DIRECTIVES:
 # #line breaks the line numbers and source paths in the debugger (the messages then differ from LS3DF).
-# __DATE__ ("Jun 24 2003") is written as a literal in the source; the PE timestamp is patched after linking.
+# __DATE__ ("Jun 24 2003") is written as a literal in the source.
 #
 #   .\build.ps1                  compile + link everything listed in sources.txt
 #   .\build.ps1 -CompileOnly     compile only (no link)
-#   .\build.ps1 -DebugInfo       Debug\LS3DF.dll + LS3DF.pdb for debugging in current Visual Studio; same code,
+#   .\build.ps1 -DebugInfo       Original-Debug\LS3DF.dll + LS3DF.pdb for debugging in current Visual Studio; same code,
 #                                but linked differently (not byte-identical)
+#   .\build.ps1 --patch-timestamp   write the original's PE timestamp (needed for a byte-identical DLL)
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$VisualStudio = (Join-Path $PSScriptRoot 'Toolchain\VC6'),     # VC6 root (contains VC98 and Common)
     [string]$VisualStudioSp5 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP5'), # VC6 SP5 without Processor Pack
-    [string]$VisualStudioSp3 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP3'), # VC6 SP3 compiler (only VC98\Bin)
     [string]$VisualStudioSp4 = (Join-Path $PSScriptRoot 'Toolchain\VC6-SP4'), # VC6 SP4 compiler (only VC98\Bin)
     [string]$VisualStudio7 =(Join-Path $PSScriptRoot 'Toolchain\VC7'),     # VS .NET 2002 link (binkw32.lib)
     [string]$DxSdk =(Join-Path $PSScriptRoot 'Toolchain\DXSDK'),          # DirectX 8.1 SDK
     [switch]$CompileOnly,
-    [switch]$DebugInfo
+    [switch]$DebugInfo,
+    [Parameter(ValueFromRemainingArguments)][ValidateSet('--patch-timestamp')][string[]]$Options
 )
 $ErrorActionPreference = 'Stop'
 
-$output = Join-Path $PSScriptRoot $(if ($DebugInfo) { 'Debug' } else { 'Release' })
-$s3tc = "$output\s3tc.lib"
+$output = Join-Path $PSScriptRoot $(if ($DebugInfo) { 'Original-Debug' } else { 'Original' })
+# s3tc.lib = S3 texture compression: the submodule s3tc, or s3tc.zip of its release extracted into that folder
+$s3tcBuild = Join-Path $PSScriptRoot 's3tc\build.ps1'
+$s3tc = Join-Path $PSScriptRoot $(if (Test-Path $s3tcBuild) { 's3tc\Original\s3tc.lib' } else { 's3tc\s3tc.lib' })
 $eaxguid = "$output\eaxguid.lib"
 
 # VC6 AppWizard "Win32 DLL" Release defaults + LS3D_FINAL + /G6 + /Gr. /G6 (and no /Z7, /Zi) is confirmed by the
@@ -99,23 +103,11 @@ if (-not (Test-Path $strmbase)) {
     }
 }
 
-# s3tc.lib = S3 texture compression (S3 Inc.), decompiled. It was built apart from the engine: C, with VC6 SP3
-# (LS3DF's Rich header: 2 C objects of build 8447 = our @comp.id with VC6-SP3), /O2.
-$s3tcObjects = @()
-$savedPath = $env:PATH
-$env:PATH = "$VisualStudioSp3\VC98\Bin;$env:PATH"
-try {
-    foreach ($source in @('s3tc\s3_intrf.c', 's3tc\S3_quant.c')) {
-        $object = Join-Path $output ([IO.Path]::GetFileNameWithoutExtension($source) + '.obj')
-        & cl.exe /nologo /MT /W3 /O2 /c "/Fo$object" (Join-Path $PSScriptRoot $source)
-        if ($LASTEXITCODE) { throw "compile failed: $source" }
-        $s3tcObjects += $object
-    }
-} finally {
-    $env:PATH = $savedPath
+if (Test-Path $s3tcBuild) {
+    & $s3tcBuild
+} elseif (-not (Test-Path $s3tc)) {
+    throw "s3tc is missing. Run 'git submodule update --init' or extract s3tc.zip (https://github.com/NejakejTomas/S3TC/releases) into s3tc\."
 }
-& link.exe /lib /nologo "/out:$s3tc" @s3tcObjects
-if ($LASTEXITCODE) { throw 's3tc lib failed' }
 
 # eaxguid.lib = the GUIDs of Creative's EAX 3.0 SDK (data only). LS3DF's Rich header: one C++ object of build
 # 8799 = VC6 SP4's c2.dll, so it is compiled as C++ (/TP) with VC6-SP4.
@@ -179,8 +171,8 @@ $objects += $resources
 & $linker @linkFlags "/out:$output\LS3DF.dll" @objects @libraries
 if ($LASTEXITCODE) { throw 'link failed' }
 
-if ($DebugInfo) {
-    return                    # not byte-identical anyway: keep the link time
+if ($DebugInfo -or $Options -notcontains '--patch-timestamp') {
+    return
 }
 # VC6 link.exe always writes the current time; set the original one (2003-06-24 13:27:14 UTC).
 $dll = "$output\LS3DF.dll"

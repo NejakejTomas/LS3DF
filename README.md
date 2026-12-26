@@ -18,6 +18,13 @@ engine - [Insanity3D](https://github.com/mice777/Insanity3D). But it seems like 
 into code that is the same as when written with `goto`s. 
 That means it's possible to have "prettier" code than the original while still maintaining byte identical output to the original.
 
+### Building
+You need to get [S3TC](https://github.com/NejakejTomas/S3TC) - either by cloning with `--recurse-submodules`, or by by downloading and extracting the zip.
+Then run `tools\setup_toolchain.ps1` once, and `build.ps1` to build
+
+Or just use Visual Studio - backup original LS3DF.dll, open VS, right click on LS3DF in Solution Explorer, select Properties.
+Select Game in Common Properties, and set Game Folder. Save, close the properties, and hit F5.
+
 ### Insanity3D
 Insanity is under Apache 2.0 license, and while it was not used as a source, it was used as a code style reference so a
 copy of the license is in [Insanity3D-LICENSE](THIRD-PARTY-NOTICES/Insanity3D-LICENSE).

@@ -33,16 +33,23 @@ I3D_area::I3D_area():
                               // give identical code folding the survivors LS3DF has (docs/layout-matching.md)
 int LayoutIcfPadArea0(int a, int b){
    a = LayoutIcfPadArea0(a, b);
-   a = LayoutIcfPadArea0(a, b);
-   a = LayoutIcfPadArea0(a, b);
-   a = LayoutIcfPadArea0(a, b);
-   a = LayoutIcfPadArea0(a, b);
    a = a * b + 3;
    a = a * b + 5;
    a = a * b + 7;
    a = a * b + 9;
    a = a * b + 11;
    a = a * b + 13;
+   a = a * b + 15;
+   a = a * b + 17;
+   a = a * b + 19;
+   a = a * b + 21;
+   a = a * b + 23;
+   a = a * b + 25;
+   a = a * b + 27;
+   a = a * b + 29;
+   a = a * b + 31;
+   a = a * b + 33;
+   a = a * b + 35;
    return a;
 }
 

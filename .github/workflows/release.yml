@@ -15,24 +15,37 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - uses: ./.github/actions/build
 
       - run: |
-          $hash = (Get-FileHash Release/LS3DF.dll -Algorithm SHA256).Hash.ToLower()
+          $hash = (Get-FileHash Original/LS3DF.dll -Algorithm SHA256).Hash.ToLower()
           if ($hash -ne (Get-Content checksum.txt -Raw).Trim()) {
             throw 'SHA-256 of LS3DF.dll does not match checksum.txt'
           }
 
+      # what a program that uses the DLL needs: headers, import library, DLL
+      - run: >
+          git archive --format=zip --output=Original/LS3DF.zip --add-file=Original/LS3DF.dll --add-file=Original/LS3DF.lib
+          HEAD '*.h' '*.hpp' LICENSE LICENSES THIRD-PARTY-NOTICES
+
       - uses: actions/upload-artifact@v7
         with:
-          path: Release/LS3DF.dll
+          path: Original/LS3DF.dll
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Original/LS3DF.zip
           archive: false
           if-no-files-found: error
 
       - env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create $env:GITHUB_REF_NAME Release/LS3DF.dll
+          gh release create $env:GITHUB_REF_NAME Original/LS3DF.dll Original/LS3DF.zip
           --verify-tag
           --title $env:GITHUB_REF_NAME
