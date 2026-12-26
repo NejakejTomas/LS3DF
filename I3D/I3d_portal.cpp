@@ -172,6 +172,14 @@ static I3D_sector *prt_sector; //LS3DF 0x101b45e0, sector whose visible list get
 static I3D_sector **sect_stack_pos;  //LS3DF 0x101b45e4 (hash-fitted name)
 static bool sector_stack_over;     //LS3DF 0x101b45e8 (hash-fitted name)
 
+                              //register of 'clip' in the __asm blocks: current compilers keep their stack address in
+                              // ebx (warning C4731, crash)
+#if _MSC_VER > 1200
+#define CLIP_REG ecx
+#else
+#define CLIP_REG ebx
+#endif
+
 //----------------------------
                               //first pass on the frames under 'root' in this frame: test them against the view
                               // ranges (and without a portal against the side planes); set the occluders'
@@ -263,32 +271,32 @@ void __fastcall CTP_EnumProcFirst(I3D_frame *root){
          __asm{
             fld radius
             fcom d0
-            mov ebx, clip
+            mov CLIP_REG, clip
             fnstsw ax
             test ah, 0x41
             jne crossed0
-            or ebx, 1
+            or CLIP_REG, 1
 crossed0:
             fcom d1
             fnstsw ax
             test ah, 0x41
             jne crossed1
-            or ebx, 2
+            or CLIP_REG, 2
 crossed1:
             fcom d2
             fnstsw ax
             test ah, 0x41
             jne crossed2
-            or ebx, 4
+            or CLIP_REG, 4
 crossed2:
             fcom d3
             fnstsw ax
             test ah, 0x41
             jne crossed3
-            or ebx, 8
+            or CLIP_REG, 8
 crossed3:
             fstp st(0)
-            mov clip, ebx
+            mov clip, CLIP_REG
          }
          if(clip){
             S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
@@ -643,32 +651,32 @@ p3_done:
             __asm{
                fld radius
                fcom d0
-               mov ebx, clip
+               mov CLIP_REG, clip
                fnstsw ax
                test ah, 0x41
                jne near_plane0
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane0:
                fcom d1
                fnstsw ax
                test ah, 0x41
                jne near_plane1
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane1:
                fcom d2
                fnstsw ax
                test ah, 0x41
                jne near_plane2
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane2:
                fcom d3
                fnstsw ax
                test ah, 0x41
                jne near_plane3
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane3:
                fstp fpu_pop
-               mov clip, ebx
+               mov clip, CLIP_REG
             }
          }else{
                               //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
@@ -788,32 +796,32 @@ void __fastcall CTP_EnumProc(I3D_frame *root){
          __asm{
             fld radius
             fcom d0
-            mov ebx, clip
+            mov CLIP_REG, clip
             fnstsw ax
             test ah, 0x41
             jne crossed0
-            or ebx, 1
+            or CLIP_REG, 1
 crossed0:
             fcom d1
             fnstsw ax
             test ah, 0x41
             jne crossed1
-            or ebx, 2
+            or CLIP_REG, 2
 crossed1:
             fcom d2
             fnstsw ax
             test ah, 0x41
             jne crossed2
-            or ebx, 4
+            or CLIP_REG, 4
 crossed2:
             fcom d3
             fnstsw ax
             test ah, 0x41
             jne crossed3
-            or ebx, 8
+            or CLIP_REG, 8
 crossed3:
             fstp fpu_pop
-            mov clip, ebx
+            mov clip, CLIP_REG
          }
          if(clip){
             S_vector bb_min = frm->GetHRBoundVolW().bbox.min;
@@ -1166,32 +1174,32 @@ p3_done:
             __asm{
                fld radius
                fcom d0
-               mov ebx, clip
+               mov CLIP_REG, clip
                fnstsw ax
                test ah, 0x41
                jne near_plane0
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane0:
                fcom d1
                fnstsw ax
                test ah, 0x41
                jne near_plane1
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane1:
                fcom d2
                fnstsw ax
                test ah, 0x41
                jne near_plane2
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane2:
                fcom d3
                fnstsw ax
                test ah, 0x41
                jne near_plane3
-               or ebx, FRMF_CLIP
+               or CLIP_REG, FRMF_CLIP
 near_plane3:
                fstp fpu_pop
-               mov clip, ebx
+               mov clip, CLIP_REG
             }
          }else{
                               //the planes are read by whole arrays (normals[i * 5], d[i * 5]), so planes 1 - 4
