@@ -485,8 +485,8 @@ inline S_vector2 &S_vector2::operator *=(float f){
 }
                               //by the reciprocal
 inline S_vector2 S_vector2::operator /(float f) const{
-   f = 1.0f / f;
-   return S_vector2(x * f, y * f);
+   float r = 1.0f / f;
+   return S_vector2(x * r, y * r);
 }
 inline float S_vector2::Square() const{ return x*x + y*y; }
                               //set to the intersection of the lines p1 + d1 * u and p2 + d2 * t; false: parallel
