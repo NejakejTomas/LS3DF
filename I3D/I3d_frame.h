@@ -403,7 +403,7 @@ public:
                               //world scale: scale, or the scale of the world matrix (name ours); returned by
                               // value, so GetScale writes straight into the caller's variable (as LS3DF)
    S_vector GetWorldScaleVector(){
-      I3D_frame *prnt = parent;
+      I3D_frame *const &prnt = parent;
       if(!prnt)
          return scale;
       return GetMatrix().GetScale();
