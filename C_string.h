@@ -20,7 +20,7 @@ class C_string{
       int size;                  //length without the terminating 0
       char str[1];
 
-      static void *operator new(size_t, size_t len){ return ::operator new(sizeof(int) * 2 + len + 1); }
+      static void *operator new(size_t, size_t len){ return new char[sizeof(int) * 2 + len + 1]; }
 //----------------------------
 // LS3DF 0x1006fe20
       C_str_base(const void *src, int len){
@@ -60,8 +60,9 @@ public:
       if(!s)
          base = NULL;
       else{
-         int len = strlen(s);
-         base = new(len) C_str_base(s, len);
+         size_t len = strlen(s);
+         C_str_base *new_base = new(len) C_str_base(s, len);
+         base = new_base;
       }
    }
    C_string(const C_string &s): base(s.base){
@@ -89,7 +90,7 @@ public:
       if(!s)
          new_base = NULL;
       else{
-         int len = strlen(s);
+         size_t len = strlen(s);
          new_base = new(len) C_str_base(s, len);
       }
       if(base)
@@ -115,9 +116,10 @@ public:
    C_string operator +(const char *s) const{
       if(!base)
          return s;
-      int l1 = Size(), l2 = strlen(s);
+      size_t l1 = Size(), l2 = strlen(s);
       C_string ret;
-      ret.base = new(l1 + l2) C_str_base(base->str, s, l1, l2);
+      C_str_base *new_base = new(l1 + l2) C_str_base(base->str, s, l1, l2);
+      ret.base = new_base;
       return ret;
    }
 //----------------------------

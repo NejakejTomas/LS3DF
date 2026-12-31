@@ -59,7 +59,7 @@ class I3D_animation_set{
    friend LS3D_RESULT LoadAnimation(const char*, unsigned int, LS3D_CALLBACK_PROC*, void*, I3D_animation_set*);
 public:
                               //LS3D: AddRef; the others: names ours
-   int GetRef() const{ return ref; }
+   const int &GetRef() const{ return ref; }
    void AddRef(){ ++ref; }
    void SetDefaultOptions(int options){ default_options = options; }
 
