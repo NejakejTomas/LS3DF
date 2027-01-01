@@ -509,6 +509,17 @@ protected:
 // LS3DF 0x1001a980 I3D_frame::`scalar deleting destructor'
    virtual ~I3D_frame();      //LS3D: ??_GI3D_frame@@MAEPAXI@Z
 public:
+                              //SetPos from 3 values, by value; the flags are read again for the change
+                              // (name ours)
+   void SetPosXYZ(float x, float y, float z){
+      if(frm_flags & FRMF_POS_LOCKED)
+         return;
+      f_matrix.m[3][0] = x;
+      f_matrix.m[3][1] = y;
+      f_matrix.m[3][2] = z;
+      frm_flags &= ~(FRMF_WMAT_VALID | FRMF_HR_BOUND_VALID_W);
+      frm_flags |= FRMF_CHANGED_2;
+   }
    virtual void UpdateV();
    virtual void SaveImage();
    virtual void LoadImage();

@@ -277,6 +277,13 @@ struct S_vector{
       y = sq * y;
       z = sq * z;
    }
+                              //normalize, then scale to length len (name ours)
+   inline void SetLength(const float &len){
+      Normalize();
+      x *= len;
+      y *= len;
+      z *= len;
+   }
    inline S_vector Cross(const S_vector &v) const;
    I3D_EXPORT S_vector I3DAPI operator *(const S_matrix&) const;
    I3D_EXPORT S_vector &I3DAPI operator *=(const S_matrix&);
@@ -423,15 +430,10 @@ struct S_plane{
       d = -normal.Dot(v0);
    }
 
-//----------------------------
-// Compute the plane of the triangle v0, v1, v2 (name from Insanity3D).
-   void ComputePlane(const S_vector &v0, const S_vector &v1, const S_vector &v2){
-      normal.GetNormal(v0, v1, v2);
-      normal.NormalizeNormal();
-      d = -normal.Dot(v0);
-   }
    I3D_EXPORT bool I3DAPI IntersectionLine(const S_plane&, S_vector &xpt, S_vector &xdir) const;
-   inline S_plane operator *(const S_matrix&) const;
+                              //ret = where the line pos + u * dir crosses the plane; false: parallel, ret not set
+                              // (name from Insanity3D)
+   inline bool Intersection(const S_vector &pos, const S_vector &dir, S_vector &ret) const;
 #endif
 };
 
@@ -541,13 +543,6 @@ inline float S_vector::DistanceToLine(const S_vector &p, const S_vector &dir) co
 }
 inline bool S_vector::operator ==(const S_vector &v) const{ return (x == v.x && y == v.y && z == v.z); }
 inline bool S_vector::operator !=(const S_vector &v) const{ return !(*this == v); }
-                              //the plane moved by m (Insanity3D; there with a normalized normal)
-inline S_plane S_plane::operator *(const S_matrix &m) const{
-   S_plane rtn;
-   rtn.normal = normal.RotateByMatrix(m);
-   rtn.d = -((-normal * d) * m).Dot(rtn.normal);
-   return rtn;
-}
                               //the bits of f as integer (Insanity3D's I3D2.h)
 inline unsigned int I3DFloatAsInt(float f){
    union{
@@ -556,6 +551,16 @@ inline unsigned int I3DFloatAsInt(float f){
    } u;
    u.f1 = f;
    return u.i;
+}
+                              //true if |f| < MRG_ZERO, compared as floats (name ours)
+inline bool IsNearZero(const float &f){ return fabs(f) < MRG_ZERO; }
+inline bool S_plane::Intersection(const S_vector &pos, const S_vector &dir, S_vector &ret) const{
+   float u = normal.Dot(dir);
+   if(IsNearZero(u))
+      return false;
+   u = -(normal.Dot(pos) + d) / u;
+   ret = pos + dir * u;
+   return true;
 }
 #endif
 
